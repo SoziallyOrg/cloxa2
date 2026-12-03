@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
-import { findOpenShiftRows, openShiftRows, startsMidShift, type BoardEventRow } from "./board-events";
+import {
+  findOpenShiftRows,
+  openShiftRows,
+  startsMidShift,
+  type BoardEventRow,
+} from "./board-events";
 
 let counter = 0;
 function row(type: string, occurredAt: string): BoardEventRow {

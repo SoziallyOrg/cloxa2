@@ -77,10 +77,11 @@ export async function findOpenShiftRows(
     rows = [...page.toReversed(), ...rows];
     const last = deriveShifts(effectiveEvents(rows.map(toEvent))).at(-1);
     // Not clocked in (the newest events close the shift): nothing to keep.
-    if (!last?.open && rows.length > 0) return [];
+    if (last && !last.open) return [];
     if (!startsMidShift(rows) || page.length < Math.min(chunk, max - offset)) break;
   }
-  return openShiftRows(rows);
+  // Start not found within the bound: keep what was read.
+  return startsMidShift(rows) ? rows : openShiftRows(rows);
 }
 
 /**

@@ -92,8 +92,14 @@ export default async function HoursPage({
       "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline, work_location, server_at",
     )
     .eq("employee_id", context.employeeId)
-    .gte("occurred_at", brusselsLocalToInstant(addDays(mondayKey, -1), "00:00").toISOString())
-    .lt("occurred_at", brusselsLocalToInstant(addDays(mondayKey, 8), "00:00").toISOString())
+    .gte(
+      "occurred_at",
+      brusselsLocalToInstant(addDays(mondayKey, -1), "00:00").toISOString(),
+    )
+    .lt(
+      "occurred_at",
+      brusselsLocalToInstant(addDays(mondayKey, 8), "00:00").toISOString(),
+    )
     .order("occurred_at");
   if (error) throw new Error(`clock_events_unavailable:${error.code}`);
 

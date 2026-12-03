@@ -144,7 +144,10 @@ export default async function ManagerCorrectionPage({
     .select(CLOCK_EVENT_COLUMNS)
     .eq("organization_id", context.membership.organizationId)
     .eq("employee_id", employee.id)
-    .gte("occurred_at", brusselsLocalToInstant(addDays(oldestDay, -1), "00:00").toISOString())
+    .gte(
+      "occurred_at",
+      brusselsLocalToInstant(addDays(oldestDay, -1), "00:00").toISOString(),
+    )
     .lt("occurred_at", new Date(now + DAY_MS).toISOString())
     .order("occurred_at");
   if (eventsError) throw new Error(`clock_events_unavailable:${eventsError.code}`);
