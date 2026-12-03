@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
-import { openShiftRows, startsMidShift, type BoardEventRow } from "./board-events";
+import { findOpenShiftRows, openShiftRows, startsMidShift, type BoardEventRow } from "./board-events";
 
 let counter = 0;
 function row(type: string, occurredAt: string): BoardEventRow {
@@ -48,5 +48,37 @@ describe("startsMidShift", () => {
 
   it("is false when history starts with a clock-in", () => {
     expect(startsMidShift([row("clock_in", "2026-11-30T08:00:00Z")])).toBe(false);
+  });
+});
+
+describe("findOpenShiftRows", () => {
+  function history(breaks: number): BoardEventRow[] {
+    const rows = [row("clock_in", "2026-11-20T06:00:00Z")];
+    for (let i = 0; i < breaks; i += 1) {
+      const start = Date.parse("2026-11-20T07:00:00Z") + i * 120_000;
+      rows.push(row("break_start", new Date(start).toISOString()));
+      rows.push(row("break_end", new Date(start + 60_000).toISOString()));
+    }
+    return rows;
+  }
+  const serve = (all: BoardEventRow[]) => async (offset: number, size: number) =>
+    all.toReversed().slice(offset, offset + size);
+
+  it("finds the clock-in behind more than 40 break events", async () => {
+    const all = history(60);
+    const rows = await findOpenShiftRows(serve(all));
+    expect(rows).toHaveLength(all.length);
+    expect(rows[0]?.type).toBe("clock_in");
+  });
+
+  it("keeps what it has after the upper bound", async () => {
+    const rows = await findOpenShiftRows(serve(history(300)));
+    expect(rows).toHaveLength(400);
+    expect(rows[0]?.type).not.toBe("clock_in");
+  });
+
+  it("returns nothing when the person is not clocked in", async () => {
+    const all = [...history(2), row("clock_out", "2026-11-20T17:00:00Z")];
+    expect(await findOpenShiftRows(serve(all))).toEqual([]);
   });
 });

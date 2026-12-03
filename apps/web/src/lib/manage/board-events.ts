@@ -26,8 +26,9 @@ export interface BoardEventRow {
   offline: boolean | null;
 }
 
-/** How many events before the window to read per person when looking for an open shift. */
-const OLDER_EVENTS = 40;
+/** Events read per request, and the most read per person, when looking for an open shift. */
+const OLDER_CHUNK = 100;
+const OLDER_MAX = 400;
 const PARALLEL = 20;
 
 function toEvent(row: BoardEventRow): ClockEvent {
@@ -57,6 +58,29 @@ export function openShiftRows(rows: readonly BoardEventRow[]): BoardEventRow[] {
 export function startsMidShift(rows: readonly BoardEventRow[]): boolean {
   const first = effectiveEvents(rows.map(toEvent))[0];
   return first === undefined || first.type !== "clock_in";
+}
+
+/**
+ * Pages backwards (newest first) until the clock-in that opens the still-open
+ * shift is found, the person turns out not to be clocked in, or `max` events
+ * were read (then the rows read so far are kept). `fetchChunk` returns up to
+ * `size` rows, newest first, skipping `offset`.
+ */
+export async function findOpenShiftRows(
+  fetchChunk: (offset: number, size: number) => Promise<BoardEventRow[]>,
+  chunk = OLDER_CHUNK,
+  max = OLDER_MAX,
+): Promise<BoardEventRow[]> {
+  let rows: BoardEventRow[] = [];
+  for (let offset = 0; offset < max; offset += chunk) {
+    const page = await fetchChunk(offset, Math.min(chunk, max - offset));
+    rows = [...page.toReversed(), ...rows];
+    const last = deriveShifts(effectiveEvents(rows.map(toEvent))).at(-1);
+    // Not clocked in (the newest events close the shift): nothing to keep.
+    if (!last?.open && rows.length > 0) return [];
+    if (!startsMidShift(rows) || page.length < Math.min(chunk, max - offset)) break;
+  }
+  return openShiftRows(rows);
 }
 
 /**
@@ -100,17 +124,19 @@ export async function loadBoardEventRows(
     const batch = candidates.slice(index, index + PARALLEL);
     const results = await Promise.all(
       batch.map(async (employeeId) => {
-        const { data, error } = await supabase
-          .from("clock_events")
-          .select(BOARD_EVENT_COLUMNS)
-          .eq("organization_id", organizationId)
-          .eq("employee_id", employeeId)
-          .lt("occurred_at", sinceIso)
-          .order("occurred_at", { ascending: false })
-          .order("id", { ascending: false })
-          .limit(OLDER_EVENTS);
-        if (error) throw new Error(`clock_events_unavailable:${error.code}`);
-        return openShiftRows(data.toReversed());
+        return findOpenShiftRows(async (offset, size) => {
+          const { data, error } = await supabase
+            .from("clock_events")
+            .select(BOARD_EVENT_COLUMNS)
+            .eq("organization_id", organizationId)
+            .eq("employee_id", employeeId)
+            .lt("occurred_at", sinceIso)
+            .order("occurred_at", { ascending: false })
+            .order("id", { ascending: false })
+            .range(offset, offset + size - 1);
+          if (error) throw new Error(`clock_events_unavailable:${error.code}`);
+          return data;
+        });
       }),
     );
     for (const rows of results) older.push(...rows);
