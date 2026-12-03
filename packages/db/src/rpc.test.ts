@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  adminAuthUserId,
+  adminRecordMfaReset,
   authAttempt,
   authLinkFailure,
   clock,
   clockOffline,
+  createSite,
+  createStaff,
   exportCorrections,
   exportCorrectionsInput,
+  invitedAuthUserId,
   inviteMember,
   kioskClock,
   kioskPair,
@@ -15,17 +20,19 @@ import {
   managerCorrectInput,
   offboardEmployee,
   requestCorrection,
+  resendInvitation,
   revokeInvitation,
   RpcError,
   schedulePatternSchema,
   setEmployeeModuleData,
   setEmployeePin,
   setOrgModule,
+  updateEmployee,
   updateOrgSettings,
+  updateSite,
   scheduleForInput,
   signOutEverywhere,
   submitPilotRequest,
-  recordExportDownloadInput,
   type CloxaClient,
 } from "./rpc";
 
@@ -1004,6 +1011,148 @@ describe("submitPilotRequest", () => {
   });
 });
 
+describe("staff, employees, sites and invitations (ADR 012)", () => {
+  it("createStaff trims, maps the arguments and returns the employee id", async () => {
+    const { client, calls } = fakeClient({ data: ID_B, error: null });
+    await expect(
+      createStaff(client, {
+        organizationId: ID_A,
+        displayName: "  Schoonmaak Sofie ",
+        employeeCode: " S-1 ",
+        siteIds: [ID_B],
+      }),
+    ).resolves.toBe(ID_B);
+    expect(calls).toEqual([
+      {
+        fn: "rpc_create_staff",
+        args: {
+          p_org: ID_A,
+          p_display_name: "Schoonmaak Sofie",
+          p_site_ids: [ID_B],
+          p_employee_code: "S-1",
+        },
+      },
+    ]);
+  });
+
+  it("createStaff needs a name and at least one distinct site", async () => {
+    const { client, calls } = fakeClient({ data: ID_B, error: null });
+    const base = { organizationId: ID_A, displayName: "Sofie", siteIds: [ID_B] };
+    await expect(createStaff(client, { ...base, siteIds: [] })).rejects.toThrow();
+    await expect(
+      createStaff(client, { ...base, siteIds: [ID_B, ID_B] }),
+    ).rejects.toThrow();
+    await expect(
+      createStaff(client, { ...base, displayName: "   " }),
+    ).rejects.toThrow();
+    expect(calls).toEqual([]);
+  });
+
+  it("updateEmployee sends an empty code when there is none and allows no sites", async () => {
+    const { client, calls } = fakeClient({ data: null, error: null });
+    await updateEmployee(client, {
+      employeeId: ID_A,
+      displayName: " Nieuwe naam ",
+      siteIds: [],
+    });
+    expect(calls).toEqual([
+      {
+        fn: "rpc_update_employee",
+        args: {
+          p_employee_id: ID_A,
+          p_display_name: "Nieuwe naam",
+          p_employee_code: "",
+          p_site_ids: [],
+        },
+      },
+    ]);
+  });
+
+  it("updateEmployee turns a refusal into an RpcError with the database code", async () => {
+    const { client } = fakeClient({
+      data: null,
+      error: { message: "employee_left", code: "55000" },
+    });
+    await expect(
+      updateEmployee(client, { employeeId: ID_A, displayName: "X", siteIds: [ID_B] }),
+    ).rejects.toMatchObject({
+      name: "RpcError",
+      message: "employee_left",
+      code: "55000",
+    });
+  });
+
+  it("createSite and updateSite map their arguments", async () => {
+    const created = fakeClient({ data: ID_B, error: null });
+    await expect(
+      createSite(created.client, { organizationId: ID_A, name: " Magazijn " }),
+    ).resolves.toBe(ID_B);
+    expect(created.calls[0]).toEqual({
+      fn: "rpc_create_site",
+      args: { p_org: ID_A, p_name: "Magazijn" },
+    });
+
+    const updated = fakeClient({ data: null, error: null });
+    await updateSite(updated.client, { siteId: ID_A, name: "Winkel", active: false });
+    expect(updated.calls[0]).toEqual({
+      fn: "rpc_update_site",
+      args: { p_site_id: ID_A, p_name: "Winkel", p_active: false },
+    });
+    await expect(
+      updateSite(updated.client, { siteId: ID_A, name: "Winkel" } as never),
+    ).rejects.toThrow();
+  });
+
+  it("resendInvitation returns the e-mail and surfaces the cooldown", async () => {
+    const ok = fakeClient({ data: "iemand@example.test", error: null });
+    await expect(resendInvitation(ok.client, { id: ID_A })).resolves.toBe(
+      "iemand@example.test",
+    );
+    expect(ok.calls[0]).toEqual({ fn: "rpc_resend_invitation", args: { p_id: ID_A } });
+
+    const soon = fakeClient({
+      data: null,
+      error: { message: "resend_too_soon", code: "54000" },
+    });
+    await expect(resendInvitation(soon.client, { id: ID_A })).rejects.toMatchObject({
+      message: "resend_too_soon",
+    });
+  });
+
+  it("the service lookups return null instead of failing on no user", async () => {
+    const none = fakeClient({ data: null, error: null });
+    await expect(
+      invitedAuthUserId(none.client, { invitationId: ID_A }),
+    ).resolves.toBeNull();
+    await expect(
+      adminAuthUserId(none.client, { email: " Iemand@Example.TEST " }),
+    ).resolves.toBeNull();
+    expect(none.calls).toEqual([
+      { fn: "rpc_invited_auth_user_id", args: { p_invitation_id: ID_A } },
+      { fn: "rpc_admin_auth_user_id", args: { p_email: "iemand@example.test" } },
+    ]);
+
+    const found = fakeClient({ data: ID_B, error: null });
+    await expect(invitedAuthUserId(found.client, { invitationId: ID_A })).resolves.toBe(
+      ID_B,
+    );
+  });
+
+  it("adminRecordMfaReset passes the counts and returns the sessions ended", async () => {
+    const { client, calls } = fakeClient({ data: 0, error: null });
+    await expect(
+      adminRecordMfaReset(client, { userId: ID_A, factorsRemoved: 2 }),
+    ).resolves.toBe(0);
+    expect(calls[0]).toEqual({
+      fn: "rpc_admin_record_mfa_reset",
+      args: { p_user_id: ID_A, p_factors_removed: 2 },
+    });
+    await expect(
+      adminRecordMfaReset(client, { userId: ID_A, factorsRemoved: -1 }),
+    ).rejects.toThrow();
+  });
+});
+
 describe("exportCorrections", () => {
   const window = {
     windowStart: "2026-08-31T22:00:00.000Z",
@@ -1067,26 +1216,5 @@ describe("exportCorrections", () => {
     await expect(
       exportCorrections(client, { organizationId: ID_A, siteIds: null, ...window }),
     ).rejects.toMatchObject({ name: "RpcError", message: "too_many_corrections" });
-  });
-});
-
-describe("recordExportDownloadInput", () => {
-  it("knows the two v2 files and nothing else", () => {
-    for (const format of ["csv", "json", "corrections_csv", "manifest"]) {
-      expect(
-        recordExportDownloadInput.parse({
-          organizationId: ID_A,
-          exportId: ID_B,
-          format,
-        }),
-      ).toMatchObject({ format });
-    }
-    expect(() =>
-      recordExportDownloadInput.parse({
-        organizationId: ID_A,
-        exportId: ID_B,
-        format: "pdf",
-      }),
-    ).toThrow();
   });
 });

@@ -798,6 +798,195 @@ export async function acceptMembership(
   return unwrap("rpc_accept_membership", await client.rpc("rpc_accept_membership"));
 }
 
+// Staff, employees, sites and invitations (ADR 012) ------------------------------------------
+
+export const createStaffInput = z.strictObject({
+  organizationId: uuid,
+  displayName: shortText(200),
+  employeeCode: shortText(64).optional(),
+  /** Kiosk-only staff clock somewhere: at least one site. */
+  siteIds: z
+    .array(uuid)
+    .min(1)
+    .max(50)
+    .refine(uniqueIds, { error: "sites must be unique" }),
+});
+export type CreateStaffInput = z.input<typeof createStaffInput>;
+
+/**
+ * Privileged, fresh MFA: adds a person without a login (clocks on the kiosk).
+ * Managers only on sites they manage. Returns the employee id.
+ */
+export async function createStaff(
+  client: CloxaClient,
+  input: CreateStaffInput,
+): Promise<string> {
+  const parsed = createStaffInput.parse(input);
+  return unwrap(
+    "rpc_create_staff",
+    await client.rpc("rpc_create_staff", {
+      p_org: parsed.organizationId,
+      p_display_name: parsed.displayName,
+      p_site_ids: parsed.siteIds,
+      ...optional("p_employee_code", parsed.employeeCode),
+    }),
+  );
+}
+
+export const updateEmployeeInput = z.strictObject({
+  employeeId: uuid,
+  displayName: shortText(200),
+  /** Omitted: the person has no code (an existing code is cleared). */
+  employeeCode: shortText(64).optional(),
+  /** The active sites the person clocks at. A manager must name managed sites. */
+  siteIds: z.array(uuid).max(50).refine(uniqueIds, { error: "sites must be unique" }),
+});
+export type UpdateEmployeeInput = z.input<typeof updateEmployeeInput>;
+
+/**
+ * Privileged, fresh MFA, scoped like `setEmployeePin`: name, code and sites.
+ * Refused once the person left. Role and statute are not changed here.
+ */
+export async function updateEmployee(
+  client: CloxaClient,
+  input: UpdateEmployeeInput,
+): Promise<void> {
+  const parsed = updateEmployeeInput.parse(input);
+  const { error } = await client.rpc("rpc_update_employee", {
+    p_employee_id: parsed.employeeId,
+    p_display_name: parsed.displayName,
+    // An empty code means "none": the database turns it into null.
+    p_employee_code: parsed.employeeCode ?? "",
+    p_site_ids: parsed.siteIds,
+  });
+  if (error) throw new RpcError("rpc_update_employee", error);
+}
+
+export const createSiteInput = z.strictObject({
+  organizationId: uuid,
+  name: shortText(200),
+});
+export type CreateSiteInput = z.input<typeof createSiteInput>;
+
+/** Owner or admin, fresh MFA. Returns the new site id. */
+export async function createSite(
+  client: CloxaClient,
+  input: CreateSiteInput,
+): Promise<string> {
+  const parsed = createSiteInput.parse(input);
+  return unwrap(
+    "rpc_create_site",
+    await client.rpc("rpc_create_site", {
+      p_org: parsed.organizationId,
+      p_name: parsed.name,
+    }),
+  );
+}
+
+export const updateSiteInput = z.strictObject({
+  siteId: uuid,
+  name: shortText(200),
+  active: z.boolean(),
+});
+export type UpdateSiteInput = z.input<typeof updateSiteInput>;
+
+/**
+ * Owner or admin, fresh MFA: rename, deactivate or reactivate. The last active
+ * site and a site with someone clocked in cannot be deactivated.
+ */
+export async function updateSite(
+  client: CloxaClient,
+  input: UpdateSiteInput,
+): Promise<void> {
+  const parsed = updateSiteInput.parse(input);
+  const { error } = await client.rpc("rpc_update_site", {
+    p_site_id: parsed.siteId,
+    p_name: parsed.name,
+    p_active: parsed.active,
+  });
+  if (error) throw new RpcError("rpc_update_site", error);
+}
+
+export const resendInvitationInput = z.strictObject({ id: uuid });
+export type ResendInvitationInput = z.input<typeof resendInvitationInput>;
+
+/**
+ * Privileged, fresh MFA, same scope as revoking: renews an open invitation for
+ * 7 days (at most once a minute) and returns its e-mail, for the server to mail.
+ */
+export async function resendInvitation(
+  client: CloxaClient,
+  input: ResendInvitationInput,
+): Promise<string> {
+  const parsed = resendInvitationInput.parse(input);
+  return unwrap(
+    "rpc_resend_invitation",
+    await client.rpc("rpc_resend_invitation", { p_id: parsed.id }),
+  );
+}
+
+export const invitedAuthUserIdInput = z.strictObject({ invitationId: uuid });
+export type InvitedAuthUserIdInput = z.input<typeof invitedAuthUserIdInput>;
+
+/**
+ * service_role only: the existing auth user behind an open, unexpired
+ * invitation's e-mail, or null. For `email_exists` from inviteUserByEmail.
+ */
+export async function invitedAuthUserId(
+  client: CloxaClient,
+  input: InvitedAuthUserIdInput,
+): Promise<string | null> {
+  const parsed = invitedAuthUserIdInput.parse(input);
+  const { data, error } = await client.rpc("rpc_invited_auth_user_id", {
+    p_invitation_id: parsed.invitationId,
+  });
+  if (error) throw new RpcError("rpc_invited_auth_user_id", error);
+  return data;
+}
+
+export const adminAuthUserIdInput = z.strictObject({
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+});
+export type AdminAuthUserIdInput = z.input<typeof adminAuthUserIdInput>;
+
+/** service_role only (operator CLI): the auth user id for an e-mail, or null. */
+export async function adminAuthUserId(
+  client: CloxaClient,
+  input: AdminAuthUserIdInput,
+): Promise<string | null> {
+  const parsed = adminAuthUserIdInput.parse(input);
+  const { data, error } = await client.rpc("rpc_admin_auth_user_id", {
+    p_email: parsed.email,
+  });
+  if (error) throw new RpcError("rpc_admin_auth_user_id", error);
+  return data;
+}
+
+export const adminRecordMfaResetInput = z.strictObject({
+  userId: uuid,
+  factorsRemoved: z.number().int().min(0).max(100),
+});
+export type AdminRecordMfaResetInput = z.input<typeof adminRecordMfaResetInput>;
+
+/**
+ * service_role only (operator CLI), after the factors were removed: ends every
+ * session of the login and audits it in each organization. Returns the number
+ * of sessions ended.
+ */
+export async function adminRecordMfaReset(
+  client: CloxaClient,
+  input: AdminRecordMfaResetInput,
+): Promise<number> {
+  const parsed = adminRecordMfaResetInput.parse(input);
+  return unwrap(
+    "rpc_admin_record_mfa_reset",
+    await client.rpc("rpc_admin_record_mfa_reset", {
+      p_user_id: parsed.userId,
+      p_factors_removed: parsed.factorsRemoved,
+    }),
+  );
+}
+
 export const signOutEverywhereInput = z.strictObject({ employeeId: uuid });
 export type SignOutEverywhereInput = z.input<typeof signOutEverywhereInput>;
 

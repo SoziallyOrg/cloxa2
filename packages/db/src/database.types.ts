@@ -440,6 +440,7 @@ export type Database = {
           expires_at: string;
           id: string;
           invited_by: string;
+          last_sent_at: string;
           membership_id: string | null;
           organization_id: string;
           role: string;
@@ -455,6 +456,7 @@ export type Database = {
           expires_at?: string;
           id?: string;
           invited_by: string;
+          last_sent_at?: string;
           membership_id?: string | null;
           organization_id: string;
           role: string;
@@ -470,6 +472,7 @@ export type Database = {
           expires_at?: string;
           id?: string;
           invited_by?: string;
+          last_sent_at?: string;
           membership_id?: string | null;
           organization_id?: string;
           role?: string;
@@ -838,6 +841,7 @@ export type Database = {
           site_id: string;
         }[];
       };
+      rpc_admin_auth_user_id: { Args: { p_email: string }; Returns: string };
       rpc_admin_list_pilot_requests: {
         Args: { p_id?: string };
         Returns: {
@@ -853,6 +857,10 @@ export type Database = {
           status: string;
           vat_number: string;
         }[];
+      };
+      rpc_admin_record_mfa_reset: {
+        Args: { p_factors_removed: number; p_user_id: string };
+        Returns: number;
       };
       rpc_admin_reject_pilot_request: {
         Args: { p_request_id: string };
@@ -938,6 +946,19 @@ export type Database = {
         };
         Returns: string;
       };
+      rpc_create_site: {
+        Args: { p_name: string; p_org: string };
+        Returns: string;
+      };
+      rpc_create_staff: {
+        Args: {
+          p_display_name: string;
+          p_employee_code?: string;
+          p_org: string;
+          p_site_ids?: string[];
+        };
+        Returns: string;
+      };
       rpc_decide_correction: {
         Args: { p_decision: string; p_id: string; p_note?: string };
         Returns: {
@@ -988,6 +1009,10 @@ export type Database = {
           p_site_ids: string[];
           p_statute?: string;
         };
+        Returns: string;
+      };
+      rpc_invited_auth_user_id: {
+        Args: { p_invitation_id: string };
         Returns: string;
       };
       rpc_kiosk_clock: {
@@ -1176,6 +1201,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      rpc_resend_invitation: { Args: { p_id: string }; Returns: string };
       rpc_revoke_invitation: { Args: { p_id: string }; Returns: undefined };
       rpc_schedule_for: {
         Args: { p_employee_id: string; p_from: string; p_to: string };
@@ -1262,6 +1288,15 @@ export type Database = {
         };
         Returns: boolean;
       };
+      rpc_update_employee: {
+        Args: {
+          p_display_name: string;
+          p_employee_code: string;
+          p_employee_id: string;
+          p_site_ids: string[];
+        };
+        Returns: undefined;
+      };
       rpc_update_org_settings: {
         Args: {
           p_correction_max_age_days: number;
@@ -1270,6 +1305,10 @@ export type Database = {
           p_org: string;
           p_retention_years: number;
         };
+        Returns: undefined;
+      };
+      rpc_update_site: {
+        Args: { p_active: boolean; p_name: string; p_site_id: string };
         Returns: undefined;
       };
       rpc_verify_chains: {

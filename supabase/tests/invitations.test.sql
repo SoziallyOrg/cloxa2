@@ -94,7 +94,7 @@ select columns_are(
   'public', 'invitations',
   array[
     'id', 'organization_id', 'email', 'role', 'employee_id', 'site_ids', 'invited_by', 'status', 'user_id',
-    'membership_id', 'created_at', 'updated_at', 'expires_at'
+    'membership_id', 'created_at', 'updated_at', 'expires_at', 'last_sent_at'
   ],
   'invitations keeps role, sites, link state and expiry; no token'
 );
