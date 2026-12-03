@@ -1,0 +1,187 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { RpcError } from "@cloxa/db";
+
+/**
+ * The invitation mail flow with Supabase replaced by fakes: what is called,
+ * in which order, and what the caller is told when a step fails.
+ */
+
+const state = vi.hoisted(() => ({
+  calls: [] as string[],
+  inviteUserByEmail: vi.fn(),
+  signInWithOtp: vi.fn(),
+  inviteMember: vi.fn(),
+  linkInvitedUser: vi.fn(),
+  revokeInvitation: vi.fn(),
+  resendInvitation: vi.fn(),
+  confirmInvitationResent: vi.fn(),
+  invitedAuthUserId: vi.fn(),
+}));
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/auth/limiter", () => ({ requestClientIp: async () => "203.0.113.7" }));
+vi.mock("@/lib/supabase/server", () => ({
+  createServiceClient: () => ({
+    auth: { admin: { inviteUserByEmail: state.inviteUserByEmail } },
+  }),
+  createOtpSender: (ip: string | null) => {
+    state.calls.push(`otp-sender:${ip}`);
+    return { auth: { signInWithOtp: state.signInWithOtp } };
+  },
+}));
+vi.mock("@cloxa/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@cloxa/db")>()),
+  inviteMember: state.inviteMember,
+  linkInvitedUser: state.linkInvitedUser,
+  revokeInvitation: state.revokeInvitation,
+  resendInvitation: state.resendInvitation,
+  confirmInvitationResent: state.confirmInvitationResent,
+  invitedAuthUserId: state.invitedAuthUserId,
+}));
+
+const { sendInvite, resendInviteMail } = await import("./invite");
+const { InviteDeliveryError, mapInviteError } = await import("./errors");
+
+const CALLER = {} as never;
+const INVITATION = "7f1c6a52-4c1e-4a7e-9a55-3f7f1b2f0a01";
+const USER = "7f1c6a52-4c1e-4a7e-9a55-3f7f1b2f0a02";
+const INPUT = {
+  organizationId: "7f1c6a52-4c1e-4a7e-9a55-3f7f1b2f0a03",
+  email: " Jan@Demo.test ",
+  role: "employee" as const,
+  displayName: "Jan",
+  siteIds: [],
+};
+
+beforeEach(() => {
+  state.calls = [];
+  state.inviteUserByEmail.mockReset().mockResolvedValue({
+    data: { user: { id: USER } },
+    error: null,
+  });
+  state.signInWithOtp.mockReset().mockResolvedValue({ error: null });
+  state.inviteMember.mockReset().mockResolvedValue(INVITATION);
+  state.linkInvitedUser.mockReset().mockResolvedValue("membership");
+  state.revokeInvitation.mockReset().mockResolvedValue(undefined);
+  state.resendInvitation.mockReset().mockResolvedValue("jan@demo.test");
+  state.confirmInvitationResent.mockReset().mockResolvedValue(undefined);
+  state.invitedAuthUserId.mockReset().mockResolvedValue(USER);
+});
+
+const emailExists = {
+  data: { user: null },
+  error: { code: "email_exists", message: "x" },
+};
+
+describe("sendInvite", () => {
+  it("invites a new person and links the new login", async () => {
+    await expect(sendInvite(CALLER, INPUT)).resolves.toEqual({
+      invitationId: INVITATION,
+    });
+    expect(state.inviteUserByEmail).toHaveBeenCalledWith("jan@demo.test");
+    expect(state.linkInvitedUser).toHaveBeenCalledWith(expect.anything(), {
+      invitationId: INVITATION,
+      userId: USER,
+    });
+    expect(state.signInWithOtp).not.toHaveBeenCalled();
+  });
+
+  it("links the existing login and sends the sign-in mail on email_exists", async () => {
+    state.inviteUserByEmail.mockResolvedValue(emailExists);
+
+    await expect(sendInvite(CALLER, INPUT)).resolves.toEqual({
+      invitationId: INVITATION,
+    });
+    expect(state.invitedAuthUserId).toHaveBeenCalledWith(expect.anything(), {
+      invitationId: INVITATION,
+    });
+    expect(state.linkInvitedUser).toHaveBeenCalledWith(expect.anything(), {
+      invitationId: INVITATION,
+      userId: USER,
+    });
+    expect(state.signInWithOtp).toHaveBeenCalledWith({
+      email: "jan@demo.test",
+      options: { shouldCreateUser: false },
+    });
+    expect(state.calls).toEqual(["otp-sender:203.0.113.7"]);
+    expect(state.revokeInvitation).not.toHaveBeenCalled();
+  });
+
+  it("revokes the invitation and reports a delivery failure when the mail fails", async () => {
+    state.inviteUserByEmail.mockResolvedValue(emailExists);
+    state.signInWithOtp.mockResolvedValue({
+      error: { code: "over_email_send_rate_limit" },
+    });
+
+    const failure = await sendInvite(CALLER, INPUT).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(InviteDeliveryError);
+    expect(mapInviteError(failure)).toBe("manageTeam.errorEmailDelivery");
+    expect(state.revokeInvitation).toHaveBeenCalledWith(CALLER, { id: INVITATION });
+  });
+
+  it("treats an unknown auth error or a missing existing user as a delivery failure", async () => {
+    state.inviteUserByEmail.mockResolvedValue({
+      data: { user: null },
+      error: { code: "unexpected_failure", message: "x" },
+    });
+    await expect(sendInvite(CALLER, INPUT)).rejects.toBeInstanceOf(InviteDeliveryError);
+
+    state.inviteUserByEmail.mockResolvedValue(emailExists);
+    state.invitedAuthUserId.mockResolvedValue(null);
+    await expect(sendInvite(CALLER, INPUT)).rejects.toBeInstanceOf(InviteDeliveryError);
+    expect(state.linkInvitedUser).not.toHaveBeenCalled();
+  });
+
+  it("keeps a database refusal of the invite as it is, without revoking", async () => {
+    state.inviteMember.mockRejectedValue(
+      new RpcError("rpc_invite_member", { message: "already_invited", code: "23505" }),
+    );
+    const failure = await sendInvite(CALLER, INPUT).catch((error: unknown) => error);
+    expect(mapInviteError(failure)).toBe("manageTeam.errorEmailInUse");
+    expect(state.inviteUserByEmail).not.toHaveBeenCalled();
+    expect(state.revokeInvitation).not.toHaveBeenCalled();
+  });
+});
+
+describe("resendInviteMail", () => {
+  it("renews first, then mails the address the database named", async () => {
+    await expect(resendInviteMail(CALLER, INVITATION)).resolves.toEqual({
+      invitationId: INVITATION,
+    });
+    expect(state.resendInvitation).toHaveBeenCalledWith(CALLER, { id: INVITATION });
+    expect(state.inviteUserByEmail).toHaveBeenCalledWith("jan@demo.test");
+    // Only after the mail went out.
+    expect(state.confirmInvitationResent).toHaveBeenCalledWith(CALLER, {
+      id: INVITATION,
+    });
+  });
+
+  it("sends the sign-in mail when the person already has a login", async () => {
+    state.inviteUserByEmail.mockResolvedValue(emailExists);
+    await expect(resendInviteMail(CALLER, INVITATION)).resolves.toEqual({
+      invitationId: INVITATION,
+    });
+    expect(state.signInWithOtp).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not revoke when the mail fails, and passes the cooldown on", async () => {
+    state.inviteUserByEmail.mockRejectedValue(new Error("smtp down"));
+    await expect(resendInviteMail(CALLER, INVITATION)).rejects.toBeInstanceOf(
+      InviteDeliveryError,
+    );
+    expect(state.revokeInvitation).not.toHaveBeenCalled();
+    expect(state.confirmInvitationResent).not.toHaveBeenCalled();
+
+    state.resendInvitation.mockRejectedValue(
+      new RpcError("rpc_resend_invitation", {
+        message: "resend_too_soon",
+        code: "54000",
+      }),
+    );
+    const failure = await resendInviteMail(CALLER, INVITATION).catch(
+      (error: unknown) => error,
+    );
+    expect(mapInviteError(failure)).toBe("manageTeam.errorResendTooSoon");
+  });
+});
