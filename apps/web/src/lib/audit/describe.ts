@@ -8,6 +8,7 @@
 import type { CatalogKey } from "@cloxa/i18n";
 
 export const ACTION_DESCRIPTIONS: Readonly<Record<string, CatalogKey>> = {
+  "auth.mfa_reset": "audit.action.authMfaReset",
   "clock_event.recorded": "audit.action.clockEventRecorded",
   "correction_request.created": "audit.action.correctionRequestCreated",
   "correction_request.withdrawn": "audit.action.correctionRequestWithdrawn",
@@ -18,7 +19,9 @@ export const ACTION_DESCRIPTIONS: Readonly<Record<string, CatalogKey>> = {
   "employee.offboarded": "audit.action.employeeOffboarded",
   "employee.reinstated": "audit.action.employeeReinstated",
   "employee.self_data_exported": "audit.action.employeeSelfDataExported",
+  "employee.staff_created": "audit.action.employeeStaffCreated",
   "employee.subject_exported": "audit.action.employeeSubjectExported",
+  "employee.updated": "audit.action.employeeUpdated",
   "export.created": "audit.action.exportCreated",
   "export.downloaded": "audit.action.exportDownloaded",
   "export.integrity_failed": "audit.action.exportIntegrityFailed",
@@ -33,6 +36,7 @@ export const ACTION_DESCRIPTIONS: Readonly<Record<string, CatalogKey>> = {
   "kiosk.pin_refused": "audit.action.kioskPinRefused",
   "kiosk.revoked": "audit.action.kioskRevoked",
   "member.accepted": "audit.action.memberAccepted",
+  "member.invitation_resent": "audit.action.memberInvitationResent",
   "member.invitation_revoked": "audit.action.memberInvitationRevoked",
   "member.invited": "audit.action.memberInvited",
   "member.linked": "audit.action.memberLinked",
@@ -43,6 +47,8 @@ export const ACTION_DESCRIPTIONS: Readonly<Record<string, CatalogKey>> = {
   "organization.module_updated": "audit.action.organizationModuleUpdated",
   "organization.settings_updated": "audit.action.organizationSettingsUpdated",
   "schedule.set": "audit.action.scheduleSet",
+  "site.created": "audit.action.siteCreated",
+  "site.updated": "audit.action.siteUpdated",
 };
 
 /** Falls back to a plain "unknown action" label rather than raw text. */
@@ -92,6 +98,7 @@ export const AUDIT_ENTITIES = [
   "membership",
   "organization",
   "schedule",
+  "site",
 ] as const;
 export type AuditEntity = (typeof AUDIT_ENTITIES)[number];
 
@@ -102,6 +109,7 @@ export function entityLabelKey(entity: string): CatalogKey | null {
 }
 
 export const AUDIT_CATEGORIES = [
+  "auth",
   "clock_event",
   "correction_request",
   "employee",
@@ -111,6 +119,7 @@ export const AUDIT_CATEGORIES = [
   "member",
   "organization",
   "schedule",
+  "site",
 ] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
 

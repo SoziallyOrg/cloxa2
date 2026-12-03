@@ -200,7 +200,9 @@ export function mapInviteError(error: unknown): InviteErrorKey {
       case "resend_too_soon":
         return "manageTeam.errorResendTooSoon";
       case "resend_rate_limited":
+      case "invite_rate_limited":
         return "manageTeam.errorRateLimited";
+      case "resend_not_pending":
       case "invitation_not_open":
       case "invitation_expired":
       case "invitation_revoked":
@@ -236,6 +238,7 @@ export function mapPersonError(error: unknown): PersonErrorKey {
     case "employee_code_in_use":
       return "manageTeam.errorCodeInUse";
     case "staff_rate_limited":
+    case "update_rate_limited":
       return "manageTeam.errorRateLimited";
     case "not_authorized":
       return "manageTeam.errorNotAllowed";

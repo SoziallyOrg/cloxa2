@@ -146,6 +146,9 @@ describe("mapInviteError", () => {
     expect(mapInviteError(rpcError("invitation_not_open"))).toBe(
       "manageTeam.errorInviteClosed",
     );
+    expect(mapInviteError(rpcError("invite_rate_limited"))).toBe(
+      "manageTeam.errorRateLimited",
+    );
   });
 
   it("maps a failed e-mail to the delivery message", () => {
@@ -174,6 +177,9 @@ describe("mapPersonError", () => {
       "manageTeam.errorOpenShift",
     );
     expect(mapPersonError(rpcError("staff_rate_limited"))).toBe(
+      "manageTeam.errorRateLimited",
+    );
+    expect(mapPersonError(rpcError("update_rate_limited"))).toBe(
       "manageTeam.errorRateLimited",
     );
   });

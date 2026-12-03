@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  confirmInvitationResent,
   invitedAuthUserId,
   inviteMember,
   linkInvitedUser,
@@ -18,8 +19,6 @@ import { InviteDeliveryError } from "./errors";
 
 export interface SendInviteResult {
   readonly invitationId: string;
-  /** The e-mail already had a login: it got the sign-in mail instead of an invite. */
-  readonly existingAccount: boolean;
 }
 
 /**
@@ -45,16 +44,13 @@ async function sendSignInMail(email: string): Promise<void> {
  * Failures of the mail steps become an `InviteDeliveryError`; a refusal of the
  * database stays an `RpcError`.
  */
-async function deliverInvite(
-  invitationId: string,
-  email: string,
-): Promise<{ existingAccount: boolean }> {
+async function deliverInvite(invitationId: string, email: string): Promise<void> {
   const service = createServiceClient();
   try {
     const { data, error } = await service.auth.admin.inviteUserByEmail(email);
     if (!error && data.user) {
       await linkInvitedUser(service, { invitationId, userId: data.user.id });
-      return { existingAccount: false };
+      return;
     }
     if (error?.code !== "email_exists") {
       throw error ?? new Error("invite_user_by_email_failed");
@@ -64,7 +60,6 @@ async function deliverInvite(
     if (userId === null) throw new Error("invited_user_not_found");
     await linkInvitedUser(service, { invitationId, userId });
     await sendSignInMail(email);
-    return { existingAccount: true };
   } catch (error) {
     if (error instanceof RpcError) throw error;
     throw new InviteDeliveryError();
@@ -84,11 +79,8 @@ export async function sendInvite(
   const invitationId = await inviteMember(callerClient, input);
 
   try {
-    const { existingAccount } = await deliverInvite(
-      invitationId,
-      input.email.trim().toLowerCase(),
-    );
-    return { invitationId, existingAccount };
+    await deliverInvite(invitationId, input.email.trim().toLowerCase());
+    return { invitationId };
   } catch (error) {
     try {
       await revokeInvitation(callerClient, { id: invitationId });
@@ -103,13 +95,15 @@ export async function sendInvite(
 /**
  * "Opnieuw versturen": the database renews the open invitation (7 days, at most
  * once a minute, same scope as revoking) and names the address; then the same
- * mail steps run. A failed mail leaves the invitation open for another try.
+ * mail steps run, and only a mail that went out is audited. A failed mail leaves
+ * the invitation open for another try.
  */
 export async function resendInviteMail(
   callerClient: CloxaClient,
   invitationId: string,
 ): Promise<SendInviteResult> {
   const email = await resendInvitation(callerClient, { id: invitationId });
-  const { existingAccount } = await deliverInvite(invitationId, email);
-  return { invitationId, existingAccount };
+  await deliverInvite(invitationId, email);
+  await confirmInvitationResent(callerClient, { id: invitationId });
+  return { invitationId };
 }

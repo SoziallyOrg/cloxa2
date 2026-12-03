@@ -20,8 +20,6 @@ export interface InviteFormSite {
 export interface InviteFormResult {
   readonly ok: boolean;
   readonly errorKey?: string;
-  /** The e-mail already had a login: it got the sign-in mail instead of an invite. */
-  readonly existingAccount?: boolean;
   readonly fieldErrors?: Readonly<Record<string, string>>;
 }
 
@@ -30,7 +28,7 @@ export interface InviteFormProps {
   canInvitePrivilegedRoles: boolean;
   action: (input: InviteFormInput) => Promise<InviteFormResult>;
   /** After a sent invitation (the sheet closes and the list shows it). */
-  onSent: (result: { existingAccount: boolean }) => void;
+  onSent: () => void;
 }
 
 const STATUTE_OPTIONS: readonly { value: string; labelKey: string }[] = [
@@ -90,7 +88,7 @@ export function InviteForm({
     setEmail("");
     setEmployeeCode("");
     setSiteIds([]);
-    onSent({ existingAccount: result.existingAccount === true });
+    onSent();
   }
 
   return (

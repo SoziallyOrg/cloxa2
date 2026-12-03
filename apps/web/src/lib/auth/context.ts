@@ -66,8 +66,13 @@ async function activeRows(
 ): Promise<MembershipRow[]> {
   let rows = await loadMemberships(supabase, userId);
 
-  // First login after an invitation: activate the linked memberships.
-  if (rows.some((row) => row.status === "invited")) {
+  // First login after an invitation: activate the linked memberships, but only
+  // for a login that belongs nowhere yet. Someone who already works in an
+  // organization answers a new invitation themselves (the chooser, ADR 012).
+  if (
+    rows.some((row) => row.status === "invited") &&
+    !rows.some((row) => row.status === "active")
+  ) {
     try {
       await acceptMembership(supabase);
       rows = await loadMemberships(supabase, userId);

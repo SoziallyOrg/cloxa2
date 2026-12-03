@@ -21,8 +21,6 @@ export interface InviteActionResult {
   readonly ok: boolean;
   readonly errorKey?: string;
   readonly fieldErrors?: Readonly<Record<string, string>>;
-  /** The e-mail already had a login: it got the sign-in mail instead of an invite. */
-  readonly existingAccount?: boolean;
 }
 
 export async function inviteMemberAction(
@@ -37,9 +35,8 @@ export async function inviteMemberAction(
   }
 
   const supabase = await createClient();
-  let existingAccount: boolean;
   try {
-    ({ existingAccount } = await sendInvite(supabase, {
+    await sendInvite(supabase, {
       organizationId: context.membership.organizationId,
       email: validated.values.email,
       role: validated.values.role,
@@ -49,13 +46,13 @@ export async function inviteMemberAction(
       ...(validated.values.employeeCode
         ? { employeeCode: validated.values.employeeCode }
         : {}),
-    }));
+    });
   } catch (error) {
     return { ok: false, errorKey: mapInviteError(error) };
   }
 
   revalidatePath("/manage/team");
-  return { ok: true, existingAccount };
+  return { ok: true };
 }
 
 export interface StaffActionResult {

@@ -79,8 +79,7 @@ export default async function ManageTeamPage({
   const params = await searchParams;
   const segment: Segment =
     SEGMENTS.find((candidate) => candidate === params["toon"]) ?? "actief";
-  const invitedFlag = params["verstuurd"];
-  const justInvited = invitedFlag === "1" || invitedFlag === "bestaand";
+  const justInvited = params["verstuurd"] === "1";
   const supabase = await createClient();
   // A manager of several organizations can read all of them through RLS:
   // every query is scoped to the active one.
@@ -319,13 +318,7 @@ export default async function ManageTeamPage({
             />
           </div>
           {justInvited && segment === "uitgenodigd" ? (
-            <Notice tone="success">
-              {t(
-                invitedFlag === "bestaand"
-                  ? "manageTeam.invitedExisting"
-                  : "manageTeam.invited",
-              )}
-            </Notice>
+            <Notice tone="success">{t("manageTeam.invited")}</Notice>
           ) : null}
           <div className="max-w-readable">
             <StaffSheet

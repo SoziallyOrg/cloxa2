@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   linkInvitedUser: vi.fn(),
   revokeInvitation: vi.fn(),
   resendInvitation: vi.fn(),
+  confirmInvitationResent: vi.fn(),
   invitedAuthUserId: vi.fn(),
 }));
 
@@ -35,6 +36,7 @@ vi.mock("@cloxa/db", async (importOriginal) => ({
   linkInvitedUser: state.linkInvitedUser,
   revokeInvitation: state.revokeInvitation,
   resendInvitation: state.resendInvitation,
+  confirmInvitationResent: state.confirmInvitationResent,
   invitedAuthUserId: state.invitedAuthUserId,
 }));
 
@@ -63,6 +65,7 @@ beforeEach(() => {
   state.linkInvitedUser.mockReset().mockResolvedValue("membership");
   state.revokeInvitation.mockReset().mockResolvedValue(undefined);
   state.resendInvitation.mockReset().mockResolvedValue("jan@demo.test");
+  state.confirmInvitationResent.mockReset().mockResolvedValue(undefined);
   state.invitedAuthUserId.mockReset().mockResolvedValue(USER);
 });
 
@@ -75,7 +78,6 @@ describe("sendInvite", () => {
   it("invites a new person and links the new login", async () => {
     await expect(sendInvite(CALLER, INPUT)).resolves.toEqual({
       invitationId: INVITATION,
-      existingAccount: false,
     });
     expect(state.inviteUserByEmail).toHaveBeenCalledWith("jan@demo.test");
     expect(state.linkInvitedUser).toHaveBeenCalledWith(expect.anything(), {
@@ -90,7 +92,6 @@ describe("sendInvite", () => {
 
     await expect(sendInvite(CALLER, INPUT)).resolves.toEqual({
       invitationId: INVITATION,
-      existingAccount: true,
     });
     expect(state.invitedAuthUserId).toHaveBeenCalledWith(expect.anything(), {
       invitationId: INVITATION,
@@ -147,16 +148,19 @@ describe("resendInviteMail", () => {
   it("renews first, then mails the address the database named", async () => {
     await expect(resendInviteMail(CALLER, INVITATION)).resolves.toEqual({
       invitationId: INVITATION,
-      existingAccount: false,
     });
     expect(state.resendInvitation).toHaveBeenCalledWith(CALLER, { id: INVITATION });
     expect(state.inviteUserByEmail).toHaveBeenCalledWith("jan@demo.test");
+    // Only after the mail went out.
+    expect(state.confirmInvitationResent).toHaveBeenCalledWith(CALLER, {
+      id: INVITATION,
+    });
   });
 
   it("sends the sign-in mail when the person already has a login", async () => {
     state.inviteUserByEmail.mockResolvedValue(emailExists);
-    await expect(resendInviteMail(CALLER, INVITATION)).resolves.toMatchObject({
-      existingAccount: true,
+    await expect(resendInviteMail(CALLER, INVITATION)).resolves.toEqual({
+      invitationId: INVITATION,
     });
     expect(state.signInWithOtp).toHaveBeenCalledTimes(1);
   });
@@ -167,6 +171,7 @@ describe("resendInviteMail", () => {
       InviteDeliveryError,
     );
     expect(state.revokeInvitation).not.toHaveBeenCalled();
+    expect(state.confirmInvitationResent).not.toHaveBeenCalled();
 
     state.resendInvitation.mockRejectedValue(
       new RpcError("rpc_resend_invitation", {

@@ -200,40 +200,49 @@ async function reject(client: Client, request: PilotRequest): Promise<void> {
   );
 }
 
+/** "2 owner, 1 employee": the memberships of a login by role, never names. */
+function describeRoles(roles: readonly string[]): string {
+  const counts = new Map<string, number>();
+  for (const role of roles) counts.set(role, (counts.get(role) ?? 0) + 1);
+  return [...counts].map(([role, count]) => `${count} ${role}`).join(", ");
+}
+
 /**
  * A lost phone with the only authenticator: remove every second factor of the
  * login and end all its sessions, so the person signs in with an e-mail code and
- * sets up a new app. The database writes one audit row per organization.
+ * sets up a new app. One database function does it all in one transaction (factors,
+ * sessions, one audit row per organization), so a failure leaves nothing half done.
  */
 async function resetMfa(
   client: Client,
   url: string,
   command: Extract<OpsCommand, { kind: "reset-mfa" }>,
 ): Promise<void> {
-  const { data: userId, error: lookupError } = await client.rpc(
-    "rpc_admin_auth_user_id",
+  const { data: found, error: lookupError } = await client.rpc(
+    "rpc_admin_mfa_reset_info",
     { p_email: command.email },
   );
   if (lookupError) die(describeError("Gebruiker opzoeken", lookupError));
-  if (!userId) die("Geen gebruiker met dit e-mailadres.");
+  const info = found[0];
+  if (!info) die("Geen gebruiker met dit e-mailadres.");
 
-  const { data: listed, error: listError } = await client.auth.admin.mfa.listFactors({
-    userId,
-  });
-  if (listError) die(describeError("Beveiligingsapps opzoeken", listError));
-  const factors = listed.factors;
-
+  const memberships = info.roles.length;
   console.log("Gebruiker gevonden.");
+  console.log(
+    `  lid van ${memberships} organisatie${memberships === 1 ? "" : "s"}${memberships > 0 ? ` (${describeRoles(info.roles)})` : ""}`,
+  );
   console.log("\nDit gaat er gebeuren:");
   console.log(
-    `  1. ${factors.length} beveiligingsapp${factors.length === 1 ? "" : "s"} wissen${factors.length === 0 ? " (er zijn er geen)" : ""}`,
+    `  1. ${info.factor_count} beveiligingsapp${info.factor_count === 1 ? "" : "s"} wissen${info.factor_count === 0 ? " (er zijn er geen)" : ""}`,
   );
-  for (const factor of factors) {
-    console.log(`     - ${factor.factor_type} (${factor.status})`);
-  }
   console.log("  2. alle sessies van deze gebruiker beëindigen, in elke organisatie");
   console.log(
-    "  3. in elke organisatie van deze gebruiker een regel in het activiteitenlog zetten",
+    memberships > 0
+      ? `  3. in elke organisatie (${memberships}) een regel in het activiteitenlog zetten`
+      : "  3. LET OP: deze login is nergens lid, dus er komt geen regel in het activiteitenlog",
+  );
+  console.log(
+    "\nTip: toegangstokens die al uitgegeven zijn, werken nog tot 1 uur na het afmelden.",
   );
 
   const refusal = confirmRefusal(command);
@@ -241,27 +250,21 @@ async function resetMfa(
   await confirmHost(url);
 
   console.log("");
-  let removed = 0;
-  for (const factor of factors) {
-    const { error } = await client.auth.admin.mfa.deleteFactor({
-      id: factor.id,
-      userId,
-    });
-    if (error) {
-      die(
-        `${describeError("Beveiligingsapp wissen", error)} (${removed} van ${factors.length} gewist; draai het commando opnieuw)`,
-      );
-    }
-    removed += 1;
-  }
-  console.log(`${removed} beveiligingsapp${removed === 1 ? "" : "s"} gewist.`);
+  const { data: done, error: resetError } = await client.rpc("rpc_admin_reset_mfa", {
+    p_user_id: info.user_id,
+  });
+  if (resetError) die(describeError("Beveiligingsapp wissen", resetError));
+  const result = done[0];
+  if (!result) die("Geen antwoord van de database. Controleer of het gelukt is.");
 
-  const { data: sessions, error: endError } = await client.rpc(
-    "rpc_admin_record_mfa_reset",
-    { p_user_id: userId, p_factors_removed: removed },
+  console.log(
+    `${result.factors_removed} beveiligingsapp${result.factors_removed === 1 ? "" : "s"} gewist, ${result.sessions_revoked} sessie${result.sessions_revoked === 1 ? "" : "s"} beëindigd.`,
   );
-  if (endError) die(describeError("Sessies beëindigen", endError));
-  console.log(`${sessions} sessie${sessions === 1 ? "" : "s"} beëindigd.`);
+  console.log(
+    result.audited_orgs > 0
+      ? `Activiteitenlog: ${result.audited_orgs} regel${result.audited_orgs === 1 ? "" : "s"}.`
+      : "Geen regel in het activiteitenlog (de login is nergens lid).",
+  );
   console.log(
     "Klaar. De gebruiker logt in met een e-mailcode en stelt daarna een nieuwe beveiligingsapp in.",
   );
