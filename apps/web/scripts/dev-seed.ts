@@ -882,7 +882,7 @@ async function seedScreensHistory(
         organization_id, employee_id, requested_by, kind, target_event_ids,
         proposed, reason, status, decided_by, decided_at, created_at)
       values (
-        ${orgId}, ${employeeId}, ${userId}, 'adjust', ${sql.array([target.id])}::uuid[],
+        ${orgId}, ${employeeId}, ${userId}, 'adjust', ${[target.id]}::uuid[],
         ${sql.json(proposed)}, 'Ik ben later gestopt: de levering kwam laat.',
         'approved', ${deciderId}, ${decidedAt},
         ${new Date(decidedAt.getTime() - HOUR)})
