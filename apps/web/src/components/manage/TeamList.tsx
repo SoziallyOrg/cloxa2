@@ -1,12 +1,13 @@
 "use client";
 
-import { useDeferredValue, useState, type ReactNode } from "react";
+import { useDeferredValue, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { PanelRight, Search, Users } from "lucide-react";
-import { useFormStatus } from "react-dom";
 
-import { t } from "@cloxa/i18n";
+import { t, type CatalogKey } from "@cloxa/i18n";
+
+import type { ManageActionResult } from "@/lib/manage/errors";
 
 import { ActivityIndicator } from "../ui/ActivityIndicator";
 import { buttonClassName } from "../ui/Button";
@@ -46,7 +47,7 @@ export interface TeamListProps {
   showRoles: boolean;
   /** Every active site name, for the location filter (shown from two sites). */
   siteNames: readonly string[];
-  revokeAction?: (formData: FormData) => Promise<void>;
+  revokeAction?: (formData: FormData) => Promise<ManageActionResult>;
 }
 
 function matches(row: TeamListRow, query: string, site: string): boolean {
@@ -58,18 +59,50 @@ function matches(row: TeamListRow, query: string, site: string): boolean {
   );
 }
 
-function RevokeButton({ label }: { label: string }) {
-  const { pending } = useFormStatus();
+/** Revokes one invitation; a failure is said out loud instead of the row silently staying. */
+function RevokeForm({
+  invitationId,
+  action,
+}: {
+  invitationId: string;
+  action: (formData: FormData) => Promise<ManageActionResult>;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
+
+  function revoke() {
+    setErrorKey(null);
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.set("id", invitationId);
+      let result: ManageActionResult;
+      try {
+        result = await action(formData);
+      } catch {
+        result = { ok: false, errorKey: "manageTeam.revokeError" };
+      }
+      if (!result.ok) setErrorKey(result.errorKey);
+    });
+  }
+
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      aria-busy={pending || undefined}
-      className="focus-ring -mr-2 inline-flex min-h-touch-target shrink-0 pressable items-center gap-2 rounded-control px-2 text-body text-danger disabled:opacity-60"
-    >
-      {pending ? <ActivityIndicator size="sm" /> : null}
-      {label}
-    </button>
+    <div className="flex flex-col items-end gap-1">
+      <button
+        type="button"
+        disabled={pending}
+        aria-busy={pending || undefined}
+        onClick={revoke}
+        className="focus-ring -mr-2 inline-flex min-h-touch-target shrink-0 pressable items-center gap-2 rounded-control px-2 text-body text-danger disabled:opacity-60"
+      >
+        {pending ? <ActivityIndicator size="sm" /> : null}
+        {t("manageTeam.revoke")}
+      </button>
+      {errorKey ? (
+        <p role="alert" className="text-subhead text-danger">
+          {t(errorKey)}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -179,10 +212,10 @@ export function TeamList({
                     subtitle={row.subtitle}
                     accessory={
                       row.invitationId && revokeAction ? (
-                        <form action={revokeAction}>
-                          <input type="hidden" name="id" value={row.invitationId} />
-                          <RevokeButton label={t("manageTeam.revoke")} />
-                        </form>
+                        <RevokeForm
+                          invitationId={row.invitationId}
+                          action={revokeAction}
+                        />
                       ) : null
                     }
                   />
@@ -256,10 +289,10 @@ export function TeamList({
                       </Td>
                       <Td align="right">
                         {row.invitationId && revokeAction ? (
-                          <form action={revokeAction}>
-                            <input type="hidden" name="id" value={row.invitationId} />
-                            <RevokeButton label={t("manageTeam.revoke")} />
-                          </form>
+                          <RevokeForm
+                            invitationId={row.invitationId}
+                            action={revokeAction}
+                          />
                         ) : row.href ? (
                           <button
                             type="button"
@@ -328,10 +361,7 @@ export function TeamList({
                 {t("manageTeam.openDetail")}
               </Link>
             ) : selected.invitationId && revokeAction ? (
-              <form action={revokeAction}>
-                <input type="hidden" name="id" value={selected.invitationId} />
-                <RevokeButton label={t("manageTeam.revoke")} />
-              </form>
+              <RevokeForm invitationId={selected.invitationId} action={revokeAction} />
             ) : null}
           </div>
         ) : (

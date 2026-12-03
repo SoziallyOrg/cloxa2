@@ -4,6 +4,11 @@
  * returned key. Mirrors `lib/clock/errors.ts` for the employee app.
  */
 import { RpcError } from "@cloxa/db";
+import type { CatalogKey } from "@cloxa/i18n";
+
+/** What a team action tells the UI: done, or a catalog key to show. */
+export type ManageActionResult =
+  { readonly ok: true } | { readonly ok: false; readonly errorKey: CatalogKey };
 
 export type DecideCorrectionErrorKey =
   | "manageVragen.errorInvalidSequence"

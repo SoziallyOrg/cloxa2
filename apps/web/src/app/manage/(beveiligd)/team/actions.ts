@@ -6,7 +6,7 @@ import { z } from "zod";
 import { revokeInvitation, signOutEverywhere } from "@cloxa/db";
 
 import { requireManager } from "@/lib/auth/context";
-import { mapInviteError } from "@/lib/manage/errors";
+import { mapInviteError, type ManageActionResult } from "@/lib/manage/errors";
 import { sendInvite } from "@/lib/manage/invite";
 import { validateInviteForm, type InviteFormInput } from "@/lib/manage/invite-form";
 import { createClient } from "@/lib/supabase/server";
@@ -51,28 +51,34 @@ export async function inviteMemberAction(
 
 const idSchema = z.uuid();
 
-export async function revokeInvitationAction(formData: FormData): Promise<void> {
+export async function revokeInvitationAction(
+  formData: FormData,
+): Promise<ManageActionResult> {
   await requireManager();
   const parsed = idSchema.safeParse(formData.get("id"));
-  if (!parsed.success) return;
+  if (!parsed.success) return { ok: false, errorKey: "manageTeam.revokeError" };
   const supabase = await createClient();
   try {
     await revokeInvitation(supabase, { id: parsed.data });
   } catch {
-    // The list re-renders from the database either way.
+    return { ok: false, errorKey: "manageTeam.revokeError" };
   }
   revalidatePath("/manage/team");
+  return { ok: true };
 }
 
-export async function signOutEverywhereAction(formData: FormData): Promise<void> {
+export async function signOutEverywhereAction(
+  formData: FormData,
+): Promise<ManageActionResult> {
   await requireManager();
   const parsed = idSchema.safeParse(formData.get("employeeId"));
-  if (!parsed.success) return;
+  if (!parsed.success) return { ok: false, errorKey: "manageEmployee.signOutError" };
   const supabase = await createClient();
   try {
     await signOutEverywhere(supabase, { employeeId: parsed.data });
   } catch {
-    // Best effort; nothing sensitive to leak on failure.
+    return { ok: false, errorKey: "manageEmployee.signOutError" };
   }
   revalidatePath("/manage/team");
+  return { ok: true };
 }

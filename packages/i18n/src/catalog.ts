@@ -758,6 +758,7 @@ export const catalog = {
     noPendingInvites: "Geen openstaande uitnodigingen.",
     revoke: "Intrekken",
     revoked: "De uitnodiging is ingetrokken.",
+    revokeError: "Intrekken lukte niet. Probeer het opnieuw.",
     signOutEverywhere: "Overal afmelden",
     signOutConfirm: "Meld {name} overal af? Dit beëindigt alle actieve sessies.",
     signOutConfirmButton: "Ja, overal afmelden",
@@ -1235,6 +1236,7 @@ export const catalog = {
       "{name} kan weer inloggen en klokken. De oude kiosk-pincode is gewist.",
     reinstateConfirm: "Ja, zet terug in dienst",
     signOutDone: "{name} is op alle toestellen afgemeld.",
+    signOutError: "Afmelden lukte niet. Probeer het opnieuw.",
   },
   orgSettings: {
     heading: "Instellingen",

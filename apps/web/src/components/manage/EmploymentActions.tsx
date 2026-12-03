@@ -7,6 +7,7 @@ import { KeyRound, MonitorSmartphone, UserCheck, UserX } from "lucide-react";
 import { t, type CatalogKey } from "@cloxa/i18n";
 
 import type { PinActionResult } from "@/lib/kiosk/pin";
+import type { ManageActionResult } from "@/lib/manage/errors";
 import type { CopyLine } from "@/lib/manage/offboarding";
 
 import { PinForm } from "../kiosk/PinForm";
@@ -69,7 +70,7 @@ export function PinSection({
 export interface SignOutSectionProps {
   employeeId: string;
   employeeName: string;
-  action: (formData: FormData) => Promise<void>;
+  action: (formData: FormData) => Promise<ManageActionResult>;
 }
 
 /** "Overal afmelden", for a lost phone: confirmed in an alert first. */
@@ -80,19 +81,33 @@ export function SignOutSection({
 }: SignOutSectionProps) {
   const [asking, setAsking] = useState(false);
   const [done, setDone] = useState(false);
+  const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
   const [pending, startTransition] = useTransition();
 
   function signOut() {
+    setErrorKey(null);
+    setDone(false);
     startTransition(async () => {
       const formData = new FormData();
       formData.set("employeeId", employeeId);
-      await action(formData);
-      setDone(true);
+      let result: ManageActionResult;
+      try {
+        result = await action(formData);
+      } catch {
+        result = { ok: false, errorKey: "manageEmployee.signOutError" };
+      }
+      if (result.ok) setDone(true);
+      else setErrorKey(result.errorKey);
     });
   }
 
   return (
     <>
+      {errorKey ? (
+        <Notice tone="error" onDismiss={() => setErrorKey(null)}>
+          {t(errorKey)}
+        </Notice>
+      ) : null}
       {done ? (
         <Notice tone="success" onDismiss={() => setDone(false)}>
           {t("manageEmployee.signOutDone", { name: employeeName })}
