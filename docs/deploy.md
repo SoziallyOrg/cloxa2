@@ -134,7 +134,6 @@ alleen op je eigen machine.
 
 ## Wat nog ontbreekt
 
-- De retentie-purge job (data ouder dan de wettelijke bewaartermijn automatisch
-  anonimiseren) — nog te bouwen.
+- (Retentie draait al: `private.run_retention` via pg_cron, ADR 007.)
 - Monitoring/alerting (uptime, foutmeldingen) — nu alleen de Docker healthcheck.
 - Een externe pentest, voordat er echte klantdata op staat.
