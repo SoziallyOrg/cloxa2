@@ -21,25 +21,11 @@
 const CACHE = "cloxa-shell-v1";
 const SHELL_PATH = "/app";
 
-// Same rules as networkFirst: only a real 200 page for whoever is signed in
-// on this device right now. Signed out, /app redirects and nothing is stored.
-async function warmShell() {
-  try {
-    const response = await fetch(SHELL_PATH, { credentials: "same-origin" });
-    if (response.ok && !response.redirected && response.type === "basic") {
-      const cache = await caches.open(CACHE);
-      await cache.put(SHELL_PATH, response);
-    }
-  } catch {
-    // Offline during install: the first online visit fills the cache.
-  }
-}
-
-self.addEventListener("install", (event) => {
+// No warm-up fetch here: it could finish after sign-out cleared the cache and
+// put the previous employee's screen back (ADR 006). The shell is cached by
+// networkFirst on the first visit through the worker.
+self.addEventListener("install", () => {
   self.skipWaiting();
-  // The page that registers the worker was not served through it, so without
-  // this the shell would only be cached after a second visit.
-  event.waitUntil(warmShell());
 });
 
 self.addEventListener("activate", (event) => {
