@@ -12,7 +12,8 @@ import { NavBar } from "@/components/ui/NavBar";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
-import { addDays, CORRECTION_DAYS, correctionDays } from "@/lib/corrections/days";
+import { addDays, correctionDays } from "@/lib/corrections/days";
+import { loadCorrectionWindowDays } from "@/lib/corrections/window";
 import type { CorrectionFormState } from "@/lib/corrections/form";
 import { loadTargetRoles, mayCorrect } from "@/lib/manage/correct-access";
 import { defaultSiteId, parseCorrectionPrefill } from "@/lib/manage/correction-link";
@@ -131,7 +132,11 @@ export default async function ManagerCorrectionPage({
   // Registrations from a day before the oldest listed day (so a shift that
   // started the evening before still derives) up to now. The employee's rows
   // are readable through the manager's RLS scope.
-  const oldestDay = [addDays(brusselsDayKey(now), -(CORRECTION_DAYS - 1)), prefill.date]
+  const windowDays = await loadCorrectionWindowDays(
+    supabase,
+    context.membership.organizationId,
+  );
+  const oldestDay = [addDays(brusselsDayKey(now), -(windowDays - 1)), prefill.date]
     .filter((day): day is string => day !== null)
     .sort()[0]!;
   const { data: eventRows, error: eventsError } = await supabase
@@ -175,7 +180,12 @@ export default async function ManagerCorrectionPage({
     initial = { step: 2, kind: "add", eventType: "clock_out", date, time };
   }
 
-  const days = correctionDays({ events: effective, now, preselected: date });
+  const days = correctionDays({
+    events: effective,
+    now,
+    preselected: date,
+    windowDays,
+  });
   const siteId = defaultSiteId(effective, siteRows, brusselsDayKey, prefill.date);
 
   return (

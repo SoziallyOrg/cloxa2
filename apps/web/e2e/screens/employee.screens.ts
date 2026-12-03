@@ -165,9 +165,9 @@ test("login, and the employee app while working", async ({ page, context }) => {
   await page.getByLabel(/^Reden/).fill(REASON);
   await capture(page, "vraag-stap-3");
 
-  // "Ik vergat in te klokken": the day, then the time.
+  // "Ik vergat te klokken": the day, then the time.
   await page.goto("/app/vragen/nieuw");
-  await button(page, "Ik vergat in te klokken").click();
+  await button(page, "Ik vergat te klokken").click();
   await button(page, "Volgende").click();
   await page.getByRole("button", { name: /^Gisteren, / }).click();
   await button(page, "Begonnen met werken").click();

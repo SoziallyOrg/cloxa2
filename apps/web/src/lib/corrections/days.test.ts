@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ClockEvent, ClockEventType } from "@cloxa/domain";
 
-import { addDays, correctionDays } from "./days";
+import { addDays, correctionDays, correctionWindowDays } from "./days";
 
 // 2026-09-28 is a Monday; Brussels is UTC+2 (CEST).
 const at = (day: number, hour: number, minute: number) =>
@@ -31,6 +31,21 @@ const EVENTS: ClockEvent[] = [
   event("clock_in", at(28, 8, 0)),
 ];
 const NOW = at(28, 11, 0);
+
+describe("correction window", () => {
+  it("uses the organisation setting, clamped, else 14", () => {
+    expect(correctionWindowDays({ correction_max_age_days: 30 })).toBe(30);
+    expect(correctionWindowDays({ correction_max_age_days: 365 })).toBe(60);
+    expect(correctionWindowDays({})).toBe(14);
+    expect(correctionWindowDays(null)).toBe(14);
+    expect(correctionWindowDays({ correction_max_age_days: "7" })).toBe(14);
+    expect(correctionWindowDays({ correction_max_age_days: 0 })).toBe(14);
+  });
+
+  it("lists as many days as the window", () => {
+    expect(correctionDays({ events: [], now: NOW, windowDays: 30 })).toHaveLength(30);
+  });
+});
 
 describe("addDays", () => {
   it("steps over month ends and DST changes by the calendar", () => {

@@ -11,13 +11,15 @@ import type { RequestCorrectionInput } from "@cloxa/db";
 
 import type { CorrectionDay } from "@/lib/corrections/days";
 import {
+  addInstants,
   buildCorrectionPayload,
   canAdvance,
   describeMoment,
   goBack,
   goNext,
   INITIAL_CORRECTION_FORM_STATE,
-  type CorrectionEventType,
+  isPairChoice,
+  type CorrectionAddChoice,
   type CorrectionFormState,
   type CorrectionKind,
   type CorrectionTargetOption,
@@ -66,12 +68,24 @@ const KIND_OPTIONS: readonly { kind: CorrectionKind; labelKey: Key }[] = [
   { kind: "remove", labelKey: "correctionForm.kindRemove" },
 ];
 
-const EVENT_TYPE_OPTIONS: readonly { type: CorrectionEventType; labelKey: Key }[] = [
+const EVENT_TYPE_OPTIONS: readonly { type: CorrectionAddChoice; labelKey: Key }[] = [
   { type: "clock_in", labelKey: "correctionForm.eventTypeClockIn" },
   { type: "clock_out", labelKey: "correctionForm.eventTypeClockOut" },
   { type: "break_start", labelKey: "correctionForm.eventTypeBreakStart" },
   { type: "break_end", labelKey: "correctionForm.eventTypeBreakEnd" },
+  { type: "break_pair", labelKey: "correctionForm.eventTypeBreakPair" },
+  { type: "shift_pair", labelKey: "correctionForm.eventTypeShiftPair" },
 ];
+
+/** The summary's "what was forgotten", per kind of moment (not always "inklokken"). */
+const ADD_SUMMARY_KEYS: Record<CorrectionAddChoice, Key> = {
+  clock_in: "correctionForm.summaryAddClockIn",
+  clock_out: "correctionForm.summaryAddClockOut",
+  break_start: "correctionForm.summaryAddBreakStart",
+  break_end: "correctionForm.summaryAddBreakEnd",
+  break_pair: "correctionForm.summaryAddBreakPair",
+  shift_pair: "correctionForm.summaryAddShiftPair",
+};
 
 const MANAGER_KIND_KEYS: Record<CorrectionKind, Key> = {
   add: "manageCorrection.kindAdd",
@@ -85,7 +99,7 @@ const EMPLOYEE_KIND_KEYS: Record<CorrectionKind, Key> = {
   remove: "correctionForm.kindRemove",
 };
 
-const eventLabel = (type: CorrectionEventType) =>
+const eventLabel = (type: CorrectionAddChoice) =>
   t(
     EVENT_TYPE_OPTIONS.find((option) => option.type === type)?.labelKey ??
       "correctionForm.eventTypeClockIn",
@@ -301,6 +315,7 @@ export function CorrectionForm({
                         ...current,
                         kind: option.kind,
                         targetEventId: null,
+                        dayOffset: 0,
                       }))
                     }
                   />
@@ -415,6 +430,7 @@ function MomentStep({
 }) {
   const needsTime =
     state.kind === "add" || (state.kind === "adjust" && targets.length > 0);
+  const pair = state.kind === "add" && isPairChoice(state.eventType);
 
   return (
     <>
@@ -427,7 +443,12 @@ function MomentStep({
               title={t(option.labelKey)}
               checked={state.eventType === option.type}
               onClick={() =>
-                setState((current) => ({ ...current, eventType: option.type }))
+                setState((current) => ({
+                  ...current,
+                  eventType: option.type,
+                  // A whole shift starts on the chosen day itself.
+                  ...(option.type === "shift_pair" ? { dayOffset: 0 as const } : {}),
+                }))
               }
             />
           ))}
@@ -471,26 +492,128 @@ function MomentStep({
       ) : null}
 
       {needsTime ? (
-        // A large, calm, filled field: "08:00" in big tabular text, with the
-        // native picker (a wheel on iOS) behind it.
-        <div className="flex flex-col gap-2">
-          <label htmlFor="time" className="px-4 text-subhead text-ink-2">
-            {state.kind === "add"
-              ? t("correctionForm.timeLabel")
-              : t("correctionForm.newTimeLabel")}
-          </label>
-          <input
+        <>
+          <TimeField
             id="time"
-            type="time"
-            value={state.time}
-            onChange={(event) =>
-              setState((current) => ({ ...current, time: event.target.value }))
+            label={
+              pair
+                ? t("correctionForm.startTimeLabel")
+                : state.kind === "add"
+                  ? t("correctionForm.timeLabel")
+                  : t("correctionForm.newTimeLabel")
             }
-            className="min-h-16 w-full rounded-control border border-field bg-card px-4 text-large-title text-ink tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            value={state.time}
+            onChange={(time) => setState((current) => ({ ...current, time }))}
           />
-        </div>
+          {/* Past midnight: a night shift's break or clock-out is on the next day. */}
+          {state.kind === "adjust" || state.eventType !== "shift_pair" ? (
+            <DayChoice
+              header={t("correctionForm.dayOffsetLabel")}
+              value={state.dayOffset}
+              options={
+                state.kind === "adjust"
+                  ? [
+                      [-1, t("correctionForm.previousDay")],
+                      [0, t("correctionForm.sameDay")],
+                      [1, t("correctionForm.nextDay")],
+                    ]
+                  : [
+                      [0, t("correctionForm.sameDay")],
+                      [1, t("correctionForm.nextDay")],
+                    ]
+              }
+              onChange={(dayOffset) =>
+                setState((current) => ({
+                  ...current,
+                  dayOffset: dayOffset as -1 | 0 | 1,
+                }))
+              }
+            />
+          ) : null}
+          {pair ? (
+            <>
+              <TimeField
+                id="end-time"
+                label={t("correctionForm.endTimeLabel")}
+                value={state.endTime}
+                onChange={(endTime) => setState((current) => ({ ...current, endTime }))}
+              />
+              <DayChoice
+                header={t("correctionForm.endDayLabel")}
+                value={state.endNextDay ? 1 : 0}
+                options={[
+                  [0, t("correctionForm.sameDay")],
+                  [1, t("correctionForm.nextDay")],
+                ]}
+                onChange={(value) =>
+                  setState((current) => ({ ...current, endNextDay: value === 1 }))
+                }
+              />
+              {state.time && state.endTime && addInstants(state) === null ? (
+                <p role="alert" className="px-4 text-body text-ink-2">
+                  {t("correctionForm.endBeforeStart")}
+                </p>
+              ) : null}
+            </>
+          ) : null}
+        </>
       ) : null}
     </>
+  );
+}
+
+/** A large, calm, filled field: "08:00" in big tabular text, with the native picker behind it. */
+function TimeField({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="px-4 text-subhead text-ink-2">
+        {label}
+      </label>
+      <input
+        id={id}
+        type="time"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="min-h-16 w-full rounded-control border border-field bg-card px-4 text-large-title text-ink tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+      />
+    </div>
+  );
+}
+
+/** "Dezelfde dag / Volgende dag": the same big rows as every other choice. */
+function DayChoice({
+  header,
+  value,
+  options,
+  onChange,
+}: {
+  header: string;
+  value: number;
+  options: readonly (readonly [number, string])[];
+  onChange: (value: number) => void;
+}) {
+  return (
+    <Section header={header}>
+      {options.map(([optionValue, label]) => (
+        <Row
+          key={optionValue}
+          aria-pressed={value === optionValue}
+          title={label}
+          checked={value === optionValue}
+          onClick={() => onChange(optionValue)}
+        />
+      ))}
+    </Section>
   );
 }
 
@@ -508,6 +631,11 @@ function ReasonStep({
   manager: ManagerFormConfig | undefined;
 }) {
   const target = targets.find((candidate) => candidate.id === state.targetEventId);
+  const pairInstants =
+    state.kind === "add" && isPairChoice(state.eventType) ? addInstants(state) : null;
+  const pairTimes = pairInstants
+    ? pairInstants.map((instant) => formatBrusselsTime(instant))
+    : null;
   const moment =
     state.kind === "add" && state.eventType
       ? describeMoment(eventLabel(state.eventType), state.time)
@@ -526,7 +654,7 @@ function ReasonStep({
       ? {
           label: eventLabel(state.eventType),
           was: t("questions.wasNone"),
-          willBe: state.time,
+          willBe: pairTimes ? `${pairTimes[0]}–${pairTimes[1]}` : state.time,
         }
       : state.kind === "adjust" && target && targetTime && state.time
         ? { label: eventLabel(target.type), was: targetTime, willBe: state.time }
@@ -588,7 +716,11 @@ function ReasonStep({
         <ListItem className="gap-1 text-body">
           <p>
             {t("correctionForm.summaryKind", {
-              value: t(kindKeys[state.kind ?? "add"]),
+              value: t(
+                state.kind === "add" && state.eventType
+                  ? ADD_SUMMARY_KEYS[state.eventType]
+                  : kindKeys[state.kind ?? "add"],
+              ),
             })}
           </p>
           {day ? (
@@ -596,6 +728,9 @@ function ReasonStep({
           ) : null}
           {moment ? (
             <p>{t("correctionForm.summaryMoment", { value: moment })}</p>
+          ) : null}
+          {pairTimes ? (
+            <p>{t("correctionForm.summaryEnd", { value: pairTimes[1]! })}</p>
           ) : null}
           {state.kind === "adjust" && state.time ? (
             <p>{t("correctionForm.summaryNewTime", { value: state.time })}</p>

@@ -10,6 +10,23 @@ import type { RequestCorrectionInput } from "@cloxa/db";
 export type CorrectionKind = "add" | "adjust" | "remove";
 export type CorrectionEventType =
   "clock_in" | "clock_out" | "break_start" | "break_end";
+/**
+ * What an `add` is about: one forgotten moment, or a forgotten pair that goes
+ * in as one request (a break inside a shift, a whole shift), because one half
+ * alone would not be a valid sequence.
+ */
+export type CorrectionAddChoice = CorrectionEventType | "break_pair" | "shift_pair";
+
+/** The two events a pair choice adds, in order. */
+export const PAIR_EVENT_TYPES = {
+  break_pair: ["break_start", "break_end"],
+  shift_pair: ["clock_in", "clock_out"],
+} as const;
+
+export const isPairChoice = (
+  choice: CorrectionAddChoice | null,
+): choice is keyof typeof PAIR_EVENT_TYPES =>
+  choice === "break_pair" || choice === "shift_pair";
 
 export interface CorrectionTargetOption {
   readonly id: string;
@@ -24,11 +41,20 @@ export interface CorrectionFormState {
   readonly step: 1 | 2 | 3;
   readonly kind: CorrectionKind | null;
   /** `add` only: which kind of moment was missed. */
-  readonly eventType: CorrectionEventType | null;
+  readonly eventType: CorrectionAddChoice | null;
   /** `add`/`adjust`: local Brussels date, `YYYY-MM-DD`. */
   readonly date: string;
-  /** `add`/`adjust`: local Brussels time, `HH:mm`. */
+  /** `add`/`adjust`: local Brussels time, `HH:mm` (the start of a pair). */
   readonly time: string;
+  /**
+   * Days from the base date (`add`: the chosen day; `adjust`: the registration's
+   * own day) to the moment: 23:55 to 00:05 is "volgende dag". `-1` is `adjust` only.
+   */
+  readonly dayOffset: -1 | 0 | 1;
+  /** Pairs: local Brussels end time, `HH:mm`. */
+  readonly endTime: string;
+  /** Pairs: the end falls on the day after the start (a night shift). */
+  readonly endNextDay: boolean;
   /** `adjust`/`remove`: the effective event being changed. */
   readonly targetEventId: string | null;
   readonly reason: string;
@@ -40,12 +66,42 @@ export const INITIAL_CORRECTION_FORM_STATE: CorrectionFormState = {
   eventType: null,
   date: "",
   time: "",
+  dayOffset: 0,
+  endTime: "",
+  endNextDay: false,
   targetEventId: null,
   reason: "",
 };
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Calendar arithmetic on a `YYYY-MM-DD` key (no time zone, so no DST surprises). */
+function shiftDate(key: string, days: number): string {
+  const [y = 0, m = 1, d = 1] = key.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** The instants of an `add`: one, or two for a pair. `null` while incomplete or not in order. */
+export function addInstants(state: CorrectionFormState): Date[] | null {
+  if (
+    state.eventType === null ||
+    !DATE_PATTERN.test(state.date) ||
+    !TIME_PATTERN.test(state.time)
+  ) {
+    return null;
+  }
+  const startDate = shiftDate(state.date, Math.max(0, state.dayOffset));
+  const start = brusselsLocalToInstant(startDate, state.time);
+  if (!isPairChoice(state.eventType)) return [start];
+  if (!TIME_PATTERN.test(state.endTime)) return null;
+  const end = brusselsLocalToInstant(
+    shiftDate(startDate, state.endNextDay ? 1 : 0),
+    state.endTime,
+  );
+  // The RPC wants strictly increasing times; "23:00 to 06:00" needs "volgende dag".
+  return end.getTime() > start.getTime() ? [start, end] : null;
+}
 
 /** Whether the current step is filled in well enough to move on. */
 export function canAdvance(
@@ -57,11 +113,7 @@ export function canAdvance(
 
   if (state.step === 2) {
     if (state.kind === "add") {
-      return (
-        state.eventType !== null &&
-        DATE_PATTERN.test(state.date) &&
-        TIME_PATTERN.test(state.time)
-      );
+      return addInstants(state) !== null;
     }
     if (state.kind === "adjust") {
       return (
@@ -128,22 +180,18 @@ export function buildCorrectionPayload(
   const reason = typed || t("correctionForm.defaultReason");
 
   if (state.kind === "add") {
-    if (
-      state.eventType === null ||
-      !DATE_PATTERN.test(state.date) ||
-      !TIME_PATTERN.test(state.time)
-    ) {
-      return null;
-    }
+    const instants = addInstants(state);
+    if (instants === null || state.eventType === null) return null;
+    const types: readonly CorrectionEventType[] = isPairChoice(state.eventType)
+      ? PAIR_EVENT_TYPES[state.eventType]
+      : [state.eventType];
     return {
       kind: "add",
-      events: [
-        {
-          type: state.eventType,
-          occurredAt: brusselsLocalToInstant(state.date, state.time).toISOString(),
-          siteId,
-        },
-      ],
+      events: types.map((type, index) => ({
+        type,
+        occurredAt: instants[index]!.toISOString(),
+        siteId,
+      })),
       reason,
     };
   }
@@ -156,12 +204,14 @@ export function buildCorrectionPayload(
     ) {
       return null;
     }
-    // The new time stays on the moment's own day: the clock-out of a night
-    // shift sits on the day after `state.date` (the shift's day).
+    // The new time starts from the moment's own day (the clock-out of a night
+    // shift sits on the day after `state.date`, the shift's day), moved by the
+    // chosen day offset: 23:55 to 00:05 is "volgende dag".
     const target = targets.find((candidate) => candidate.id === state.targetEventId);
-    const date = target
-      ? brusselsDayKey(new Date(target.occurredAtIso).getTime())
-      : state.date;
+    const date = shiftDate(
+      target ? brusselsDayKey(new Date(target.occurredAtIso).getTime()) : state.date,
+      state.dayOffset,
+    );
     return {
       kind: "adjust",
       events: [

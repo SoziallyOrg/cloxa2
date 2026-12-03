@@ -201,3 +201,117 @@ describe("buildCorrectionPayload", () => {
     ).toBeNull();
   });
 });
+
+describe("pairs and day offsets", () => {
+  const add: CorrectionFormState = {
+    ...INITIAL_CORRECTION_FORM_STATE,
+    step: 2,
+    kind: "add",
+    date: "2026-09-27",
+  };
+
+  it("sends a forgotten break as one request with both events", () => {
+    const state = {
+      ...add,
+      eventType: "break_pair" as const,
+      time: "12:00",
+      endTime: "12:30",
+    };
+    expect(canAdvance(state, [])).toBe(true);
+    const payload = buildCorrectionPayload(state, SITE_ID);
+    expect(payload).toEqual({
+      kind: "add",
+      events: [
+        {
+          type: "break_start",
+          occurredAt: "2026-09-27T10:00:00.000Z",
+          siteId: SITE_ID,
+        },
+        { type: "break_end", occurredAt: "2026-09-27T10:30:00.000Z", siteId: SITE_ID },
+      ],
+      reason: "Geen reden opgegeven.",
+    });
+  });
+
+  it("sends a whole forgotten shift that ends the next day", () => {
+    const state = {
+      ...add,
+      eventType: "shift_pair" as const,
+      time: "22:00",
+      endTime: "06:00",
+      endNextDay: true,
+    };
+    const payload = buildCorrectionPayload(state, SITE_ID);
+    expect(
+      payload?.kind === "add" && payload.events.map((e) => [e.type, e.occurredAt]),
+    ).toEqual([
+      ["clock_in", "2026-09-27T20:00:00.000Z"],
+      ["clock_out", "2026-09-28T04:00:00.000Z"],
+    ]);
+  });
+
+  it("refuses a pair whose end is not after its start", () => {
+    const state = {
+      ...add,
+      eventType: "shift_pair" as const,
+      time: "22:00",
+      endTime: "06:00",
+    };
+    expect(canAdvance(state, [])).toBe(false);
+    expect(buildCorrectionPayload(state, SITE_ID)).toBeNull();
+    expect(canAdvance({ ...state, endNextDay: true }, [])).toBe(true);
+  });
+
+  it("converts a next-day end DST-safely (clocks go back on 25 Oct 2026)", () => {
+    const state = {
+      ...add,
+      date: "2026-10-24",
+      eventType: "shift_pair" as const,
+      time: "22:00",
+      endTime: "06:00",
+      endNextDay: true,
+    };
+    const payload = buildCorrectionPayload(state, SITE_ID);
+    // 22:00 CEST = 20:00Z; 06:00 CET on the 25th = 05:00Z (9 hours later, not 8).
+    expect(payload?.kind === "add" && payload.events.map((e) => e.occurredAt)).toEqual([
+      "2026-10-24T20:00:00.000Z",
+      "2026-10-25T05:00:00.000Z",
+    ]);
+  });
+
+  it("puts a single added moment on the next day when asked", () => {
+    const state = {
+      ...add,
+      eventType: "clock_out" as const,
+      time: "00:10",
+      dayOffset: 1 as const,
+    };
+    const payload = buildCorrectionPayload(state, SITE_ID);
+    expect(payload?.kind === "add" && payload.events[0]?.occurredAt).toBe(
+      "2026-09-27T22:10:00.000Z",
+    );
+  });
+
+  it("adjusts 23:55 to 00:05 on the next day and back a day", () => {
+    const target = {
+      id: EVENT_ID,
+      type: "clock_out" as const,
+      occurredAtIso: "2026-09-27T21:55:00.000Z", // 23:55 CEST on the 27th
+    };
+    const base: CorrectionFormState = {
+      ...INITIAL_CORRECTION_FORM_STATE,
+      kind: "adjust",
+      targetEventId: EVENT_ID,
+      date: "2026-09-27",
+      time: "00:05",
+      reason: "x",
+    };
+    const at = (state: CorrectionFormState) => {
+      const payload = buildCorrectionPayload(state, SITE_ID, {}, [target]);
+      return payload?.kind === "adjust" ? payload.events[0]?.occurredAt : undefined;
+    };
+    expect(at({ ...base, dayOffset: 1 })).toBe("2026-09-27T22:05:00.000Z");
+    expect(at({ ...base, dayOffset: 0 })).toBe("2026-09-26T22:05:00.000Z");
+    expect(at({ ...base, dayOffset: -1 })).toBe("2026-09-25T22:05:00.000Z");
+  });
+});

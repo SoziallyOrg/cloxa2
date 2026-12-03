@@ -13,7 +13,8 @@ import { CorrectionForm } from "@/components/employee/CorrectionForm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageTransition } from "@/components/ui/PageTransition";
-import { addDays, CORRECTION_DAYS, correctionDays } from "@/lib/corrections/days";
+import { addDays, correctionDays } from "@/lib/corrections/days";
+import { loadCorrectionWindowDays } from "@/lib/corrections/window";
 import { requireEmployeeArea } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { readChosenSiteId } from "@/lib/clock/site-cookie";
@@ -89,7 +90,11 @@ export default async function NewCorrectionPage({
 
   // The listed days plus a day's buffer on each side, so a shift that started
   // the evening before (an overnight break, say) still derives correctly.
-  const oldestDay = [addDays(brusselsDayKey(now), -(CORRECTION_DAYS - 1)), preselected]
+  const windowDays = await loadCorrectionWindowDays(
+    supabase,
+    context.membership.organizationId,
+  );
+  const oldestDay = [addDays(brusselsDayKey(now), -(windowDays - 1)), preselected]
     .filter((day): day is string => day !== null)
     .sort()[0]!;
   const dayStart = new Date(`${addDays(oldestDay, -1)}T00:00:00Z`).getTime();
@@ -123,6 +128,7 @@ export default async function NewCorrectionPage({
     now,
     preselected,
     shiftStart,
+    windowDays,
   });
 
   return (

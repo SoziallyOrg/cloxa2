@@ -1,5 +1,5 @@
 /**
- * The days a "Klopt er iets niet?" question can be about: the last 14 days,
+ * The days a "Klopt er iets niet?" question can be about: the correction window (14 days unless set),
  * newest first, each with a short worked summary and its events. Pure, so
  * it's testable without a DOM or a database.
  */
@@ -16,7 +16,25 @@ import { workedMs } from "@/components/clock/week-total";
 
 import type { CorrectionTargetOption } from "./form";
 
+/** The picker length when the organisation has not set a correction window. */
 export const CORRECTION_DAYS = 14;
+/** Longest picker: the setting allows 365 days, but a list that long is not usable. */
+export const MAX_CORRECTION_DAYS = 60;
+
+/**
+ * How many days the picker lists: the organisation's `correction_max_age_days`
+ * (`organizations.settings`), clamped to a usable list, else the default.
+ */
+export function correctionWindowDays(settings: unknown): number {
+  const raw =
+    settings !== null && typeof settings === "object" && !Array.isArray(settings)
+      ? (settings as Record<string, unknown>)["correction_max_age_days"]
+      : undefined;
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1) {
+    return CORRECTION_DAYS;
+  }
+  return Math.min(raw, MAX_CORRECTION_DAYS);
+}
 
 export interface CorrectionDay {
   /** YYYY-MM-DD, Brussels. */
@@ -62,10 +80,12 @@ export interface CorrectionDaysInput {
   /** Effective events, oldest first, covering at least the days listed. */
   events: readonly ClockEvent[];
   now: number;
-  /** A day chosen elsewhere ("Klopt er iets niet?"); added when older than 14 days. */
+  /** A day chosen elsewhere ("Klopt er iets niet?"); added when older than the window. */
   preselected?: string | null;
   /** Start of the shift asked about: that day then only lists this shift's events. */
   shiftStart?: number | null;
+  /** Days listed, newest first; see `correctionWindowDays`. */
+  windowDays?: number;
 }
 
 export function correctionDays({
@@ -73,11 +93,10 @@ export function correctionDays({
   now,
   preselected = null,
   shiftStart = null,
+  windowDays = CORRECTION_DAYS,
 }: CorrectionDaysInput): CorrectionDay[] {
   const today = brusselsDayKey(now);
-  const keys = Array.from({ length: CORRECTION_DAYS }, (_, back) =>
-    addDays(today, -back),
-  );
+  const keys = Array.from({ length: windowDays }, (_, back) => addDays(today, -back));
   if (preselected !== null && !keys.includes(preselected)) keys.push(preselected);
 
   const shifts = deriveShifts(events);

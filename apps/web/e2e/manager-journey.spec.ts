@@ -115,7 +115,7 @@ test("manager approves a correction and invites a new team member", async ({
 
   await page.goto("/app/vragen/nieuw");
   await expect(page.getByText("Stap 1 van 3").filter({ visible: true })).toBeVisible();
-  await button(page, "Ik vergat in te klokken").click();
+  await button(page, "Ik vergat te klokken").click();
   await button(page, "Volgende").click();
 
   await expect(page.getByText("Stap 2 van 3")).toBeVisible();
