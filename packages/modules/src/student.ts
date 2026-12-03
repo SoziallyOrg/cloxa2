@@ -29,6 +29,11 @@ const CONTINGENT_MS = STUDENT_CONTINGENT_HOURS * HOUR_MS;
 /** Below this many hours left, the hint points to Student@work. */
 const LOW_REMAINING_MS = 50 * HOUR_MS;
 
+/** `19.99 * 100` is 1998.9999999999998: compare to the nearest hundredth instead. */
+export function hasAtMostTwoDecimals(hours: number): boolean {
+  return Math.abs(hours * 100 - Math.round(hours * 100)) < 1e-6;
+}
+
 export const studentData = z
   .strictObject({
     /** Hours worked for other employers this year, as Student@work showed them. */
@@ -36,7 +41,7 @@ export const studentData = z
       .number()
       .min(0)
       .max(2000)
-      .refine((hours) => Number.isInteger(hours * 100), "at most two decimals")
+      .refine(hasAtMostTwoDecimals, "at most two decimals")
       .optional(),
     /** The day the employer read that balance. */
     checked_on: z.iso.date().optional(),

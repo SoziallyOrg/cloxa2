@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { student } from "./student";
+import { hasAtMostTwoDecimals, student, studentData } from "./student";
 import { at, block, HOUR, input, shift } from "./test-support";
 
 const period = { from: "2026-01-01", to: "2026-09-29", now: at("2026-09-29", "18:00") };
@@ -147,5 +147,23 @@ describe("student", () => {
         yearToDateNetMs: 42 * HOUR,
       }),
     ).toEqual({ quarter: "2026-Q3", year_to_date_net_ms: 42 * HOUR });
+  });
+});
+
+describe("hours elsewhere", () => {
+  it("accepts values with at most two decimals, despite float error", () => {
+    for (const hours of [0, 2.3, 19.99, 37.5, 1999.99, 0.07]) {
+      expect(hasAtMostTwoDecimals(hours)).toBe(true);
+      expect(
+        studentData.safeParse({ hours_elsewhere: hours, checked_on: "2026-09-01" })
+          .success,
+      ).toBe(true);
+    }
+  });
+
+  it("rejects more than two decimals", () => {
+    for (const hours of [2.001, 19.999, 0.005]) {
+      expect(hasAtMostTwoDecimals(hours)).toBe(false);
+    }
   });
 });

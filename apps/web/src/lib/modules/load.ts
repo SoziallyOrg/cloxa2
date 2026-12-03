@@ -17,6 +17,7 @@ import {
   type PlannedDayBlock,
 } from "@cloxa/modules";
 
+import { allPages } from "@/lib/supabase/paginate";
 import { CLOCK_EVENT_COLUMNS, clockEventFromRow, type ClockEventRow } from "./events";
 
 /** PostgREST returns at most this many rows per request (supabase/config.toml max_rows). */
@@ -121,7 +122,24 @@ export async function loadYearFacts(
     rows.push(...data);
     if (data.length < PAGE) break;
   }
-  const shifts = deriveShifts(effectiveEvents(rows.map(clockEventFromRow)));
+  // A correction may have moved an event out of the window; its superseding
+  // event is still needed so the original stops counting (as in the exports).
+  const correctionRows = await allPages<ClockEventRow>("clock_events", (from, to) =>
+    supabase
+      .from("clock_events")
+      .select(CLOCK_EVENT_COLUMNS)
+      .eq("employee_id", employeeId)
+      .eq("source", "correction")
+      .gte("server_at", new Date(windowStart).toISOString())
+      .order("server_at")
+      .order("id")
+      .range(from, to),
+  );
+  const byId = new Map<string, ClockEventRow>();
+  for (const row of [...rows, ...correctionRows]) byId.set(row.id, row);
+  const shifts = deriveShifts(
+    effectiveEvents([...byId.values()].map(clockEventFromRow)),
+  );
 
   const last = quarterEnd(today);
   const planned: PlannedDayBlock[] = [];
