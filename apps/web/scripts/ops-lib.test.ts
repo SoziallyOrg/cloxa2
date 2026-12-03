@@ -54,6 +54,41 @@ describe("parseOpsArgs", () => {
     });
   });
 
+  it("reads reset-mfa with a lowercased e-mail", () => {
+    expect(
+      parseOpsArgs([
+        "reset-mfa",
+        " Iemand@Example.TEST",
+        "--confirm",
+        "--env-file",
+        "x.env",
+      ]),
+    ).toEqual({
+      ok: true,
+      command: {
+        kind: "reset-mfa",
+        email: "iemand@example.test",
+        confirm: true,
+        envFile: "x.env",
+      },
+    });
+    expect(parseOpsArgs(["reset-mfa", "iemand@example.test"])).toMatchObject({
+      ok: true,
+      command: { kind: "reset-mfa", confirm: false },
+    });
+  });
+
+  it("refuses reset-mfa without a valid e-mail or with a site", () => {
+    for (const args of [
+      ["reset-mfa"],
+      ["reset-mfa", "geen-mail"],
+      ["reset-mfa", ID],
+      ["reset-mfa", "a@b.test", "--site", "X"],
+    ]) {
+      expect(parseOpsArgs(args).ok, args.join(" ")).toBe(false);
+    }
+  });
+
   it.each([
     [[], "Geen commando"],
     [["frobnicate"], "Onbekend commando"],
@@ -92,6 +127,14 @@ describe("confirmation guards", () => {
     expect(
       confirmRefusal({ kind: "reject", id: ID, confirm: true, envFile: null }),
     ).toBeNull();
+    expect(
+      confirmRefusal({
+        kind: "reset-mfa",
+        email: "a@b.test",
+        confirm: false,
+        envFile: null,
+      }),
+    ).toContain("--confirm");
   });
 
   it("treats only loopback as local", () => {

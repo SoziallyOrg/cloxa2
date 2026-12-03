@@ -133,6 +133,22 @@ zet ze klaar met de operator-CLI. Er is bewust geen web-beheerpaneel.
 De sleutel wordt nooit getoond. Bewaar het `.env.ops`-bestand veilig en gebruik het
 alleen op je eigen machine.
 
+### Beveiligingsapp wissen (telefoon kwijt)
+
+Is de enige beveiligingsapp van een eigenaar, admin of manager weg? Dan kan die persoon
+niet meer inloggen. Wis de apps met:
+
+`pnpm ops reset-mfa <e-mailadres> --confirm --env-file ../../.env.ops`
+
+- Eerst zonder `--confirm`: het commando toont hoeveel apps er zijn en wat er gebeurt.
+- Het wist alle beveiligingsapps van die login en meldt de persoon overal af (in elke
+  organisatie waar die lid van is). In elke zo'n organisatie komt een regel in het
+  activiteitenlog (`auth.mfa_reset`, zonder e-mailadres).
+- Voor iets anders dan je lokale stack typ je de host over, net als bij activeren.
+- Controleer eerst zelf wie je aan de lijn hebt (bel terug op een bekend nummer): wie
+  dit doet omzeilt de tweede stap. De persoon logt daarna in met een e-mailcode en stelt
+  meteen een nieuwe beveiligingsapp in.
+
 ## Monitoring via Sozially HQ
 
 Cloxa stuurt serverfouten (alleen server-side, geen browsercode) naar Sozially HQ. Er

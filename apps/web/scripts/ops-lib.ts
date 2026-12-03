@@ -13,7 +13,8 @@ export type OpsCommand =
       confirm: boolean;
       envFile: string | null;
     }
-  | { kind: "reject"; id: string; confirm: boolean; envFile: string | null };
+  | { kind: "reject"; id: string; confirm: boolean; envFile: string | null }
+  | { kind: "reset-mfa"; email: string; confirm: boolean; envFile: string | null };
 
 export type ParseResult =
   { ok: true; command: OpsCommand } | { ok: false; message: string };
@@ -24,11 +25,13 @@ export const USAGE = [
   "  requests                                 open pilotaanvragen tonen",
   '  activate <id> [--site "Naam"] --confirm  organisatie aanmaken en de contactpersoon uitnodigen',
   "  reject <id> --confirm                    aanvraag afwijzen",
+  "  reset-mfa <e-mail> --confirm             beveiligingsapp(s) van een gebruiker wissen en overal afmelden",
   "",
   "  --env-file <pad>   omgevingsbestand laden (bv. voor productie)",
   "  --confirm          voer het echt uit (zonder dit toont het alleen wat er zou gebeuren)",
 ].join("\n");
 
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Splits `--flag=value` and `--flag value`; everything else is positional. */
@@ -83,6 +86,18 @@ export function parseOpsArgs(argv: readonly string[]): ParseResult {
       return { ok: false, message: "requests kent alleen --env-file." };
     }
     return { ok: true, command: { kind: "requests", envFile } };
+  }
+
+  if (name === "reset-mfa") {
+    const email = id?.trim() ?? "";
+    if (email.length > 254 || !EMAIL.test(email)) {
+      return { ok: false, message: "reset-mfa heeft een geldig e-mailadres nodig." };
+    }
+    if (site !== null) return { ok: false, message: "reset-mfa kent geen --site." };
+    return {
+      ok: true,
+      command: { kind: "reset-mfa", email: email.toLowerCase(), confirm, envFile },
+    };
   }
 
   if (name === "activate" || name === "reject") {

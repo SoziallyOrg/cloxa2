@@ -5,6 +5,7 @@
  *   pnpm ops requests
  *   pnpm ops activate <request-id> [--site "Naam"] --confirm
  *   pnpm ops reject <request-id> --confirm
+ *   pnpm ops reset-mfa <email> --confirm
  *
  * Target: the Supabase URL and secret key from the environment
  * (NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY): from `--env-file <path>`
@@ -199,12 +200,84 @@ async function reject(client: Client, request: PilotRequest): Promise<void> {
   );
 }
 
+/**
+ * A lost phone with the only authenticator: remove every second factor of the
+ * login and end all its sessions, so the person signs in with an e-mail code and
+ * sets up a new app. The database writes one audit row per organization.
+ */
+async function resetMfa(
+  client: Client,
+  url: string,
+  command: Extract<OpsCommand, { kind: "reset-mfa" }>,
+): Promise<void> {
+  const { data: userId, error: lookupError } = await client.rpc(
+    "rpc_admin_auth_user_id",
+    { p_email: command.email },
+  );
+  if (lookupError) die(describeError("Gebruiker opzoeken", lookupError));
+  if (!userId) die("Geen gebruiker met dit e-mailadres.");
+
+  const { data: listed, error: listError } = await client.auth.admin.mfa.listFactors({
+    userId,
+  });
+  if (listError) die(describeError("Beveiligingsapps opzoeken", listError));
+  const factors = listed.factors;
+
+  console.log("Gebruiker gevonden.");
+  console.log("\nDit gaat er gebeuren:");
+  console.log(
+    `  1. ${factors.length} beveiligingsapp${factors.length === 1 ? "" : "s"} wissen${factors.length === 0 ? " (er zijn er geen)" : ""}`,
+  );
+  for (const factor of factors) {
+    console.log(`     - ${factor.factor_type} (${factor.status})`);
+  }
+  console.log("  2. alle sessies van deze gebruiker beëindigen, in elke organisatie");
+  console.log(
+    "  3. in elke organisatie van deze gebruiker een regel in het activiteitenlog zetten",
+  );
+
+  const refusal = confirmRefusal(command);
+  if (refusal) die(`\n${refusal}`);
+  await confirmHost(url);
+
+  console.log("");
+  let removed = 0;
+  for (const factor of factors) {
+    const { error } = await client.auth.admin.mfa.deleteFactor({
+      id: factor.id,
+      userId,
+    });
+    if (error) {
+      die(
+        `${describeError("Beveiligingsapp wissen", error)} (${removed} van ${factors.length} gewist; draai het commando opnieuw)`,
+      );
+    }
+    removed += 1;
+  }
+  console.log(`${removed} beveiligingsapp${removed === 1 ? "" : "s"} gewist.`);
+
+  const { data: sessions, error: endError } = await client.rpc(
+    "rpc_admin_record_mfa_reset",
+    { p_user_id: userId, p_factors_removed: removed },
+  );
+  if (endError) die(describeError("Sessies beëindigen", endError));
+  console.log(`${sessions} sessie${sessions === 1 ? "" : "s"} beëindigd.`);
+  console.log(
+    "Klaar. De gebruiker logt in met een e-mailcode en stelt daarna een nieuwe beveiligingsapp in.",
+  );
+}
+
 async function run(command: OpsCommand): Promise<void> {
   const { client, url } = connect();
   console.log(`Doel: ${targetHost(url)}\n`);
 
   if (command.kind === "requests") {
     await listRequests(client);
+    return;
+  }
+
+  if (command.kind === "reset-mfa") {
+    await resetMfa(client, url, command);
     return;
   }
 

@@ -246,6 +246,22 @@ everything from the earliest affected event to the latest one, under the same lo
   `rpc_link_invited_user(invitation, user)` (service_role). Linking requires the auth
   user's email to match, creates the membership with status `invited`, attaches the
   login to the employee row and, for managers, the managed sites.
+- `rpc_resend_invitation(id)`: same scope as revoking; renews an open invitation for 7
+  days (once a minute) and returns the e-mail. The server then repeats the mail steps.
+  When `inviteUserByEmail` answers `email_exists` (an earlier login, or a worker
+  elsewhere), the login is found with `rpc_invited_auth_user_id(invitation)`
+  (service_role, no e-mail input), linked, and told by Supabase's login mail to sign in
+  (ADR 012).
+- `rpc_create_staff(org, name, code, sites)`: a person without a login, on at least one
+  active site (managers: managed sites), for the kiosk; the web goes on to the PIN.
+  `rpc_update_employee(employee, name, code, sites)`: same hierarchy as the PIN; never
+  after leaving; no role or statute; a site with the person clocked in cannot be
+  removed.
+- `rpc_create_site(org, name)` / `rpc_update_site(site, name, active)` (owner/admin):
+  sites are deactivated, not deleted. The last active site and a site with someone
+  clocked in stay. Inactive means: nobody clocks there (roster, PIN checks and
+  `rpc_clock` refuse it), new invitations, staff and kiosks cannot use it; assignments
+  and kiosks are kept.
 - `rpc_accept_membership()`: the invited user activates their linked, unexpired
   memberships (never a suspended one).
 - `rpc_sign_out_everywhere(employee)`: privileged with fresh MFA (managers: employees
