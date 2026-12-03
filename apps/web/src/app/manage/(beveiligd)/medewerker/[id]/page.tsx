@@ -21,6 +21,7 @@ import { ShiftTags } from "@/components/clock/ShiftTags";
 import { workedMs } from "@/components/clock/week-total";
 import { ModuleFieldsSheet } from "@/components/modules/ModuleFieldsSheet";
 import { ModuleSection } from "@/components/modules/ModuleSection";
+import { EmployeeEdit } from "@/components/manage/EmployeeEdit";
 import {
   OffboardSection,
   PinSection,
@@ -56,6 +57,7 @@ import {
   reinstateEmployeeAction,
   setEmployeePinAction,
   setModuleFieldsAction,
+  updateEmployeeAction,
 } from "./actions";
 
 const DAY_MS = 24 * 3600 * 1000;
@@ -179,7 +181,7 @@ export default async function ManageEmployeeDetailPage({
       .eq("employee_id", employee.id),
     supabase
       .from("sites")
-      .select("id, name")
+      .select("id, name, active")
       .eq("organization_id", context.membership.organizationId)
       .order("name"),
   ]);
@@ -188,6 +190,21 @@ export default async function ManageEmployeeDetailPage({
   const siteNames = (sitesResult.data ?? [])
     .filter((site) => assigned.has(site.id))
     .map((site) => site.name);
+
+  // "Gegevens wijzigen" offers the active sites; a manager only those they manage
+  // (the database checks it again).
+  const activeSites = (sitesResult.data ?? []).filter((site) => site.active);
+  let editableSites = activeSites;
+  if (!isOrgAdmin) {
+    const { data: managedRows, error: managedError } = await supabase
+      .from("site_assignments")
+      .select("site_id")
+      .eq("organization_id", context.membership.organizationId)
+      .eq("membership_id", context.membership.id);
+    if (managedError) throw new Error(`managed_sites_unavailable:${managedError.code}`);
+    const managed = new Set(managedRows.map((row) => row.site_id));
+    editableSites = activeSites.filter((site) => managed.has(site.id));
+  }
 
   const header = [
     employee.employee_code ?? t("manageEmployee.noCode"),
@@ -417,6 +434,21 @@ export default async function ManageEmployeeDetailPage({
               ) : undefined}
             </ModuleSection>
           ))}
+
+          {employee.anonymised_at || leftDate ? null : (
+            <EmployeeEdit
+              employeeName={employee.display_name}
+              initial={{
+                displayName: employee.display_name,
+                employeeCode: employee.employee_code ?? "",
+                siteIds: editableSites
+                  .filter((site) => assigned.has(site.id))
+                  .map((site) => site.id),
+              }}
+              sites={editableSites.map((site) => ({ id: site.id, name: site.name }))}
+              action={updateEmployeeAction.bind(null, employee.id)}
+            />
+          )}
 
           {employee.anonymised_at ? null : (
             <PinSection

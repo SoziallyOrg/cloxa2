@@ -13,7 +13,9 @@ import {
   type RequestCorrectionInput,
   setEmployeeModuleData,
   setEmployeePin,
+  updateEmployee,
 } from "@cloxa/db";
+import type { CatalogKey } from "@cloxa/i18n";
 import { fieldsFromForm, isModuleId, moduleById } from "@cloxa/modules";
 
 import type { ModuleFieldsResult } from "@/components/modules/ModuleFieldsSheet";
@@ -25,8 +27,10 @@ import { correctionDoneHref, correctionReturn } from "@/lib/manage/correction-li
 import { parseManagerCorrection } from "@/lib/manage/correct-input";
 import {
   mapManagerCorrectError,
+  mapPersonError,
   type ManagerCorrectErrorKey,
 } from "@/lib/manage/errors";
+import { validatePersonForm, type PersonFormInput } from "@/lib/manage/people-form";
 import { mapOffboardError, type OffboardErrorKey } from "@/lib/manage/offboarding";
 import { createClient } from "@/lib/supabase/server";
 
@@ -53,6 +57,45 @@ export async function setEmployeePinAction(
     return { ok: false, errorKey: pinErrorKey(error) };
   }
   revalidatePath(`/manage/medewerker/${id.data}`);
+  return { ok: true };
+}
+
+export interface EditEmployeeResult {
+  readonly ok: boolean;
+  readonly errorKey?: CatalogKey;
+  readonly fieldErrors?: Readonly<Record<string, string>>;
+}
+
+/**
+ * "Gegevens wijzigen": name, code and sites (not the role). The employee comes
+ * from the route (bound in the page); the database decides who may (scope,
+ * roles, fresh MFA) and refuses people who left.
+ */
+export async function updateEmployeeAction(
+  employeeId: string,
+  input: PersonFormInput,
+): Promise<EditEmployeeResult> {
+  await requireManager();
+  const id = employeeIdSchema.safeParse(employeeId);
+  if (!id.success) return { ok: false, errorKey: "manageTeam.errorGeneric" };
+  const validated = validatePersonForm(input);
+  if (!validated.ok || !validated.values) {
+    return { ok: false, fieldErrors: validated.fieldErrors };
+  }
+
+  try {
+    await updateEmployee(await createClient(), {
+      employeeId: id.data,
+      displayName: validated.values.displayName,
+      siteIds: validated.values.siteIds,
+      ...(validated.values.employeeCode
+        ? { employeeCode: validated.values.employeeCode }
+        : {}),
+    });
+  } catch (error) {
+    return { ok: false, errorKey: mapPersonError(error) };
+  }
+  revalidateEmployee(id.data);
   return { ok: true };
 }
 

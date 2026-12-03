@@ -32,9 +32,11 @@ export function InviteSheet(props: Omit<InviteFormProps, "onSent">) {
       >
         <InviteForm
           {...props}
-          onSent={() => {
+          onSent={({ existingAccount }) => {
             setOpen(false);
-            router.push("/manage/team?toon=uitgenodigd&verstuurd=1" as Route);
+            router.push(
+              `/manage/team?toon=uitgenodigd&verstuurd=${existingAccount ? "bestaand" : "1"}` as Route,
+            );
           }}
         />
       </Sheet>

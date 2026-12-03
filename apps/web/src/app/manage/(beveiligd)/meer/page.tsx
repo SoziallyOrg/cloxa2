@@ -1,6 +1,7 @@
 import {
   Clock,
   FileDown,
+  MapPin,
   Puzzle,
   ScrollText,
   Settings,
@@ -39,6 +40,11 @@ export default async function ManageMeerPage() {
                 href="/manage/meer/instellingen"
                 icon={Settings}
                 title={t("manageMore.settings")}
+              />
+              <Row
+                href="/manage/meer/locaties"
+                icon={MapPin}
+                title={t("manageSites.moreLink")}
               />
               <Row
                 href="/manage/meer/kiosks"

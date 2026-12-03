@@ -7,6 +7,7 @@ import {
 } from "@cloxa/i18n";
 
 import { InviteSheet } from "@/components/manage/InviteSheet";
+import { StaffSheet } from "@/components/manage/StaffSheet";
 import { TeamList, type TeamListRow } from "@/components/manage/TeamList";
 import { NavBar } from "@/components/ui/NavBar";
 import { Notice } from "@/components/ui/Notice";
@@ -20,7 +21,13 @@ import { previewHold } from "@/lib/preview";
 import { allPages } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 
-import { inviteMemberAction, revokeInvitationAction } from "./actions";
+import { setEmployeePinAction } from "../medewerker/[id]/actions";
+import {
+  addStaffAction,
+  inviteMemberAction,
+  resendInvitationAction,
+  revokeInvitationAction,
+} from "./actions";
 
 const ROLE_LABEL_KEY: Record<string, CatalogKey> = {
   owner: "manageTeam.roleOwner",
@@ -43,6 +50,25 @@ const STATUS_LABEL_KEY: Record<string, CatalogKey> = {
 const SEGMENTS = ["actief", "uitgenodigd", "uit-dienst"] as const;
 type Segment = (typeof SEGMENTS)[number];
 
+/** All active sites for owners and admins; the managed ones for a manager. */
+async function managedSites(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  context: Awaited<ReturnType<typeof requireManager>>,
+  sites: readonly { id: string; name: string }[],
+): Promise<{ id: string; name: string }[]> {
+  if (context.membership.role === "owner" || context.membership.role === "admin") {
+    return [...sites];
+  }
+  const { data, error } = await supabase
+    .from("site_assignments")
+    .select("site_id")
+    .eq("organization_id", context.membership.organizationId)
+    .eq("membership_id", context.membership.id);
+  if (error) throw new Error(`managed_sites_unavailable:${error.code}`);
+  const managed = new Set(data.map((row) => row.site_id));
+  return sites.filter((site) => managed.has(site.id));
+}
+
 export default async function ManageTeamPage({
   searchParams,
 }: {
@@ -53,7 +79,8 @@ export default async function ManageTeamPage({
   const params = await searchParams;
   const segment: Segment =
     SEGMENTS.find((candidate) => candidate === params["toon"]) ?? "actief";
-  const justInvited = params["verstuurd"] === "1";
+  const invitedFlag = params["verstuurd"];
+  const justInvited = invitedFlag === "1" || invitedFlag === "bestaand";
   const supabase = await createClient();
   // A manager of several organizations can read all of them through RLS:
   // every query is scoped to the active one.
@@ -73,6 +100,10 @@ export default async function ManageTeamPage({
     .eq("active", true)
     .order("name");
   if (sitesError) throw new Error(`sites_unavailable:${sitesError.code}`);
+
+  // A manager can only put new staff on the sites they manage (the database
+  // checks it again), so only those are offered.
+  const staffSites = await managedSites(supabase, context, siteRows);
 
   const { data: assignmentRows, error: assignmentsError } = await supabase
     .from("site_assignments")
@@ -147,7 +178,7 @@ export default async function ManageTeamPage({
   // (see the invitations' own uniqueness checks).
   const { data: invitationRows, error: invitationsError } = await supabase
     .from("invitations")
-    .select("id, employee_id, email, role, created_at")
+    .select("id, employee_id, email, role, created_at, expires_at")
     .eq("organization_id", organizationId)
     .in("status", ["pending", "linked"])
     .order("created_at", { ascending: true });
@@ -184,21 +215,32 @@ export default async function ManageTeamPage({
   let rows: TeamListRow[];
   let empty: { title: string; body: string };
   if (segment === "uitgenodigd") {
-    rows = invitationRows.map((invitation) => ({
-      id: invitation.id,
-      name: employeeNames.get(invitation.employee_id) ?? invitation.email,
-      code: null,
-      subtitle: t("manageTeam.invitedEmail", { email: invitation.email }),
-      status: t("manageTeam.statusInvited"),
-      href: null,
-      invitationId: invitation.id,
-      role: ROLE_LABEL_KEY[invitation.role]
-        ? t(ROLE_LABEL_KEY[invitation.role]!)
-        : null,
-      statute: null,
-      sites: [],
-      lastClock: null,
-    }));
+    rows = invitationRows.map((invitation) => {
+      // An open invitation past its date can still be sent again (that renews it).
+      const expired = Date.parse(invitation.expires_at) <= now;
+      const date = formatBrusselsDate(new Date(invitation.expires_at));
+      return {
+        id: invitation.id,
+        name: employeeNames.get(invitation.employee_id) ?? invitation.email,
+        code: null,
+        subtitle: t(
+          expired ? "manageTeam.invitedEmailExpired" : "manageTeam.invitedEmailUntil",
+          {
+            email: invitation.email,
+            date,
+          },
+        ),
+        status: t(expired ? "manageTeam.statusExpired" : "manageTeam.statusInvited"),
+        href: null,
+        invitationId: invitation.id,
+        role: ROLE_LABEL_KEY[invitation.role]
+          ? t(ROLE_LABEL_KEY[invitation.role]!)
+          : null,
+        statute: null,
+        sites: [],
+        lastClock: null,
+      };
+    });
     empty = { title: t("manageTeam.noInvited"), body: t("manageTeam.noInvitedBody") };
   } else {
     const left = segment === "uit-dienst";
@@ -277,8 +319,21 @@ export default async function ManageTeamPage({
             />
           </div>
           {justInvited && segment === "uitgenodigd" ? (
-            <Notice tone="success">{t("manageTeam.invited")}</Notice>
+            <Notice tone="success">
+              {t(
+                invitedFlag === "bestaand"
+                  ? "manageTeam.invitedExisting"
+                  : "manageTeam.invited",
+              )}
+            </Notice>
           ) : null}
+          <div className="max-w-readable">
+            <StaffSheet
+              sites={staffSites}
+              addAction={addStaffAction}
+              pinAction={setEmployeePinAction}
+            />
+          </div>
           <TeamList
             key={segment}
             rows={rows}
@@ -286,6 +341,7 @@ export default async function ManageTeamPage({
             showRoles={canSeeRoles}
             siteNames={siteRows.map((site) => site.name)}
             revokeAction={revokeInvitationAction}
+            resendAction={resendInvitationAction}
           />
         </div>
       </PullToRefresh>

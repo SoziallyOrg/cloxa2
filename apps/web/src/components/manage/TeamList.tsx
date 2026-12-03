@@ -48,6 +48,7 @@ export interface TeamListProps {
   /** Every active site name, for the location filter (shown from two sites). */
   siteNames: readonly string[];
   revokeAction?: (formData: FormData) => Promise<ManageActionResult>;
+  resendAction?: (formData: FormData) => Promise<ManageActionResult>;
 }
 
 function matches(row: TeamListRow, query: string, site: string): boolean {
@@ -106,6 +107,81 @@ function RevokeForm({
   );
 }
 
+/** Sends the invitation mail again; the answer (sent, or why not) stays visible under the button. */
+function ResendForm({
+  invitationId,
+  action,
+}: {
+  invitationId: string;
+  action: (formData: FormData) => Promise<ManageActionResult>;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
+  const [sent, setSent] = useState(false);
+
+  function resend() {
+    setErrorKey(null);
+    setSent(false);
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.set("id", invitationId);
+      let result: ManageActionResult;
+      try {
+        result = await action(formData);
+      } catch {
+        result = { ok: false, errorKey: "manageTeam.errorGeneric" };
+      }
+      if (result.ok) setSent(true);
+      else setErrorKey(result.errorKey);
+    });
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <button
+        type="button"
+        disabled={pending}
+        aria-busy={pending || undefined}
+        onClick={resend}
+        className="focus-ring -mr-2 inline-flex min-h-touch-target shrink-0 pressable items-center gap-2 rounded-control px-2 text-body font-semibold text-forest disabled:opacity-60"
+      >
+        {pending ? <ActivityIndicator size="sm" /> : null}
+        {t("manageTeam.resend")}
+      </button>
+      {sent ? (
+        <p role="status" className="text-subhead text-ink-2">
+          {t("manageTeam.resent")}
+        </p>
+      ) : null}
+      {errorKey ? (
+        <p role="alert" className="text-subhead text-danger">
+          {t(errorKey)}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** What can be done with one open invitation: send it again, or take it back. */
+function InvitationActions({
+  invitationId,
+  revokeAction,
+  resendAction,
+}: {
+  invitationId: string;
+  revokeAction: (formData: FormData) => Promise<ManageActionResult>;
+  resendAction: ((formData: FormData) => Promise<ManageActionResult>) | undefined;
+}) {
+  return (
+    <div className="flex flex-col items-end gap-1">
+      {resendAction ? (
+        <ResendForm invitationId={invitationId} action={resendAction} />
+      ) : null}
+      <RevokeForm invitationId={invitationId} action={revokeAction} />
+    </div>
+  );
+}
+
 const FIELD =
   "min-h-touch-target rounded-control border border-field bg-card text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest";
 
@@ -129,6 +205,7 @@ export function TeamList({
   showRoles,
   siteNames,
   revokeAction,
+  resendAction,
 }: TeamListProps) {
   const [query, setQuery] = useState("");
   const [site, setSite] = useState("");
@@ -212,9 +289,10 @@ export function TeamList({
                     subtitle={row.subtitle}
                     accessory={
                       row.invitationId && revokeAction ? (
-                        <RevokeForm
+                        <InvitationActions
                           invitationId={row.invitationId}
-                          action={revokeAction}
+                          revokeAction={revokeAction}
+                          resendAction={resendAction}
                         />
                       ) : null
                     }
@@ -289,9 +367,10 @@ export function TeamList({
                       </Td>
                       <Td align="right">
                         {row.invitationId && revokeAction ? (
-                          <RevokeForm
+                          <InvitationActions
                             invitationId={row.invitationId}
-                            action={revokeAction}
+                            revokeAction={revokeAction}
+                            resendAction={resendAction}
                           />
                         ) : row.href ? (
                           <button
@@ -361,7 +440,11 @@ export function TeamList({
                 {t("manageTeam.openDetail")}
               </Link>
             ) : selected.invitationId && revokeAction ? (
-              <RevokeForm invitationId={selected.invitationId} action={revokeAction} />
+              <InvitationActions
+                invitationId={selected.invitationId}
+                revokeAction={revokeAction}
+                resendAction={resendAction}
+              />
             ) : null}
           </div>
         ) : (

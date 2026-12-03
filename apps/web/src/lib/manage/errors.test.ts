@@ -5,10 +5,13 @@ import { RpcError } from "@cloxa/db";
 import {
   decideErrorKey,
   decideReturnTo,
+  InviteDeliveryError,
   mapDecideCorrectionError,
   mapInviteError,
   mapManagerCorrectError,
+  mapPersonError,
   mapSetScheduleError,
+  mapSiteError,
 } from "./errors";
 
 function rpcError(message: string): RpcError {
@@ -130,8 +133,74 @@ describe("mapInviteError", () => {
     );
   });
 
+  it("maps the codes the database really raises", () => {
+    expect(mapInviteError(rpcError("already_invited"))).toBe(
+      "manageTeam.errorEmailInUse",
+    );
+    expect(mapInviteError(rpcError("already_member"))).toBe(
+      "manageTeam.errorEmailInUse",
+    );
+    expect(mapInviteError(rpcError("resend_too_soon"))).toBe(
+      "manageTeam.errorResendTooSoon",
+    );
+    expect(mapInviteError(rpcError("invitation_not_open"))).toBe(
+      "manageTeam.errorInviteClosed",
+    );
+  });
+
+  it("maps a failed e-mail to the delivery message", () => {
+    expect(mapInviteError(new InviteDeliveryError())).toBe(
+      "manageTeam.errorEmailDelivery",
+    );
+  });
+
   it("falls back to a generic error", () => {
     expect(mapInviteError(rpcError("anything"))).toBe("manageTeam.errorGeneric");
+  });
+});
+
+describe("mapPersonError", () => {
+  it("maps the refusals of adding and editing people", () => {
+    expect(mapPersonError(rpcError("employee_code_in_use"))).toBe(
+      "manageTeam.errorCodeInUse",
+    );
+    expect(mapPersonError(rpcError("site_not_managed"))).toBe(
+      "manageTeam.errorSiteNotManaged",
+    );
+    expect(mapPersonError(rpcError("employee_left"))).toBe(
+      "manageTeam.errorPersonLeft",
+    );
+    expect(mapPersonError(rpcError("open_shift_at_site"))).toBe(
+      "manageTeam.errorOpenShift",
+    );
+    expect(mapPersonError(rpcError("staff_rate_limited"))).toBe(
+      "manageTeam.errorRateLimited",
+    );
+  });
+
+  it("falls back to generic for anything else", () => {
+    expect(mapPersonError(rpcError("anything"))).toBe("manageTeam.errorGeneric");
+    expect(mapPersonError(new TypeError("network"))).toBe("manageTeam.errorGeneric");
+  });
+});
+
+describe("mapSiteError", () => {
+  it("maps the refusals of site changes", () => {
+    expect(mapSiteError(rpcError("site_name_in_use"))).toBe(
+      "manageSites.errorNameInUse",
+    );
+    expect(mapSiteError(rpcError("last_active_site"))).toBe(
+      "manageSites.errorLastActive",
+    );
+    expect(mapSiteError(rpcError("site_has_open_shifts"))).toBe(
+      "manageSites.errorOpenShifts",
+    );
+    expect(mapSiteError(rpcError("too_many_sites"))).toBe("manageSites.errorTooMany");
+    expect(mapSiteError(rpcError("invalid_name"))).toBe("manageSites.errorName");
+  });
+
+  it("falls back to generic for anything else", () => {
+    expect(mapSiteError(rpcError("anything"))).toBe("manageSites.errorGeneric");
   });
 });
 

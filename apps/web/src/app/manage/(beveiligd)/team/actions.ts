@@ -3,18 +3,26 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { revokeInvitation, signOutEverywhere } from "@cloxa/db";
+import { createStaff, revokeInvitation, signOutEverywhere } from "@cloxa/db";
+import type { CatalogKey } from "@cloxa/i18n";
 
 import { requireManager } from "@/lib/auth/context";
-import { mapInviteError, type ManageActionResult } from "@/lib/manage/errors";
-import { sendInvite } from "@/lib/manage/invite";
+import {
+  mapInviteError,
+  mapPersonError,
+  type ManageActionResult,
+} from "@/lib/manage/errors";
+import { resendInviteMail, sendInvite } from "@/lib/manage/invite";
 import { validateInviteForm, type InviteFormInput } from "@/lib/manage/invite-form";
+import { validatePersonForm, type PersonFormInput } from "@/lib/manage/people-form";
 import { createClient } from "@/lib/supabase/server";
 
 export interface InviteActionResult {
   readonly ok: boolean;
   readonly errorKey?: string;
   readonly fieldErrors?: Readonly<Record<string, string>>;
+  /** The e-mail already had a login: it got the sign-in mail instead of an invite. */
+  readonly existingAccount?: boolean;
 }
 
 export async function inviteMemberAction(
@@ -29,8 +37,9 @@ export async function inviteMemberAction(
   }
 
   const supabase = await createClient();
+  let existingAccount: boolean;
   try {
-    await sendInvite(supabase, {
+    ({ existingAccount } = await sendInvite(supabase, {
       organizationId: context.membership.organizationId,
       email: validated.values.email,
       role: validated.values.role,
@@ -40,13 +49,52 @@ export async function inviteMemberAction(
       ...(validated.values.employeeCode
         ? { employeeCode: validated.values.employeeCode }
         : {}),
-    });
+    }));
   } catch (error) {
     return { ok: false, errorKey: mapInviteError(error) };
   }
 
   revalidatePath("/manage/team");
-  return { ok: true };
+  return { ok: true, existingAccount };
+}
+
+export interface StaffActionResult {
+  readonly ok: boolean;
+  readonly errorKey?: CatalogKey;
+  readonly fieldErrors?: Readonly<Record<string, string>>;
+  /** The new person: the sheet goes on to their kiosk PIN. */
+  readonly employeeId?: string;
+}
+
+/**
+ * Adds a person without a login (clocks on the kiosk). The organization comes
+ * from the caller membership; the database decides who may (scope, MFA).
+ */
+export async function addStaffAction(
+  input: PersonFormInput,
+): Promise<StaffActionResult> {
+  const context = await requireManager();
+  const validated = validatePersonForm(input);
+  if (!validated.ok || !validated.values) {
+    return { ok: false, fieldErrors: validated.fieldErrors };
+  }
+
+  let employeeId: string;
+  try {
+    employeeId = await createStaff(await createClient(), {
+      organizationId: context.membership.organizationId,
+      displayName: validated.values.displayName,
+      siteIds: validated.values.siteIds,
+      ...(validated.values.employeeCode
+        ? { employeeCode: validated.values.employeeCode }
+        : {}),
+    });
+  } catch (error) {
+    return { ok: false, errorKey: mapPersonError(error) };
+  }
+
+  revalidatePath("/manage/team");
+  return { ok: true, employeeId };
 }
 
 const idSchema = z.uuid();
@@ -62,6 +110,22 @@ export async function revokeInvitationAction(
     await revokeInvitation(supabase, { id: parsed.data });
   } catch {
     return { ok: false, errorKey: "manageTeam.revokeError" };
+  }
+  revalidatePath("/manage/team");
+  return { ok: true };
+}
+
+/** "Opnieuw versturen": renews the invitation and mails it again. */
+export async function resendInvitationAction(
+  formData: FormData,
+): Promise<ManageActionResult> {
+  await requireManager();
+  const parsed = idSchema.safeParse(formData.get("id"));
+  if (!parsed.success) return { ok: false, errorKey: "manageTeam.errorGeneric" };
+  try {
+    await resendInviteMail(await createClient(), parsed.data);
+  } catch (error) {
+    return { ok: false, errorKey: mapInviteError(error) };
   }
   revalidatePath("/manage/team");
   return { ok: true };

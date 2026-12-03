@@ -166,16 +166,30 @@ export function mapSetScheduleError(error: unknown): SetScheduleErrorKey {
   return "schedule.errorGeneric";
 }
 
+/** The invitation exists, but the e-mail to the person could not be sent or accepted. */
+export class InviteDeliveryError extends Error {
+  constructor() {
+    super("invite_delivery_failed");
+    this.name = "InviteDeliveryError";
+  }
+}
+
 export type InviteErrorKey =
   | "manageTeam.errorEmailInUse"
   | "manageTeam.errorSiteNotManaged"
   | "manageTeam.errorRoleNotAllowed"
   | "manageTeam.errorEmailDelivery"
+  | "manageTeam.errorResendTooSoon"
+  | "manageTeam.errorRateLimited"
+  | "manageTeam.errorInviteClosed"
   | "manageTeam.errorGeneric";
 
 export function mapInviteError(error: unknown): InviteErrorKey {
+  if (error instanceof InviteDeliveryError) return "manageTeam.errorEmailDelivery";
   if (error instanceof RpcError) {
     switch (error.message) {
+      case "already_invited":
+      case "already_member":
       case "email_already_invited":
       case "email_already_member":
         return "manageTeam.errorEmailInUse";
@@ -183,9 +197,86 @@ export function mapInviteError(error: unknown): InviteErrorKey {
         return "manageTeam.errorSiteNotManaged";
       case "role_not_allowed":
         return "manageTeam.errorRoleNotAllowed";
+      case "resend_too_soon":
+        return "manageTeam.errorResendTooSoon";
+      case "resend_rate_limited":
+        return "manageTeam.errorRateLimited";
+      case "invitation_not_open":
+      case "invitation_expired":
+      case "invitation_revoked":
+        return "manageTeam.errorInviteClosed";
       default:
         return "manageTeam.errorGeneric";
     }
   }
   return "manageTeam.errorGeneric";
+}
+
+export type PersonErrorKey =
+  | "manageTeam.errorSiteNotManaged"
+  | "manageTeam.errorSiteInvalid"
+  | "manageTeam.errorSiteRequired"
+  | "manageTeam.errorCodeInUse"
+  | "manageTeam.errorRateLimited"
+  | "manageTeam.errorNotAllowed"
+  | "manageTeam.errorPersonLeft"
+  | "manageTeam.errorOpenShift"
+  | "manageTeam.errorGeneric";
+
+/** Every refusal of `rpc_create_staff` and `rpc_update_employee`, as a copy key. */
+export function mapPersonError(error: unknown): PersonErrorKey {
+  if (!(error instanceof RpcError)) return "manageTeam.errorGeneric";
+  switch (error.message) {
+    case "site_not_managed":
+      return "manageTeam.errorSiteNotManaged";
+    case "invalid_site":
+      return "manageTeam.errorSiteInvalid";
+    case "site_required":
+      return "manageTeam.errorSiteRequired";
+    case "employee_code_in_use":
+      return "manageTeam.errorCodeInUse";
+    case "staff_rate_limited":
+      return "manageTeam.errorRateLimited";
+    case "not_authorized":
+      return "manageTeam.errorNotAllowed";
+    case "employee_left":
+    case "employee_anonymised":
+    case "employee_inactive":
+      return "manageTeam.errorPersonLeft";
+    case "open_shift_at_site":
+      return "manageTeam.errorOpenShift";
+    default:
+      return "manageTeam.errorGeneric";
+  }
+}
+
+export type SiteErrorKey =
+  | "manageSites.errorName"
+  | "manageSites.errorNameInUse"
+  | "manageSites.errorLastActive"
+  | "manageSites.errorOpenShifts"
+  | "manageSites.errorTooMany"
+  | "manageSites.errorNotAllowed"
+  | "manageSites.errorGeneric";
+
+/** Every refusal of `rpc_create_site` and `rpc_update_site`, as a copy key. */
+export function mapSiteError(error: unknown): SiteErrorKey {
+  if (!(error instanceof RpcError)) return "manageSites.errorGeneric";
+  switch (error.message) {
+    case "invalid_name":
+    case "invalid_input":
+      return "manageSites.errorName";
+    case "site_name_in_use":
+      return "manageSites.errorNameInUse";
+    case "last_active_site":
+      return "manageSites.errorLastActive";
+    case "site_has_open_shifts":
+      return "manageSites.errorOpenShifts";
+    case "too_many_sites":
+      return "manageSites.errorTooMany";
+    case "not_authorized":
+      return "manageSites.errorNotAllowed";
+    default:
+      return "manageSites.errorGeneric";
+  }
 }
