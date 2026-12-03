@@ -31,7 +31,7 @@ const LOW_REMAINING_MS = 50 * HOUR_MS;
 
 /** `19.99 * 100` is 1998.9999999999998: compare to the nearest hundredth instead. */
 export function hasAtMostTwoDecimals(hours: number): boolean {
-  return Math.abs(hours * 100 - Math.round(hours * 100)) < 1e-6;
+  return Math.abs(hours - Math.round(hours * 100) / 100) < 1e-9;
 }
 
 export const studentData = z

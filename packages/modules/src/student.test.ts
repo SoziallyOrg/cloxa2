@@ -162,7 +162,7 @@ describe("hours elsewhere", () => {
   });
 
   it("rejects more than two decimals", () => {
-    for (const hours of [2.001, 19.999, 0.005]) {
+    for (const hours of [2.001, 19.999, 0.005, 1.000000001, 19.990000001]) {
       expect(hasAtMostTwoDecimals(hours)).toBe(false);
     }
   });
