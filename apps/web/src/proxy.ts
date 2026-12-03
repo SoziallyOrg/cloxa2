@@ -44,5 +44,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // /healthz is the Docker and deploy probe: no session lookup, no headers to add.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|healthz).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|healthz$).*)"],
 };
