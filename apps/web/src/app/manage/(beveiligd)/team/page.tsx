@@ -17,6 +17,7 @@ import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { STATUTE_LABEL_KEY } from "@/lib/manage/labels";
 import { previewHold } from "@/lib/preview";
+import { allPages } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 
 import { inviteMemberAction, revokeInvitationAction } from "./actions";
@@ -116,17 +117,21 @@ export default async function ManageTeamPage({
 
   // The latest event per person, from the last two weeks (RLS-scoped read).
   const now = nowMs();
-  const { data: clockRows, error: clockError } = await supabase
-    .from("clock_events")
-    .select("employee_id, occurred_at")
-    .eq("organization_id", organizationId)
-    .gte(
-      "occurred_at",
-      new Date(now - LAST_CLOCK_DAYS * 24 * 3600 * 1000).toISOString(),
-    )
-    .order("occurred_at", { ascending: false })
-    .limit(5000);
-  if (clockError) throw new Error(`clock_events_unavailable:${clockError.code}`);
+  const clockRows = await allPages<{ employee_id: string; occurred_at: string }>(
+    "clock_events",
+    (from, to) =>
+      supabase
+        .from("clock_events")
+        .select("employee_id, occurred_at")
+        .eq("organization_id", organizationId)
+        .gte(
+          "occurred_at",
+          new Date(now - LAST_CLOCK_DAYS * 24 * 3600 * 1000).toISOString(),
+        )
+        .order("occurred_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to),
+  );
   const lastClockByEmployee = new Map<string, string>();
   for (const row of clockRows) {
     if (lastClockByEmployee.has(row.employee_id)) continue;

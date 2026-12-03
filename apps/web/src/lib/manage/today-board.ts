@@ -59,10 +59,14 @@ export function activePanelTab(input: {
   choice: PanelTabId | null;
   selectedId: string | null;
   pendingCount: number;
+  /** People flagged "aandacht nodig": their cards live in the requests tab. */
+  flaggedCount?: number;
 }): PanelTabId {
   if (input.choice !== null) return input.choice;
   if (input.selectedId !== null) return "person";
-  return input.pendingCount > 0 ? "requests" : "person";
+  return input.pendingCount > 0 || (input.flaggedCount ?? 0) > 0
+    ? "requests"
+    : "person";
 }
 
 export interface TileChange {

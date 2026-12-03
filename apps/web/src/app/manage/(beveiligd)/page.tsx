@@ -42,6 +42,7 @@ import {
   type OpenShiftStatus,
   type ScheduledStart,
 } from "@/lib/manage/attention";
+import { loadBoardEventRows } from "@/lib/manage/board-events";
 import { boardCounts, type BoardPerson } from "@/lib/manage/board-counts";
 import { GROUP_LABEL_KEY } from "@/lib/manage/labels";
 import { decideErrorKey } from "@/lib/manage/errors";
@@ -216,22 +217,14 @@ export default async function ManagePage({
 
   const week = brusselsWeekRange(now);
   const employeeIds = visibleEmployees.map((employee) => employee.id);
-  const { data: eventRows, error: eventsError } =
-    employeeIds.length === 0
-      ? { data: [], error: null }
-      : await supabase
-          .from("clock_events")
-          .select(
-            "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline",
-          )
-          .eq("organization_id", organizationId)
-          .in("employee_id", employeeIds)
-          .gte(
-            "occurred_at",
-            new Date(Math.min(now - EVENTS_LOOKBACK_MS, week.start)).toISOString(),
-          )
-          .order("occurred_at");
-  if (eventsError) throw new Error(`clock_events_unavailable:${eventsError.code}`);
+  // Everything this week (all pages), plus the open shift of anyone clocked in
+  // since before the window: the database still counts them as clocked in.
+  const eventRows = await loadBoardEventRows(
+    supabase,
+    organizationId,
+    employeeIds,
+    Math.min(now - EVENTS_LOOKBACK_MS, week.start),
+  );
 
   // This week's offline events by sync time: an event backdated up to 72
   // hours still counts on the day it arrived (ADR 006).

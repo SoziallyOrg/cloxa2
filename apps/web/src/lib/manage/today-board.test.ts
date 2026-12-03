@@ -64,6 +64,17 @@ describe("activePanelTab", () => {
     );
   });
 
+  it("shows requests when only flagged people (attention items) wait", () => {
+    expect(
+      activePanelTab({
+        choice: null,
+        selectedId: null,
+        pendingCount: 0,
+        flaggedCount: 1,
+      }),
+    ).toBe("requests");
+  });
+
   it("shows the person hint when nothing waits", () => {
     expect(activePanelTab({ choice: null, selectedId: null, pendingCount: 0 })).toBe(
       "person",

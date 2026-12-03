@@ -55,6 +55,7 @@ export function TodayBoard({
     choice,
     selectedId: selected?.id ?? null,
     pendingCount: totalRequests,
+    flaggedCount: flagged.length,
   });
 
   // Choosing someone means "show me them": drop an earlier tab choice.
