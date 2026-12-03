@@ -17,14 +17,14 @@ RUN corepack enable
 # plus the workspace packages it depends on, with a matching pruned lockfile.
 FROM base AS pruner
 WORKDIR /app
-RUN corepack prepare pnpm@11.25.0 --activate
+RUN corepack prepare pnpm@12.25.1 --activate
 COPY . .
 RUN pnpm dlx turbo@2.5.6 prune @cloxa/web --docker
 
 # --- installer --------------------------------------------------------------
 FROM base AS installer
 WORKDIR /app
-RUN corepack prepare pnpm@11.25.0 --activate
+RUN corepack prepare pnpm@12.25.1 --activate
 
 # Dependencies first (cached while only source changes).
 COPY --from=pruner /app/out/json/ .
