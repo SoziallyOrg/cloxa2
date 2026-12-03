@@ -111,7 +111,12 @@ export function KioskScreen({ employees }: KioskScreenProps) {
 
   useEffect(() => {
     if (phase.kind !== "idle") return;
-    const id = window.setInterval(() => router.refresh(), IDLE_REFRESH_MS);
+    // Offline: keep the roster on screen and try again at the next tick (a failed
+    // refresh would otherwise end on the error page). error.tsx retries by itself too.
+    const id = window.setInterval(() => {
+      if (!navigator.onLine) return;
+      router.refresh();
+    }, IDLE_REFRESH_MS);
     return () => window.clearInterval(id);
   }, [phase.kind, router]);
 

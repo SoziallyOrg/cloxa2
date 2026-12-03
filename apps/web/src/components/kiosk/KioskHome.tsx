@@ -1,9 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Delete, Search } from "lucide-react";
 
 import { t } from "@cloxa/i18n";
+
+import { INACTIVITY_RETURN_MS } from "@/lib/kiosk/machine";
+import { applyPadKey, PIN_MIN_LENGTH } from "@/lib/kiosk/pin-pad";
 
 import { Notice } from "../ui/Notice";
 import { Button } from "../ui/Button";
@@ -32,8 +35,6 @@ export interface KioskHomeProps {
   error?: string | null;
 }
 
-const PIN_MIN_LENGTH = 4;
-const PIN_MAX_LENGTH = 6;
 const SEARCH_THRESHOLD = 12;
 const ZERO_DIGIT = "0";
 const DIGIT_ROWS = [
@@ -69,9 +70,17 @@ export function KioskHome({
     return employees.filter((employee) => employee.name.toLowerCase().includes(needle));
   }, [employees, query]);
 
-  function pressDigit(digit: string) {
-    if (busy || pin.length >= PIN_MAX_LENGTH) return;
-    setPin(pin + digit);
+  // A half-typed search is not for the next person: it clears itself when
+  // nobody touches the tablet (the same wait as the PIN screen).
+  useEffect(() => {
+    if (query === "") return;
+    const id = window.setTimeout(() => setQuery(""), INACTIVITY_RETURN_MS);
+    return () => window.clearTimeout(id);
+  }, [query]);
+
+  function pressKey(key: string) {
+    if (busy) return;
+    setPin(applyPadKey(pin, key));
   }
 
   function submit() {
@@ -85,6 +94,26 @@ export function KioskHome({
     setQuery("");
     onSelect(null);
   }
+
+  // A physical keyboard or numpad types on the pad too.
+  const padOpen = selected !== null && selected.hasPin !== false;
+  useEffect(() => {
+    if (!padOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "Enter") {
+        // A focused button keeps its own Enter (Terug, a digit key).
+        if (event.target instanceof HTMLButtonElement) return;
+        event.preventDefault();
+        submit();
+      } else if (event.key === "Backspace" || /^[0-9]$/.test(event.key)) {
+        event.preventDefault();
+        pressKey(event.key);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   if (selected === null) {
     return (
@@ -110,6 +139,15 @@ export function KioskHome({
             <div className="rounded-card bg-card p-8 text-center shadow-card">
               <p className="text-body">{t("kiosk.noEmployees")}</p>
             </div>
+          ) : filtered.length === 0 ? (
+            <div className="flex flex-col items-center gap-5 rounded-card bg-card p-8 text-center shadow-card">
+              <p role="status" className="text-body">
+                {t("kiosk.noMatches")}
+              </p>
+              <Button variant="secondary" size="lg" onClick={() => setQuery("")}>
+                {t("kiosk.clearSearch")}
+              </Button>
+            </div>
           ) : null}
 
           <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
@@ -119,6 +157,7 @@ export function KioskHome({
                   type="button"
                   onClick={() => {
                     setPin("");
+                    setQuery("");
                     onSelect(employee);
                   }}
                   className="focus-ring flex h-full min-h-kiosk-tile w-full min-w-0 pressable flex-col items-center justify-center gap-3 rounded-clock bg-card p-4 shadow-card"
@@ -188,7 +227,7 @@ export function KioskHome({
               key={digit}
               type="button"
               disabled={busy}
-              onClick={() => pressDigit(digit)}
+              onClick={() => pressKey(digit)}
               className={PIN_KEY}
             >
               {digit}
@@ -205,17 +244,26 @@ export function KioskHome({
           <button
             type="button"
             disabled={busy}
-            onClick={() => pressDigit(ZERO_DIGIT)}
+            onClick={() => pressKey(ZERO_DIGIT)}
             className={PIN_KEY}
           >
             {ZERO_DIGIT}
           </button>
           <button
             type="button"
+            aria-label={t("kiosk.pinBackspace")}
+            disabled={busy || pin.length === 0}
+            onClick={() => pressKey("Backspace")}
+            className={cx(PIN_KEY, "flex items-center justify-center")}
+          >
+            <Delete aria-hidden="true" className="size-8" />
+          </button>
+          <button
+            type="button"
             aria-busy={busy || undefined}
             disabled={busy || pin.length < PIN_MIN_LENGTH}
             onClick={submit}
-            className="focus-ring on-forest min-h-pin-key w-full pressable rounded-clock bg-forest text-title-1 text-white disabled:cursor-not-allowed disabled:bg-idle disabled:text-ink [@media(max-height:840px)]:min-h-primary-action"
+            className="focus-ring on-forest col-span-3 min-h-pin-key w-full pressable rounded-clock bg-forest text-title-1 text-white disabled:cursor-not-allowed disabled:bg-idle disabled:text-ink [@media(max-height:840px)]:min-h-primary-action"
           >
             {t("kiosk.pinConfirm")}
           </button>
