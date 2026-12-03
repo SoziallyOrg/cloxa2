@@ -5,7 +5,7 @@ import {
   type ClockEventSource,
   type ClockEventType,
 } from "@cloxa/domain";
-import { t } from "@cloxa/i18n";
+import { brusselsLocalToInstant, t } from "@cloxa/i18n";
 
 import { MapPin } from "lucide-react";
 
@@ -97,7 +97,7 @@ export default async function NewCorrectionPage({
   const oldestDay = [addDays(brusselsDayKey(now), -(windowDays - 1)), preselected]
     .filter((day): day is string => day !== null)
     .sort()[0]!;
-  const dayStart = new Date(`${addDays(oldestDay, -1)}T00:00:00Z`).getTime();
+  const dayStart = brusselsLocalToInstant(addDays(oldestDay, -1), "00:00").getTime();
   const dayEnd = now + 24 * 3600 * 1000;
 
   const { data: eventRows, error: eventsError } = await supabase

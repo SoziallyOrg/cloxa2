@@ -67,8 +67,6 @@ async function moduleViews(
   );
 }
 
-const DAY_MS = 24 * 3600 * 1000;
-
 export default async function HoursPage({
   searchParams,
 }: {
@@ -84,8 +82,6 @@ export default async function HoursPage({
   const currentMonday = mondayOfWeek(todayKey);
   const mondayKey = parseWeekParam(weekRaw, currentMonday);
   const isCurrent = mondayKey === currentMonday;
-  const weekStart = brusselsLocalToInstant(mondayKey, "00:00").getTime();
-  const weekEnd = brusselsLocalToInstant(addDays(mondayKey, 7), "00:00").getTime();
 
   const supabase = await createClient();
   // A day's buffer on both sides: a night shift from the Sunday before still
@@ -96,8 +92,8 @@ export default async function HoursPage({
       "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline, work_location, server_at",
     )
     .eq("employee_id", context.employeeId)
-    .gte("occurred_at", new Date(weekStart - DAY_MS).toISOString())
-    .lt("occurred_at", new Date(weekEnd + DAY_MS).toISOString())
+    .gte("occurred_at", brusselsLocalToInstant(addDays(mondayKey, -1), "00:00").toISOString())
+    .lt("occurred_at", brusselsLocalToInstant(addDays(mondayKey, 8), "00:00").toISOString())
     .order("occurred_at");
   if (error) throw new Error(`clock_events_unavailable:${error.code}`);
 
