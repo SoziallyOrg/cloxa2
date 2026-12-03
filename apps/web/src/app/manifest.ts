@@ -7,7 +7,9 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Cloxa",
     short_name: "Cloxa",
     display: "standalone",
-    start_url: "/",
+    // The installed app opens on the clock screen (the service worker's /app shell).
+    id: "/app",
+    start_url: "/app",
     theme_color: colors.light.forest,
     background_color: colors.light.paper,
     icons: [
