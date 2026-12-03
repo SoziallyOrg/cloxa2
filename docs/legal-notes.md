@@ -1,6 +1,6 @@
 # Cloxa: Belgian working-time registration, legal notes for product design
 
-Last verified: 2026-09-27 (web research; sources listed at the end)
+Last verified: 2026-12-03 (web research; sources listed at the end)
 
 > **Disclaimer.** This is not legal advice. It is a product-research summary built from
 > public sources (FOD WASO, RSZ, the DPA, CJEU, and publications by social secretariats
@@ -16,9 +16,12 @@ Last verified: 2026-09-27 (web research; sources listed at the end)
 - **The "2027" claim is directionally correct but not yet law.** The federal budget
   agreement of Nov 2025 says "de registratie van arbeidstijd te verplichten vanaf 1
   januari 2027". A draft bill (voorontwerp) went to the National Labour Council
-  (NAR/CNT) on 26 Mar 2026. As of Sep 2026 it had not been voted or published. Reported
-  target: in force 1 Jan 2027, with a grace period until **1 Apr 2027** for employers
-  that have no suitable system yet.
+  (NAR/CNT) on 26 Mar 2026. NAR advice no. 2.499 (30 Sep 2026) was split, with no
+  consensus. In late Nov 2026 the minister of Work said a start on 1 Jan 2027 is no
+  longer realistic, without a new date (SD Worx update 27 Nov 2026; Partena 26 Nov 2026,
+  secondary). As of 3 Dec 2026 no Council of Ministers approval, Council of State
+  advice, Chamber bill or Staatsblad publication was found (absence via search, not
+  verified at each source).
 - **Registration is already mandatory today** for several groups:
   - sliding/flexible schedules ("glijdende uurroosters")
   - part-time workers who work outside their published schedule, or who have variable
@@ -116,10 +119,13 @@ Last verified: 2026-09-27 (web research; sources listed at the end)
   (occasional) workers and flexi-workers are excluded from this particular registration.
 - **Status:** this registration was a condition for the horeca "vaste werknemers"
   target-group reduction. The Programmawet of **30 May 2026** (art. 120) abolished that
-  reduction from 1 Jul 2026.
+  reduction from 1 Jul 2026. The RSZ DmfA instructions confirm this end, together with
+  the daily attendance condition tied to it (BS 1 Jun 2026).
 - **Unconfirmed:** whether the attendance registration remains a standalone obligation
   after 1 Jul 2026. Sources conflict and the social-secretariat articles we read are
   silent.
+- **GKS 2.0:** mandatory from 1 Jul 2026 for new businesses, with deadlines in 2027-2029
+  for existing ones (Huis van de Horeca blog, **not official**).
 
 ### 1.6 Flexi-jobs (Law 16 Nov 2015)
 
@@ -147,11 +153,15 @@ Last verified: 2026-09-27 (web research; sources listed at the end)
   - Each person present on site registers themselves in real time. Pre-registration is
     forbidden.
   - Checkin@Work will no longer accept construction registrations.
+  - RSZ notice of 30 Jul 2026 confirms the 1 Apr 2027 start for works in immovable
+    property (sites ≥ EUR 500k excl. VAT, excl. cleaning) and ready-mix concrete
+    delivery (Programmawet 30 May 2026, Title 6 Ch. 1, art. 124-131).
   - Breaks: Securex (Mar 2026) says they need not be registered "for now". The RSZ CIAO
     page mentions breaks. Treat as **unconfirmed / check the RSZ docs**.
 - **Channels:** an RSZ online service (checkinout-management.socialsecurity.be).
   - **Unconfirmed:** whether a public API for vendors exists. Suivo (Jul 2026) says
     technical channels are "still being published".
+  - The RSZ Checkin@Work page (see Sources) mentions no vendor API.
 
 ### 1.8 Students (student@work)
 
@@ -182,24 +192,30 @@ Last verified: 2026-09-27 (web research; sources listed at the end)
 - Transport: tachograph and road-transport working-time rules. Out of scope; mentioned
   by Acerta as an existing obligation.
 
+### 1.12 Related, not registration
+
+- An avant-projet on annualisation of working time and involuntary overtime was
+  reportedly approved by the Council of Ministers in July 2026 (unverified search
+  snippet; date unclear). It is separate from the registration obligation.
+
 ---
 
 ## 2. The general obligation ("2027")
 
-| Item                               | Status / content (as of 2026-09-27)                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| EU basis                           | Directive 2003/88/EC + Charter art. 31(2). **CJEU C-55/18 CCOO** (14 May 2019): Member States must require employers to set up an "objective, reliable and accessible system" measuring each worker's daily working time. **CJEU C-531/23 Loredas** (19 Dec 2024): no blanket exclusion of domestic workers; national modalities per sector or size are allowed if protection stays effective.                                                    |
-| Political decision                 | Federal budget agreement, end of Nov 2025: "de registratie van arbeidstijd te verplichten vanaf 1 januari 2027". The system must be "objectief, betrouwbaar en soepel" and the method is free. The Arizona coalition agreement (early 2025) only mentioned registration "where possible" (Group S / ABVV summaries).                                                                                                                              |
-| Legislative stage                  | Draft law (voorontwerp) sent to NAR/CNT for advice on **26 Mar 2026**. Minister Clarinval confirmed in the Chamber on **29 Apr 2026**. Securex (12 May 2026): after NAR advice it still needs the Council of Ministers, Council of State, a Chamber vote and publication. Partena FAQ (22 Sep 2026): **still a draft**. The NAR advice list (latest entries dated 22 Sep 2026) shows **no published advice on it**. **Not voted, not published.** |
-| Effective date (planned)           | 1 Jan 2027. Employers without a suitable system have until **31 Mar 2027**, i.e. compliant by **1 Apr 2027** (reported by Acerta, SD Worx, Partena; also cited as the FOD's position by UCM and Securex FR). Could still slip because the law is not voted.                                                                                                                                                                                       |
-| Scope (draft, reported)            | All employers, private and public sector, of any size. Reported exclusions: family businesses (relatives only), management and positions of trust, commercial representatives, home workers and teleworkers, and mobile staff working mainly outside the premises. Sectors may get their own modalities. **Exact exclusion list is unconfirmed** until the text is published.                                                                     |
-| What must be recorded              | "Actual daily (and weekly) working time" per worker, objectively and reliably. Reportedly it is **not required to record every start, end and break**: employers may use the fixed or variable schedule as the baseline and record **only deviations** (Clarinval, Partena FAQ, Acerta). SD Worx stresses that actual hours must be recorded, not automatic roster fill-in. **Exact data fields are unconfirmed.**                                |
-| System requirements                | No technology imposed. A time clock is **not** required; software, badges, apps or equivalent are fine. Existing compliant systems can stay. Some vendors claim Excel or paper is not acceptable. That is **unconfirmed**; no official text says so.                                                                                                                                                                                              |
-| Accessibility                      | CJEU requires "accessible". FGTB/ABVV say the draft **ignores accessibility** for workers and their representatives. **Unconfirmed** whether the final text will include worker access.                                                                                                                                                                                                                                                           |
-| Retention                          | Reportedly **5 years** from the date of entry (SD Worx, Partena FAQ). This is consistent with the existing 5-year rules in 1.1 and 1.2. Still **unconfirmed** for the new law.                                                                                                                                                                                                                                                                    |
-| Sanctions                          | **Unconfirmed.** Not yet published. Existing Sociaal Strafwetboek levels suggest level 2 (as for sliding schedules), but that is speculation.                                                                                                                                                                                                                                                                                                     |
-| Relation to existing registrations | Existing regimes (part-time, sliding schedules, sector systems) reportedly **stay in place**. Sector systems (tachograph, horeca, construction) may count if they reliably show actual hours (Partena FAQ).                                                                                                                                                                                                                                       |
-| Work regulations                   | Expected to describe the chosen system (BDO). Likely also needs social dialogue. **Unconfirmed.**                                                                                                                                                                                                                                                                                                                                                 |
+| Item                               | Status / content (as of 2026-12-03)                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| EU basis                           | Directive 2003/88/EC + Charter art. 31(2). **CJEU C-55/18 CCOO** (14 May 2019): Member States must require employers to set up an "objective, reliable and accessible system" measuring each worker's daily working time. **CJEU C-531/23 Loredas** (19 Dec 2024): no blanket exclusion of domestic workers; national modalities per sector or size are allowed if protection stays effective.                                                                    |
+| Political decision                 | Federal budget agreement, end of Nov 2025: "de registratie van arbeidstijd te verplichten vanaf 1 januari 2027". The system must be "objectief, betrouwbaar en soepel" and the method is free. The Arizona coalition agreement (early 2025) only mentioned registration "where possible" (Group S / ABVV summaries).                                                                                                                                              |
+| Legislative stage                  | NAR advice 2.499 of 30 Sep 2026: no consensus (workers for, with gaps; employers against the obligation). Next steps: cabinet agreement, Council of Ministers, Council of State, Chamber, Staatsblad. No bill filed as of 30 Nov 2026 (Lexology/Partena, secondary). A non-binding Chamber resolution proposal of 5 Feb 2026 (DOC 56 1353/001, not read; per Deloitte 22 Sep 2026) asks for employer flexibility.                                                 |
+| Effective date (planned)           | Draft said 1 Jan 2027, with a transition until end of Q1 2027 for employers without a system. The minister now says that is not feasible; no new date. The employer side asks for at least 1 year after Staatsblad publication.                                                                                                                                                                                                                                   |
+| Scope (draft, reported)            | Per NAR 2.499 the draft (new art. 38quinquies Arbeidswet) covers the private sector (public sector separate). Excluded: family labour, management and trust staff, commercial representatives, travelling staff; further exclusions by royal decree. Home workers and teleworkers are described as excluded by the employer side and criticised by unions. An exemption for employers with fewer than 10 employees is under consideration, not decided (SD Worx). |
+| What must be recorded              | Draft art. 38quinquies: daily and weekly working time per worker, recorded objectively and reliably; form free. A system that records only deviations from the fixed or variable schedule is allowed if actual working time can be established. Breaks and overtime not specified.                                                                                                                                                                                |
+| System requirements                | No technology imposed. A time clock is **not** required; software, badges, apps or equivalent are fine. Existing compliant systems can stay. Some vendors claim Excel or paper is not acceptable. That is **unconfirmed**; no official text says so.                                                                                                                                                                                                              |
+| Accessibility                      | Per the unions in NAR 2.499, the draft has no accessibility requirement and does not require electronic recording, although CJEU C-55/18 (pt 56-60) requires an accessible system. Unions ask for access for workers, representatives and inspection, and for electronic registration.                                                                                                                                                                            |
+| Retention                          | Draft: 5 years from entry (NAR 2.499); unions ask for 10.                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Sanctions                          | Per the unions in NAR 2.499, the draft has no penal provision. Unions ask for a level 2 sanction like art. 146/1 Sociaal Strafwetboek. Final sanctions unknown.                                                                                                                                                                                                                                                                                                   |
+| Relation to existing registrations | **Unconfirmed.** Existing regimes (part-time, sliding schedules, sector systems) reportedly stay in place. Sector systems (tachograph, horeca, construction) may count if they reliably show actual hours (Partena FAQ).                                                                                                                                                                                                                                          |
+| Work regulations                   | Expected to describe the chosen system (BDO). Likely also needs social dialogue. **Unconfirmed.**                                                                                                                                                                                                                                                                                                                                                                 |
 
 ---
 
@@ -325,7 +341,10 @@ Last verified: 2026-09-27 (web research; sources listed at the end)
 ### Must NOT claim
 
 - That time registration **"is mandatory for all employers from 1 Jan 2027"** as settled
-  law. It is a **draft**. Say "planned from 1 Jan 2027 (draft law, not yet adopted)".
+  law. It is a **draft**. Say "being prepared (draft law, not yet adopted); start date
+  not set".
+- A start date for the general obligation, in any form.
+- Any sanction or fine level for the general obligation (not settled).
 - "Fully compliant with the 2027 law" or "inspection-proof": the final text, data fields
   and sanctions are unknown.
 - That Cloxa replaces **Dimona**, **Checkin@Work/CIAO**, the **GKS**, or tachographs.
@@ -356,6 +375,8 @@ Official / primary
 - FOD WASO, new work regimes:
   https://werk.belgie.be/nl/themas/arbeidsreglementering/arbeidsduur-en-rusttijden/nieuwe-arbeidsregelingen
 - NAR/CNT advice list: https://cnt-nar.be/nl/documenten/adviezen
+- NAR advice 2.499, 30 Sep 2026:
+  https://cnt-nar.be/sites/default/files/documents/fr/avis-2499.pdf
 - RSZ, Check In and Out at Work:
   https://www.socialsecurity.be/site_nl/employer/applics/check-in-and-out-at-work/index.htm
 - RSZ, Checkin@Work:
@@ -379,6 +400,12 @@ Official / primary
 
 Social secretariats / law firms / press
 
+- SD Worx update, 27 Nov 2026:
+  https://www.sdworx.be/nl-be/nieuws-inspiratie/time-workforce-management/arbeidstijdsregistratie
+- Partena, 26 Nov 2026 (not fetched, search summary):
+  https://www.partena-professional.be/nl/node/22765
+- Lexology (not fetched, search summary):
+  https://www.lexology.com/library/detail.aspx?g=dbd5b568-0124-4d16-8b95-01e410d73e77
 - Partena FAQ via Legal News (22 Sep 2026):
   https://legalnews.be/arbeid-sociale-zekerheid/arbeidstijdregistratie-vanaf-1-januari-2027-faq-partena/
 - SD Worx, 7 questions (4 Jun 2026):
