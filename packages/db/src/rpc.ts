@@ -944,46 +944,103 @@ export async function invitedAuthUserId(
   return data;
 }
 
-export const adminAuthUserIdInput = z.strictObject({
-  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
-});
-export type AdminAuthUserIdInput = z.input<typeof adminAuthUserIdInput>;
-
-/** service_role only (operator CLI): the auth user id for an e-mail, or null. */
-export async function adminAuthUserId(
-  client: CloxaClient,
-  input: AdminAuthUserIdInput,
-): Promise<string | null> {
-  const parsed = adminAuthUserIdInput.parse(input);
-  const { data, error } = await client.rpc("rpc_admin_auth_user_id", {
-    p_email: parsed.email,
-  });
-  if (error) throw new RpcError("rpc_admin_auth_user_id", error);
-  return data;
-}
-
-export const adminRecordMfaResetInput = z.strictObject({
-  userId: uuid,
-  factorsRemoved: z.number().int().min(0).max(100),
-});
-export type AdminRecordMfaResetInput = z.input<typeof adminRecordMfaResetInput>;
+export const confirmInvitationResentInput = z.strictObject({ id: uuid });
+export type ConfirmInvitationResentInput = z.input<typeof confirmInvitationResentInput>;
 
 /**
- * service_role only (operator CLI), after the factors were removed: ends every
- * session of the login and audits it in each organization. Returns the number
- * of sessions ended.
+ * Privileged, fresh MFA, same scope as the resend: call it once the mail went
+ * out, so only a mail that was sent is audited (`member.invitation_resent`).
  */
-export async function adminRecordMfaReset(
+export async function confirmInvitationResent(
   client: CloxaClient,
-  input: AdminRecordMfaResetInput,
-): Promise<number> {
-  const parsed = adminRecordMfaResetInput.parse(input);
+  input: ConfirmInvitationResentInput,
+): Promise<void> {
+  const parsed = confirmInvitationResentInput.parse(input);
+  const { error } = await client.rpc("rpc_confirm_invitation_resent", {
+    p_id: parsed.id,
+  });
+  if (error) throw new RpcError("rpc_confirm_invitation_resent", error);
+}
+
+/**
+ * The signed-in invitee: their own linked, unexpired invitations that wait for an
+ * answer (organization name and role only).
+ */
+export async function myPendingInvitations(
+  client: CloxaClient,
+): Promise<Returns<"rpc_my_pending_invitations">> {
   return unwrap(
-    "rpc_admin_record_mfa_reset",
-    await client.rpc("rpc_admin_record_mfa_reset", {
-      p_user_id: parsed.userId,
-      p_factors_removed: parsed.factorsRemoved,
-    }),
+    "rpc_my_pending_invitations",
+    await client.rpc("rpc_my_pending_invitations"),
+  );
+}
+
+export const invitationAnswerInput = z.strictObject({ invitationId: uuid });
+export type InvitationAnswerInput = z.input<typeof invitationAnswerInput>;
+
+/** The invitee accepts one of their own open invitations. Returns the membership id. */
+export async function acceptInvitation(
+  client: CloxaClient,
+  input: InvitationAnswerInput,
+): Promise<string> {
+  const parsed = invitationAnswerInput.parse(input);
+  return unwrap(
+    "rpc_accept_invitation",
+    await client.rpc("rpc_accept_invitation", { p_invitation_id: parsed.invitationId }),
+  );
+}
+
+/** The invitee declines one of their own linked invitations (closed and audited). */
+export async function declineInvitation(
+  client: CloxaClient,
+  input: InvitationAnswerInput,
+): Promise<void> {
+  const parsed = invitationAnswerInput.parse(input);
+  const { error } = await client.rpc("rpc_decline_invitation", {
+    p_invitation_id: parsed.invitationId,
+  });
+  if (error) throw new RpcError("rpc_decline_invitation", error);
+}
+
+export const adminMfaResetInfoInput = z.strictObject({
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+});
+export type AdminMfaResetInfoInput = z.input<typeof adminMfaResetInfoInput>;
+
+/**
+ * service_role only (operator CLI): the login behind an e-mail, its number of
+ * MFA factors and the roles of its memberships. Null when there is no such login.
+ */
+export async function adminMfaResetInfo(
+  client: CloxaClient,
+  input: AdminMfaResetInfoInput,
+): Promise<Row<"rpc_admin_mfa_reset_info"> | null> {
+  const parsed = adminMfaResetInfoInput.parse(input);
+  const { data, error } = await client.rpc("rpc_admin_mfa_reset_info", {
+    p_email: parsed.email,
+  });
+  if (error) throw new RpcError("rpc_admin_mfa_reset_info", error);
+  return data[0] ?? null;
+}
+
+export const adminResetMfaInput = z.strictObject({ userId: uuid });
+export type AdminResetMfaInput = z.input<typeof adminResetMfaInput>;
+
+/**
+ * service_role only (operator CLI): in one transaction removes every MFA factor
+ * and ends every session of the login, with one audit row per organization.
+ */
+export async function adminResetMfa(
+  client: CloxaClient,
+  input: AdminResetMfaInput,
+): Promise<Row<"rpc_admin_reset_mfa">> {
+  const parsed = adminResetMfaInput.parse(input);
+  return first(
+    "rpc_admin_reset_mfa",
+    unwrap(
+      "rpc_admin_reset_mfa",
+      await client.rpc("rpc_admin_reset_mfa", { p_user_id: parsed.userId }),
+    ),
   );
 }
 

@@ -812,6 +812,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      rpc_accept_invitation: {
+        Args: { p_invitation_id: string };
+        Returns: string;
+      };
       rpc_accept_membership: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -841,7 +845,14 @@ export type Database = {
           site_id: string;
         }[];
       };
-      rpc_admin_auth_user_id: { Args: { p_email: string }; Returns: string };
+      rpc_admin_mfa_reset_info: {
+        Args: { p_email: string };
+        Returns: {
+          factor_count: number;
+          roles: string[];
+          user_id: string;
+        }[];
+      };
       rpc_admin_list_pilot_requests: {
         Args: { p_id?: string };
         Returns: {
@@ -858,9 +869,13 @@ export type Database = {
           vat_number: string;
         }[];
       };
-      rpc_admin_record_mfa_reset: {
-        Args: { p_factors_removed: number; p_user_id: string };
-        Returns: number;
+      rpc_admin_reset_mfa: {
+        Args: { p_user_id: string };
+        Returns: {
+          audited_orgs: number;
+          factors_removed: number;
+          sessions_revoked: number;
+        }[];
       };
       rpc_admin_reject_pilot_request: {
         Args: { p_request_id: string };
@@ -932,6 +947,10 @@ export type Database = {
           reason: string;
         }[];
       };
+      rpc_confirm_invitation_resent: {
+        Args: { p_id: string };
+        Returns: undefined;
+      };
       rpc_create_export: {
         Args: {
           p_content: string;
@@ -987,6 +1006,10 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      rpc_decline_invitation: {
+        Args: { p_invitation_id: string };
+        Returns: undefined;
+        };
       rpc_export_corrections: {
         Args: {
           p_cutoff?: string;
@@ -1124,6 +1147,15 @@ export type Database = {
         };
       };
       rpc_my_data_export: { Args: Record<PropertyKey, never>; Returns: Json };
+      rpc_my_pending_invitations: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          expires_at: string;
+          invitation_id: string;
+          organization_name: string;
+          role: string;
+        }[];
+      };
       rpc_my_status: {
         Args: Record<PropertyKey, never>;
         Returns: {

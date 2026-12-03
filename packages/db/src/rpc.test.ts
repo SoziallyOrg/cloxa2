@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  adminAuthUserId,
-  adminRecordMfaReset,
+  acceptInvitation,
+  adminMfaResetInfo,
+  adminResetMfa,
   authAttempt,
   authLinkFailure,
   clock,
   clockOffline,
+  confirmInvitationResent,
   createSite,
   createStaff,
   exportCorrections,
   exportCorrectionsInput,
+  declineInvitation,
   invitedAuthUserId,
   inviteMember,
   kioskClock,
@@ -18,6 +21,7 @@ import {
   kioskStatus,
   managerCorrect,
   managerCorrectInput,
+  myPendingInvitations,
   offboardEmployee,
   requestCorrection,
   resendInvitation,
@@ -33,6 +37,7 @@ import {
   scheduleForInput,
   signOutEverywhere,
   submitPilotRequest,
+  recordExportDownloadInput,
   type CloxaClient,
 } from "./rpc";
 
@@ -1119,17 +1124,13 @@ describe("staff, employees, sites and invitations (ADR 012)", () => {
     });
   });
 
-  it("the service lookups return null instead of failing on no user", async () => {
+  it("invitedAuthUserId returns null instead of failing on no user", async () => {
     const none = fakeClient({ data: null, error: null });
     await expect(
       invitedAuthUserId(none.client, { invitationId: ID_A }),
     ).resolves.toBeNull();
-    await expect(
-      adminAuthUserId(none.client, { email: " Iemand@Example.TEST " }),
-    ).resolves.toBeNull();
     expect(none.calls).toEqual([
       { fn: "rpc_invited_auth_user_id", args: { p_invitation_id: ID_A } },
-      { fn: "rpc_admin_auth_user_id", args: { p_email: "iemand@example.test" } },
     ]);
 
     const found = fakeClient({ data: ID_B, error: null });
@@ -1138,18 +1139,68 @@ describe("staff, employees, sites and invitations (ADR 012)", () => {
     );
   });
 
-  it("adminRecordMfaReset passes the counts and returns the sessions ended", async () => {
-    const { client, calls } = fakeClient({ data: 0, error: null });
-    await expect(
-      adminRecordMfaReset(client, { userId: ID_A, factorsRemoved: 2 }),
-    ).resolves.toBe(0);
-    expect(calls[0]).toEqual({
-      fn: "rpc_admin_record_mfa_reset",
-      args: { p_user_id: ID_A, p_factors_removed: 2 },
+  it("confirmInvitationResent, accept and decline map their arguments", async () => {
+    const { client, calls } = fakeClient({ data: ID_B, error: null });
+    await confirmInvitationResent(client, { id: ID_A });
+    await expect(acceptInvitation(client, { invitationId: ID_A })).resolves.toBe(ID_B);
+    await declineInvitation(client, { invitationId: ID_A });
+    expect(calls).toEqual([
+      { fn: "rpc_confirm_invitation_resent", args: { p_id: ID_A } },
+      { fn: "rpc_accept_invitation", args: { p_invitation_id: ID_A } },
+      { fn: "rpc_decline_invitation", args: { p_invitation_id: ID_A } },
+    ]);
+    await expect(acceptInvitation(client, { invitationId: "nope" })).rejects.toThrow();
+  });
+
+  it("a refused decline is an RpcError", async () => {
+    const { client } = fakeClient({
+      data: null,
+      error: { message: "invitation_not_open", code: "55000" },
     });
     await expect(
-      adminRecordMfaReset(client, { userId: ID_A, factorsRemoved: -1 }),
-    ).rejects.toThrow();
+      declineInvitation(client, { invitationId: ID_A }),
+    ).rejects.toMatchObject({
+      message: "invitation_not_open",
+    });
+  });
+
+  it("myPendingInvitations returns the rows", async () => {
+    const rows = [
+      {
+        invitation_id: ID_A,
+        organization_name: "Bakkerij",
+        role: "employee",
+        expires_at: "x",
+      },
+    ];
+    const { client, calls } = fakeClient({ data: rows, error: null });
+    await expect(myPendingInvitations(client)).resolves.toEqual(rows);
+    expect(calls[0]?.fn).toBe("rpc_my_pending_invitations");
+  });
+
+  it("adminMfaResetInfo normalizes the e-mail and returns null for no login", async () => {
+    const none = fakeClient({ data: [], error: null });
+    await expect(
+      adminMfaResetInfo(none.client, { email: " Iemand@Example.TEST " }),
+    ).resolves.toBeNull();
+    expect(none.calls[0]).toEqual({
+      fn: "rpc_admin_mfa_reset_info",
+      args: { p_email: "iemand@example.test" },
+    });
+
+    const row = { user_id: ID_A, factor_count: 2, roles: ["owner"] };
+    const found = fakeClient({ data: [row], error: null });
+    await expect(
+      adminMfaResetInfo(found.client, { email: "a@b.test" }),
+    ).resolves.toEqual(row);
+  });
+
+  it("adminResetMfa returns the counts of the one transaction", async () => {
+    const row = { factors_removed: 2, sessions_revoked: 3, audited_orgs: 1 };
+    const { client, calls } = fakeClient({ data: [row], error: null });
+    await expect(adminResetMfa(client, { userId: ID_A })).resolves.toEqual(row);
+    expect(calls[0]).toEqual({ fn: "rpc_admin_reset_mfa", args: { p_user_id: ID_A } });
+    await expect(adminResetMfa(client, { userId: "nope" })).rejects.toThrow();
   });
 });
 
@@ -1216,5 +1267,26 @@ describe("exportCorrections", () => {
     await expect(
       exportCorrections(client, { organizationId: ID_A, siteIds: null, ...window }),
     ).rejects.toMatchObject({ name: "RpcError", message: "too_many_corrections" });
+  });
+});
+
+describe("recordExportDownloadInput", () => {
+  it("knows the two v2 files and nothing else", () => {
+    for (const format of ["csv", "json", "corrections_csv", "manifest"]) {
+      expect(
+        recordExportDownloadInput.parse({
+          organizationId: ID_A,
+          exportId: ID_B,
+          format,
+        }),
+      ).toMatchObject({ format });
+    }
+    expect(() =>
+      recordExportDownloadInput.parse({
+        organizationId: ID_A,
+        exportId: ID_B,
+        format: "pdf",
+      }),
+    ).toThrow();
   });
 });

@@ -29,7 +29,7 @@ begin
 end;
 $$;
 
-select plan(103);
+select plan(123);
 
 -- Fixtures (rolled back). Org A (timezone Lisbon): owner u1, admin u2, manager u3
 -- (manages A1 and A4), employee u4 (A1 and A2), employee u6 (A2 only), manager u7
@@ -43,7 +43,9 @@ insert into auth.users (id, email, deleted_at) values
   ('00000000-0000-4000-8000-000000000820', 'exists@example.test', null),
   ('00000000-0000-4000-8000-000000000821', 'gone@example.test', now()),
   ('00000000-0000-4000-8000-000000000822', 'late@example.test', null),
-  ('00000000-0000-4000-8000-000000000823', 'revoked-x@example.test', null);
+  ('00000000-0000-4000-8000-000000000823', 'revoked-x@example.test', null),
+  ('00000000-0000-4000-8000-000000000824', 'accept@example.test', null),
+  ('00000000-0000-4000-8000-000000000825', 'expacc@example.test', null);
 
 insert into public.organizations (id, name, timezone) values
   ('10000000-0000-4000-8000-00000000080a', 'Onboarding Org A', 'Europe/Lisbon'),
@@ -514,10 +516,22 @@ select ok(
    from public.invitations where id = (select id from made where label = 'inv_a')),
   'resending renews the expiry by 7 days and notes the time'
 );
+select lives_ok(
+  $$select public.rpc_confirm_invitation_resent((select id from made where label = 'inv_a'))$$,
+  'once the mail went out, the resend is confirmed (audited)'
+);
+select lives_ok(
+  $$select public.rpc_confirm_invitation_resent((select id from made where label = 'inv_a'))$$,
+  'confirming twice is harmless'
+);
 select pg_temp.login('00000000-0000-4000-8000-000000000807', '1 minute');
 select throws_ok(
   $$select public.rpc_resend_invitation((select id from made where label = 'inv_a'))$$,
   '42501', 'not_authorized', 'a manager cannot resend someone else''s invitation'
+);
+select throws_ok(
+  $$select public.rpc_confirm_invitation_resent((select id from made where label = 'inv_a'))$$,
+  '42501', 'not_authorized', 'a manager cannot confirm a resend of someone else''s invitation'
 );
 select pg_temp.login('00000000-0000-4000-8000-000000000804', '1 minute');
 select throws_ok(
@@ -549,6 +563,10 @@ select is(
   'resend-a@example.test',
   'an admin resends any invitation of the organization'
 );
+select lives_ok(
+  $$select public.rpc_confirm_invitation_resent((select id from made where label = 'inv_a'))$$,
+  'and confirms it'
+);
 select pg_temp.login('00000000-0000-4000-8000-000000000803', '1 minute');
 select lives_ok(
   $$select public.rpc_revoke_invitation((select id from made where label = 'inv_a'))$$,
@@ -569,7 +587,7 @@ select results_eq(
   $$select actor_user_id, metadata ? 'email' from public.audit_log
     where action = 'member.invitation_resent' and entity_id = (select id from made where label = 'inv_a') order by created_at$$,
   $$values ('00000000-0000-4000-8000-000000000803'::uuid, false), ('00000000-0000-4000-8000-000000000802', false)$$,
-  'every resend is audited without the e-mail'
+  'every confirmed resend is audited once, without the e-mail'
 );
 
 select pg_temp.login('00000000-0000-4000-8000-000000000801', '1 minute');
@@ -577,6 +595,15 @@ set local role authenticated;
 insert into made select 'inv_b', public.rpc_invite_member(
   '10000000-0000-4000-8000-00000000080a', 'resend-b@example.test', 'employee', 'Opnieuw B',
   array['20000000-0000-4000-8000-0000000008a1']::uuid[]);
+reset role;
+update public.invitations set last_sent_at = clock_timestamp() - interval '1 hour'
+where id = (select id from made where label = 'inv_b');
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000000801', '1 minute');
+select throws_ok(
+  $$select public.rpc_confirm_invitation_resent((select id from made where label = 'inv_b'))$$,
+  '55000', 'resend_not_pending', 'a resend can only be confirmed shortly after it happened'
+);
 reset role;
 update public.invitations set last_sent_at = clock_timestamp() - interval '2 minutes'
 where id = (select id from made where label = 'inv_b');
@@ -594,7 +621,7 @@ select throws_ok(
   '54000', 'resend_rate_limited', 'at most 60 resends per actor per hour'
 );
 
--- 5. The auth user behind an open invitation (service_role only) ---------------------------------
+-- 5. Existing logins: lookup, link, accept, decline ----------------------------------------------
 
 select pg_temp.login('00000000-0000-4000-8000-000000000802', '1 minute');
 insert into made select 'inv_exists', public.rpc_invite_member(
@@ -609,6 +636,15 @@ insert into made select 'inv_late', public.rpc_invite_member(
 insert into made select 'inv_revoked', public.rpc_invite_member(
   '10000000-0000-4000-8000-00000000080a', 'revoked-x@example.test', 'employee', 'Ingetrokken',
   array['20000000-0000-4000-8000-0000000008a1']::uuid[]);
+insert into made select 'inv_accept', public.rpc_invite_member(
+  '10000000-0000-4000-8000-00000000080a', 'accept@example.test', 'employee', 'Aanvaardt',
+  array['20000000-0000-4000-8000-0000000008a1']::uuid[]);
+insert into made select 'inv_expacc', public.rpc_invite_member(
+  '10000000-0000-4000-8000-00000000080a', 'expacc@example.test', 'employee', 'Verloopt na koppelen',
+  array['20000000-0000-4000-8000-0000000008a1']::uuid[]);
+insert into made select 'inv_pendmgr', public.rpc_invite_member(
+  '10000000-0000-4000-8000-00000000080a', 'pend-mgr@example.test', 'manager', 'Wordt manager',
+  array['20000000-0000-4000-8000-0000000008a1']::uuid[]);
 select lives_ok(
   $$select public.rpc_revoke_invitation((select id from made where label = 'inv_revoked'))$$,
   'an admin revokes an invitation whose e-mail already has a login'
@@ -617,6 +653,10 @@ reset role;
 update public.invitations set created_at = clock_timestamp() - interval '10 days',
   expires_at = clock_timestamp() - interval '1 day'
 where id = (select id from made where label = 'inv_late');
+insert into made select 'emp_exists', employee_id from public.invitations
+  where id = (select id from made where label = 'inv_exists');
+insert into made select 'emp_pendmgr', employee_id from public.invitations
+  where id = (select id from made where label = 'inv_pendmgr');
 
 set local role service_role;
 set local "request.jwt.claims" = '{"role":"service_role"}';
@@ -649,28 +689,28 @@ select lives_ok(
   $$select public.rpc_link_invited_user((select id from made where label = 'inv_exists'), '00000000-0000-4000-8000-000000000820')$$,
   'the found user can be linked, so an existing login joins through the normal flow'
 );
+select lives_ok(
+  $$select public.rpc_link_invited_user((select id from made where label = 'inv_accept'), '00000000-0000-4000-8000-000000000824')$$,
+  'a second invitee is linked'
+);
+select lives_ok(
+  $$select public.rpc_link_invited_user((select id from made where label = 'inv_expacc'), '00000000-0000-4000-8000-000000000825')$$,
+  'a third invitee is linked'
+);
 select throws_ok(
   $$select private.invited_auth_user_id((select id from made where label = 'inv_exists'))$$,
   '42501', null, 'the private lookup is not executable by service_role'
 );
-select is(
-  public.rpc_admin_auth_user_id('  EXISTS@example.test '),
-  '00000000-0000-4000-8000-000000000820'::uuid,
-  'the operator lookup normalizes the e-mail'
-);
-select is(public.rpc_admin_auth_user_id('nobody@example.test'), null::uuid, 'the operator lookup returns null for an unknown e-mail');
-select is(public.rpc_admin_auth_user_id('gone@example.test'), null::uuid, 'the operator lookup skips a deleted user');
-
 reset role;
+update public.invitations set created_at = clock_timestamp() - interval '10 days',
+  expires_at = clock_timestamp() - interval '1 day'
+where id = (select id from made where label = 'inv_expacc');
+
 set local role authenticated;
 select pg_temp.login('00000000-0000-4000-8000-000000000801', '1 minute');
 select throws_ok(
   $$select public.rpc_invited_auth_user_id((select id from made where label = 'inv_exists'))$$,
   '42501', null, 'authenticated cannot look up auth users'
-);
-select throws_ok(
-  $$select public.rpc_admin_auth_user_id('exists@example.test')$$,
-  '42501', null, 'authenticated cannot use the operator lookup'
 );
 reset role;
 set local role anon;
@@ -678,9 +718,98 @@ select throws_ok(
   $$select public.rpc_invited_auth_user_id(gen_random_uuid())$$,
   '42501', null, 'anon cannot look up auth users'
 );
+reset role;
+
+-- The invitee decides for themselves (a login that already belongs elsewhere is not auto-accepted).
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000000820');
+select results_eq(
+  $$select organization_name, role from public.rpc_my_pending_invitations()$$,
+  $$values ('Onboarding Org A'::text, 'employee'::text)$$,
+  'an invited login sees what waits for it'
+);
+select pg_temp.login('00000000-0000-4000-8000-000000000807', '1 minute');
 select throws_ok(
-  $$select public.rpc_admin_record_mfa_reset('00000000-0000-4000-8000-000000000804', 1)$$,
-  '42501', null, 'anon cannot record an MFA reset'
+  $$select public.rpc_accept_invitation((select id from made where label = 'inv_exists'))$$,
+  '55000', 'invitation_not_open', 'nobody else can accept someone''s invitation'
+);
+select throws_ok(
+  $$select public.rpc_decline_invitation((select id from made where label = 'inv_exists'))$$,
+  '55000', 'invitation_not_open', 'nobody else can decline someone''s invitation'
+);
+select pg_temp.login('00000000-0000-4000-8000-000000000825');
+select throws_ok(
+  $$select public.rpc_accept_invitation((select id from made where label = 'inv_expacc'))$$,
+  '55000', 'invitation_not_open', 'an expired invitation cannot be accepted'
+);
+select is(
+  (select count(*) from public.rpc_my_pending_invitations()),
+  0::bigint, 'an expired invitation is not listed'
+);
+select pg_temp.login('00000000-0000-4000-8000-000000000824');
+select is(
+  public.rpc_accept_invitation((select id from made where label = 'inv_accept')),
+  (select membership_id from public.invitations where id = (select id from made where label = 'inv_accept')),
+  'the invitee accepts one invitation and gets the membership id'
+);
+select results_eq(
+  $$select m.status, i.status from public.memberships as m join public.invitations as i on i.membership_id = m.id
+    where m.user_id = '00000000-0000-4000-8000-000000000824'$$,
+  $$values ('active'::text, 'accepted'::text)$$,
+  'the membership is active and the invitation accepted'
+);
+select pg_temp.login('00000000-0000-4000-8000-000000000802', '1 minute');
+select throws_ok(
+  $$select public.rpc_sign_out_everywhere((select id from made where label = 'emp_exists'))$$,
+  '42501', 'not_authorized', 'someone who has not accepted yet cannot be signed out by this organization'
+);
+select pg_temp.login('00000000-0000-4000-8000-000000000803', '1 minute');
+select throws_ok(
+  $$select public.rpc_update_employee((select id from made where label = 'emp_pendmgr'), 'X', null,
+    array['20000000-0000-4000-8000-0000000008a1']::uuid[])$$,
+  '42501', 'not_authorized', 'a manager cannot edit someone invited as manager'
+);
+select pg_temp.login('00000000-0000-4000-8000-000000000820');
+select lives_ok(
+  $$select public.rpc_decline_invitation((select id from made where label = 'inv_exists'))$$,
+  'the invitee declines'
+);
+reset role;
+select results_eq(
+  $$select i.status, i.membership_id, e.user_id,
+      (select count(*) from public.memberships where user_id = '00000000-0000-4000-8000-000000000820')
+    from public.invitations as i join public.employees as e on e.id = i.employee_id
+    where i.id = (select id from made where label = 'inv_exists')$$,
+  $$values ('revoked'::text, null::uuid, null::uuid, 0::bigint)$$,
+  'declining closes the invitation, the login link and the invited membership'
+);
+select results_eq(
+  $$select actor_user_id, metadata ->> 'cause' from public.audit_log
+    where action = 'member.invitation_revoked' and entity_id = (select id from made where label = 'inv_exists')$$,
+  $$values ('00000000-0000-4000-8000-000000000820'::uuid, 'declined'::text)$$,
+  'a decline is audited with the invitee as actor'
+);
+
+-- At most 60 invitations, and 60 edits, per actor per hour.
+select pg_temp.login('00000000-0000-4000-8000-000000000801', '1 minute');
+do $$
+begin
+  for i in 1..60 loop
+    perform private.write_audit('10000000-0000-4000-8000-00000000080a', 'member.invited', 'invitation', null, '{}'::jsonb);
+    perform private.write_audit('10000000-0000-4000-8000-00000000080a', 'employee.updated', 'employee', null, '{}'::jsonb);
+  end loop;
+end;
+$$;
+set local role authenticated;
+select throws_ok(
+  $$select public.rpc_invite_member('10000000-0000-4000-8000-00000000080a', 'capped@example.test', 'employee', 'Te veel',
+    array['20000000-0000-4000-8000-0000000008a1']::uuid[])$$,
+  '54000', 'invite_rate_limited', 'at most 60 invitations per actor per hour'
+);
+select throws_ok(
+  $$select public.rpc_update_employee('40000000-0000-4000-8000-000000000804', 'Onb employee 4', null,
+    array['20000000-0000-4000-8000-0000000008a1']::uuid[])$$,
+  '54000', 'update_rate_limited', 'at most 60 employee edits per actor per hour'
 );
 reset role;
 
@@ -690,39 +819,70 @@ insert into auth.sessions (id, user_id) values
   ('50000000-0000-4000-8000-000000000841', '00000000-0000-4000-8000-000000000804'),
   ('50000000-0000-4000-8000-000000000842', '00000000-0000-4000-8000-000000000804'),
   ('50000000-0000-4000-8000-000000000843', '00000000-0000-4000-8000-000000000805');
+insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at) values
+  ('60000000-0000-4000-8000-000000000851', '00000000-0000-4000-8000-000000000804', 'totp', 'verified', now(), now()),
+  ('60000000-0000-4000-8000-000000000852', '00000000-0000-4000-8000-000000000804', 'totp', 'unverified', now(), now()),
+  ('60000000-0000-4000-8000-000000000853', '00000000-0000-4000-8000-000000000805', 'totp', 'verified', now(), now());
 
-set local role authenticated;
-select pg_temp.login('00000000-0000-4000-8000-000000000801', '1 minute');
-select throws_ok(
-  $$select public.rpc_admin_record_mfa_reset('00000000-0000-4000-8000-000000000804', 1)$$,
-  '42501', null, 'authenticated cannot record an MFA reset'
-);
-reset role;
 set local role service_role;
 set local "request.jwt.claims" = '{"role":"service_role"}';
+select results_eq(
+  $$select user_id, factor_count, roles from public.rpc_admin_mfa_reset_info('  ONB-U4@example.test ')$$,
+  $$values ('00000000-0000-4000-8000-000000000804'::uuid, 2, array['employee']::text[])$$,
+  'the operator sees the login, its factors and membership roles (no names)'
+);
+select is(
+  (select count(*) from public.rpc_admin_mfa_reset_info('nobody@example.test')),
+  0::bigint, 'an unknown e-mail gives no row'
+);
 select throws_ok(
-  $$select public.rpc_admin_record_mfa_reset(gen_random_uuid(), 1)$$,
+  $$select * from public.rpc_admin_reset_mfa(gen_random_uuid())$$,
   '22023', 'invalid_input', 'an unknown login is refused'
 );
-select throws_ok(
-  $$select public.rpc_admin_record_mfa_reset('00000000-0000-4000-8000-000000000804', -1)$$,
-  '22023', 'invalid_input', 'a negative factor count is refused'
+select results_eq(
+  $$select * from public.rpc_admin_reset_mfa('00000000-0000-4000-8000-000000000804')$$,
+  $$values (2, 2, 1)$$,
+  'one transaction removes the factors, ends the sessions and audits the one organization'
 );
-select is(
-  public.rpc_admin_record_mfa_reset('00000000-0000-4000-8000-000000000804', 1),
-  2, 'the reset ends every session of the login and returns how many'
+select results_eq(
+  $$select * from public.rpc_admin_reset_mfa('00000000-0000-4000-8000-000000000820')$$,
+  $$values (0, 0, 0)$$,
+  'a login without memberships is reset without audit rows'
 );
 reset role;
-select is(
-  (select count(*) from auth.sessions where user_id in ('00000000-0000-4000-8000-000000000804', '00000000-0000-4000-8000-000000000805')),
-  1::bigint, 'only that login lost its sessions'
+select results_eq(
+  $$select
+      (select count(*) from auth.mfa_factors where user_id = '00000000-0000-4000-8000-000000000804'),
+      (select count(*) from auth.sessions where user_id = '00000000-0000-4000-8000-000000000804'),
+      (select count(*) from auth.mfa_factors where user_id = '00000000-0000-4000-8000-000000000805'),
+      (select count(*) from auth.sessions where user_id = '00000000-0000-4000-8000-000000000805')$$,
+  $$values (0::bigint, 0::bigint, 1::bigint, 1::bigint)$$,
+  'only that login lost its factors and sessions'
 );
 select results_eq(
   $$select organization_id, actor_user_id, entity, metadata from public.audit_log where action = 'auth.mfa_reset'$$,
   $$values ('10000000-0000-4000-8000-00000000080a'::uuid, null::uuid, 'membership'::text,
-    '{"factors_removed": 1, "sessions_revoked": 2}'::jsonb)$$,
+    '{"factors_removed": 2, "sessions_revoked": 2}'::jsonb)$$,
   'the reset is audited once per organization of the login, with counts only'
 );
+
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000000801', '1 minute');
+select throws_ok(
+  $$select * from public.rpc_admin_mfa_reset_info('onb-u4@example.test')$$,
+  '42501', null, 'authenticated cannot use the operator lookup'
+);
+select throws_ok(
+  $$select * from public.rpc_admin_reset_mfa('00000000-0000-4000-8000-000000000804')$$,
+  '42501', null, 'authenticated cannot reset MFA'
+);
+reset role;
+set local role anon;
+select throws_ok(
+  $$select * from public.rpc_admin_reset_mfa('00000000-0000-4000-8000-000000000804')$$,
+  '42501', null, 'anon cannot reset MFA'
+);
+reset role;
 
 select finish();
 rollback;
