@@ -28,6 +28,46 @@ describe("jsonEnvelope", () => {
   });
 });
 
+describe("jsonEnvelope for a manifest", () => {
+  it("uses the manifest key and the same signature block", () => {
+    const text = canonicalJson({ files: [] });
+    const envelope = jsonEnvelope(
+      text,
+      { sha256Hex: "ab".repeat(32), signatureHex: "01".repeat(64), keyId: "prod-1" },
+      "manifest",
+    );
+    expect(envelope.startsWith(`{"manifest":${text},`)).toBe(true);
+    expect(JSON.parse(envelope)).toHaveProperty("signature.keyId", "prod-1");
+  });
+});
+
+describe("v2 file names and types", () => {
+  const period = { from: "2026-09-01", to: "2026-09-30" };
+  const hash = "0123456789abcdef".repeat(4);
+
+  it("name the corrections file and the manifest, and keep csv and json as they were", () => {
+    expect(exportFilename(period, hash, "json")).toBe(
+      "cloxa-export_2026-09-01_2026-09-30_0123456789ab.json",
+    );
+    expect(exportFilename(period, hash, "corrections_csv")).toBe(
+      "cloxa-export-correcties_2026-09-01_2026-09-30_0123456789ab.csv",
+    );
+    expect(exportFilename(period, hash, "manifest")).toBe(
+      "cloxa-export-controle_2026-09-01_2026-09-30_0123456789ab.json",
+    );
+  });
+
+  it("serve the corrections file as csv and the manifest as json", () => {
+    expect(downloadHeaders("x.csv", "corrections_csv")).toMatchObject({
+      "Content-Type": "text/csv; charset=utf-8",
+    });
+    expect(downloadHeaders("x.json", "manifest")).toMatchObject({
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+    });
+  });
+});
+
 describe("download headers", () => {
   it("names the file after the period and hash, and never caches", () => {
     const filename = exportFilename(

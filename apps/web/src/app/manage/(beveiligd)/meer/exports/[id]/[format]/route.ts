@@ -8,17 +8,28 @@ import { z } from "zod";
 
 import { getAuthContext, manageGate } from "@/lib/auth/context";
 import { isPrivileged } from "@/lib/auth/routing";
-import { exportContentSchema } from "@/lib/exports/content";
-import { serializeExportCsv } from "@/lib/exports/csv";
-import { downloadHeaders, exportFilename, jsonEnvelope } from "@/lib/exports/download";
-import { downloadAccess, integrityVerdict } from "@/lib/exports/route-decisions";
-import { checkExportSignature } from "@/lib/exports/sign";
+import { downloadHeaders, type ExportFormat } from "@/lib/exports/download";
+import {
+  downloadAccess,
+  downloadRpcFailureStatus,
+  integrityVerdict,
+} from "@/lib/exports/route-decisions";
+import { serveExport } from "@/lib/exports/serve";
+import { checkExportSignature, signExportContent } from "@/lib/exports/sign";
 import { sha256Hex } from "@/lib/exports/signing";
 import { createClient } from "@/lib/supabase/server";
 
+/** URL segment -> format. `correcties` and `controle` exist for v2 exports only. */
+const FORMATS = {
+  csv: "csv",
+  json: "json",
+  correcties: "corrections_csv",
+  controle: "manifest",
+} as const satisfies Record<string, ExportFormat>;
+
 const paramsSchema = z.strictObject({
   id: z.uuid(),
-  format: z.enum(["csv", "json"]),
+  format: z.enum(["csv", "json", "correcties", "controle"]),
 });
 
 function refuse(status: number, message: string): Response {
@@ -54,26 +65,32 @@ export async function GET(
   }
   const organizationId = member.membership.organizationId;
 
+  const format = FORMATS[parsed.data.format];
   const supabase = await createClient();
   let stored;
   try {
     stored = await recordExportDownload(supabase, {
       organizationId,
       exportId: parsed.data.id,
-      format: parsed.data.format,
+      format,
     });
   } catch (error) {
-    if (error instanceof RpcError && error.code === "42501") {
-      return refuse(404, t("exports.downloadDenied"));
-    }
+    const status =
+      error instanceof RpcError ? downloadRpcFailureStatus(error.code) : null;
+    if (status !== null) return refuse(status, t("exports.downloadDenied"));
     throw error;
   }
 
   const bytes = Buffer.from(stored.content, "utf8");
+  const signatureCheck = checkExportSignature(
+    bytes,
+    stored.signature_hex,
+    stored.signing_key_id,
+  );
   const verdict = integrityVerdict({
     storedSha256Hex: stored.content_sha256_hex,
     actualSha256Hex: sha256Hex(bytes),
-    signature: checkExportSignature(bytes, stored.signature_hex, stored.signing_key_id),
+    signature: signatureCheck,
   });
   if (!verdict.ok) {
     console.error("export_integrity_failed", stored.id, verdict.reason);
@@ -89,24 +106,24 @@ export async function GET(
     return refuse(verdict.status, t("exports.downloadIntegrity"));
   }
 
-  const period = { from: stored.period_from, to: stored.period_to };
-  const filename = exportFilename(
-    period,
-    stored.content_sha256_hex,
-    parsed.data.format,
-  );
-
-  if (parsed.data.format === "json") {
-    const body = jsonEnvelope(stored.content, {
-      sha256Hex: stored.content_sha256_hex,
-      signatureHex: stored.signature_hex,
-      keyId: stored.signing_key_id,
-    });
-    return new Response(body, { headers: downloadHeaders(filename, "json") });
+  const served = serveExport({
+    format,
+    stored,
+    signature: signatureCheck,
+    signManifest: signExportContent,
+  });
+  if (!served.ok) {
+    if (served.reason === "render") {
+      // The download is already audited; say so plainly instead of a bare 500.
+      console.error("export_render_failed", stored.id, served.cause ?? null);
+      return refuse(500, t("exports.downloadFailed"));
+    }
+    return refuse(
+      served.status,
+      t(served.status === 409 ? "exports.downloadIntegrity" : "exports.downloadDenied"),
+    );
   }
-
-  const content = exportContentSchema.parse(JSON.parse(stored.content));
-  return new Response(serializeExportCsv(content), {
-    headers: downloadHeaders(filename, "csv"),
+  return new Response(served.body, {
+    headers: downloadHeaders(served.filename, served.format),
   });
 }

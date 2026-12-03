@@ -1,4 +1,9 @@
-import { formatBrusselsDate, formatBrusselsTime, t } from "@cloxa/i18n";
+import {
+  formatBrusselsDate,
+  formatBrusselsTime,
+  t,
+  type CatalogKey,
+} from "@cloxa/i18n";
 import { interimAgency } from "@cloxa/modules";
 
 import { FileDown } from "lucide-react";
@@ -15,12 +20,19 @@ import { nowMs } from "@/lib/clock/now";
 import { periodQuickPicks } from "@/lib/exports/brussels";
 import { loadExportableSites } from "@/lib/exports/load";
 import { loadEnabledModules } from "@/lib/modules/load";
+import { EXPORT_FORMAT_V2 } from "@/lib/exports/content";
 import { DEV_UNSIGNED_KEY_ID } from "@/lib/exports/signing";
 import { createClient } from "@/lib/supabase/server";
 
 import { createExportAction } from "./actions";
 
 const LIST_LIMIT = 50;
+
+interface DownloadLink {
+  segment: string;
+  short: CatalogKey;
+  label: CatalogKey;
+}
 
 function dateLabel(day: string): string {
   // Noon UTC is the same calendar day in Brussels all year round.
@@ -61,7 +73,7 @@ export default async function ManageExportsPage() {
   const { data: exportRows, error: exportsError } = await supabase
     .from("exports")
     .select(
-      "id, period_from, period_to, site_ids, row_count, created_by, created_at, content_sha256, signing_key_id, interim_agency",
+      "id, period_from, period_to, format_version, site_ids, row_count, created_by, created_at, content_sha256, signing_key_id, interim_agency",
     )
     .eq("organization_id", context.membership.organizationId)
     .order("created_at", { ascending: false })
@@ -91,6 +103,52 @@ export default async function ManageExportsPage() {
   function creatorLabel(userId: string): string {
     if (userId === context.claims.userId) return t("exports.createdByYou");
     return creatorNames.get(userId) ?? t("exports.createdByOther");
+  }
+
+  const anyV2 = exportRows.some((row) => row.format_version === EXPORT_FORMAT_V2);
+  const anyV1 = exportRows.some((row) => row.format_version !== EXPORT_FORMAT_V2);
+
+  function formatLabel(version: string): string {
+    return t(version === EXPORT_FORMAT_V2 ? "exports.formatV2" : "exports.formatV1", {
+      version,
+    });
+  }
+
+  /** The download buttons of one export: v2 adds the corrections file and the manifest. */
+  function downloads(row: { id: string; format_version: string }, period: string) {
+    const v2 = row.format_version === EXPORT_FORMAT_V2;
+    const links: DownloadLink[] = [
+      { segment: "csv", short: "exports.csvShort", label: "exports.downloadCsv" },
+    ];
+    if (v2) {
+      links.push({
+        segment: "correcties",
+        short: "exports.correctionsShort",
+        label: "exports.downloadCorrections",
+      });
+    }
+    links.push({
+      segment: "json",
+      short: "exports.jsonShort",
+      label: "exports.downloadJson",
+    });
+    if (v2) {
+      links.push({
+        segment: "controle",
+        short: "exports.manifestShort",
+        label: "exports.downloadManifest",
+      });
+    }
+    return links.map((link) => (
+      <a
+        key={link.segment}
+        href={`/manage/meer/exports/${row.id}/${link.segment}`}
+        aria-label={`${t(link.label)}: ${period}`}
+        className={DOWNLOAD}
+      >
+        {t(link.short)}
+      </a>
+    ));
   }
 
   function sitesLabel(siteIds: readonly string[] | null): string {
@@ -129,7 +187,8 @@ export default async function ManageExportsPage() {
                 header={t("exports.listHeading")}
                 footer={
                   <span className="flex flex-col gap-1">
-                    <span>{t("exports.csvUnsigned")}</span>
+                    {anyV1 ? <span>{t("exports.csvUnsigned")}</span> : null}
+                    {anyV2 ? <span>{t("exports.signedV2")}</span> : null}
                     <span>{t("exports.indicative")}</span>
                   </span>
                 }
@@ -162,27 +221,17 @@ export default async function ManageExportsPage() {
                         <p className="font-mono text-footnote text-ink-2">
                           {t("exports.hash", { hash: shortHash(row.content_sha256) })}
                         </p>
+                        <p className="text-footnote text-ink-2">
+                          {formatLabel(row.format_version)}
+                        </p>
                         {row.signing_key_id === DEV_UNSIGNED_KEY_ID ? (
                           <p className="text-footnote text-ink-2">
                             {t("exports.devUnsigned")}
                           </p>
                         ) : null}
                       </div>
-                      <div className="flex gap-2">
-                        <a
-                          href={`/manage/meer/exports/${row.id}/csv`}
-                          aria-label={`${t("exports.downloadCsv")}: ${period}`}
-                          className={DOWNLOAD}
-                        >
-                          {t("exports.csvShort")}
-                        </a>
-                        <a
-                          href={`/manage/meer/exports/${row.id}/json`}
-                          aria-label={`${t("exports.downloadJson")}: ${period}`}
-                          className={DOWNLOAD}
-                        >
-                          {t("exports.jsonShort")}
-                        </a>
+                      <div className="flex flex-wrap gap-2">
+                        {downloads(row, period)}
                       </div>
                     </ListItem>
                   );
@@ -233,6 +282,9 @@ export default async function ManageExportsPage() {
                         </Td>
                         <Td className="font-mono text-footnote text-ink-2">
                           {shortHash(row.content_sha256)}
+                          <span className="block font-sans">
+                            {formatLabel(row.format_version)}
+                          </span>
                           {row.signing_key_id === DEV_UNSIGNED_KEY_ID ? (
                             <span className="block font-sans">
                               {t("exports.devUnsigned")}
@@ -240,21 +292,8 @@ export default async function ManageExportsPage() {
                           ) : null}
                         </Td>
                         <Td>
-                          <span className="flex gap-2">
-                            <a
-                              href={`/manage/meer/exports/${row.id}/csv`}
-                              aria-label={`${t("exports.downloadCsv")}: ${period}`}
-                              className={DOWNLOAD}
-                            >
-                              {t("exports.csvShort")}
-                            </a>
-                            <a
-                              href={`/manage/meer/exports/${row.id}/json`}
-                              aria-label={`${t("exports.downloadJson")}: ${period}`}
-                              className={DOWNLOAD}
-                            >
-                              {t("exports.jsonShort")}
-                            </a>
+                          <span className="flex flex-wrap gap-2">
+                            {downloads(row, period)}
                           </span>
                         </Td>
                       </Tr>
@@ -262,7 +301,14 @@ export default async function ManageExportsPage() {
                   })}
                 </tbody>
               </DataTable>
-              <p className="px-1 text-subhead text-ink-2">{t("exports.csvUnsigned")}</p>
+              {anyV1 ? (
+                <p className="px-1 text-subhead text-ink-2">
+                  {t("exports.csvUnsigned")}
+                </p>
+              ) : null}
+              {anyV2 ? (
+                <p className="px-1 text-subhead text-ink-2">{t("exports.signedV2")}</p>
+              ) : null}
               <p className="px-1 text-subhead text-ink-2">{t("exports.indicative")}</p>
             </section>
           </>

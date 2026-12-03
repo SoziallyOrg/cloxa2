@@ -100,7 +100,8 @@ Onder repository Settings:
 - [ ] Een backup-restore geoefend (Supabase → Database → Backups)
 - [ ] `securityheaders.com` en SSL Labs (`ssllabs.com/ssltest`) beide op A/A+
 - [ ] `https://cloxa.app/.well-known/cloxa-export-keys.json` geeft de juiste publieke
-      sleutel terug
+      sleutel terug (ook na een sleutelwissel: oude sleutels in `EXPORT_VERIFY_KEYS`, zodat
+      bestaande exports, v1 en v2, blijven verifiëren)
 - [ ] Pas **daarna, en alleen als je zeker bent**: HSTS preload aanvragen
       (`hstspreload.org`) — dit is moeilijk terug te draaien
 

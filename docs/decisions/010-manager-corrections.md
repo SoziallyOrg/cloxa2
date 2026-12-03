@@ -19,4 +19,4 @@ still works, so pending requests of someone who left can be closed.
 rely on visibility, reason and audit; notification and contest are future work. An admin
 could correct a login-less row they clock on themselves (the audit names them). People
 who left cannot be corrected (no grace window), scope covers all of an employee's sites,
-and the inspection export has no correction history.
+and the inspection export had no correction history (added in ADR 011).

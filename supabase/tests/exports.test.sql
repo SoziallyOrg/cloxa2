@@ -333,7 +333,7 @@ select results_eq(
 );
 select throws_ok(
   $$select * from public.rpc_record_export_download('10000000-0000-4000-8000-00000000050a', (select id from ids where label = 'manager_a1'), 'pdf')$$,
-  '22023', 'invalid_format', 'only csv and json downloads exist'
+  '22023', 'invalid_format', 'an unknown download format is refused (csv, json and, for v2 exports, corrections_csv and manifest exist)'
 );
 
 -- Cross-tenant denial -----------------------------------------------------------------------------

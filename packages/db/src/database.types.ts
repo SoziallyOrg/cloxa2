@@ -966,6 +966,17 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      rpc_export_corrections: {
+        Args: {
+          p_cutoff?: string;
+          p_max?: number;
+          p_org: string;
+          p_site_ids: string[];
+          p_window_end: string;
+          p_window_start: string;
+        };
+        Returns: Json;
+      };
       rpc_invite_member: {
         Args: {
           p_display_name: string;

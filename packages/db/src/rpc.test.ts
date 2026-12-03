@@ -5,6 +5,8 @@ import {
   authLinkFailure,
   clock,
   clockOffline,
+  exportCorrections,
+  exportCorrectionsInput,
   inviteMember,
   kioskClock,
   kioskPair,
@@ -23,6 +25,7 @@ import {
   scheduleForInput,
   signOutEverywhere,
   submitPilotRequest,
+  recordExportDownloadInput,
   type CloxaClient,
 } from "./rpc";
 
@@ -998,5 +1001,92 @@ describe("submitPilotRequest", () => {
       submitPilotRequest(client, { ...base, sector: "piraten" as unknown as "horeca" }),
     ).rejects.toThrow();
     expect(calls).toEqual([]);
+  });
+});
+
+describe("exportCorrections", () => {
+  const window = {
+    windowStart: "2026-08-31T22:00:00.000Z",
+    windowEnd: "2026-09-04T22:00:00.000Z",
+  };
+
+  it("passes the window and the site scope as the RPC's arguments", async () => {
+    const { client, calls } = fakeClient({ data: [], error: null });
+    await expect(
+      exportCorrections(client, { organizationId: ID_A, siteIds: [ID_B], ...window }),
+    ).resolves.toEqual([]);
+    expect(calls).toEqual([
+      {
+        fn: "rpc_export_corrections",
+        args: {
+          p_org: ID_A,
+          p_window_start: window.windowStart,
+          p_window_end: window.windowEnd,
+          p_site_ids: [ID_B],
+        },
+      },
+    ]);
+  });
+
+  it("sends a null site list for the whole organization and an explicit cap", async () => {
+    const { client, calls } = fakeClient({ data: [], error: null });
+    await exportCorrections(client, {
+      organizationId: ID_A,
+      siteIds: null,
+      max: 1,
+      ...window,
+    });
+    expect(calls[0]?.args).toMatchObject({ p_site_ids: null, p_max: 1 });
+  });
+
+  it("passes the cut-off along", async () => {
+    const { client, calls } = fakeClient({ data: [], error: null });
+    await exportCorrections(client, {
+      organizationId: ID_A,
+      siteIds: null,
+      cutoff: "2026-10-01T08:00:00.000Z",
+      ...window,
+    });
+    expect(calls[0]?.args).toMatchObject({ p_cutoff: "2026-10-01T08:00:00.000Z" });
+  });
+
+  it("refuses a backwards window, an empty site list and a cap above 5000", () => {
+    const base = { organizationId: ID_A, siteIds: null, ...window };
+    expect(() =>
+      exportCorrectionsInput.parse({ ...base, windowEnd: window.windowStart }),
+    ).toThrow();
+    expect(() => exportCorrectionsInput.parse({ ...base, siteIds: [] })).toThrow();
+    expect(() => exportCorrectionsInput.parse({ ...base, max: 5001 })).toThrow();
+  });
+
+  it("throws the database's refusal", async () => {
+    const { client } = fakeClient({
+      data: null,
+      error: { message: "too_many_corrections", code: "54000" },
+    });
+    await expect(
+      exportCorrections(client, { organizationId: ID_A, siteIds: null, ...window }),
+    ).rejects.toMatchObject({ name: "RpcError", message: "too_many_corrections" });
+  });
+});
+
+describe("recordExportDownloadInput", () => {
+  it("knows the two v2 files and nothing else", () => {
+    for (const format of ["csv", "json", "corrections_csv", "manifest"]) {
+      expect(
+        recordExportDownloadInput.parse({
+          organizationId: ID_A,
+          exportId: ID_B,
+          format,
+        }),
+      ).toMatchObject({ format });
+    }
+    expect(() =>
+      recordExportDownloadInput.parse({
+        organizationId: ID_A,
+        exportId: ID_B,
+        format: "pdf",
+      }),
+    ).toThrow();
   });
 });

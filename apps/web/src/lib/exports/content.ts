@@ -1,14 +1,21 @@
 /**
- * The `cloxa.export.v1` snapshot: one row per employee per Brussels day.
- * Durations are integer milliseconds, instants are UTC ISO strings with a
- * Brussels local twin. Field names are snake_case and stable: changing them
- * means a new format version. Additive optional keys (`modules`,
- * `interim_agency`, a row's `modules`) keep v1; any other key is refused.
+ * The `cloxa.export.v1` and `cloxa.export.v2` snapshots: one row per employee
+ * per Brussels day. Durations are integer milliseconds, instants are UTC ISO
+ * strings with a Brussels local twin. Field names are snake_case and stable:
+ * changing them means a new format version. Additive optional keys (`modules`,
+ * `interim_agency`, a row's `modules`) keep a version; any other key is refused.
+ *
+ * v2 (ADR 011) is v1 plus the correction history: a `corrections` list and,
+ * per shift, the ids of the corrections that touched it. New exports are v2;
+ * stored v1 exports stay readable and verifiable as they are.
  */
 import { hasControlCharacter, MODULE_IDS } from "@cloxa/modules";
 import { z } from "zod";
 
-export const EXPORT_FORMAT_VERSION = "cloxa.export.v1";
+export const EXPORT_FORMAT_V1 = "cloxa.export.v1";
+export const EXPORT_FORMAT_V2 = "cloxa.export.v2";
+/** The version new exports get. */
+export const EXPORT_FORMAT_VERSION = EXPORT_FORMAT_V2;
 export const EXPORT_TIMEZONE = "Europe/Brussels";
 
 const int = z.int();
@@ -34,6 +41,71 @@ export const exportShiftSchema = z.strictObject({
   overnight: z.boolean(),
 });
 export type ExportShift = z.output<typeof exportShiftSchema>;
+
+/** v2: a v1 shift plus the corrections that touched it (approved ones, sorted by request time). */
+export const exportShiftV2Schema = exportShiftSchema.extend({
+  correction_ids: z.array(z.uuid()),
+});
+export type ExportShiftV2 = z.output<typeof exportShiftV2Schema>;
+
+export const CORRECTION_EVENT_TYPES = [
+  "clock_in",
+  "clock_out",
+  "break_start",
+  "break_end",
+  "void",
+] as const;
+export const ACTOR_ROLES = ["owner", "admin", "manager", "employee"] as const;
+
+/**
+ * One side of a change. `id` is null for something that was asked but never
+ * stored (a rejected request). A removal's new side is a `void` event at the
+ * original time.
+ */
+export const exportCorrectionEventSchema = z.strictObject({
+  id: z.uuid().nullable(),
+  type: z.enum(CORRECTION_EVENT_TYPES),
+  occurred_utc: instant,
+  occurred_local: localInstant,
+  site_id: z.uuid(),
+  site_name: z.string(),
+});
+export type ExportCorrectionEvent = z.output<typeof exportCorrectionEventSchema>;
+
+/** Name and role, never an e-mail address. Null when the person no longer has an account here. */
+export const exportActorSchema = z.strictObject({
+  name: z.string().nullable(),
+  role: z.enum(ACTOR_ROLES).nullable(),
+});
+export type ExportActor = z.output<typeof exportActorSchema>;
+
+export const exportCorrectionSchema = z.strictObject({
+  id: z.uuid(),
+  employee_id: z.uuid(),
+  employee_code: z.string().nullable(),
+  employee_name: z.string(),
+  kind: z.enum(["add", "adjust", "remove"]),
+  origin: z.enum(["employee", "manager"]),
+  requested_utc: instant,
+  requested_local: localInstant,
+  requested_by: exportActorSchema,
+  /** Null for an anonymised employee. */
+  reason: z.string().nullable(),
+  decision: z.enum(["approved", "rejected"]),
+  decided_utc: instant,
+  decided_local: localInstant,
+  decided_by: exportActorSchema,
+  /** Null when none was given, and for an anonymised employee. */
+  decision_note: z.string().nullable(),
+  /** Per touched event: what it was and what it became (or would have become). */
+  changes: z.array(
+    z.strictObject({
+      original: exportCorrectionEventSchema.nullable(),
+      new: exportCorrectionEventSchema.nullable(),
+    }),
+  ),
+});
+export type ExportCorrection = z.output<typeof exportCorrectionSchema>;
 
 const moduleId = z.enum(MODULE_IDS);
 
@@ -63,8 +135,12 @@ export const exportRowSchema = z.strictObject({
 });
 export type ExportRow = z.output<typeof exportRowSchema>;
 
-export const exportContentSchema = z.strictObject({
-  format_version: z.literal(EXPORT_FORMAT_VERSION),
+export const exportRowV2Schema = exportRowSchema.extend({
+  shifts: z.array(exportShiftV2Schema),
+});
+export type ExportRowV2 = z.output<typeof exportRowV2Schema>;
+
+const exportHeader = {
   organization_id: z.uuid(),
   created_by: z.uuid(),
   generated_at: instant,
@@ -80,6 +156,30 @@ export const exportContentSchema = z.strictObject({
     .max(200)
     .refine((value) => !hasControlCharacter(value))
     .optional(),
+};
+
+export const exportContentV1Schema = z.strictObject({
+  format_version: z.literal(EXPORT_FORMAT_V1),
+  ...exportHeader,
   rows: z.array(exportRowSchema),
 });
+export type ExportContentV1 = z.output<typeof exportContentV1Schema>;
+
+export const exportContentV2Schema = z.strictObject({
+  format_version: z.literal(EXPORT_FORMAT_V2),
+  ...exportHeader,
+  rows: z.array(exportRowV2Schema),
+  /**
+   * Approved and rejected correction requests that touch the period, ordered
+   * by employee (name, id), then request time, then id.
+   */
+  corrections: z.array(exportCorrectionSchema),
+});
+export type ExportContentV2 = z.output<typeof exportContentV2Schema>;
+
+/** Any stored export: the version decides the shape. */
+export const exportContentSchema = z.discriminatedUnion("format_version", [
+  exportContentV1Schema,
+  exportContentV2Schema,
+]);
 export type ExportContent = z.output<typeof exportContentSchema>;

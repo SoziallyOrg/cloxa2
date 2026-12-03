@@ -18,3 +18,6 @@
 itself, but cannot verify Ed25519: a manager calling it directly can store invented rows
 for people they see, but not sign them. Downloads refuse and audit bad hashes or
 signatures. A signature means only "Cloxa's server built this for user X".
+
+**Update 2026-12-03.** New exports are `cloxa.export.v2` with the correction history
+(ADR 011); v1 exports stay valid. The `exports` rows, signing and trust model are unchanged.

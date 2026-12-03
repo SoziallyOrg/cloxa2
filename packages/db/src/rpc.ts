@@ -1081,11 +1081,65 @@ export async function createExport(
   );
 }
 
+/** Most corrections one export may list (the RPC refuses more: `too_many_corrections`). */
+export const MAX_EXPORT_CORRECTIONS = 5000;
+
+export const exportCorrectionsInput = z
+  .strictObject({
+    organizationId: uuid,
+    /** Instants, not days: the caller owns the Brussels calendar. */
+    windowStart: instant,
+    windowEnd: instant,
+    /** Null: every site (owner/admin). Otherwise the export's own site list. */
+    siteIds: z.array(uuid).min(1).max(500).nullable(),
+    max: z.int().min(1).max(MAX_EXPORT_CORRECTIONS).optional(),
+    /**
+     * Only requests decided by this instant, whose events were all recorded by
+     * it: the instant the caller cuts its clock_events reads at.
+     */
+    cutoff: instant.optional(),
+  })
+  .refine((value) => Date.parse(value.windowEnd) > Date.parse(value.windowStart), {
+    message: "window must end after it starts",
+    path: ["windowEnd"],
+  });
+export type ExportCorrectionsInput = z.input<typeof exportCorrectionsInput>;
+
+/**
+ * Privileged, fresh MFA, in the export's site scope. The approved and
+ * rejected correction requests that touch the window, of employees the
+ * caller can see, as raw JSON (the web app parses and shapes it; the database
+ * has already left out reason and note of anonymised employees).
+ */
+export async function exportCorrections(
+  client: CloxaClient,
+  input: ExportCorrectionsInput,
+): Promise<Json> {
+  const parsed = exportCorrectionsInput.parse(input);
+  const args = {
+    p_org: parsed.organizationId,
+    p_window_start: parsed.windowStart,
+    p_window_end: parsed.windowEnd,
+    p_site_ids: parsed.siteIds,
+    ...optional("p_max", parsed.max),
+    ...optional("p_cutoff", parsed.cutoff),
+  };
+  return unwrap(
+    "rpc_export_corrections",
+    // The generated types don't model a SQL null site list.
+    await client.rpc(
+      "rpc_export_corrections",
+      args as Functions["rpc_export_corrections"]["Args"],
+    ),
+  );
+}
+
 export const recordExportDownloadInput = z.strictObject({
   /** The organization selected in the app; the export must belong to it. */
   organizationId: uuid,
   exportId: uuid,
-  format: z.enum(["csv", "json"]),
+  /** `corrections_csv` and `manifest` exist for v2 exports only. */
+  format: z.enum(["csv", "json", "corrections_csv", "manifest"]),
 });
 export type RecordExportDownloadInput = z.input<typeof recordExportDownloadInput>;
 

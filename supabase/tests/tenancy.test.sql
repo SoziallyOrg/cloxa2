@@ -162,6 +162,7 @@ select is(
     'rpc_clock(text,uuid,uuid,timestamp with time zone,text)',
     'rpc_create_export(uuid,date,date,uuid[],integer,text,bytea,text,text)',
     'rpc_decide_correction(uuid,text,text)',
+    'rpc_export_corrections(uuid,timestamp with time zone,timestamp with time zone,uuid[],integer,timestamp with time zone)',
     'rpc_invite_member(uuid,text,text,text,uuid[],text,text,text)',
     'rpc_kiosk_clock(text,uuid,text,text,uuid,text)',
     'rpc_kiosk_create(uuid,text)',

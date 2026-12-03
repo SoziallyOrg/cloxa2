@@ -19,7 +19,7 @@ type Row = Record<string, unknown>;
  * `not(..., "is", null)` filter the table's rows; ordering and paging are
  * ignored (every table here fits one page).
  */
-function fakeClient(tables: Record<string, Row[]>): CloxaClient {
+function fakeClient(tables: Record<string, Row[]>, rpcData: unknown = []): CloxaClient {
   function query(rows: Row[]) {
     let current = rows;
     const builder = {
@@ -28,6 +28,10 @@ function fakeClient(tables: Record<string, Row[]>): CloxaClient {
       range: () => builder,
       gte: () => builder,
       lt: () => builder,
+      lte(column: string, value: string) {
+        current = current.filter((row) => String(row[column]) <= value);
+        return builder;
+      },
       eq(column: string, value: unknown) {
         current = current.filter((row) => row[column] === value);
         return builder;
@@ -48,7 +52,7 @@ function fakeClient(tables: Record<string, Row[]>): CloxaClient {
   }
   return {
     from: (table: string) => query(tables[table] ?? []),
-    rpc: () => Promise.resolve({ data: [], error: null }),
+    rpc: () => Promise.resolve({ data: rpcData, error: null }),
   } as unknown as CloxaClient;
 }
 
@@ -125,5 +129,140 @@ describe("loadSnapshotInput", () => {
     });
     expect(input.modules).toBeNull();
     expect(input.employees).toHaveLength(1);
+  });
+
+  it("cuts events and corrections at the moment the export is generated", async () => {
+    const CORRECTION_NOW = "c0000000-0000-4000-8000-000000000001";
+    const CORRECTION_LATER = "c0000000-0000-4000-8000-000000000002";
+    const event = (id: string, serverAt: string) => ({
+      id,
+      type: "clock_in",
+      occurred_at: "2026-09-01T06:00:00.000Z",
+      server_at: serverAt,
+      employee_id: ANN,
+      site_id: SITE,
+      organization_id: ORG,
+      source: "app",
+      supersedes_event_id: null,
+      correction_id: null,
+      work_location: null,
+    });
+    const raw = (id: string, decidedAt: string) => ({
+      id,
+      employee_id: ANN,
+      kind: "add",
+      origin: "manager",
+      status: "approved",
+      requested_at: "2026-10-01T07:00:00.000Z",
+      requested_by: { name: "Olivia", role: "owner" },
+      reason: "x",
+      decided_at: decidedAt,
+      decided_by: { name: "Olivia", role: "owner" },
+      decision_note: null,
+      originals: [],
+      results: [],
+      proposed: [],
+    });
+    const client = fakeClient(
+      {
+        sites: [{ id: SITE, name: "Gent", organization_id: ORG }],
+        site_assignments: [assignment(ANN)],
+        employees: [employee(ANN, "Ann", "bediende")],
+        clock_events: [
+          event("e1000000-0000-4000-8000-000000000001", "2026-09-01T06:00:00.000Z"),
+          event("e1000000-0000-4000-8000-000000000002", "2026-10-01T08:00:01.000Z"),
+        ],
+      },
+      [
+        raw(CORRECTION_NOW, "2026-10-01T08:00:00.000Z"),
+        raw(CORRECTION_LATER, "2026-10-01T08:00:00.001Z"),
+      ],
+    );
+    const input = await loadSnapshotInput(client, {
+      organizationId: ORG,
+      createdBy: "00000000-0000-4000-8000-000000000001",
+      generatedAt: Date.parse("2026-10-01T08:00:00Z"),
+      period: { from: "2026-09-01", to: "2026-09-30" },
+      siteIds: null,
+      withCorrections: true,
+    });
+    expect(input.events.map((event) => event.id)).toEqual([
+      "e1000000-0000-4000-8000-000000000001",
+    ]);
+    expect(input.corrections?.map((correction) => correction.id)).toEqual([
+      CORRECTION_NOW,
+    ]);
+  });
+
+  it("keeps the corrections of someone who has no clock-in or assignment in scope, and drops one whose events were not all read", async () => {
+    const SEEN = "e1000000-0000-4000-8000-000000000001";
+    const MISSING = "e1000000-0000-4000-8000-0000000000ff";
+    const raw = (id: string, employeeId: string, resultId: string | null) => ({
+      id,
+      employee_id: employeeId,
+      kind: "add",
+      origin: "manager",
+      status: "approved",
+      requested_at: "2026-09-02T07:00:00.000Z",
+      requested_by: { name: "Olivia", role: "owner" },
+      reason: "x",
+      decided_at: "2026-09-02T07:00:00.000Z",
+      decided_by: { name: "Olivia", role: "owner" },
+      decision_note: null,
+      originals: [],
+      results:
+        resultId === null
+          ? []
+          : [
+              {
+                id: resultId,
+                type: "clock_out",
+                occurred_at: "2026-09-02T06:00:00.000Z",
+                site_id: SITE,
+                supersedes_event_id: null,
+              },
+            ],
+      proposed: [],
+    });
+    const client = fakeClient(
+      {
+        sites: [{ id: SITE, name: "Gent", organization_id: ORG }],
+        site_assignments: [assignment(ANN)],
+        employees: [employee(ANN, "Ann", "bediende"), employee(CAS, "Cas", "bediende")],
+        clock_events: [
+          {
+            id: SEEN,
+            type: "clock_out",
+            occurred_at: "2026-09-02T06:00:00.000Z",
+            server_at: "2026-09-02T07:00:00.000Z",
+            employee_id: CAS,
+            site_id: SITE,
+            organization_id: ORG,
+            source: "correction",
+            supersedes_event_id: null,
+            correction_id: "c0000000-0000-4000-8000-000000000001",
+            work_location: null,
+          },
+        ],
+      },
+      [
+        raw("c0000000-0000-4000-8000-000000000001", CAS, SEEN),
+        raw("c0000000-0000-4000-8000-000000000002", ANN, MISSING),
+      ],
+    );
+    const input = await loadSnapshotInput(client, {
+      organizationId: ORG,
+      createdBy: "00000000-0000-4000-8000-000000000001",
+      generatedAt: Date.parse("2026-10-01T08:00:00Z"),
+      period: { from: "2026-09-01", to: "2026-09-30" },
+      siteIds: null,
+      withCorrections: true,
+    });
+    expect(input.employees.map((person) => person.id).sort()).toEqual(
+      [ANN, CAS].sort(),
+    );
+    expect(input.corrections?.map((correction) => correction.id)).toEqual([
+      "c0000000-0000-4000-8000-000000000001",
+    ]);
   });
 });

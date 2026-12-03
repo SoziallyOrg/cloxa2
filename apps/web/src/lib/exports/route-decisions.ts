@@ -43,6 +43,15 @@ export function integrityVerdict(input: {
   return { ok: true };
 }
 
+/**
+ * The audited download RPC refuses with 42501 (not yours, out of scope, stale
+ * MFA) or 22023 (a v2-only file of a v1 export, or an unknown format). Both
+ * look like "no such export" to the caller; anything else is a real failure.
+ */
+export function downloadRpcFailureStatus(code: string): 404 | null {
+  return code === "42501" || code === "22023" ? 404 : null;
+}
+
 const MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/;
 
 export type SelfExportRequest =

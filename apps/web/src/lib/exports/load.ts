@@ -1,6 +1,6 @@
 import "server-only";
 
-import { scheduleFor, type CloxaClient } from "@cloxa/db";
+import { exportCorrections, scheduleFor, type CloxaClient } from "@cloxa/db";
 import type { ClockEvent } from "@cloxa/domain";
 import { brusselsLocalToInstant } from "@cloxa/i18n";
 import { appliesTo, interimAgency, isModuleId, type ModuleId } from "@cloxa/modules";
@@ -10,6 +10,7 @@ import { clockEventFromRow, type ClockEventRow } from "@/lib/modules/events";
 import { loadEnabledModules } from "@/lib/modules/load";
 
 import { addDays, brusselsDayStart, type ExportPeriod } from "./brussels";
+import { rawCorrectionsSchema, type RawCorrection } from "./corrections";
 import type {
   SnapshotEmployee,
   SnapshotInput,
@@ -104,6 +105,11 @@ export interface LoadSnapshotOptions {
   readonly withModules?: boolean;
   /** Only this interim agency's workers; needs `withModules` and the interim module. */
   readonly interimAgency?: string | null;
+  /**
+   * Add the correction history (a v2 export). Off for self exports, which stay
+   * v1 and the plain hours.
+   */
+  readonly withCorrections?: boolean;
 }
 
 /**
@@ -115,6 +121,13 @@ export async function loadSnapshotInput(
   options: LoadSnapshotOptions,
 ): Promise<SnapshotInput> {
   const { organizationId, period, siteIds, employeeIds } = options;
+  // One cut for everything: events recorded by then (server_at) and corrections
+  // decided by then (decided_at, and all their events recorded by then; the
+  // database applies it before its cap). The events are read first, the
+  // corrections after, and a correction whose events are not all among the ones
+  // read (it was approved in between) is left out, so what is listed always
+  // matches the hours that are reported.
+  const cutoff = new Date(options.generatedAt).toISOString();
   const windowStart = new Date(brusselsDayStart(period.from)).toISOString();
   const windowEnd = new Date(
     brusselsDayStart(addDays(period.to, 1)) + LOOKAHEAD_MS,
@@ -126,7 +139,8 @@ export async function loadSnapshotInput(
       .select(EVENT_COLUMNS)
       .eq("organization_id", organizationId)
       .gte("occurred_at", windowStart)
-      .lt("occurred_at", windowEnd);
+      .lt("occurred_at", windowEnd)
+      .lte("server_at", cutoff);
     if (employeeIds) query = query.in("employee_id", [...employeeIds]);
     return query.order("occurred_at").order("id").range(from, to);
   });
@@ -139,7 +153,8 @@ export async function loadSnapshotInput(
       .select(EVENT_COLUMNS)
       .eq("organization_id", organizationId)
       .eq("source", "correction")
-      .gte("server_at", windowStart);
+      .gte("server_at", windowStart)
+      .lte("server_at", cutoff);
     if (employeeIds) query = query.in("employee_id", [...employeeIds]);
     return query.order("server_at").order("id").range(from, to);
   });
@@ -148,6 +163,25 @@ export async function loadSnapshotInput(
   for (const row of [...eventRows, ...correctionRows])
     byId.set(row.id, toClockEvent(row));
   const events = [...byId.values()];
+
+  let corrections: RawCorrection[] | undefined;
+  if (options.withCorrections) {
+    corrections = rawCorrectionsSchema
+      .parse(
+        await exportCorrections(supabase, {
+          organizationId,
+          windowStart,
+          windowEnd,
+          siteIds: siteIds === null ? null : [...siteIds],
+          cutoff,
+        }),
+      )
+      .filter(
+        (correction) =>
+          Date.parse(correction.decided_at) <= options.generatedAt &&
+          correction.results.every((result) => byId.has(result.id)),
+      );
+  }
 
   const { data: siteRows, error: sitesError } = await supabase
     .from("sites")
@@ -177,6 +211,10 @@ export async function loadSnapshotInput(
       if (row.employee_id) candidates.add(row.employee_id);
     }
   }
+
+  // Someone who left, was unassigned, or only has a clock-out or a rejected
+  // request in the period still has their corrections listed.
+  for (const correction of corrections ?? []) candidates.add(correction.employee_id);
 
   const enabled = options.withModules
     ? await loadEnabledModules(supabase, organizationId)
@@ -227,6 +265,7 @@ export async function loadSnapshotInput(
         organizationId,
         periodFrom: period.from,
         windowEnd,
+        cutoff,
         employeeIds: needYear.map((employee) => employee.id),
       }),
       interimAgency: agency,
@@ -268,6 +307,7 @@ export async function loadSnapshotInput(
     events: events.filter((event) => visible.has(event.employeeId)),
     planned: planned.filter((block) => visible.has(block.employeeId)),
     modules,
+    ...(corrections === undefined ? {} : { corrections }),
   };
 }
 
@@ -306,6 +346,7 @@ async function loadYearEvents(
     organizationId: string;
     periodFrom: string;
     windowEnd: string;
+    cutoff: string;
     employeeIds: readonly string[];
   },
 ): Promise<Map<string, ClockEvent[]>> {
@@ -327,6 +368,7 @@ async function loadYearEvents(
         .in("employee_id", ids)
         .gte("occurred_at", yearStart)
         .lt("occurred_at", query.windowEnd)
+        .lte("server_at", query.cutoff)
         .order("occurred_at")
         .order("id")
         .range(from, to),
@@ -339,6 +381,7 @@ async function loadYearEvents(
         .in("employee_id", ids)
         .eq("source", "correction")
         .gte("server_at", yearStart)
+        .lte("server_at", query.cutoff)
         .order("server_at")
         .order("id")
         .range(from, to),

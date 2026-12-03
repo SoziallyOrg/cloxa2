@@ -71,6 +71,7 @@ export function mapExportError(error: unknown): ExportErrorKey {
       case "export_rate_limited":
         return "exports.errorRateLimited";
       case "content_too_large":
+      case "too_many_corrections":
         return "exports.errorTooLarge";
       default:
         return "exports.errorGeneric";

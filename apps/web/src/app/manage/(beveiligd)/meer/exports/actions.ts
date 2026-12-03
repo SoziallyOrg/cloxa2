@@ -60,6 +60,7 @@ export async function createExportAction(
       period,
       siteIds: scope.siteIds,
       withModules: true,
+      withCorrections: true,
       interimAgency: parsed.data.interimAgency ?? null,
     });
     const content = buildExportContent(source);

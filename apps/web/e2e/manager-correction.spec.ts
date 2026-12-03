@@ -11,6 +11,8 @@ import {
  * A manager fixes an employee's forgotten clock-out from Vandaag (ADR 010):
  * the correction is saved at once, shows as "aangepast" on the employee's
  * page, and the employee sees "Aangepast door je leidinggevende" in Vragen.
+ * The manager's export of the month then carries the correction history
+ * (ADR 011): the signed JSON, the corrections file and the signed manifest.
  * Both accounts are reserved for this spec (see dev-seed.ts), so the manager's
  * TOTP factors can be reset and the employee's history is only written here.
  */
@@ -138,6 +140,52 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
   await expect(
     manager.getByRole("link", { name: /^Uren van .* aanpassen$/ }).first(),
   ).toBeVisible();
+
+  // 3b. The export of this month lists the correction: who, when, why, what changed.
+  await manager.goto("/manage/meer/exports");
+  await manager.getByRole("radio", { name: "Deze maand" }).click();
+  await button(manager, "Export maken").click();
+  await expect(manager.getByText("De export is klaar.")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(manager.getByText(/Formaat cloxa\.export\.v2/).first()).toBeVisible();
+  const download = async (name: RegExp): Promise<string> => {
+    const href = await manager.getByRole("link", { name }).first().getAttribute("href");
+    expect(href).toMatch(/^\/manage\/meer\/exports\/[0-9a-f-]{36}\/[a-z]+$/);
+    const response = await manager.request.get(href ?? "");
+    expect(response.status()).toBe(200);
+    return response.text();
+  };
+  const json = JSON.parse(await download(/^Download JSON/)) as {
+    content: {
+      format_version: string;
+      corrections: { reason: string | null; origin: string; employee_name: string }[];
+    };
+    signature: { algorithm: string };
+  };
+  expect(json.content.format_version).toBe("cloxa.export.v2");
+  expect(json.signature.algorithm).toBe("Ed25519");
+  expect(json.content.corrections).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        reason,
+        origin: "manager",
+        employee_name: EMPLOYEE_NAME,
+      }),
+    ]),
+  );
+  const corrections = await download(/^Download correcties/);
+  expect(corrections).toContain(reason);
+  expect(corrections).toContain("Leidinggevende");
+  const manifest = JSON.parse(await download(/^Download controlebestand/)) as {
+    manifest: { files: { role: string }[] };
+    signature: { keyId: string };
+  };
+  expect(manifest.manifest.files.map((file) => file.role)).toEqual([
+    "content_json",
+    "entries_csv",
+    "corrections_csv",
+  ]);
 
   // 4. The employee, on their own device, sees who changed their hours and why.
   const employee = await newActorPage(browser);
