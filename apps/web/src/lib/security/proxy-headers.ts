@@ -28,3 +28,36 @@ export function applySecurityHeaders<T extends { headers: Headers }>(
   }
   return response;
 }
+
+/**
+ * Areas where responses are per user or carry auth cookies. A shared cache
+ * (CDN, reverse proxy) must never store them: the Supabase auth library sets
+ * no-store itself only on the one response that rewrites cookies, which Server
+ * Components, Server Actions and Route Handlers cannot pass on through
+ * `next/headers`. So the proxy sets it centrally for every request here.
+ */
+const NO_STORE_PREFIXES = [
+  "/app",
+  "/manage",
+  "/kiosk",
+  "/auth",
+  "/login",
+  "/kies-organisatie",
+  "/geen-toegang",
+] as const;
+
+export function isNoStorePath(pathname: string): boolean {
+  return NO_STORE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
+export function applyNoStore<T extends { headers: Headers }>(
+  response: T,
+  pathname: string,
+): T {
+  if (isNoStorePath(pathname)) {
+    response.headers.set("Cache-Control", "private, no-store");
+  }
+  return response;
+}

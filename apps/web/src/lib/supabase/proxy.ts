@@ -19,6 +19,24 @@ export function isGuardedManagePath(pathname: string): boolean {
   return inManage && !isSecurityPage;
 }
 
+type ProxySupabase = ReturnType<typeof createServerClient<Database>>;
+
+/**
+ * Verified claims, or null. Fails soft: an Auth hiccup must not take down
+ * every page, the public ones included. Without claims the request goes on as
+ * signed out; the server layouts and pages make the authoritative decision and
+ * show the normal login or error page.
+ */
+export async function readClaims(supabase: ProxySupabase) {
+  try {
+    const { data } = await supabase.auth.getClaims();
+    return data?.claims ?? null;
+  } catch {
+    // Nothing logged: an auth error here could carry request details.
+    return null;
+  }
+}
+
 interface PendingCookie {
   name: string;
   value: string;
@@ -67,8 +85,7 @@ export async function updateSession(
   );
 
   // Verifies the access token (refreshing it first when it is about to expire).
-  const { data } = await supabase.auth.getClaims();
-  const claims = data?.claims ?? null;
+  const claims = await readClaims(supabase);
 
   let response: NextResponse | null = null;
   let activityToken: string | null = null;

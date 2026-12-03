@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { turnstileEnabled } from "./lib/auth/turnstile-config";
 import { buildSecurityHeaders } from "./lib/security/headers";
 import {
+  applyNoStore,
   applySecurityHeaders,
   forwardedRequestHeaders,
 } from "./lib/security/proxy-headers";
@@ -37,9 +38,11 @@ export async function proxy(request: NextRequest) {
     forwardedRequestHeaders(request.headers, nonce, csp),
   );
 
+  applyNoStore(response, request.nextUrl.pathname);
   return applySecurityHeaders(response, securityHeaders);
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // /healthz is the Docker and deploy probe: no session lookup, no headers to add.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|healthz).*)"],
 };

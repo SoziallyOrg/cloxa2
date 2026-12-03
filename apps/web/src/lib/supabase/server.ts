@@ -49,6 +49,10 @@ export async function createClient(): Promise<CloxaClient> {
       cookieOptions: security,
       cookies: {
         getAll: () => cookieStore.getAll(),
+        // The library's second argument (Cache-Control: no-store and friends)
+        // is left out on purpose: `next/headers` cannot set response headers.
+        // `proxy.ts` sets `Cache-Control: private, no-store` centrally on every
+        // authenticated path instead (`applyNoStore`).
         setAll(cookiesToSet) {
           try {
             for (const { name, value, options } of cookiesToSet) {

@@ -3,7 +3,11 @@ import { generateKeyPairSync } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { applySecurityHeaders } from "./lib/security/proxy-headers";
+import {
+  applyNoStore,
+  applySecurityHeaders,
+  isNoStorePath,
+} from "./lib/security/proxy-headers";
 
 vi.mock("server-only", () => ({}));
 
@@ -66,10 +70,55 @@ describe("proxy", () => {
     );
   });
 
+  it("keeps shared caches away from authenticated paths", async () => {
+    const response = await proxy(new NextRequest("https://cloxa.example/app"));
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    const landing = await proxy(new NextRequest("https://cloxa.example/"));
+    expect(landing.headers.get("Cache-Control")).toBeNull();
+  });
+
+  it("treats an Auth failure as signed out instead of crashing", async () => {
+    const { readClaims } = await import("./lib/supabase/proxy");
+    const failing = {
+      auth: { getClaims: () => Promise.reject(new TypeError("fetch failed")) },
+    };
+    await expect(readClaims(failing as never)).resolves.toBeNull();
+    const signedIn = {
+      auth: { getClaims: () => Promise.resolve({ data: { claims: { sub: "u" } } }) },
+    };
+    await expect(readClaims(signedIn as never)).resolves.toEqual({ sub: "u" });
+  });
+
   it("leaves signed-out /manage requests to the server layout", async () => {
     const response = await proxy(new NextRequest("https://cloxa.example/manage"));
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("Content-Security-Policy")).toContain("'nonce-");
+  });
+});
+
+describe("isNoStorePath / applyNoStore", () => {
+  it("matches the authenticated areas, not lookalikes", () => {
+    for (const path of [
+      "/app",
+      "/app/uren",
+      "/manage",
+      "/manage/team",
+      "/kiosk/koppelen",
+      "/auth/confirm",
+      "/login",
+    ]) {
+      expect(isNoStorePath(path), path).toBe(true);
+    }
+    for (const path of ["/", "/apple-icon.png", "/applesauce", "/privacy"]) {
+      expect(isNoStorePath(path), path).toBe(false);
+    }
+  });
+
+  it("only touches responses on those paths", () => {
+    const inside = applyNoStore({ headers: new Headers() }, "/app");
+    const outside = applyNoStore({ headers: new Headers() }, "/privacy");
+    expect(inside.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(outside.headers.get("Cache-Control")).toBeNull();
   });
 });
 
