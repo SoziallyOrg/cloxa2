@@ -29,7 +29,10 @@
 				# No session cookies or bearer tokens.
 				request>headers>Cookie delete
 				request>headers>Authorization delete
-				request>headers>Set-Cookie delete
+				request>headers>X-Forwarded-For delete
+				request>headers>X-Real-Ip delete
+				# Set-Cookie is a *response* header; Caddy logs those as resp_headers.
+				resp_headers>Set-Cookie delete
 			}
 		}
 	}

@@ -84,6 +84,12 @@ ENV NODE_ENV=production
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
 
+# Release identifier for error reports (apps/web/src/lib/monitoring); fed
+# from the git SHA by .github/workflows/deploy.yml. Declared here, not in the
+# installer stage, so a new SHA does not invalidate the build cache.
+ARG CLOXA_RELEASE=unknown
+ENV CLOXA_RELEASE=${CLOXA_RELEASE}
+
 RUN addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 nextjs
 

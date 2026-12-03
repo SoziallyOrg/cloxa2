@@ -12,10 +12,11 @@
 
 services:
   app:
-    image: ghcr.io/sociallyorg/cloxa-web:${TAG:-latest}
+    image: ghcr.io/soziallyorg/cloxa-web:${TAG:-latest}
     restart: unless-stopped
     env_file:
-      - .env.production
+      # Relative to this file; docs/deploy.md keeps it at ~/cloxa/.env.production.
+      - ../.env.production
     read_only: true
     tmpfs:
       # Next's standalone server writes its build/runtime cache here.

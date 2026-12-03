@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 env:
-  IMAGE: ghcr.io/sociallyorg/cloxa-web
+  IMAGE: ghcr.io/soziallyorg/cloxa-web
 
 jobs:
   build-and-push:
@@ -65,6 +65,7 @@ jobs:
             NEXT_PUBLIC_SUPABASE_URL=${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
             NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
             CLOXA_SITE_URL=${{ vars.CLOXA_SITE_URL }}
+            CLOXA_RELEASE=${{ github.sha }}
           tags: |
             ${{ env.IMAGE }}:${{ steps.tag.outputs.value }}
             ${{ env.IMAGE }}:${{ github.sha }}
@@ -88,7 +89,7 @@ jobs:
       - name: Install Supabase CLI
         uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
         with:
-          version: 2.116.0
+          version: 3.5.0
 
       - name: Push migrations
         env:
@@ -136,7 +137,6 @@ jobs:
           export TAG="$1"
           docker compose -f deploy/docker-compose.yml pull
           docker compose -f deploy/docker-compose.yml up -d
-          echo "$1" > CURRENT_TAG
           EOF
           }
 
@@ -163,5 +163,9 @@ jobs:
             fi
             exit 1
           fi
+
+          # Recorded only once healthy, so a failed deploy never becomes the
+          # "previous" tag of the next run.
+          ssh "${ssh_opts[@]}" "$SSH_TARGET" "echo $(printf '%q' "$NEW_TAG") > ~/cloxa/CURRENT_TAG"
 
           echo "Deployed $NEW_TAG, healthy."
