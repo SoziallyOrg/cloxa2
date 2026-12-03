@@ -4,8 +4,15 @@
  * `requestCorrection` (`@cloxa/db`) expects, ready to `.parse()`.
  */
 import { brusselsDayKey } from "@cloxa/domain";
-import { brusselsLocalToInstant, t } from "@cloxa/i18n";
+import {
+  brusselsLocalToInstant,
+  formatBrusselsShortDate,
+  formatBrusselsTime,
+  t,
+} from "@cloxa/i18n";
 import type { RequestCorrectionInput } from "@cloxa/db";
+
+type Key = Parameters<typeof t>[0];
 
 export type CorrectionKind = "add" | "adjust" | "remove";
 export type CorrectionEventType =
@@ -135,6 +142,28 @@ export function canAdvance(
 export interface CorrectionFormOptions {
   /** A manager's correction always carries a reason (the employee reads it). */
   readonly reasonRequired?: boolean;
+}
+
+/** "16:00", or "02:00 (di 1 dec)" when the instant is not on the selected Brussels day. */
+export function describeInstant(instant: Date, dayKey: string): string {
+  const time = formatBrusselsTime(instant);
+  return brusselsDayKey(instant.getTime()) === dayKey
+    ? time
+    : `${time} (${formatBrusselsShortDate(instant)})`;
+}
+
+/** The summary's "what was forgotten": first person for an employee, neutral for a manager. */
+export function addSummaryKey(choice: CorrectionAddChoice, manager: boolean): Key {
+  const prefix = manager ? "manageCorrection" : "correctionForm";
+  const names: Record<CorrectionAddChoice, string> = {
+    clock_in: "summaryAddClockIn",
+    clock_out: "summaryAddClockOut",
+    break_start: "summaryAddBreakStart",
+    break_end: "summaryAddBreakEnd",
+    break_pair: "summaryAddBreakPair",
+    shift_pair: "summaryAddShiftPair",
+  };
+  return `${prefix}.${names[choice]}` as Key;
 }
 
 /** "Gestopt met werken om 05:12 (za 3 okt)": the day only when it is another one. */

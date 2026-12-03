@@ -12,8 +12,10 @@ import type { RequestCorrectionInput } from "@cloxa/db";
 import type { CorrectionDay } from "@/lib/corrections/days";
 import {
   addInstants,
+  addSummaryKey,
   buildCorrectionPayload,
   canAdvance,
+  describeInstant,
   describeMoment,
   goBack,
   goNext,
@@ -76,16 +78,6 @@ const EVENT_TYPE_OPTIONS: readonly { type: CorrectionAddChoice; labelKey: Key }[
   { type: "break_pair", labelKey: "correctionForm.eventTypeBreakPair" },
   { type: "shift_pair", labelKey: "correctionForm.eventTypeShiftPair" },
 ];
-
-/** The summary's "what was forgotten", per kind of moment (not always "inklokken"). */
-const ADD_SUMMARY_KEYS: Record<CorrectionAddChoice, Key> = {
-  clock_in: "correctionForm.summaryAddClockIn",
-  clock_out: "correctionForm.summaryAddClockOut",
-  break_start: "correctionForm.summaryAddBreakStart",
-  break_end: "correctionForm.summaryAddBreakEnd",
-  break_pair: "correctionForm.summaryAddBreakPair",
-  shift_pair: "correctionForm.summaryAddShiftPair",
-};
 
 const MANAGER_KIND_KEYS: Record<CorrectionKind, Key> = {
   add: "manageCorrection.kindAdd",
@@ -633,12 +625,17 @@ function ReasonStep({
   const target = targets.find((candidate) => candidate.id === state.targetEventId);
   const pairInstants =
     state.kind === "add" && isPairChoice(state.eventType) ? addInstants(state) : null;
+  // The date shows only for a moment that is not on the selected day.
   const pairTimes = pairInstants
-    ? pairInstants.map((instant) => formatBrusselsTime(instant))
+    ? pairInstants.map((instant) => describeInstant(instant, state.date))
     : null;
+  const addInstant = state.kind === "add" ? addInstants(state)?.[0] : undefined;
   const moment =
     state.kind === "add" && state.eventType
-      ? describeMoment(eventLabel(state.eventType), state.time)
+      ? describeMoment(
+          eventLabel(state.eventType),
+          addInstant ? describeInstant(addInstant, state.date) : state.time,
+        )
       : target
         ? describeMoment(
             eventLabel(target.type),
@@ -718,7 +715,7 @@ function ReasonStep({
             {t("correctionForm.summaryKind", {
               value: t(
                 state.kind === "add" && state.eventType
-                  ? ADD_SUMMARY_KEYS[state.eventType]
+                  ? addSummaryKey(state.eventType, manager !== undefined)
                   : kindKeys[state.kind ?? "add"],
               ),
             })}

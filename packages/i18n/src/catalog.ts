@@ -626,6 +626,13 @@ export const catalog = {
     kindAdd: "Een registratie ontbreekt",
     kindAdjust: "Een tijd klopt niet",
     kindRemove: "Deze registratie hoort er niet bij",
+    // The review names what is missing, in neutral words (the manager did not forget it).
+    summaryAddClockIn: "Het inklokken ontbreekt",
+    summaryAddClockOut: "Het uitklokken ontbreekt",
+    summaryAddBreakStart: "Het starten van een pauze ontbreekt",
+    summaryAddBreakEnd: "Het stoppen van een pauze ontbreekt",
+    summaryAddBreakPair: "Een pauze ontbreekt",
+    summaryAddShiftPair: "Een hele dienst ontbreekt",
     siteLabel: "Locatie",
     reasonLabel: "Reden",
     reasonRequired: "verplicht",

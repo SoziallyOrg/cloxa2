@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { t } from "@cloxa/i18n";
+
 import {
+  addSummaryKey,
   buildCorrectionPayload,
+  describeInstant,
   describeMoment,
   canAdvance,
   goBack,
@@ -313,5 +317,22 @@ describe("pairs and day offsets", () => {
     expect(at({ ...base, dayOffset: 1 })).toBe("2026-09-27T22:05:00.000Z");
     expect(at({ ...base, dayOffset: 0 })).toBe("2026-09-26T22:05:00.000Z");
     expect(at({ ...base, dayOffset: -1 })).toBe("2026-09-25T22:05:00.000Z");
+  });
+});
+
+describe("summary wording", () => {
+  it("shows the Brussels date only for a moment on another day", () => {
+    const sameDay = new Date("2026-12-01T21:00:00Z"); // 22:00 on 1 Dec
+    const nextDay = new Date("2026-12-01T23:30:00Z"); // 00:30 on 2 Dec
+    expect(describeInstant(sameDay, "2026-12-01")).toBe("22:00");
+    expect(describeInstant(nextDay, "2026-12-01")).toBe("00:30 (wo 2 dec)");
+  });
+
+  it("is first person for an employee and neutral for a manager", () => {
+    expect(t(addSummaryKey("clock_out", false))).toBe("Ik vergat uit te klokken");
+    expect(t(addSummaryKey("clock_out", true))).toBe("Het uitklokken ontbreekt");
+    for (const choice of ["clock_in", "break_pair", "shift_pair"] as const) {
+      expect(t(addSummaryKey(choice, true))).not.toMatch(/Ik/);
+    }
   });
 });
