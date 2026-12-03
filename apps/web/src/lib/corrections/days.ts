@@ -3,7 +3,12 @@
  * newest first, each with a short worked summary and its events. Pure, so
  * it's testable without a DOM or a database.
  */
-import { brusselsDayKey, deriveShifts, type ClockEvent, type Shift } from "@cloxa/domain";
+import {
+  brusselsDayKey,
+  deriveShifts,
+  type ClockEvent,
+  type Shift,
+} from "@cloxa/domain";
 import { brusselsLocalToInstant, formatBrusselsTime, t } from "@cloxa/i18n";
 
 import { formatDurationMs } from "@/components/clock/format";
@@ -115,7 +120,10 @@ export function correctionDays({
       const eventDay = brusselsDayKey(event.occurredAt);
       return eventDay === key
         ? option
-        : { ...option, dayLabel: SHORT.format(new Date(event.occurredAt)).replace(/\./g, "") };
+        : {
+            ...option,
+            dayLabel: SHORT.format(new Date(event.occurredAt)).replace(/\./g, ""),
+          };
     });
 
     return {
