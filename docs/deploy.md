@@ -140,10 +140,15 @@ niet meer inloggen. Wis de apps met:
 
 `pnpm ops reset-mfa <e-mailadres> --confirm --env-file ../../.env.ops`
 
-- Eerst zonder `--confirm`: het commando toont hoeveel apps er zijn en wat er gebeurt.
+- Eerst zonder `--confirm`: het commando toont hoeveel apps er zijn, in hoeveel
+  organisaties de login lid is (met de rollen, zonder namen) en wat er gebeurt.
 - Het wist alle beveiligingsapps van die login en meldt de persoon overal af (in elke
-  organisatie waar die lid van is). In elke zo'n organisatie komt een regel in het
-  activiteitenlog (`auth.mfa_reset`, zonder e-mailadres).
+  organisatie waar die lid van is), allemaal in één database-stap: het lukt helemaal of
+  niet. In elke zo'n organisatie komt een regel in het activiteitenlog
+  (`auth.mfa_reset`, zonder e-mailadres). Is de login nergens lid, dan is er geen
+  organisatie om in te loggen en meldt het commando dat er geen regel komt.
+- Toegangstokens die al uitgegeven zijn, blijven nog tot 1 uur geldig: ook na "Overal
+  afmelden" in Cloxa. De ververstokens en sessies zijn wel meteen weg.
 - Voor iets anders dan je lokale stack typ je de host over, net als bij activeren.
 - Controleer eerst zelf wie je aan de lijn hebt (bel terug op een bekend nummer): wie
   dit doet omzeilt de tweede stap. De persoon logt daarna in met een e-mailcode en stelt

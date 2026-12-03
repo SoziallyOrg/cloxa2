@@ -247,11 +247,17 @@ everything from the earliest affected event to the latest one, under the same lo
   user's email to match, creates the membership with status `invited`, attaches the
   login to the employee row and, for managers, the managed sites.
 - `rpc_resend_invitation(id)`: same scope as revoking; renews an open invitation for 7
-  days (once a minute) and returns the e-mail. The server then repeats the mail steps.
-  When `inviteUserByEmail` answers `email_exists` (an earlier login, or a worker
-  elsewhere), the login is found with `rpc_invited_auth_user_id(invitation)`
-  (service_role, no e-mail input), linked, and told by Supabase's login mail to sign in
-  (ADR 012).
+  days (once a minute) and returns the e-mail. The server repeats the mail steps and
+  then calls `rpc_confirm_invitation_resent`, which writes the audit row (a failed mail
+  is not audited). When `inviteUserByEmail` answers `email_exists`, the login is found
+  with `rpc_invited_auth_user_id(invitation)` (service_role, no e-mail input), linked,
+  and told by Supabase's login mail to sign in. The UI shows one neutral success text
+  either way. At most 60 invitations per actor per hour (ADR 012).
+- A login that already has an active membership is never auto-accepted into another
+  organization. `/start` sends it to `/kies-organisatie`, where
+  `rpc_my_pending_invitations`, `rpc_accept_invitation` and `rpc_decline_invitation`
+  (self only; a decline closes the invitation like a revoke, audited with cause
+  `declined`) let the person decide.
 - `rpc_create_staff(org, name, code, sites)`: a person without a login, on at least one
   active site (managers: managed sites), for the kiosk; the web goes on to the PIN.
   `rpc_update_employee(employee, name, code, sites)`: same hierarchy as the PIN; never
@@ -265,10 +271,11 @@ everything from the earliest affected event to the latest one, under the same lo
 - `rpc_accept_membership()`: the invited user activates their linked, unexpired
   memberships (never a suspended one).
 - `rpc_sign_out_everywhere(employee)`: privileged with fresh MFA (managers: employees
-  only; owners only by an owner). Deletes the login's `auth.sessions` (cascading to
-  refresh tokens); access tokens already issued live until they expire. Sessions belong
-  to the login, not to an org, so this signs the user out of **every** organization they
-  belong to, not only the caller's.
+  only; owners only by an owner); refused for a login that has only been invited here.
+  Deletes the login's `auth.sessions` (cascading to refresh tokens); access tokens
+  already issued live until they expire. Sessions belong to the login, not to an org, so
+  this signs the user out of **every** organization they belong to, not only the
+  caller's.
 
 ## Audit
 
