@@ -1453,9 +1453,13 @@ export const catalog = {
     attentionDelayed: "Offline geregistreerd met vertraging",
     requestLabel: "Offline geregistreerd",
     skewLabel: "verstuurd {value} later",
-    weeklyCount: "{count} offline registraties deze week",
+    weeklyCount:
+      "{count, plural, one {# offline registratie deze week} other {# offline registraties deze week}}",
     signOutWarning:
-      "Je hebt nog {count} registraties die niet verstuurd zijn. Als je nu afmeldt, blijven ze op dit toestel tot je opnieuw aanmeldt.",
+      "{count, plural, one {Je hebt nog # registratie die niet verstuurd is. Als je nu afmeldt, blijft ze op dit toestel tot je opnieuw aanmeldt.} other {Je hebt nog # registraties die niet verstuurd zijn. Als je nu afmeldt, blijven ze op dit toestel tot je opnieuw aanmeldt.}}",
+    oldOpenShift:
+      "Je bent nog aangemeld sinds {since}. Was je al klaar? Geef dan de echte eindtijd door.",
+    oldOpenShiftLink: "Eindtijd doorgeven",
     signOutAnyway: "Toch afmelden",
     signOutCancel: "Annuleren",
     staleDropped:

@@ -84,7 +84,7 @@ export function RoleSwitch({
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cx(
-              "focus-ring flex min-h-10 pressable items-center justify-center rounded-[10px] px-3 text-center text-subhead whitespace-nowrap",
+              "focus-ring flex min-h-touch-target pressable items-center justify-center rounded-[10px] px-3 text-center text-subhead whitespace-nowrap",
               active
                 ? onForest
                   ? "bg-lime font-bold text-forest-deep"

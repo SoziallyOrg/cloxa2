@@ -39,7 +39,7 @@ const SUCCESS_BLOCK: Record<ActionKind, { block: string; check: string }> = {
   stopWork: { block: "bg-idle text-ink", check: "bg-forest text-white" },
 };
 
-const SUCCESS_DISPLAY_MS = 2000;
+const SUCCESS_DISPLAY_MS = 4000;
 
 /** `true` on success; `"queued"` when kept on the device to send later (offline);
  * `false` leaves the button idle without celebrating (the caller is expected to
