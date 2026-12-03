@@ -331,14 +331,15 @@ everything from the earliest affected event to the latest one, under the same lo
   `interim_agency`, a row's `modules`) without a new version; every other unknown key is
   refused, by the RPC and by our own verifier (`exportContentSchema`). Removing or
   renaming a key means a new version.
-- **`cloxa.export.v2`** (ADR 011) adds the correction history: `corrections` (approved and
-  rejected requests touching the period: requester, reason, decider, note, original and new
-  events with ids) and `correction_ids` per shift. It is read with `rpc_export_corrections`
-  (privileged, fresh MFA, site scope, visible employees; names and roles, no e-mail; reason
-  and note null for anonymised employees; max 5000). `create_export` accepts v1 and v2 and
-  checks each listed correction against the stored request; v1 stays valid and verifiable.
-  Downloads: `json` (signed), `csv`, `correcties` (CSV) and `controle` (signed manifest of the
-  three files' hashes), the last two for v2 only, each audited by format.
+- **`cloxa.export.v2`** (ADR 011) adds the correction history: `corrections` (approved
+  and rejected requests touching the period: requester, reason, decider, note, original
+  and new events with ids) and `correction_ids` per shift. It is read with
+  `rpc_export_corrections` (privileged, fresh MFA, site scope, visible employees; names
+  and roles, no e-mail; reason and note null for anonymised employees; max 5000).
+  `create_export` accepts v1 and v2 and checks each listed correction against the stored
+  request; v1 stays valid and verifiable. Downloads: `json` (signed), `csv`,
+  `correcties` (CSV) and `controle` (signed manifest of the three files' hashes), the
+  last two for v2 only, each audited by format.
 - Old exports are purged daily per organization by `private.run_retention` (ADR 007).
 
 ## Retention and data-subject access (ADR 007)

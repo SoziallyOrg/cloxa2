@@ -1009,7 +1009,7 @@ export type Database = {
       rpc_decline_invitation: {
         Args: { p_invitation_id: string };
         Returns: undefined;
-        };
+      };
       rpc_export_corrections: {
         Args: {
           p_cutoff?: string;
