@@ -88,15 +88,16 @@ export default async function HoursPage({
   const weekEnd = brusselsLocalToInstant(addDays(mondayKey, 7), "00:00").getTime();
 
   const supabase = await createClient();
-  // A day's buffer before the week, so a night shift from Sunday still derives right.
+  // A day's buffer on both sides: a night shift from the Sunday before still
+  // derives right, and a Sunday-night shift keeps its Monday clock-out.
   const { data: eventRows, error } = await supabase
     .from("clock_events")
     .select(
-      "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline, work_location",
+      "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline, work_location, server_at",
     )
     .eq("employee_id", context.employeeId)
     .gte("occurred_at", new Date(weekStart - DAY_MS).toISOString())
-    .lt("occurred_at", new Date(weekEnd).toISOString())
+    .lt("occurred_at", new Date(weekEnd + DAY_MS).toISOString())
     .order("occurred_at");
   if (error) throw new Error(`clock_events_unavailable:${error.code}`);
 
