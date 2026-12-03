@@ -11,6 +11,7 @@ import { displayedState } from "@/lib/offline/queue";
 import { Alert } from "../ui/Alert";
 import { CRing } from "../ui/CRing";
 import { cx } from "../ui/cx";
+import { Notice } from "../ui/Notice";
 import { clockBarModel } from "./clock-bar";
 import { useClockRunner } from "./use-clock-runner";
 
@@ -63,11 +64,12 @@ export function ClockBar({ data }: { data: ClockBarData | null }) {
 }
 
 function ClockBarRunner({ data }: { data: ClockBarData }) {
-  const { now, online, queue, error, setError, run } = useClockRunner({
-    employeeId: data.employeeId,
-    siteId: data.siteId,
-    initialNow: data.now,
-  });
+  const { now, online, queue, error, setError, messages, setMessages, run } =
+    useClockRunner({
+      employeeId: data.employeeId,
+      siteId: data.siteId,
+      initialNow: data.now,
+    });
   const [pending, setPending] = useState<"break" | "stop" | null>(null);
   const [confirmStop, setConfirmStop] = useState(false);
 
@@ -146,29 +148,41 @@ function ClockBarRunner({ data }: { data: ClockBarData }) {
           >
             {model.secondaryLabel}
           </button>
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => setConfirmStop(true)}
-            className={cx(
-              BUTTON,
-              onBreak ? "bg-white text-ink" : "bg-lime text-forest-deep",
-            )}
-          >
-            {model.stopLabel}
-          </button>
+          {/* On a break only "Verder werken" works (stopping is refused), as on Klok. */}
+          {onBreak ? null : (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => setConfirmStop(true)}
+              className={cx(BUTTON, "bg-lime text-forest-deep")}
+            >
+              {model.stopLabel}
+            </button>
+          )}
         </div>
       </div>
       {queue.pending.length > 0 ? (
         <p className="text-footnote font-semibold">{t("shell.clockBarNotSent")}</p>
       ) : null}
+      {messages.map((message, index) => (
+        <Notice
+          key={`${message.key}-${index}`}
+          tone={message.tone}
+          autoFocus={false}
+          onDismiss={() =>
+            setMessages((current) => current.filter((_, i) => i !== index))
+          }
+        >
+          {t(message.key, message.values)}
+        </Notice>
+      ))}
       {error ? (
         <p role="alert" className="text-footnote font-semibold">
           {error}{" "}
           <button
             type="button"
             onClick={() => setError(null)}
-            className="focus-ring rounded-control underline"
+            className="focus-ring min-h-touch-target rounded-control px-3 underline"
           >
             {t("common.close")}
           </button>
