@@ -117,7 +117,7 @@ jobs:
       - name: Install Supabase CLI
         uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
         with:
-          version: 2.116.0
+          version: 3.5.0
 
       # Only what pgTAP and the integration tests need: fewer image pulls (Docker
       # Hub rate limits) and fewer host ports.
