@@ -23,7 +23,7 @@ export default async function ManageEmployeeSchedulePage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireManager();
+  const context = await requireManager();
   await previewHold();
   const { id } = await params;
   const supabase = await createClient();
@@ -31,6 +31,7 @@ export default async function ManageEmployeeSchedulePage({
   const { data: employee, error: employeeError } = await supabase
     .from("employees")
     .select("id, display_name")
+    .eq("organization_id", context.membership.organizationId)
     .eq("id", id)
     .maybeSingle();
   if (employeeError) throw new Error(`employee_unavailable:${employeeError.code}`);
@@ -39,6 +40,7 @@ export default async function ManageEmployeeSchedulePage({
   const { data: versionRows, error: versionsError } = await supabase
     .from("schedules")
     .select("id, version, valid_from, pattern, created_by, created_at")
+    .eq("organization_id", context.membership.organizationId)
     .eq("employee_id", employee.id)
     .order("valid_from", { ascending: false })
     .order("version", { ascending: false });
@@ -61,6 +63,7 @@ export default async function ManageEmployeeSchedulePage({
       : await supabase
           .from("employees")
           .select("user_id, display_name")
+          .eq("organization_id", context.membership.organizationId)
           .in("user_id", creatorIds);
   const creatorNames = new Map(
     (creatorRows ?? [])

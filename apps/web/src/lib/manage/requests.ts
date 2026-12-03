@@ -113,6 +113,7 @@ const COLUMNS =
  */
 export async function loadRequests(
   supabase: Supabase,
+  organizationId: string,
   tab: "pending" | "decided",
   options: { limit?: number } = {},
 ): Promise<RequestModel[]> {
@@ -121,12 +122,14 @@ export async function loadRequests(
       ? await supabase
           .from("correction_requests")
           .select(COLUMNS)
+          .eq("organization_id", organizationId)
           .eq("status", "pending")
           .order("created_at", { ascending: true })
           .limit(options.limit ?? 1000)
       : await supabase
           .from("correction_requests")
           .select(COLUMNS)
+          .eq("organization_id", organizationId)
           .in("status", ["approved", "rejected"])
           .order("decided_at", { ascending: false })
           .limit(30);
@@ -142,6 +145,7 @@ export async function loadRequests(
       : await supabase
           .from("employees")
           .select("id, display_name")
+          .eq("organization_id", organizationId)
           .in("id", employeeIds);
   if (employeesError) throw new Error(`employees_unavailable:${employeesError.code}`);
   const employeeNames = new Map(
@@ -167,6 +171,7 @@ export async function loadRequests(
     const { data: targetRows } = await supabase
       .from("clock_events")
       .select("id, occurred_at")
+      .eq("organization_id", organizationId)
       .in("id", targetIds.slice(i, i + ID_CHUNK));
     for (const row of targetRows ?? []) targetTimes.set(row.id, row.occurred_at);
   }
@@ -198,6 +203,7 @@ export async function loadRequests(
         .select(
           "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id",
         )
+        .eq("organization_id", organizationId)
         .eq("employee_id", employeeId)
         .gte("occurred_at", new Date(span.fromMs).toISOString())
         .lte("occurred_at", new Date(span.toMs).toISOString())

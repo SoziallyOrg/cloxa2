@@ -30,6 +30,7 @@ import { previewHold } from "@/lib/preview";
 import { requireEmployeeArea } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { readChosenSiteId } from "@/lib/clock/site-cookie";
+import { statusForEmployee } from "@/lib/clock/status";
 import { loadEnabledModules } from "@/lib/modules/load";
 import { nightLookbackStart } from "@/lib/manage/timeline";
 import { thisWeekRange } from "@/lib/schedule/week-range";
@@ -151,7 +152,7 @@ export default async function EmployeeAppPage() {
   const { data: eventRows, error: eventsError } = eventsResult;
   if (eventsError) throw new Error(`clock_events_unavailable:${eventsError.code}`);
 
-  const status = statusRows[0];
+  const status = statusForEmployee(statusRows, context.employeeId);
   const initialShiftState: ShiftState =
     (status?.state as ShiftState | undefined) ?? "off";
   const initialSince =

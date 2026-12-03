@@ -54,16 +54,21 @@ export default async function ManageTeamPage({
     SEGMENTS.find((candidate) => candidate === params["toon"]) ?? "actief";
   const justInvited = params["verstuurd"] === "1";
   const supabase = await createClient();
+  // A manager of several organizations can read all of them through RLS:
+  // every query is scoped to the active one.
+  const organizationId = context.membership.organizationId;
 
   const { data: employeeRows, error: employeesError } = await supabase
     .from("employees")
     .select("id, display_name, employee_code, statute, user_id, active, left_at")
+    .eq("organization_id", organizationId)
     .order("display_name");
   if (employeesError) throw new Error(`employees_unavailable:${employeesError.code}`);
 
   const { data: siteRows, error: sitesError } = await supabase
     .from("sites")
     .select("id, name")
+    .eq("organization_id", organizationId)
     .eq("active", true)
     .order("name");
   if (sitesError) throw new Error(`sites_unavailable:${sitesError.code}`);
@@ -71,6 +76,7 @@ export default async function ManageTeamPage({
   const { data: assignmentRows, error: assignmentsError } = await supabase
     .from("site_assignments")
     .select("employee_id, site_id")
+    .eq("organization_id", organizationId)
     .not("employee_id", "is", null);
   if (assignmentsError) {
     throw new Error(`site_assignments_unavailable:${assignmentsError.code}`);
@@ -94,6 +100,7 @@ export default async function ManageTeamPage({
       : await supabase
           .from("memberships")
           .select("user_id, status, role")
+          .eq("organization_id", organizationId)
           .in("user_id", userIds);
   if (membershipsError) {
     throw new Error(`memberships_unavailable:${membershipsError.code}`);
@@ -112,6 +119,7 @@ export default async function ManageTeamPage({
   const { data: clockRows, error: clockError } = await supabase
     .from("clock_events")
     .select("employee_id, occurred_at")
+    .eq("organization_id", organizationId)
     .gte(
       "occurred_at",
       new Date(now - LAST_CLOCK_DAYS * 24 * 3600 * 1000).toISOString(),
@@ -135,6 +143,7 @@ export default async function ManageTeamPage({
   const { data: invitationRows, error: invitationsError } = await supabase
     .from("invitations")
     .select("id, employee_id, email, role, created_at")
+    .eq("organization_id", organizationId)
     .in("status", ["pending", "linked"])
     .order("created_at", { ascending: true });
   if (invitationsError) {

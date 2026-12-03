@@ -89,6 +89,7 @@ export default async function ManageEmployeeDetailPage({
   const { data: employee, error: employeeError } = await supabase
     .from("employees")
     .select("id, display_name, employee_code, statute, user_id, left_at, anonymised_at")
+    .eq("organization_id", context.membership.organizationId)
     .eq("id", id)
     .maybeSingle();
   if (employeeError) throw new Error(`employee_unavailable:${employeeError.code}`);
@@ -138,6 +139,7 @@ export default async function ManageEmployeeDetailPage({
   const { data: eventRows, error: eventsError } = await supabase
     .from("clock_events")
     .select(CLOCK_EVENT_COLUMNS)
+    .eq("organization_id", context.membership.organizationId)
     .eq("employee_id", employee.id)
     .gte("occurred_at", new Date(windowStart - FETCH_BUFFER_MS).toISOString())
     .order("occurred_at");
@@ -150,6 +152,7 @@ export default async function ManageEmployeeDetailPage({
   const { data: correctionRows, error: correctionsError } = await supabase
     .from("correction_requests")
     .select("id, kind, status, reason, decision_note, created_at")
+    .eq("organization_id", context.membership.organizationId)
     .eq("employee_id", employee.id)
     .order("created_at", { ascending: false })
     .limit(30);
@@ -160,6 +163,7 @@ export default async function ManageEmployeeDetailPage({
   const { data: pinRow, error: pinError } = await supabase
     .from("employee_pins")
     .select("set_at")
+    .eq("organization_id", context.membership.organizationId)
     .eq("employee_id", employee.id)
     .maybeSingle();
   if (pinError) throw new Error(`employee_pins_unavailable:${pinError.code}`);
@@ -168,8 +172,16 @@ export default async function ManageEmployeeDetailPage({
   const toKey = brusselsDayKey(now + SCHEDULE_DAYS_AHEAD * DAY_MS);
   const [scheduleRows, assignmentsResult, sitesResult] = await Promise.all([
     scheduleFor(supabase, { employeeId: employee.id, from: todayKey, to: toKey }),
-    supabase.from("site_assignments").select("site_id").eq("employee_id", employee.id),
-    supabase.from("sites").select("id, name").order("name"),
+    supabase
+      .from("site_assignments")
+      .select("site_id")
+      .eq("organization_id", context.membership.organizationId)
+      .eq("employee_id", employee.id),
+    supabase
+      .from("sites")
+      .select("id, name")
+      .eq("organization_id", context.membership.organizationId)
+      .order("name"),
   ]);
   // The header is a nicety: unreadable sites leave the names out.
   const assigned = new Set((assignmentsResult.data ?? []).map((row) => row.site_id));

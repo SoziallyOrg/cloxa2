@@ -15,6 +15,7 @@ export default async function SecuredManageLayout({
   children: ReactNode;
 }) {
   const context = await requireManager();
+  const organizationId = context.membership.organizationId;
   const supabase = await createClient();
   const [employeeResult, pendingResult, clockBar] = await Promise.all([
     context.employeeId
@@ -22,11 +23,13 @@ export default async function SecuredManageLayout({
           .from("employees")
           .select("display_name")
           .eq("id", context.employeeId)
+          .eq("organization_id", organizationId)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     supabase
       .from("correction_requests")
       .select("id", { count: "exact", head: true })
+      .eq("organization_id", organizationId)
       .eq("status", "pending"),
     // A manager who also clocks sees the clock bar while clocked in.
     context.employeeId ? loadClockBar(context.employeeId) : Promise.resolve(null),

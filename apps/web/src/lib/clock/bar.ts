@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import { nowMs } from "./now";
 import { readChosenSiteId } from "./site-cookie";
+import { statusForEmployee } from "./status";
 
 const RECENT_EVENTS_WINDOW_MS = 3 * 24 * 3600 * 1000;
 
@@ -39,7 +40,7 @@ export async function loadClockBar(employeeId: string): Promise<ClockBarData | n
   try {
     const supabase = await createClient();
     const statusRows = await myStatus(supabase);
-    const status = statusRows[0];
+    const status = statusForEmployee(statusRows, employeeId);
     const state = status?.state as ShiftState | undefined;
     if (
       (state !== "working" && state !== "on_break") ||

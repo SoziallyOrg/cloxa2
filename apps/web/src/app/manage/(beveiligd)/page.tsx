@@ -144,6 +144,9 @@ export default async function ManagePage({
   const context = await requireManager();
   await previewHold();
   const supabase = await createClient();
+  // A manager of several organizations can read all of them through RLS:
+  // every query is scoped to the active one.
+  const organizationId = context.membership.organizationId;
   const now = nowMs();
   const todayKey = brusselsDayKey(now);
   const params = await searchParams;
@@ -155,6 +158,7 @@ export default async function ManagePage({
   const { data: siteRows, error: sitesError } = await supabase
     .from("sites")
     .select("id, name")
+    .eq("organization_id", organizationId)
     .eq("active", true)
     .order("name");
   if (sitesError) throw new Error(`sites_unavailable:${sitesError.code}`);
@@ -165,6 +169,7 @@ export default async function ManagePage({
   const { data: employeeRows, error: employeesError } = await supabase
     .from("employees")
     .select("id, display_name, user_id")
+    .eq("organization_id", organizationId)
     .eq("active", true)
     .order("display_name");
   if (employeesError) throw new Error(`employees_unavailable:${employeesError.code}`);
@@ -172,6 +177,7 @@ export default async function ManagePage({
   const { data: assignmentRows, error: assignmentsError } = await supabase
     .from("site_assignments")
     .select("employee_id, site_id")
+    .eq("organization_id", organizationId)
     .not("employee_id", "is", null);
   if (assignmentsError) {
     throw new Error(`site_assignments_unavailable:${assignmentsError.code}`);
@@ -203,6 +209,7 @@ export default async function ManagePage({
   const { count: pendingCount, error: pendingError } = await supabase
     .from("correction_requests")
     .select("id", { count: "exact", head: true })
+    .eq("organization_id", organizationId)
     .eq("status", "pending");
   if (pendingError)
     throw new Error(`correction_requests_unavailable:${pendingError.code}`);
@@ -217,6 +224,7 @@ export default async function ManagePage({
           .select(
             "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline",
           )
+          .eq("organization_id", organizationId)
           .in("employee_id", employeeIds)
           .gte(
             "occurred_at",
@@ -233,6 +241,7 @@ export default async function ManagePage({
       : await supabase
           .from("clock_events")
           .select("employee_id, occurred_at, server_at")
+          .eq("organization_id", organizationId)
           .eq("offline", true)
           .in("employee_id", employeeIds)
           .gte("server_at", new Date(week.start).toISOString())
@@ -599,7 +608,7 @@ export default async function ManagePage({
   });
 
   // The panel shows the oldest few; Aanvragen has the rest.
-  const pendingRequests = await loadRequests(supabase, "pending", {
+  const pendingRequests = await loadRequests(supabase, organizationId, "pending", {
     limit: PANEL_REQUESTS,
   });
 

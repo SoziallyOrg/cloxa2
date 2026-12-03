@@ -50,6 +50,7 @@ export default async function ManagerCorrectionPage({
   const { data: employee, error: employeeError } = await supabase
     .from("employees")
     .select("id, display_name, user_id, left_at, anonymised_at")
+    .eq("organization_id", context.membership.organizationId)
     .eq("id", id)
     .maybeSingle();
   if (employeeError) throw new Error(`employee_unavailable:${employeeError.code}`);
@@ -97,6 +98,7 @@ export default async function ManagerCorrectionPage({
   const { data: assignments, error: assignmentsError } = await supabase
     .from("site_assignments")
     .select("site_id")
+    .eq("organization_id", context.membership.organizationId)
     .eq("employee_id", employee.id);
   if (assignmentsError) {
     throw new Error(`site_assignments_unavailable:${assignmentsError.code}`);
@@ -108,6 +110,7 @@ export default async function ManagerCorrectionPage({
       : await supabase
           .from("sites")
           .select("id, name")
+          .eq("organization_id", context.membership.organizationId)
           .in("id", siteIds)
           .eq("active", true)
           .order("name");
@@ -134,6 +137,7 @@ export default async function ManagerCorrectionPage({
   const { data: eventRows, error: eventsError } = await supabase
     .from("clock_events")
     .select(CLOCK_EVENT_COLUMNS)
+    .eq("organization_id", context.membership.organizationId)
     .eq("employee_id", employee.id)
     .gte("occurred_at", new Date(`${addDays(oldestDay, -1)}T00:00:00Z`).toISOString())
     .lt("occurred_at", new Date(now + DAY_MS).toISOString())

@@ -22,7 +22,7 @@ export default async function ManageVragenPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireManager();
+  const context = await requireManager();
   await previewHold();
   const supabase = await createClient();
   const params = await searchParams;
@@ -30,7 +30,7 @@ export default async function ManageVragenPage({
   const tab = tabRaw === "decided" ? "decided" : "pending";
   const errorRaw = Array.isArray(params.error) ? params.error[0] : params.error;
 
-  const requests = await loadRequests(supabase, tab);
+  const requests = await loadRequests(supabase, context.membership.organizationId, tab);
 
   const errorKey = decideErrorKey(errorRaw);
 
