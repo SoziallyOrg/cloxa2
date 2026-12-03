@@ -42,6 +42,9 @@ import { chooseSiteAction } from "./actions";
 const RECENT_EVENTS_WINDOW_MS = 3 * 24 * 3600 * 1000;
 const DAY_MS = 24 * 3600 * 1000;
 const LATEST_EVENTS = 5;
+const LONG_OPEN_SHIFT_MS = 16 * 3600 * 1000;
+const EVENT_COLUMNS =
+  "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline";
 
 const EVENT_LABEL: Partial<Record<ClockEventType, CatalogKey>> = {
   clock_in: "correctionForm.eventTypeClockIn",
@@ -126,9 +129,7 @@ export default async function EmployeeAppPage() {
     myStatus(supabase),
     supabase
       .from("clock_events")
-      .select(
-        "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline",
-      )
+      .select(EVENT_COLUMNS)
       .eq("employee_id", context.employeeId)
       // Three days back, or the start of this week (a day earlier for a night
       // shift) when that is further: the week totals need the whole week.
@@ -149,7 +150,7 @@ export default async function EmployeeAppPage() {
       () => false,
     ),
   ]);
-  const { data: eventRows, error: eventsError } = eventsResult;
+  const { data: windowRows, error: eventsError } = eventsResult;
   if (eventsError) throw new Error(`clock_events_unavailable:${eventsError.code}`);
 
   const status = statusForEmployee(statusRows, context.employeeId);
@@ -158,6 +159,30 @@ export default async function EmployeeAppPage() {
   const initialSince =
     status?.open_shift_started_at != null
       ? Date.parse(status.open_shift_started_at)
+      : null;
+
+  // A shift left open for days is older than the window above, but the
+  // database still sees the person clocked in: load it from its start.
+  let eventRows = windowRows;
+  const windowStart = Math.min(
+    now - RECENT_EVENTS_WINDOW_MS,
+    brusselsWeekRange(now).start - DAY_MS,
+  );
+  if (initialSince !== null && initialSince < windowStart) {
+    const { data: olderRows, error: olderError } = await supabase
+      .from("clock_events")
+      .select(EVENT_COLUMNS)
+      .eq("employee_id", context.employeeId)
+      .gte("occurred_at", new Date(initialSince).toISOString())
+      .lt("occurred_at", new Date(windowStart).toISOString())
+      .order("occurred_at");
+    if (olderError) throw new Error(`clock_events_unavailable:${olderError.code}`);
+    eventRows = [...olderRows, ...windowRows];
+  }
+  const earlierOpenShiftSince =
+    // Not for a night shift that simply started yesterday evening.
+    initialSince !== null && now - initialSince > LONG_OPEN_SHIFT_MS
+      ? `${formatBrusselsShortDate(new Date(initialSince))} ${formatBrusselsTime(new Date(initialSince))}`
       : null;
 
   const events: ClockEvent[] = eventRows.map((row) => ({
@@ -267,6 +292,7 @@ export default async function EmployeeAppPage() {
         latest={latest}
         siteId={siteId}
         askWorkLocation={askWorkLocation}
+        earlierOpenShiftSince={earlierOpenShiftSince}
       />
     </KlokFrame>
   );

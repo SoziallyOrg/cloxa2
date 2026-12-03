@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import Link from "next/link";
 
 import type { Shift, ShiftState, WorkLocation } from "@cloxa/domain";
 import { t } from "@cloxa/i18n";
@@ -37,6 +38,8 @@ export interface EmployeeHomeContainerProps {
    * with the last answer on this device as the preferred choice.
    */
   askWorkLocation?: boolean;
+  /** Start of an open shift from an earlier day ("vrijdag 3 dec. 08:00"), if any. */
+  earlierOpenShiftSince?: string | null;
 }
 
 const LOCATION_KEY = "cloxa.workLocation";
@@ -77,6 +80,7 @@ export function EmployeeHomeContainer({
   latest = [],
   siteId,
   askWorkLocation = false,
+  earlierOpenShiftSince = null,
 }: EmployeeHomeContainerProps) {
   const { now, online, queue, error, setError, messages, setMessages, run } =
     useClockRunner({ employeeId, siteId, initialNow });
@@ -146,8 +150,22 @@ export function EmployeeHomeContainer({
         onStartBreak={() => run("break_start")}
         onStopBreak={() => run("break_end")}
         notice={
-          !online || queue.pending.length > 0 || messages.length > 0 ? (
+          !online ||
+          queue.pending.length > 0 ||
+          messages.length > 0 ||
+          earlierOpenShiftSince !== null ? (
             <>
+              {earlierOpenShiftSince !== null ? (
+                <Notice tone="info" autoFocus={false}>
+                  {t("offline.oldOpenShift", { since: earlierOpenShiftSince })}{" "}
+                  <Link
+                    href="/app/vragen/nieuw"
+                    className="focus-ring inline-flex min-h-touch-target items-center font-semibold underline"
+                  >
+                    {t("offline.oldOpenShiftLink")}
+                  </Link>
+                </Notice>
+              ) : null}
               {!online ? <OfflineBanner queueing={queue.supported} /> : null}
               {queue.pending.length > 0 ? (
                 <div>
