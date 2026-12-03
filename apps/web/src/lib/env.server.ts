@@ -5,6 +5,7 @@ import { z } from "zod";
 import { proxyModeSetting, type ProxyMode } from "./auth/hash";
 import { turnstileEnabled } from "./auth/turnstile-config";
 import { publicEnv } from "./env";
+import { hqEventsSecretSchema, hqEventsUrlSchema } from "./monitoring/config";
 import {
   DEV_UNSIGNED_KEY_ID,
   KEY_ID_PATTERN,
@@ -86,6 +87,9 @@ const serverSchema = z
     SMTP_PASSWORD: z.string().min(1).optional(),
     SMTP_FROM: z.string().min(3).optional(),
     OPERATOR_EMAIL: z.email().optional(),
+    /** Error reports to Sozially HQ (server only). Both or neither. */
+    HQ_EVENTS_URL: hqEventsUrlSchema.optional(),
+    HQ_EVENTS_SECRET: hqEventsSecretSchema.optional(),
   })
   // Half a mail config is a mistake, not a way to switch it off.
   .refine(
@@ -104,6 +108,13 @@ const serverSchema = z
       message:
         "Set all of SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM and OPERATOR_EMAIL, or none",
     },
+  )
+  // Half a reporting config is a mistake in production; elsewhere it just stays off.
+  .refine(
+    (value) =>
+      process.env.NODE_ENV !== "production" ||
+      (value.HQ_EVENTS_URL === undefined) === (value.HQ_EVENTS_SECRET === undefined),
+    { message: "Set both HQ_EVENTS_URL and HQ_EVENTS_SECRET, or neither" },
   )
   // Half a Turnstile config is a mistake, not a way to switch it off.
   .refine(
@@ -158,6 +169,8 @@ const serverOnlyEnv = serverSchema.parse({
   SMTP_PASSWORD: process.env["SMTP_PASSWORD"] || undefined,
   SMTP_FROM: process.env["SMTP_FROM"] || undefined,
   OPERATOR_EMAIL: process.env["OPERATOR_EMAIL"] || undefined,
+  HQ_EVENTS_URL: process.env["HQ_EVENTS_URL"] || undefined,
+  HQ_EVENTS_SECRET: process.env["HQ_EVENTS_SECRET"] || undefined,
 });
 
 export const env = {

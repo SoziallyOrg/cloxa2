@@ -21,6 +21,8 @@ Updated 2026-12-03.
 - Managers may correct hours directly (ADR 010): forgotten clock-outs and kiosk-only
   staff had no path. Reason required, origin marked, employee sees it, audited.
 - Light mode only; dark mode dropped with identity D.
+- Repo stays public (owner, 2026-12-03): keeps free CodeQL and unlimited CI minutes;
+  accepted that code and docs (incl. known limits in ADRs) are readable.
 - TypeScript 7 / ESLint 10 postponed: Next's lint plugins don't support them yet.
 
 ## Done (recent)

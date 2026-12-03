@@ -132,8 +132,31 @@ zet ze klaar met de operator-CLI. Er is bewust geen web-beheerpaneel.
 De sleutel wordt nooit getoond. Bewaar het `.env.ops`-bestand veilig en gebruik het
 alleen op je eigen machine.
 
+## Monitoring via Sozially HQ
+
+Cloxa stuurt serverfouten (alleen server-side, geen browsercode) naar Sozially HQ. Er
+gaat geen persoonsdata mee: alleen de route (bijvoorbeeld `/manage/medewerker/[id]`), de
+methode, de foutnaam, een opgeschoonde korte melding en een foutcode.
+
+1. **Site toevoegen in HQ**: Clients → site `cloxa.app`, monitor aan, status live, host
+   `vps`, controlepad `/healthz`.
+2. **Variabelen in `~/cloxa/.env.production`**: `HQ_EVENTS_URL` (eindigt op
+   `/api/events/cloxa`) en `HQ_EVENTS_SECRET` (minstens 32 tekens; dezelfde waarde als
+   `HQ_CLOXA_SECRET` in HQ). Zet ze allebei of geen van beide. De URL is `https`, of
+   `http` alleen voor localhost of een privénetwerk (tailnet). De container moet HQ
+   kunnen bereiken (tailnet-URL of de docker-hostgateway): controleer dit bij de deploy
+   met een testfout. Zonder deze variabelen doet de app niets.
+3. **Externe controle**: de HQ-check draait op dezelfde VPS en ziet dus niet dat de hele
+   VPS uitvalt. Zet daarom ook een gratis externe uptime-check (bijvoorbeeld een pinger
+   met e-mailmelding) op `https://cloxa.app/healthz`.
+
+De bewaartermijn-job (`private.run_retention`) draait in pg_cron en meldt zich niet bij
+HQ; controleer die via de Supabase-logs.
+
 ## Wat nog ontbreekt
 
 - (Retentie draait al: `private.run_retention` via pg_cron, ADR 007.)
-- Monitoring/alerting (uptime, foutmeldingen) — nu alleen de Docker healthcheck.
+- Monitoring: serverfouten naar HQ is gebouwd (zie "Monitoring via Sozially HQ"); nog te
+  doen: de HQ-site aanmaken, de variabelen op de VPS zetten, de externe uptime-check
+  opzetten, en een melding bij een mislukte pg_cron-job.
 - Een externe pentest, voordat er echte klantdata op staat.
