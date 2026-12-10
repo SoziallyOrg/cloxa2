@@ -51,10 +51,7 @@ describe("callAction", () => {
   });
 
   it("maps a thrown non-error value to the fallback", async () => {
-    const result = await callAction(async () => {
-      // eslint-disable-next-line @typescript-eslint/only-throw-error
-      throw "boom";
-    }, FALLBACK);
+    const result = await callAction(() => Promise.reject("boom"), FALLBACK);
     expect(result).toEqual({ ok: false, errorKey: FALLBACK });
   });
 });
