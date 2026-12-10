@@ -98,6 +98,7 @@ export const catalog = {
       terms: "Voorwaarden",
       dpa: "Verwerkersovereenkomst",
       contact: "Contact",
+      kbo: "Ondernemingsnummer {kbo}",
       copyright: "© {year} Cloxa",
     },
     og: {
@@ -169,6 +170,8 @@ export const catalog = {
   legal: {
     tocHeading: "Op deze pagina",
     updated: "Laatst bijgewerkt: {date}",
+    version: "Versie {version}",
+    formBlank: "Leeg, in te vullen op papier of in de pdf",
     draftBanner: "Concept, nog niet juridisch nagekeken",
     draftNote:
       "Deze tekst is een concept. Een jurist moet hem nog nakijken voor hij gebruikt wordt. Waar [in te vullen] staat, vullen we nog gegevens in.",

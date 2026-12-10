@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { DPA_VERSION, filledCompany, LEGAL_STATUS, TO_FILL } from "@cloxa/i18n";
+
 import { collectConsoleErrors, pilotRequestsOf, rejectPilotRequest } from "./support";
 
 /**
@@ -75,6 +77,14 @@ test("the landing page loads under the CSP and tells the story", async ({ page }
   for (const name of ["Privacy", "Voorwaarden", "Verwerkersovereenkomst", "Contact"]) {
     await expect(footer.getByRole("link", { name })).toBeVisible();
   }
+  // The company behind Cloxa shows only once every detail is filled in.
+  const company = filledCompany();
+  if (company) {
+    await expect(footer.getByText(company.name)).toBeVisible();
+    await expect(footer.getByRole("link", { name: company.email })).toBeVisible();
+  } else {
+    await expect(footer.locator("address")).toHaveCount(0);
+  }
 
   await page.waitForLoadState("networkidle");
   expect(consoleErrors).toEqual([]);
@@ -109,12 +119,19 @@ for (const { path, title } of [
   { path: "/voorwaarden", title: "Voorwaarden voor de pilot" },
   { path: "/verwerkersovereenkomst", title: "Verwerkersovereenkomst" },
 ]) {
-  test(`${path} is a marked concept with a table of contents`, async ({ page }) => {
+  test(`${path} shows its status and a table of contents`, async ({ page }) => {
     const consoleErrors = collectConsoleErrors(page);
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-    await expect(page.getByText("Concept, nog niet juridisch nagekeken")).toBeVisible();
-    await expect(page.getByText("[in te vullen]").first()).toBeVisible();
+    const banner = page.getByText("Concept, nog niet juridisch nagekeken");
+    const placeholders = page.getByText(TO_FILL);
+    if (LEGAL_STATUS === "concept") {
+      await expect(banner).toBeVisible();
+      await expect(placeholders.first()).toBeVisible();
+    } else {
+      await expect(banner).toHaveCount(0);
+      await expect(placeholders).toHaveCount(0);
+    }
     await expect(page.getByText(/Laatst bijgewerkt: /)).toBeVisible();
 
     const toc = page.getByRole("navigation", { name: "Op deze pagina" });
@@ -130,9 +147,28 @@ for (const { path, title } of [
 test("the privacy text says what it keeps and for how long", async ({ page }) => {
   await page.goto("/privacy");
   await expect(page.getByText("12 maanden na de aanvraag")).toBeVisible();
-  await expect(page.getByText("Minstens 5 jaar").first()).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Supabase" })).toBeVisible();
+  await expect(
+    page.getByText("Na het vertrek minstens 5 jaar na de laatste registratie").first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "Ongeveer 24 uur.", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("cell", { name: "cx_kiosk" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Supabase", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Cloudflare Turnstile" })).toBeVisible();
+});
+
+test("the processor agreement shows its version and prints without site chrome", async ({
+  page,
+}) => {
+  await page.goto("/verwerkersovereenkomst");
+  await expect(page.getByText(`Versie ${DPA_VERSION}`)).toBeVisible();
+  await expect(page.getByText("Voor de klant", { exact: true })).toBeVisible();
+
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("contentinfo")).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "Op deze pagina" })).toBeHidden();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("the request form keeps what was typed when something is wrong", async ({
