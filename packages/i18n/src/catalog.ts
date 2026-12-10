@@ -247,6 +247,7 @@ export const catalog = {
     withdraw: "Intrekken",
     withdrawn: "Ingetrokken",
     withdrawFailed: "Intrekken lukte niet. Probeer het opnieuw.",
+    alreadyDecided: "Deze vraag is al afgehandeld. Je kunt ze niet meer intrekken.",
     withdrawDone: "Je vraag is ingetrokken.",
     withdrawHint: "Je leidinggevende ziet deze vraag dan niet meer.",
     detailStatus: "Status",
@@ -1584,6 +1585,10 @@ export const catalog = {
     genericTitle: "Er ging iets mis",
     genericBody: "Probeer het opnieuw. Als dit blijft gebeuren, neem contact op.",
     retry: "Opnieuw proberen",
+    appUpdated:
+      "Cloxa is net bijgewerkt. Je wijziging is nog niet bewaard. Herlaad de pagina en probeer opnieuw.",
+    noConnection: "Geen verbinding. Controleer je internet en probeer opnieuw.",
+    reload: "Herlaad",
   },
   preview: {
     heading: "Voorbeeldweergave",

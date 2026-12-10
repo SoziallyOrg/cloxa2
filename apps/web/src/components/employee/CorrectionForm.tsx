@@ -9,6 +9,7 @@ import { Check } from "lucide-react";
 import { formatBrusselsTime, t } from "@cloxa/i18n";
 import type { RequestCorrectionInput } from "@cloxa/db";
 
+import { callAction } from "@/lib/actions/call";
 import type { CorrectionDay } from "@/lib/corrections/days";
 import {
   addInstants,
@@ -27,12 +28,12 @@ import {
   type CorrectionTargetOption,
 } from "@/lib/corrections/form";
 
+import { ErrorNotice } from "../ui/ActionError";
 import { Button, buttonClassName } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { error as errorHaptic, tap } from "../ui/haptics";
 import { List, ListItem, Row, Section } from "../ui/List";
 import { NavBar } from "../ui/NavBar";
-import { Notice } from "../ui/Notice";
 import { PageTransition } from "../ui/PageTransition";
 import { POP, PUSH } from "../ui/transitions";
 import { ChangeTiles } from "./ChangeTiles";
@@ -158,7 +159,7 @@ export function CorrectionForm({
   // Step 2 starts with "Welke dag?" unless the day came with the link.
   const [dayChosen, setDayChosen] = useState(preselectedDate !== null);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Key | null>(null);
   const [done, setDone] = useState(false);
 
   const day = days.find((candidate) => candidate.key === state.date);
@@ -227,13 +228,18 @@ export function CorrectionForm({
     const toSubmit = payload;
     setSubmitting(true);
     setError(null);
-    const result = await submitAction(toSubmit);
+    // A redirect thrown by the action is passed on to the router by callAction.
+    const call = await callAction(
+      () => submitAction(toSubmit),
+      "correctionForm.genericError",
+    );
+    const result = call.ok ? call.value : call;
     // A redirect from the action: the router is on its way, keep the button busy.
     if (result === undefined) return;
     setSubmitting(false);
     if (!result.ok) {
       errorHaptic();
-      setError(t((result.errorKey as Key) ?? "correctionForm.genericError"));
+      setError((result.errorKey as Key | undefined) ?? "correctionForm.genericError");
       return;
     }
     tap();
@@ -365,9 +371,7 @@ export function CorrectionForm({
           {view === "day" ? null : (
             <BottomAction>
               {error ? (
-                <Notice tone="error" onDismiss={() => setError(null)}>
-                  {error}
-                </Notice>
+                <ErrorNotice errorKey={error} onDismiss={() => setError(null)} />
               ) : null}
               {view === "reason" ? (
                 <Button

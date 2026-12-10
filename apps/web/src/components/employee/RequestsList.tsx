@@ -2,8 +2,12 @@
 
 import { useState, useTransition } from "react";
 
-import { t } from "@cloxa/i18n";
+import { t, type CatalogKey } from "@cloxa/i18n";
 
+import type { WithdrawCorrectionResult } from "@/app/app/vragen/actions";
+import { callAction } from "@/lib/actions/call";
+
+import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { Notice } from "../ui/Notice";
@@ -37,7 +41,7 @@ export interface RequestRow {
 
 export interface RequestsListProps {
   rows: readonly RequestRow[];
-  withdrawAction: (formData: FormData) => Promise<void>;
+  withdrawAction: (formData: FormData) => Promise<WithdrawCorrectionResult>;
 }
 
 /**
@@ -48,19 +52,28 @@ export interface RequestsListProps {
 export function RequestsList({ rows, withdrawAction }: RequestsListProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [withdrawn, setWithdrawn] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
   const [pending, startTransition] = useTransition();
   const selected = rows.find((row) => row.id === selectedId) ?? null;
 
+  function select(id: string | null) {
+    setErrorKey(null);
+    setSelectedId(id);
+  }
+
   function withdraw(id: string) {
-    setFailed(false);
+    setErrorKey(null);
     startTransition(async () => {
       const formData = new FormData();
       formData.set("id", id);
-      try {
-        await withdrawAction(formData);
-      } catch {
-        setFailed(true);
+      const call = await callAction(
+        () => withdrawAction(formData),
+        "questions.withdrawFailed",
+      );
+      const result = call.ok ? call.value : call;
+      if (!result.ok) {
+        // Keep the sheet open: the reason shows here, next to the (refreshed) status.
+        setErrorKey(result.errorKey ?? "questions.withdrawFailed");
         return;
       }
       setSelectedId(null);
@@ -81,7 +94,7 @@ export function RequestsList({ rows, withdrawAction }: RequestsListProps) {
             <button
               type="button"
               aria-haspopup="dialog"
-              onClick={() => setSelectedId(row.id)}
+              onClick={() => select(row.id)}
               className={cx(
                 "focus-ring flex h-full w-full pressable flex-col gap-3 rounded-card p-4 text-left",
                 row.fromManager ? "border border-line bg-fill" : "bg-card shadow-card",
@@ -110,7 +123,7 @@ export function RequestsList({ rows, withdrawAction }: RequestsListProps) {
       </ul>
       <Sheet
         open={selected !== null}
-        onClose={() => setSelectedId(null)}
+        onClose={() => select(null)}
         title={selected?.title ?? ""}
       >
         {selected ? (
@@ -146,13 +159,11 @@ export function RequestsList({ rows, withdrawAction }: RequestsListProps) {
                 <p className="text-body break-words">{selected.managerNote}</p>
               </section>
             ) : null}
+            {errorKey ? (
+              <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
+            ) : null}
             {selected.pending ? (
               <div className="flex flex-col gap-2">
-                {failed ? (
-                  <Notice tone="error" onDismiss={() => setFailed(false)}>
-                    {t("questions.withdrawFailed")}
-                  </Notice>
-                ) : null}
                 <Button
                   variant="danger"
                   wide

@@ -5,8 +5,9 @@ import { useState } from "react";
 import { t, type CatalogKey } from "@cloxa/i18n";
 
 import type { PairingCodeResult } from "@/app/manage/(beveiligd)/meer/kiosks/actions";
+import { callAction } from "@/lib/actions/call";
 
-import { Notice } from "../ui/Notice";
+import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { PairingCodeCard } from "./PairingCodeCard";
 
@@ -33,8 +34,16 @@ export function KioskDeviceActions({
   async function newCode() {
     setPending(true);
     setErrorKey(null);
-    const result = await newCodeAction(deviceId);
+    const call = await callAction(
+      () => newCodeAction(deviceId),
+      "manageKiosks.errorGeneric",
+    );
     setPending(false);
+    if (!call.ok) {
+      setErrorKey(call.errorKey);
+      return;
+    }
+    const result = call.value;
     if (!result.ok || !result.code || !result.expiresAt) {
       setErrorKey(result.errorKey ?? "manageKiosks.errorGeneric");
       return;
@@ -45,9 +54,7 @@ export function KioskDeviceActions({
   return (
     <div className="flex flex-col gap-3">
       {errorKey ? (
-        <Notice tone="error" onDismiss={() => setErrorKey(null)}>
-          {t(errorKey)}
-        </Notice>
+        <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
       ) : null}
       {code ? (
         <PairingCodeCard

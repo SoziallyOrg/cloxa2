@@ -69,3 +69,13 @@ export function mapCorrectionError(error: unknown): CorrectionErrorKey {
   }
   return "correctionForm.genericError";
 }
+
+export type WithdrawErrorKey = "questions.alreadyDecided" | "questions.withdrawFailed";
+
+/** Withdrawing fails mostly because a manager decided a moment earlier. */
+export function mapWithdrawError(error: unknown): WithdrawErrorKey {
+  if (error instanceof RpcError && error.message === "correction_not_pending") {
+    return "questions.alreadyDecided";
+  }
+  return "questions.withdrawFailed";
+}

@@ -7,6 +7,7 @@ import { Plus } from "lucide-react";
 import { t, type CatalogKey } from "@cloxa/i18n";
 import type { SchedulePattern } from "@cloxa/db";
 
+import { callAction } from "@/lib/actions/call";
 import { formStateToPattern } from "@/lib/schedule/form-state";
 import { formatWeeklyHours, weeklyMinutes } from "@/lib/schedule/hours";
 import { isLeadTimeShort } from "@/lib/schedule/lead-time";
@@ -28,6 +29,7 @@ import {
   type ScheduleBlockErrorCode,
 } from "@/lib/schedule/validate";
 
+import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { ListItem, Row, Section } from "../ui/List";
@@ -119,9 +121,13 @@ export function ScheduleEditor({
 
     setSubmitting(true);
     setErrorKey(null);
-    const result = await action({ validFrom, pattern: formStateToPattern(form) });
+    const call = await callAction(
+      () => action({ validFrom, pattern: formStateToPattern(form) }),
+      "schedule.errorGeneric",
+    );
     setSubmitting(false);
 
+    const result = call.ok ? call.value : call;
     if (!result.ok) {
       setErrorKey(result.errorKey ?? "schedule.errorGeneric");
       return;
@@ -308,9 +314,10 @@ export function ScheduleEditor({
           </Notice>
         ) : null}
         {errorKey ? (
-          <Notice tone="error" onDismiss={() => setErrorKey(null)}>
-            {t(errorKey as CatalogKey)}
-          </Notice>
+          <ErrorNotice
+            errorKey={errorKey as CatalogKey}
+            onDismiss={() => setErrorKey(null)}
+          />
         ) : null}
         <div className="md:max-w-xs">
           <Button type="submit" wide loading={submitting} disabled={hasErrors}>

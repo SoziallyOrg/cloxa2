@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 
 import { t, type CatalogKey } from "@cloxa/i18n";
 
+import { callAction } from "@/lib/actions/call";
 import { pinFormProblem, pinProblemKey, type PinActionResult } from "@/lib/kiosk/pin";
 
+import { ReloadIfUpdated } from "../ui/ActionError";
 import { Notice } from "../ui/Notice";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
@@ -55,8 +57,12 @@ export function PinForm({
     }
     setSubmitting(true);
     setErrorKey(null);
-    const result = await action({ pin, confirmation });
+    const call = await callAction(
+      () => action({ pin, confirmation }),
+      "kiosk.pinErrorGeneric",
+    );
     setSubmitting(false);
+    const result = call.ok ? call.value : call;
     if (!result.ok) {
       setErrorKey(result.errorKey ?? "kiosk.pinErrorGeneric");
       return;
@@ -109,6 +115,7 @@ export function PinForm({
             />
           </Field>
         </div>
+        <ReloadIfUpdated errorKey={errorKey} />
         <div className="mt-auto md:mt-0">
           <Button type="submit" wide loading={submitting}>
             {submitLabel}
@@ -151,6 +158,7 @@ export function PinForm({
             onChange={(event) => setConfirmation(digitsOnly(event.target.value))}
           />
         </Field>
+        <ReloadIfUpdated errorKey={errorKey} />
         <div>
           <Button type="submit" wide loading={submitting}>
             {submitLabel}

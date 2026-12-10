@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 
-import { t } from "@cloxa/i18n";
+import { t, type CatalogKey } from "@cloxa/i18n";
 
+import { callAction } from "@/lib/actions/call";
 import type { InviteFormInput } from "@/lib/manage/invite-form";
 
-import { Notice } from "../ui/Notice";
+import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { ListItem, Section } from "../ui/List";
@@ -75,8 +76,13 @@ export function InviteForm({
       siteIds,
       ...(employeeCode ? { employeeCode } : {}),
     };
-    const result = await action(input);
+    const call = await callAction(() => action(input), "manageTeam.errorGeneric");
     setSubmitting(false);
+    if (!call.ok) {
+      setErrorKey(call.errorKey);
+      return;
+    }
+    const result = call.value;
     if (!result.ok) {
       setFieldErrors(result.fieldErrors ?? {});
       setErrorKey(
@@ -97,9 +103,10 @@ export function InviteForm({
       className="flex flex-col gap-6"
     >
       {errorKey ? (
-        <Notice tone="error" onDismiss={() => setErrorKey(null)}>
-          {t(errorKey as Parameters<typeof t>[0])}
-        </Notice>
+        <ErrorNotice
+          errorKey={errorKey as CatalogKey}
+          onDismiss={() => setErrorKey(null)}
+        />
       ) : null}
 
       <Field
