@@ -4,7 +4,7 @@ import { t } from "@cloxa/i18n";
 import { getAuthContext } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { serializeExportCsv } from "@/lib/exports/csv";
-import { downloadHeaders } from "@/lib/exports/download";
+import { downloadHeaders, selfExportFilename } from "@/lib/exports/download";
 import { loadSnapshotInput } from "@/lib/exports/load";
 import { selfExportRequest } from "@/lib/exports/route-decisions";
 import { buildExportContent } from "@/lib/exports/snapshot";
@@ -23,7 +23,8 @@ function refuse(status: number): Response {
 /**
  * "Download mijn uren": the signed-in employee's own hours for one month,
  * built on the fly from their own rows (RLS: self only). Not stored or
- * signed; the download is audited first.
+ * signed; the download is audited first. Semicolon-separated UTF-8 with a
+ * BOM (lib/exports/csv.ts), so Excel opens it with the accents intact.
  */
 export async function GET(request: Request): Promise<Response> {
   const context = await getAuthContext();
@@ -54,6 +55,9 @@ export async function GET(request: Request): Promise<Response> {
   });
   const csv = serializeExportCsv(buildExportContent(source));
   return new Response(csv, {
-    headers: downloadHeaders(`mijn-uren_${month}.csv`, "csv"),
+    headers: downloadHeaders(
+      selfExportFilename(context.membership.organizationName, month),
+      "csv",
+    ),
   });
 }

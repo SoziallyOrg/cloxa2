@@ -6,9 +6,10 @@ import {
 } from "@cloxa/i18n";
 import { interimAgency } from "@cloxa/modules";
 
-import { FileDown } from "lucide-react";
+import { ChevronDown, Download, FileDown } from "lucide-react";
 
 import { ExportForm } from "@/components/exports/ExportForm";
+import { buttonClassName } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { DataHead, DataTable, Td, Th, Tr } from "@/components/ui/DataTable";
 import { ListItem, Section } from "@/components/ui/List";
@@ -28,10 +29,10 @@ import { createExportAction } from "./actions";
 
 const LIST_LIMIT = 50;
 
-interface DownloadLink {
+interface CheckFile {
   segment: string;
-  short: CatalogKey;
   label: CatalogKey;
+  explain: CatalogKey;
 }
 
 function dateLabel(day: string): string {
@@ -105,50 +106,89 @@ export default async function ManageExportsPage() {
     return creatorNames.get(userId) ?? t("exports.createdByOther");
   }
 
-  const anyV2 = exportRows.some((row) => row.format_version === EXPORT_FORMAT_V2);
-  const anyV1 = exportRows.some((row) => row.format_version !== EXPORT_FORMAT_V2);
-
   function formatLabel(version: string): string {
     return t(version === EXPORT_FORMAT_V2 ? "exports.formatV2" : "exports.formatV1", {
       version,
     });
   }
 
-  /** The download buttons of one export: v2 adds the corrections file and the manifest. */
+  /**
+   * One obvious action per export: the hours as a CSV that opens in Excel
+   * (";" + BOM, lib/exports/csv.ts). The files for an inspection sit behind
+   * a disclosure, each with one line on what it is for. v2 adds the
+   * corrections file and the signed manifest; for v1 only the signed JSON.
+   * Plain <a>, never <Link>: a prefetch would count as a download.
+   */
   function downloads(row: { id: string; format_version: string }, period: string) {
     const v2 = row.format_version === EXPORT_FORMAT_V2;
-    const links: DownloadLink[] = [
-      { segment: "csv", short: "exports.csvShort", label: "exports.downloadCsv" },
-    ];
-    if (v2) {
-      links.push({
-        segment: "correcties",
-        short: "exports.correctionsShort",
-        label: "exports.downloadCorrections",
-      });
-    }
-    links.push({
-      segment: "json",
-      short: "exports.jsonShort",
-      label: "exports.downloadJson",
-    });
-    if (v2) {
-      links.push({
-        segment: "controle",
-        short: "exports.manifestShort",
-        label: "exports.downloadManifest",
-      });
-    }
-    return links.map((link) => (
-      <a
-        key={link.segment}
-        href={`/manage/meer/exports/${row.id}/${link.segment}`}
-        aria-label={`${t(link.label)}: ${period}`}
-        className={DOWNLOAD}
-      >
-        {t(link.short)}
-      </a>
-    ));
+    const base = `/manage/meer/exports/${row.id}`;
+    const checkFiles: CheckFile[] = v2
+      ? [
+          {
+            segment: "correcties",
+            label: "exports.downloadCorrections",
+            explain: "exports.correctionsExplain",
+          },
+          {
+            segment: "json",
+            label: "exports.downloadJson",
+            explain: "exports.jsonExplain",
+          },
+          {
+            segment: "controle",
+            label: "exports.downloadManifest",
+            explain: "exports.manifestExplain",
+          },
+        ]
+      : [
+          {
+            segment: "json",
+            label: "exports.downloadJson",
+            explain: "exports.csvUnsigned",
+          },
+        ];
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <a
+          href={`${base}/csv`}
+          aria-label={`${t("exports.downloadCsv")}: ${period}`}
+          className={buttonClassName("secondary", "sm")}
+        >
+          <Download aria-hidden="true" className="size-5 shrink-0" strokeWidth={2.25} />
+          {t("exports.downloadCsv")}
+        </a>
+        <details className="group w-full">
+          <summary className="focus-ring inline-flex min-h-touch-target cursor-pointer list-none items-center gap-2 rounded-control px-1 text-subhead font-semibold text-ink-2 [&::-webkit-details-marker]:hidden">
+            <ChevronDown
+              aria-hidden="true"
+              className="size-4 shrink-0 transition-transform group-open:rotate-180"
+              strokeWidth={2.5}
+            />
+            {t("exports.checkFiles")}
+            <span className="sr-only">: {period}</span>
+          </summary>
+          <div className="flex max-w-md flex-col gap-3 pt-1 pb-2">
+            <p className="px-1 text-subhead text-ink-2">
+              {t("exports.checkFilesIntro")}
+            </p>
+            <ul className="flex flex-col gap-3">
+              {checkFiles.map((file) => (
+                <li key={file.segment} className="flex flex-col items-start gap-1">
+                  <a
+                    href={`${base}/${file.segment}`}
+                    aria-label={`${t(file.label)}: ${period}`}
+                    className={DOWNLOAD}
+                  >
+                    {t(file.label)}
+                  </a>
+                  <p className="px-1 text-subhead text-ink-2">{t(file.explain)}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </details>
+      </div>
+    );
   }
 
   function sitesLabel(siteIds: readonly string[] | null): string {
@@ -156,10 +196,11 @@ export default async function ManageExportsPage() {
     return siteIds.map((id) => siteNames.get(id) ?? "—").join(", ");
   }
 
-  // Plain links, never <Link>: a prefetch would count as a download. On
-  // `track`, not `paper`: paper is black in dark mode, a black button on grey.
+  // The secondary downloads: on `card`, not `paper` (paper is black in dark
+  // mode, a black button on grey). Underlined so they read as links, not as
+  // a second main action.
   const DOWNLOAD =
-    "focus-ring inline-flex min-h-touch-target min-w-16 pressable items-center justify-center rounded-control border-[1.5px] border-line bg-card px-4 text-subhead font-bold text-ink";
+    "focus-ring inline-flex min-h-touch-target items-center rounded-control px-1 text-subhead font-bold text-ink underline underline-offset-4";
 
   return (
     <PageTransition>
@@ -185,13 +226,7 @@ export default async function ManageExportsPage() {
             <div className="lg:hidden">
               <Section
                 header={t("exports.listHeading")}
-                footer={
-                  <span className="flex flex-col gap-1">
-                    {anyV1 ? <span>{t("exports.csvUnsigned")}</span> : null}
-                    {anyV2 ? <span>{t("exports.signedV2")}</span> : null}
-                    <span>{t("exports.indicative")}</span>
-                  </span>
-                }
+                footer={t("exports.indicative")}
               >
                 {exportRows.map((row) => {
                   const createdAt = new Date(row.created_at);
@@ -230,9 +265,7 @@ export default async function ManageExportsPage() {
                           </p>
                         ) : null}
                       </div>
-                      <div className="flex flex-wrap gap-2">
-                        {downloads(row, period)}
-                      </div>
+                      {downloads(row, period)}
                     </ListItem>
                   );
                 })}
@@ -291,24 +324,12 @@ export default async function ManageExportsPage() {
                             </span>
                           ) : null}
                         </Td>
-                        <Td>
-                          <span className="flex flex-wrap gap-2">
-                            {downloads(row, period)}
-                          </span>
-                        </Td>
+                        <Td className="min-w-64">{downloads(row, period)}</Td>
                       </Tr>
                     );
                   })}
                 </tbody>
               </DataTable>
-              {anyV1 ? (
-                <p className="px-1 text-subhead text-ink-2">
-                  {t("exports.csvUnsigned")}
-                </p>
-              ) : null}
-              {anyV2 ? (
-                <p className="px-1 text-subhead text-ink-2">{t("exports.signedV2")}</p>
-              ) : null}
               <p className="px-1 text-subhead text-ink-2">{t("exports.indicative")}</p>
             </section>
           </>

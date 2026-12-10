@@ -1151,16 +1151,19 @@ export const catalog = {
       "Een export is een momentopname van de uren. Latere correcties komen er niet in: maak dan een nieuwe export. Elke download wordt bijgehouden.",
     indicative: "Het verschil met het rooster is indicatief.",
     csvUnsigned:
-      "Bij exports zonder correctiegeschiedenis is alleen het JSON-bestand digitaal ondertekend. Controleer daarmee of de gegevens niet gewijzigd zijn.",
-    signedV2:
-      "Download bij een export met correctiegeschiedenis de bestanden samen met het controlebestand. Dat bestand is digitaal ondertekend en bevat de controlecodes van de bestanden die je op dat moment downloadt. Een latere download kan een ander controlebestand geven.",
+      "Bij deze oudere export heeft alleen het JSON-bestand een digitale handtekening. Daarmee kan iemand nagaan of de uren achteraf gewijzigd zijn.",
+    checkFiles: "Bestanden voor een controle",
+    checkFilesIntro:
+      "Alleen nodig als iemand de uren wil nakijken, bijvoorbeeld een inspecteur of je boekhouder.",
     formatV2: "Formaat {version}: met correctiegeschiedenis",
     formatV1:
       "Formaat {version}: zonder correctiegeschiedenis, alleen de markering Aangepast. Maak een nieuwe export voor de volledige geschiedenis.",
-    downloadCorrections: "Download correcties (CSV)",
-    correctionsShort: "Correcties",
+    downloadCorrections: "Download correcties",
+    correctionsExplain:
+      "Alle wijzigingen aan de uren: wie iets veranderde, wanneer en waarom.",
     downloadManifest: "Download controlebestand",
-    manifestShort: "Controle",
+    manifestExplain:
+      "Hiermee kan iemand nagaan of de bestanden achteraf gewijzigd zijn. Het hoort bij de bestanden die je nu downloadt: bewaar ze samen.",
     createHeading: "Nieuwe export",
     fromLabel: "Van",
     toLabel: "Tot en met",
@@ -1180,10 +1183,10 @@ export const catalog = {
     createdByOther: "een andere beheerder",
     hash: "Controlecode: {hash}",
     devUnsigned: "Test: deze export heeft geen echte handtekening.",
-    downloadCsv: "Download CSV",
+    downloadCsv: "Download uren (Excel)",
     downloadJson: "Download JSON",
-    csvShort: "CSV",
-    jsonShort: "JSON",
+    jsonExplain:
+      "Dezelfde uren voor een computerprogramma, met een digitale handtekening.",
     customPeriod: "Zelf kiezen",
     periodLabel: "Periode",
     periodValue: "{from} – {to}",
@@ -1202,7 +1205,7 @@ export const catalog = {
     downloadIntegrity:
       "Deze export kon niet gecontroleerd worden en wordt daarom niet gedownload. Neem contact op met Cloxa.",
     selfMonthLabel: "Maand",
-    selfDownload: "Download mijn uren (CSV)",
+    selfDownload: "Download mijn uren (voor Excel)",
     agencyLabel: "Uitzendkantoor",
     agencyAll: "Iedereen",
     agencyFooter:
@@ -1382,7 +1385,7 @@ export const catalog = {
     intro:
       "Download alles wat je werkgever via Cloxa over jou bewaart: je uren, je meldingen, je rooster en het logboek.",
     download: "Download al mijn gegevens",
-    format: "JSON-bestand",
+    format: "Een bestand voor de computer. Je uren zie je altijd onder Uren.",
   },
   schedule: {
     heading: "Rooster aanpassen",

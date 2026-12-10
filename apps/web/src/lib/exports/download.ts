@@ -55,13 +55,42 @@ export function exportFilename(
   return `${stem}_${period.from}_${period.to}_${sha256Hex.slice(0, 12)}.${extension}`;
 }
 
+const ORG_SLUG_MAX = 40;
+
+/**
+ * An ASCII slug of the organization name for file names: accents dropped
+ * ("Één" -> "een"), every other run of characters outside [a-z0-9] becomes one
+ * "-", at most 40 characters. Only [a-z0-9-] can come out, so a name can never
+ * break the Content-Disposition header. Empty when nothing usable is left.
+ */
+export function orgSlug(name: string): string {
+  return name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, ORG_SLUG_MAX)
+    .replace(/-+$/, "");
+}
+
+/**
+ * The employee's monthly self-export: `mijn-uren_{org}_{month}.csv`, so
+ * someone with two employers gets two files they can tell apart. Falls back
+ * to `mijn-uren_{month}.csv` when the name has no usable characters.
+ */
+export function selfExportFilename(organizationName: string, month: string): string {
+  const slug = orgSlug(organizationName);
+  return slug === "" ? `mijn-uren_${month}.csv` : `mijn-uren_${slug}_${month}.csv`;
+}
+
 export function downloadHeaders(filename: string, format: ExportFormat): HeadersInit {
   return {
     "Content-Type":
       FILENAME_STEMS[format].extension === "csv"
         ? "text/csv; charset=utf-8"
         : "application/json; charset=utf-8",
-    // Filenames are ASCII by construction (dates, hex, fixed words).
+    // Filenames are ASCII by construction (dates, hex, fixed words, orgSlug).
     "Content-Disposition": `attachment; filename="${filename}"`,
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
