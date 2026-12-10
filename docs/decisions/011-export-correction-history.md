@@ -24,3 +24,15 @@ note are null for anonymised employees; earlier v2 exports keep them until purge
 left out although its shift (started at a listed site) shows `edited: true`. CSVs and
 manifest are derived on download; `csv_template` and a frozen test make changes
 deliberate. Roles are current, not those at decision time.
+
+**Amendment (2026-12-11): site-filtered plan.** Plans have no site, so a site-filtered
+export compared one site's shifts with the whole-day plan (a false shortfall for staff
+at two sites). In a v2 export with a site list, a day on which the person also has a
+shift that started at an unlisted site gets `planned_ms` and `deviation_ms` null (empty
+CSV cells) and no plan for modules (overuren `above_planned_ms` and flexi's plan are
+null); a day worked only elsewhere gets no row. The version stays `cloxa.export.v2` and
+`csv_template` stays `cloxa.export.csv.v1`: the change only widens the row schema (null
+both or neither, only with `site_ids`), so every stored v2 export parses, renders and
+verifies byte-for-byte as before, and org-wide output is unchanged. `create_export`
+checks row keys, not value types, so no migration. v1 (self exports, org-wide) is
+unchanged. Night shifts still count on their start day only.

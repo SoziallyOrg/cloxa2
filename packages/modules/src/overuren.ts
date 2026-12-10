@@ -134,6 +134,10 @@ export const overuren: ModuleDefinition = {
       kind: "duration",
     },
   ],
+  /**
+   * Null without a comparable plan, which includes a site-filtered export's
+   * days with work at another site: only part of the day is in the export.
+   */
   exportValues(input: ExportDayInput) {
     const worked = input.shifts.reduce((sum, shift) => sum + shift.netMs, 0);
     return { above_planned_ms: aboveOnDay(worked, plannedMs(input.planned)) };

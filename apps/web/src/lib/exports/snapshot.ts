@@ -3,6 +3,11 @@
  * blocks and (v2) the correction history. Pure: the loader does the I/O,
  * `@cloxa/domain` does the shift math, this module only groups, filters and
  * names things. Without `corrections` in the input the result is v1.
+ *
+ * Plans have no site. In a site-filtered v2 export, a day on which the person
+ * also worked at a site outside the export gets no plan and no deviation (null,
+ * ADR 011 amendment): comparing part of the day with the whole-day plan would
+ * show a shortfall that isn't there. A day worked only elsewhere gets no row.
  */
 import {
   brusselsDayKey,
@@ -282,12 +287,18 @@ export function buildExportContent(input: SnapshotInput): ExportContent {
     const { owners, all } = ownersOf(derived, effective, raw);
     const own = correctionsByEmployee.get(employee.id) ?? [];
 
+    // Days in the period with a shift that started at a site outside the export.
+    const workedElsewhere = new Set<string>();
+
     derived.forEach((shift, index) => {
       const day = brusselsDayKey(shift.start);
       if (!inPeriod(day)) return;
       const clockIn = clockIns.find((event) => event.occurredAt === shift.start);
       if (clockIn === undefined) return;
-      if (siteFilter !== null && !siteFilter.has(clockIn.siteId)) return;
+      if (siteFilter !== null && !siteFilter.has(clockIn.siteId)) {
+        workedElsewhere.add(day);
+        return;
+      }
       const entry = bucket(day);
       entry.shifts.push(shift);
       const owner = owners[index];
@@ -320,7 +331,10 @@ export function buildExportContent(input: SnapshotInput): ExportContent {
     for (const day of [...days.keys()].sort(compare)) {
       const entry = days.get(day);
       if (entry === undefined) continue;
-      const deviation = deviationFromSchedule(entry.shifts, entry.planned);
+      // v1 (self exports, never site-filtered) keeps its int-only shape.
+      const comparable = !withCorrections || !workedElsewhere.has(day);
+      const planned = comparable ? entry.planned : [];
+      const deviation = deviationFromSchedule(entry.shifts, planned);
       if (entry.shifts.length === 0 && deviation.plannedMs === 0) continue;
       const rowModules =
         modules === null
@@ -328,7 +342,8 @@ export function buildExportContent(input: SnapshotInput): ExportContent {
           : exportModules(
               modules.enabled,
               modules.statutes.get(employee.id) ?? "other",
-              { day, shifts: entry.shifts, planned: entry.planned },
+              // No plan for the modules either: overuren and flexi leave it empty.
+              { day, shifts: entry.shifts, planned },
               (id) => moduleData?.get(id) ?? null,
               yearShifts,
             );
@@ -338,9 +353,9 @@ export function buildExportContent(input: SnapshotInput): ExportContent {
         employee_code: employee.code,
         employee_name: employee.name,
         shifts: entry.exportShifts,
-        planned_ms: deviation.plannedMs,
+        planned_ms: comparable ? deviation.plannedMs : null,
         worked_net_ms: deviation.workedNetMs,
-        deviation_ms: deviation.deltaMs,
+        deviation_ms: comparable ? deviation.deltaMs : null,
         edited: entry.exportShifts.some((shift) => shift.edited),
         ...(rowModules === null ? {} : { modules: rowModules }),
       });
@@ -367,10 +382,14 @@ export function buildExportContent(input: SnapshotInput): ExportContent {
     return {
       format_version: EXPORT_FORMAT_V1,
       ...header,
-      rows: rows.map((row): ExportRow => ({
-        ...row,
-        shifts: row.shifts.map(toV1Shift),
-      })),
+      rows: rows.map((row): ExportRow => {
+        const { planned_ms, deviation_ms } = row;
+        // Unreachable: `comparable` is always true without corrections.
+        if (planned_ms === null || deviation_ms === null) {
+          throw new Error("a v1 row always carries the plan");
+        }
+        return { ...row, planned_ms, deviation_ms, shifts: row.shifts.map(toV1Shift) };
+      }),
     };
   }
 

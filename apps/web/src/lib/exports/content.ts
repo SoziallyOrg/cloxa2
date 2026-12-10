@@ -8,6 +8,11 @@
  * v2 (ADR 011) is v1 plus the correction history: a `corrections` list and,
  * per shift, the ids of the corrections that touched it. New exports are v2;
  * stored v1 exports stay readable and verifiable as they are.
+ *
+ * A v2 row's `planned_ms` and `deviation_ms` may be null (ADR 011 amendment):
+ * only in a site-filtered export, on a day the person also worked at a site
+ * outside the export. The plan has no site, so comparing it with part of the
+ * day would show a false shortfall. Every v2 export made before still parses.
  */
 import { hasControlCharacter, MODULE_IDS } from "@cloxa/modules";
 import { z } from "zod";
@@ -137,6 +142,10 @@ export type ExportRow = z.output<typeof exportRowSchema>;
 
 export const exportRowV2Schema = exportRowSchema.extend({
   shifts: z.array(exportShiftV2Schema),
+  /** Null: not comparable, the person also worked at a site outside the export. */
+  planned_ms: int.nullable(),
+  /** Null exactly when `planned_ms` is. */
+  deviation_ms: int.nullable(),
 });
 export type ExportRowV2 = z.output<typeof exportRowV2Schema>;
 
@@ -165,16 +174,35 @@ export const exportContentV1Schema = z.strictObject({
 });
 export type ExportContentV1 = z.output<typeof exportContentV1Schema>;
 
-export const exportContentV2Schema = z.strictObject({
-  format_version: z.literal(EXPORT_FORMAT_V2),
-  ...exportHeader,
-  rows: z.array(exportRowV2Schema),
-  /**
-   * Approved and rejected correction requests that touch the period, ordered
-   * by employee (name, id), then request time, then id.
-   */
-  corrections: z.array(exportCorrectionSchema),
-});
+export const exportContentV2Schema = z
+  .strictObject({
+    format_version: z.literal(EXPORT_FORMAT_V2),
+    ...exportHeader,
+    rows: z.array(exportRowV2Schema),
+    /**
+     * Approved and rejected correction requests that touch the period, ordered
+     * by employee (name, id), then request time, then id.
+     */
+    corrections: z.array(exportCorrectionSchema),
+  })
+  .superRefine((content, ctx) => {
+    content.rows.forEach((row, index) => {
+      const plannedNull = row.planned_ms === null;
+      if (plannedNull !== (row.deviation_ms === null)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["rows", index, "deviation_ms"],
+          message: "planned_ms and deviation_ms are null together",
+        });
+      } else if (plannedNull && content.site_ids === null) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["rows", index, "planned_ms"],
+          message: "only a site-filtered export leaves the plan empty",
+        });
+      }
+    });
+  });
 export type ExportContentV2 = z.output<typeof exportContentV2Schema>;
 
 /** Any stored export: the version decides the shape. */

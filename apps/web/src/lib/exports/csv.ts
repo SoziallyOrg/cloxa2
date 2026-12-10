@@ -5,7 +5,9 @@
  *
  * One line per shift; a day with planned time but no shift gets one line
  * without shift columns. Day totals (planned, deviation) sit on the first
- * line of each day only, so summing a column never counts a day twice.
+ * line of each day only, so summing a column never counts a day twice. A
+ * v2 day whose plan is not comparable (null, see `content.ts`) leaves the
+ * planned and deviation cells empty.
  *
  * Module columns (ADR 008) follow, only for the modules the export lists.
  * Durations and counts are day totals too (first line only); text and ja/nee
@@ -23,9 +25,11 @@ import type {
   ExportContentV2,
   ExportCorrection,
   ExportCorrectionEvent,
-  ExportRow,
   ExportShift,
 } from "./content";
+
+/** A v1 or v2 row; only v2 may leave the plan empty. */
+type ExportRow = ExportContent["rows"][number];
 
 const BOM = "﻿";
 const SEPARATOR = ";";
@@ -131,8 +135,8 @@ function line(
   modules: readonly ModuleColumn[],
   withCorrectionIds: boolean,
 ): string {
-  const planned = minutesOf(row.planned_ms);
-  const deviation = minutesOf(row.deviation_ms);
+  const planned = row.planned_ms === null ? null : minutesOf(row.planned_ms);
+  const deviation = row.deviation_ms === null ? null : minutesOf(row.deviation_ms);
   const net = shift === null ? null : minutesOf(shift.net_ms);
   const cells = [
     row.day,
@@ -147,10 +151,10 @@ function line(
     shift === null ? "" : String(minutesOf(shift.gross_ms)),
     net === null ? "" : String(net),
     net === null ? "" : hoursOf(net),
-    withDayTotals ? String(planned) : "",
-    withDayTotals ? hoursOf(planned) : "",
-    withDayTotals ? String(deviation) : "",
-    withDayTotals ? hoursOf(deviation) : "",
+    withDayTotals && planned !== null ? String(planned) : "",
+    withDayTotals && planned !== null ? hoursOf(planned) : "",
+    withDayTotals && deviation !== null ? String(deviation) : "",
+    withDayTotals && deviation !== null ? hoursOf(deviation) : "",
     shift === null ? yesNo(row.edited) : yesNo(shift.edited),
     shift === null ? "" : yesNo(shift.open),
     ...modules.map((column) => moduleCell(row, column, withDayTotals)),

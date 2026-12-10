@@ -1168,6 +1168,8 @@ export const catalog = {
     previousMonth: "Vorige maand",
     thisMonth: "Deze maand",
     sitesLabel: "Locaties",
+    sitesFooter:
+      "Werkte iemand die dag ook op een locatie die je niet kiest? Dan blijven gepland en verschil voor die dag leeg.",
     submit: "Export maken",
     created: "De export is klaar. Je vindt hem hieronder.",
     listHeading: "Eerdere exports",
