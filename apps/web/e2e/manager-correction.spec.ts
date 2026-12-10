@@ -148,7 +148,13 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
   await expect(manager.getByText("De export is klaar.")).toBeVisible({
     timeout: 20_000,
   });
-  await expect(manager.getByText(/Formaat cloxa\.export\.v2/).first()).toBeVisible();
+  // The list exists twice (cards below lg, a table from lg): check the one shown.
+  await expect(
+    manager
+      .getByText(/Formaat cloxa\.export\.v2/)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
   const download = async (name: RegExp): Promise<string> => {
     const href = await manager.getByRole("link", { name }).first().getAttribute("href");
     expect(href).toMatch(/^\/manage\/meer\/exports\/[0-9a-f-]{36}\/[a-z]+$/);
