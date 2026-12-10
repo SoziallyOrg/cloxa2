@@ -39,13 +39,16 @@ Database → Backups.
      where created_at >= '<backup-tijd>'
        and action in ('member.signed_out_everywhere', 'member.invitation_revoked',
                       'kiosk.revoked', 'kiosk.device_paused',
-                      'employee.offboarded', 'employee.updated')
+                      'employee.offboarded', 'employee.updated',
+                      'auth.mfa_reset')
      order by created_at;
      ```
 
-   - Elke `pnpm ops reset-mfa` en `delete from auth.sessions` sinds de backup: die komen
-     niet in het activiteitenlog. Haal ze uit het interne register
-     ([incident-response.md](../incident-response.md), stap 6).
+   - `pnpm ops reset-mfa` staat als `auth.mfa_reset` in de lijst (entity_id =
+     membership; zoek de login via `public.memberships.user_id` en noteer het
+     e-mailadres uit `auth.users` nu al), behalve voor een login zonder lidmaatschap.
+     `delete from auth.sessions` komt niet in het activiteitenlog: haal die uit het
+     interne register ([incident-response.md](../incident-response.md), stap 6).
 2. **App stoppen**, zodat er niets meer bijkomt dat toch verloren gaat:
    `cd ~/cloxa && docker compose -f deploy/docker-compose.yml stop app`. Zet een korte
    melding naar de klanten (mail/telefoon).
@@ -59,7 +62,9 @@ Database → Backups.
      afmelden, als `postgres` in de SQL-editor:
      `delete from auth.sessions where user_id = '<metadata->>user_id>';` (of alles,
      zoals toen). Ververstokens verdwijnen mee.
-   - Elke `pnpm ops reset-mfa`: opnieuw draaien voor hetzelfde e-mailadres.
+   - Elke `auth.mfa_reset` uit de lijst en elke `pnpm ops reset-mfa` uit het interne
+     register (login zonder lidmaatschap): `pnpm ops reset-mfa` opnieuw draaien voor
+     hetzelfde e-mailadres (genoteerd in stap 1).
    - Volgt de restore op een beveiligingsincident, meld dan iedereen af:
      `delete from auth.sessions;`.
 6. **App starten**:
