@@ -3,7 +3,7 @@
 #
 # clock_events, audit_log and private.hash_chain_heads are append-only and
 # hash-chained. A migration that updates, deletes or truncates their rows, or
-# switches off the triggers that protect them, would pass CI (which only ever
+# switches off or drops the triggers that protect them, would pass CI (which only ever
 # migrates an empty database) and then break every chain in production.
 #
 # Usage: perl .github/scripts/migration-chain-guard.pl supabase/migrations/*.sql
@@ -14,10 +14,15 @@
 use strict;
 use warnings;
 
-my $chained = qr/(?:public\.)?(?:clock_events|audit_log)\b|private\.hash_chain_heads\b/i;
+# Schema and table may each be double-quoted, as `supabase db diff` writes
+# them ("public"."clock_events").
+my $chained = qr/(?:"?public"?\s*\.\s*)?"?(?:clock_events|audit_log)\b"?|"?private"?\s*\.\s*"?hash_chain_heads\b"?/i;
 my @rules = (
   [ 'session_replication_role', qr/\bsession_replication_role\b/i ],
   [ 'disable trigger',          qr/\bdisable\s+trigger\b/i ],
+  # Dropping a guard trigger removes the protection just like disabling it.
+  [ 'drop trigger on a chained table',
+    qr/\bdrop\s+trigger\b[^;]*?\bon\s+(?:only\s+)?$chained/is ],
   # A TRUNCATE statement. `before truncate on <table>` in trigger
   # definitions is the guard itself and is not flagged.
   [ 'truncate', qr/(?:^|;|\bexecute\s+')\s*truncate\b(?!\s+on\b)/im ],
