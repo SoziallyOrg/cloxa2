@@ -384,9 +384,11 @@ everything from the earliest affected event to the latest one, under the same lo
   `AUTH_HASH_PEPPER`; ADR 003). The server calls
   `rpc_auth_attempt(kind, email_hash, ip_hash, subject_hash)` (service_role) before
   every attempt and `rpc_auth_attempt_reset(key_hash)` after a success. Blocked calls
-  are not recorded; rows older than 24 hours are purged by the call. No organization, so
-  no audit row. When the client IP is unknown, `ip_hash` is null and every IP-keyed rule
-  is skipped (there is no shared "unknown" bucket).
+  are not recorded; rows older than 24 hours are purged by the call and by the hourly
+  `private.purge_attempts()` job (pg_cron `cloxa-purge-attempts`, granted to no role; it
+  also clears `kiosk_attempts` and stale pairing codes). No organization, so no audit
+  row. When the client IP is unknown, `ip_hash` is null and every IP-keyed rule is
+  skipped (there is no shared "unknown" bucket).
   - `otp_request`: 3 per email + IP and 20 per IP per 15 minutes; 10 per email per hour.
     A blocked request gets the same screen but no flow cookie, and the email is sent in
     `after()` so known and unknown addresses answer equally fast.
