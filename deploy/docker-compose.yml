@@ -1,19 +1,36 @@
 # Runs on the Hostinger VPS. Caddy is the only service that touches the
 # public internet; `app` is reachable only on the internal compose network.
 #
-# Usage on the server:
-#   docker compose -f deploy/docker-compose.yml pull
-#   docker compose -f deploy/docker-compose.yml up -d
+# Usage on the server (TAG is required):
+#   TAG=<tag> docker compose -f deploy/docker-compose.yml pull
+#   TAG=<tag> docker compose -f deploy/docker-compose.yml up -d
 #
 # `TAG` selects the image built by .github/workflows/deploy.yml (a release
-# tag such as v1.2.3, or a commit SHA). Defaults to `latest`, but the deploy
-# workflow always passes an explicit tag so a bad `latest` push can't roll
-# production forward by accident.
+# tag such as v1.2.3, or a commit SHA). There is no default: without TAG,
+# compose refuses to start, so nothing can roll production to an unknown
+# `latest` image by accident. Other commands (logs, ps) need it too; use the
+# deployed one: TAG=$(cat ~/cloxa/CURRENT_TAG) docker compose ... logs app
+
+# Bounded container logs, also on hosts bootstrapped before daemon.json was
+# set (deploy/scripts/bootstrap-vps.sh sets the same default).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
 
 services:
   app:
-    image: ghcr.io/soziallyorg/cloxa-web:${TAG:-latest}
+    image: ghcr.io/soziallyorg/cloxa-web:${TAG:?set TAG}
     restart: unless-stopped
+    # Time for in-flight requests to finish on SIGTERM during a swap; Caddy
+    # holds new requests meanwhile (lb_try_duration in the Caddyfile).
+    stop_grace_period: 20s
+    logging: *logging
+    # Lets the app reach services on the VPS host itself (e.g. an HQ_EVENTS_URL
+    # of http://host.docker.internal:<port>), which a container can't by default.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     env_file:
       # Relative to this file; docs/deploy.md keeps it at ~/cloxa/.env.production.
       - ../.env.production
@@ -49,6 +66,7 @@ services:
   caddy:
     image: caddy:2-alpine@sha256:6aeddd44c3078b0f9a35206472a11420648a79c184603ef95957d0a20044cb2b
     restart: unless-stopped
+    logging: *logging
     ports:
       - "80:80"
       - "443:443"
