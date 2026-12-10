@@ -1,0 +1,88 @@
+# Backup terugzetten (restore)
+
+Cloxa gebruikt alleen de dagelijkse backups van Supabase Pro (eigenaarsbeslissing
+2026-12-10: geen PITR, geen tweede kopie). Pro bewaart ze 7 dagen; kijk het na onder
+Database → Backups.
+
+## Wat een restore doet
+
+- Hij vervangt **het hele project**: alle klanten (alle organisaties), alle logins
+  (`auth`), beveiligingsapps, cron-jobs en migraties, zoals ze waren op het moment van
+  de backup. Eén klant apart terugzetten kan niet.
+- Alles van na de backup is weg, voor iedereen: registraties, correcties, uitnodigingen,
+  nieuwe logins en beveiligingsapps, exports.
+- Prikmomenten die een telefoon offline bewaarde en na de backup al verstuurde, komen
+  **niet opnieuw**: de telefoon wist ze zodra de server ze aannam. De kiosk bewaart
+  niets offline. Die uren moeten via een correctie terugkomen.
+- Restore dus alleen als de data echt stuk of weg is, nooit om één fout recht te zetten
+  (daarvoor zijn correcties). Dataverlies is een incident: volg ook
+  [incident-response.md](../incident-response.md) (klant binnen 48 uur).
+
+## Stappen
+
+1. **Vastleggen vóór de restore** (als de database nog werkt), als `postgres` in de
+   SQL-editor. Bewaar de uitvoer als CSV buiten git, met datum en uur.
+   - [`supabase/snippets/verify_all_chains.sql`](../../supabase/snippets/verify_all_chains.sql):
+     per organisatie het aantal rijen, de kop van elke keten en de laatste registratie.
+   - De laatste migratie:
+     `select version, name from supabase_migrations.schema_migrations order by version desc limit 5;`
+2. **App stoppen**, zodat er niets meer bijkomt dat toch verloren gaat:
+   `cd ~/cloxa && docker compose -f deploy/docker-compose.yml stop app`. Zet een korte
+   melding naar de klanten (mail/telefoon).
+3. **Restore**: Supabase-dashboard → Database → Backups → kies de backup → Restore.
+   Noteer welke backup (datum, uur) en wanneer je begon en klaar was.
+4. **Migraties**: vergelijk de laatste migratie met stap 1 en met `supabase/migrations`.
+   Ontbreken er, laat dan de deploy-workflow ze opnieuw toepassen met de huidige release
+   (geen handmatige `supabase db push`).
+5. **App starten**:
+   `cd ~/cloxa && TAG=$(cat CURRENT_TAG) docker compose -f deploy/docker-compose.yml up -d app`
+
+## Controles na de restore
+
+- [ ] **Ketens**: draai `verify_all_chains.sql` opnieuw en bewaar de uitvoer.
+  - `clock_broken_id` en `audit_broken_id` zijn overal leeg (null), en `*_rows` is
+    gelijk aan `*_head_length`. Zo niet: [integrity.md](integrity.md).
+  - Vergelijk met stap 1: per organisatie is `*_rows` gelijk of kleiner. Het verschil is
+    wat verloren ging; `clock_last_at` (na) tot het moment van de restore is het venster
+    zonder gegevens.
+- [ ] **Cron-jobs** staan er en zijn actief:
+      `select jobname, schedule, active from cron.job;` (minstens `cloxa-retention`). Na
+      de eerstvolgende nacht:
+      `select job.jobname, run.status, run.start_time from cron.job_run_details as run join cron.job as job using (jobid) order by run.start_time desc limit 5;`
+- [ ] **Inloggen met MFA**: log in op `https://cloxa.app/manage` met een account waarvan
+      jij de beveiligingsapp hebt. Lukt de tweede stap, dan werken logins en MFA.
+- [ ] **Exportsleutels**: `https://cloxa.app/.well-known/cloxa-export-keys.json` toont
+      de huidige sleutel en de oude uit `EXPORT_VERIFY_KEYS`. (De sleutels staan in de
+      omgeving van de app, niet in de database, maar kijk het na.)
+- [ ] `https://cloxa.app/healthz` antwoordt en HQ toont geen nieuwe fouten.
+
+## Daarna: de klanten
+
+Per organisatie, feitelijk: van wanneer tot wanneer gegevens ontbreken (uit de
+vergelijking hierboven), en wat ze moeten doen:
+
+- Medewerkers en leidinggevenden voeren de uren van dat venster opnieuw in via een
+  correctie.
+- Uitnodigingen en nieuwe logins van na de backup opnieuw doen; wie toen een
+  beveiligingsapp instelde, krijgt een `pnpm ops reset-mfa` (zie
+  [deploy.md](../deploy.md)).
+- Exports van na de backup staan niet meer in Cloxa; het gedownloade bestand blijft
+  verifiëren met de publieke sleutel.
+
+Noteer de restore in het interne register
+([incident-response.md](../incident-response.md), stap 6).
+
+## Oefenen (restore drill)
+
+Nooit op productie: een restore raakt alle klanten.
+
+1. Gebruik een apart Supabase-testproject (Pro, zelfde regio) met testgegevens, geen
+   echte personen. Biedt het dashboard "restore naar een nieuw project" aan, dan mag je
+   ook dat gebruiken.
+2. Draai `verify_all_chains.sql` en bewaar de uitvoer. Wacht op de volgende dagelijkse
+   backup en noteer het uur.
+3. Maak na de backup nog een paar registraties.
+4. Volg de stappen en controles hierboven.
+5. Klopt het? Na de restore is de uitvoer gelijk aan die van stap 2 en zijn de
+   registraties van stap 3 weg. Noteer de datum, hoe lang het duurde en wat opviel, en
+   vink de restore-oefening af in [deploy.md](../deploy.md) §9.
