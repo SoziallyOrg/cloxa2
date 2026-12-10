@@ -29,14 +29,16 @@ begin
 end;
 $$;
 
-select plan(36);
+select plan(48);
 
 -- Fixtures (rolled back). Org A (default skew, 240 minutes): owner u1;
 -- employees u2 (late clock-out), u3 (late but invalid, outside the window),
--- u4 (in time, pending cap), all at site A1. Org B: owner u5 at site B1.
+-- u4 (in time, pending cap), u6 (a whole day queued), u7 (a late clock-in
+-- and clock-out queued), u8 (a late break queued), all at site A1. Org B:
+-- owner u5 at site B1.
 insert into auth.users (id, email)
 select ('00000000-0000-4000-8000-00000000250' || n)::uuid, 'offline-skew-adjust-u' || n || '@example.test'
-from generate_series(1, 5) as n;
+from generate_series(1, 8) as n;
 
 insert into public.organizations (id, name) values
   ('10000000-0000-4000-8000-00000000250a', 'Skew adjust org A'),
@@ -52,18 +54,19 @@ select
   ('00000000-0000-4000-8000-00000000250' || n)::uuid,
   case when n in (1, 5) then 'owner' else 'employee' end,
   'active'
-from generate_series(1, 5) as n;
+from generate_series(1, 8) as n;
 
 insert into public.employees (id, organization_id, user_id, display_name)
 select ('40000000-0000-4000-8000-00000000250' || n)::uuid,
   case when n = 5 then '10000000-0000-4000-8000-00000000250b' else '10000000-0000-4000-8000-00000000250a' end::uuid,
   ('00000000-0000-4000-8000-00000000250' || n)::uuid, 'Skew adjust employee ' || n
-from generate_series(1, 5) as n;
+from generate_series(1, 8) as n;
 
 insert into public.site_assignments (organization_id, site_id, employee_id)
 select '10000000-0000-4000-8000-00000000250a', '20000000-0000-4000-8000-0000000025a1',
   ('40000000-0000-4000-8000-00000000250' || n)::uuid
-from generate_series(2, 4) as n;
+from generate_series(2, 8) as n
+where n <> 5;
 
 create temporary table r (label text, outcome text, event_id uuid, correction_id uuid, reason text) on commit drop;
 grant select, insert on r to authenticated;
@@ -91,6 +94,8 @@ where id = '10000000-0000-4000-8000-00000000250a';
 set local role authenticated;
 select pg_temp.login('00000000-0000-4000-8000-000000002502');
 select pg_temp.sync('in', 'clock_in', '50000000-0000-4000-8000-000000002501', now() - interval '9 hours');
+select pg_temp.login('00000000-0000-4000-8000-000000002508');
+select pg_temp.sync('u8 in', 'clock_in', '50000000-0000-4000-8000-000000002581', now() - interval '9 hours');
 reset role;
 
 update public.organizations set settings = settings - 'offline_max_skew_minutes'
@@ -269,6 +274,119 @@ select results_eq(
   $$select outcome, reason from r where label = 'cap'$$,
   $$values ('rejected'::text, 'too_many_pending'::text)$$,
   'with 20 pending requests an add-bound event is rejected, as before'
+);
+reset role;
+
+-- u6: a whole day queued offline, synced at once (oldest first) ---------------------------------
+-- The clock-in is late; every later entry follows it in device time, so each
+-- is recorded at sync time with its own adjust, even the in-skew clock-out.
+
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000002506');
+select pg_temp.sync('day 1', 'clock_in', '50000000-0000-4000-8000-000000002561', now() - interval '9 hours');
+select pg_temp.sync('day 2', 'break_start', '50000000-0000-4000-8000-000000002562', now() - interval '6 hours');
+select pg_temp.sync('day 3', 'break_end', '50000000-0000-4000-8000-000000002563', now() - interval '5 hours 30 minutes');
+select pg_temp.sync('day 4', 'clock_out', '50000000-0000-4000-8000-000000002564', now() - interval '10 minutes');
+reset role;
+
+select is(
+  (select count(*) from r
+    where label like 'day _' and outcome = 'recorded' and event_id is not null
+      and correction_id is not null and reason = 'offline_skew'),
+  4::bigint, 'a queued day: all four entries are recorded, each with an adjust request'
+);
+select is(
+  (select array_agg(type order by occurred_at) from public.clock_events
+    where employee_id = '40000000-0000-4000-8000-000000002506'),
+  array['clock_in', 'break_start', 'break_end', 'clock_out'],
+  'they stand in the captured order'
+);
+select is(
+  (private.last_effective_event('10000000-0000-4000-8000-00000000250a', '40000000-0000-4000-8000-000000002506')).type,
+  'clock_out', 'the shift is closed'
+);
+select is(
+  (select count(*) from r
+    join public.correction_requests as request on request.id = r.correction_id
+    join public.clock_events as event on event.id = r.event_id
+    where r.label like 'day _' and request.kind = 'adjust' and request.status = 'pending'
+      and request.target_event_ids = array[event.id]
+      and (request.proposed #>> '{events,0,occurred_at}')::timestamptz = event.client_captured_at),
+  4::bigint, 'four pending adjusts, each to its own captured time'
+);
+
+-- The owner approves them oldest first: the day stands at the device times.
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000002501', '1 minute');
+select public.rpc_decide_correction((select correction_id from r where label = 'day 1'), 'approved');
+select public.rpc_decide_correction((select correction_id from r where label = 'day 2'), 'approved');
+select public.rpc_decide_correction((select correction_id from r where label = 'day 3'), 'approved');
+select public.rpc_decide_correction((select correction_id from r where label = 'day 4'), 'approved');
+reset role;
+
+select results_eq(
+  $$select type, occurred_at from public.clock_events as event
+    where employee_id = '40000000-0000-4000-8000-000000002506' and type <> 'void'
+      and not exists (select 1 from public.clock_events as s where s.supersedes_event_id = event.id)
+    order by occurred_at$$,
+  $$values ('clock_in'::text, now() - interval '9 hours'), ('break_start', now() - interval '6 hours'),
+      ('break_end', now() - interval '5 hours 30 minutes'), ('clock_out', now() - interval '10 minutes')$$,
+  'approved oldest first, the effective day is the captured one'
+);
+
+-- u7: a late clock-in and clock-out synced together ------------------------------------------
+
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000002507');
+select pg_temp.sync('u7 in', 'clock_in', '50000000-0000-4000-8000-000000002571', now() - interval '12 hours 30 minutes');
+select pg_temp.sync('u7 out', 'clock_out', '50000000-0000-4000-8000-000000002572', now() - interval '4 hours 30 minutes');
+select is(
+  (select count(*) from r
+    join public.correction_requests as request on request.id = r.correction_id
+    where r.label in ('u7 in', 'u7 out') and r.outcome = 'recorded' and r.reason = 'offline_skew'
+      and request.kind = 'adjust' and request.status = 'pending'),
+  2::bigint, 'a late clock-in and clock-out: both recorded, two pending adjusts'
+);
+reset role;
+select is(
+  (private.last_effective_event('10000000-0000-4000-8000-00000000250a', '40000000-0000-4000-8000-000000002507')).type,
+  'clock_out', 'that shift is closed too'
+);
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000002507');
+select lives_ok(
+  $$select public.rpc_clock('clock_in', '50000000-0000-4000-8000-000000002573', '20000000-0000-4000-8000-0000000025a1')$$,
+  'u7 can clock in live afterwards'
+);
+-- A live event is a real later event: an older queued entry stays an add.
+select pg_temp.sync('u7 behind live', 'break_start', '50000000-0000-4000-8000-000000002574', now() - interval '2 hours');
+select results_eq(
+  $$select outcome, event_id, reason from r where label = 'u7 behind live'$$,
+  $$values ('correction_requested'::text, null::uuid, 'later_event_exists'::text)$$,
+  'captured before a live event: an add request (later_event_exists)'
+);
+
+-- u8: on time clock-in, then a late break start with its break end queued behind it -------------
+
+select pg_temp.login('00000000-0000-4000-8000-000000002508');
+select pg_temp.sync('u8 break', 'break_start', '50000000-0000-4000-8000-000000002582', now() - interval '5 hours');
+select pg_temp.sync('u8 back', 'break_end', '50000000-0000-4000-8000-000000002583', now() - interval '1 hour');
+select is(
+  (select count(*) from r
+    where label in ('u8 break', 'u8 back') and outcome = 'recorded' and event_id is not null
+      and correction_id is not null and reason = 'offline_skew'),
+  2::bigint, 'a late break start and the break end behind it: both recorded, each with an adjust'
+);
+reset role;
+select is(
+  (private.last_effective_event('10000000-0000-4000-8000-00000000250a', '40000000-0000-4000-8000-000000002508')).type,
+  'break_end', 'u8 is back at work, not stuck on break'
+);
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000002508');
+select lives_ok(
+  $$select public.rpc_clock('clock_out', '50000000-0000-4000-8000-000000002584', '20000000-0000-4000-8000-0000000025a1')$$,
+  'u8 can clock out live'
 );
 reset role;
 

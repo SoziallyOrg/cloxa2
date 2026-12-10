@@ -15,6 +15,13 @@
 --      'offline_skew') that proposes the captured time for that event. A
 --      manager approving it appends a superseding correction event, as for any
 --      adjust request. Nothing chained is rewritten.
+-- The queue syncs a whole offline period oldest first. An event that follows
+-- such a late event in device time is also recorded at the server time with
+-- its own adjust request, even within the skew setting: it can only be
+-- stored after the late event, so the chain keeps the captured order and the
+-- shift is not left open (a clock-in and clock-out both queued, for example).
+-- "Later" is judged by device time for late offline rows and by occurred_at
+-- for every other row.
 -- Invalid transitions, a later event, an unassigned site and the 72-hour
 -- outside_window keep the old 'add' path and reasons. The signature of
 -- rpc_clock_offline is unchanged: old clients read 'recorded' + event_id and
@@ -129,6 +136,9 @@ comment on column public.correction_requests.offline is
 --     a pending adjust to the captured time (o_outcome 'recorded', both ids,
 --     o_reason 'offline_skew'). With 20 pending requests, or if the captured
 --     instant is taken, the event is still recorded, without the request.
+--   - an event captured after a late event's device time but before its
+--     server time takes the same path (o_reason 'offline_skew').
+--   - later_event_exists compares with the device time of late offline rows.
 --   - replays return that event and request again.
 create or replace function private.clock_offline(
   p_type text,
@@ -155,6 +165,7 @@ declare
   v_request public.correction_requests;
   v_request_id uuid;
   v_last public.clock_events;
+  v_later boolean;
   v_cause text;
   v_late boolean;
   v_event public.clock_events;
@@ -314,6 +325,28 @@ begin
 
   v_last := private.last_effective_event(v_organization_id, v_employee_id);
 
+  -- A real later event: by device time for a late offline row (it stands at
+  -- its sync time but happened at its captured time), else by occurred_at.
+  -- A device time never lies after occurred_at, so the index bound holds.
+  v_later := exists (
+    select 1
+    from public.clock_events as event
+    where event.organization_id = v_organization_id
+      and event.employee_id = v_employee_id
+      and event.type <> 'void'
+      and event.occurred_at >= v_captured
+      and case
+        when event.offline and event.occurred_at is distinct from event.client_captured_at
+          then event.client_captured_at
+        else event.occurred_at
+      end >= v_captured
+      and not exists (
+        select 1
+        from public.clock_events as superseding
+        where superseding.supersedes_event_id = event.id
+      )
+  );
+
   -- The trigger allows 72 hours before its own server_at, stamped after the
   -- chain lock (1002); five minutes of margin covers that wait. Within that
   -- hard cap, a delay beyond the org's offline_max_skew_minutes is for a
@@ -323,18 +356,22 @@ begin
     when v_captured < v_now - pg_catalog.make_interval(mins => private.offline_max_skew_minutes(v_organization_id))
       then 'offline_skew'
     when not v_assigned then 'site_not_assigned'
-    when v_last.id is not null and v_last.occurred_at >= v_captured then 'later_event_exists'
+    when v_later then 'later_event_exists'
     when private.clock_next_state(private.clock_state_after(v_last.type), p_type) is null then 'invalid_transition'
+    -- In order by device time, but the last event is a late one stored at its
+    -- sync time, after the captured time: only a later time keeps the chain
+    -- in order, so this one is late too.
+    when v_last.id is not null and v_last.occurred_at >= v_captured then 'offline_skew'
   end;
 
   -- Late but otherwise valid: the same rules as a recorded offline event,
   -- checked at the captured time. Recording it at the (later) server time
-  -- keeps the order of events, since nothing effective lies after the
+  -- keeps the order of events, since nothing effective happened after the
   -- captured time.
   v_late := coalesce(
     v_cause = 'offline_skew'
       and v_assigned
-      and (v_last.id is null or v_last.occurred_at < v_captured)
+      and not v_later
       and private.clock_next_state(private.clock_state_after(v_last.type), p_type) is not null,
     false
   );
@@ -395,8 +432,9 @@ begin
     end if;
 
     -- The captured time goes to a manager as an adjust of this event. It
-    -- lies after every effective event, so it cannot coincide with one; the
-    -- check stays as a guard. No request beyond the pending cap: the event
+    -- lies after the device time of every effective event, so it normally
+    -- coincides with none; the check stays as a guard. Approval re-checks
+    -- the whole sequence, so a queued period is approved oldest first. No request beyond the pending cap: the event
     -- is recorded either way and the employee can still ask for a correction.
     v_events := pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
       'target_event_id', v_event.id,

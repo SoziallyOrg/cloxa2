@@ -43,7 +43,11 @@ working); `correction_id` and `reason` name the request, and a replay returns bo
 phone clock still never decides a recorded time without a manager, and nothing chained
 is rewritten: approval appends a superseding correction. Invalid transitions, a later
 event, an unassigned site and the 72 h window keep the `add` path. Beyond 20 pending
-requests the event is recorded without the request.
+requests the event is recorded without the request. The queue syncs a whole offline
+period oldest first, so entries queued behind a late one are recorded the same way, each
+with its own adjust, even within the skew setting; "later" is judged by the device time
+of late rows. A manager approves such a period oldest first (approval re-checks the
+sequence).
 
 **Consequences.** A determined employee could set their phone clock back while offline.
 Every such event is marked and shows its sync delay, and the manager can correct it. For

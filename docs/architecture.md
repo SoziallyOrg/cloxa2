@@ -162,7 +162,10 @@ everything from the earliest affected event to the latest one, under the same lo
   pending `adjust` request of that event to the captured time (`offline = true`,
   `offline_reason = 'offline_skew'`); `correction_id` and `reason` carry it. With 20
   pending requests the event is recorded without the request. The shift never stays open
-  waiting for a manager.
+  waiting for a manager. An event captured after a late event's device time but before
+  its server time (a queued offline period, synced oldest first) is recorded the same
+  way, even within the skew setting. "Latest effective event" compares with the device
+  time of late offline rows.
 - Otherwise a pending `add` request, reason "Offline geregistreerd", `offline = true`,
   `offline_reason` (`outside_window`, `offline_skew`, `later_event_exists`,
   `invalid_transition`, `site_not_assigned`), when the time is not in the future and
