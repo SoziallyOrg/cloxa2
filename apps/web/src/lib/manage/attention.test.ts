@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { plannedEndForOpenShift } from "@/lib/schedule/open-shift";
+
 import {
   attentionByEmployee,
   buildAttention,
@@ -108,6 +110,29 @@ describe("forgottenClockOuts", () => {
           }),
         ],
         now,
+      ),
+    ).toHaveLength(0);
+  });
+
+  it("does not flag a continuous worker on the split template at 14:30", () => {
+    // 08:00–12:00 + 12:30–16:30 worked in one go: the plan ends at 16:30.
+    const blocks = [
+      {
+        start: Date.parse("2026-09-28T08:00:00+02:00"),
+        end: Date.parse("2026-09-28T12:00:00+02:00"),
+      },
+      {
+        start: Date.parse("2026-09-28T12:30:00+02:00"),
+        end: Date.parse("2026-09-28T16:30:00+02:00"),
+      },
+    ];
+    const startedAt = Date.parse("2026-09-28T07:55:00+02:00");
+    const plannedEnd = plannedEndForOpenShift(startedAt, blocks);
+    expect(plannedEnd).toBe(Date.parse("2026-09-28T16:30:00+02:00"));
+    expect(
+      forgottenClockOuts(
+        [shift({ startedAt, plannedEnd })],
+        Date.parse("2026-09-28T14:30:00+02:00"),
       ),
     ).toHaveLength(0);
   });
