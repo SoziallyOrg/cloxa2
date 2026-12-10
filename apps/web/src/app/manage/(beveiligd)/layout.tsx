@@ -6,6 +6,7 @@ import { shortDisplayName } from "@/components/employee/account-name";
 import { ManageFrame } from "@/components/manage/ManageFrame";
 import { requireManager } from "@/lib/auth/context";
 import { loadClockBar } from "@/lib/clock/bar";
+import { loadPendingCount } from "@/lib/manage/pending-count";
 import { createClient } from "@/lib/supabase/server";
 
 /** aal2, MFA at most 12 hours old and activity in the last 30 minutes. */
@@ -26,18 +27,15 @@ export default async function SecuredManageLayout({
           .eq("organization_id", organizationId)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
-    supabase
-      .from("correction_requests")
-      .select("id", { count: "exact", head: true })
-      .eq("organization_id", organizationId)
-      .eq("status", "pending"),
+    // Shared with Vandaag through cache(): one count per request.
+    loadPendingCount(organizationId),
     // A manager who also clocks sees the clock bar while clocked in.
     context.employeeId ? loadClockBar(context.employeeId) : Promise.resolve(null),
   ]);
   // Both are niceties in the frame: a failed read shows less, never an error page.
   const fullName =
     employeeResult.data?.display_name ?? context.claims.email ?? t("account.open");
-  const pendingRequests = pendingResult.error ? 0 : (pendingResult.count ?? 0);
+  const pendingRequests = pendingResult.count;
 
   return (
     <ManageFrame

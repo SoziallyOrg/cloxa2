@@ -11,6 +11,7 @@ import {
 import {
   brusselsLocalToInstant,
   formatBrusselsLongDay,
+  formatBrusselsShortDate,
   formatBrusselsTime,
   t,
   type CatalogKey,
@@ -18,6 +19,7 @@ import {
 
 import { DEFAULT_RING_MS, formatBarTime } from "@/components/clock/clock-bar";
 import { formatDurationMs } from "@/components/clock/format";
+import { formatShiftRange } from "@/components/clock/shift-row";
 import { brusselsWeekRange, workedMs } from "@/components/clock/week-total";
 import { AutoRefresh } from "@/components/manage/AutoRefresh";
 import {
@@ -34,10 +36,14 @@ import { PullToRefresh } from "@/components/ui/PullToRefresh";
 import { StatBlock } from "@/components/ui/StatBlock";
 import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
+import { addDays } from "@/lib/corrections/days";
+import { loadCorrectionWindowDays } from "@/lib/corrections/window";
 import {
   attentionByEmployee,
   buildAttention,
+  REVIEW_DAYS,
   type AttentionItem,
+  type ClosedShiftStatus,
   type OfflineEvent,
   type OpenShiftStatus,
   type ScheduledStart,
@@ -46,6 +52,7 @@ import { loadBoardEventRows } from "@/lib/manage/board-events";
 import { boardCounts, type BoardPerson } from "@/lib/manage/board-counts";
 import { GROUP_LABEL_KEY } from "@/lib/manage/labels";
 import { decideErrorKey } from "@/lib/manage/errors";
+import { loadPendingCount } from "@/lib/manage/pending-count";
 import { loadRequests } from "@/lib/manage/requests";
 import { statusGroup, trackTone } from "@/lib/manage/today-board";
 import {
@@ -57,7 +64,11 @@ import {
   windowTicks,
   type PlannedBlock,
 } from "@/lib/manage/timeline";
-import { blocksForOpenShift, plannedEndForOpenShift } from "@/lib/schedule/open-shift";
+import {
+  blocksForOpenShift,
+  plannedEndForClosedShift,
+  plannedEndForOpenShift,
+} from "@/lib/schedule/open-shift";
 import { loadTargetRoles, mayCorrect } from "@/lib/manage/correct-access";
 import { correctedEmployeeId, correctionHref } from "@/lib/manage/correction-link";
 import { previewHold } from "@/lib/preview";
@@ -68,6 +79,11 @@ import { approveCorrectionAction, rejectCorrectionAction } from "./vragen/action
 // Wide enough to still catch a shift forgotten open from the previous
 // Brussels day, without loading unbounded history.
 const EVENTS_LOOKBACK_MS = 3 * 24 * 3600 * 1000;
+// An offline event may be backdated up to 72 hours (ADR 006): bounds the
+// offline read on `occurred_at` too, so it stays a small index range.
+const OFFLINE_BACKDATE_MS = 72 * 3600 * 1000;
+// Schedule reads run in batches: one RPC per person, never 100 at once.
+const PARALLEL = 20;
 
 const PANEL_REQUESTS = 20;
 
@@ -103,6 +119,19 @@ function noteFor(item: AttentionItem, context: NoteContext): string {
       return item.plannedEnd !== undefined
         ? t("manage.noteForgotPlanned", { time: time(item.plannedEnd) })
         : t("manage.noteForgotLong", { value: formatDurationMs(item.durationMs ?? 0) });
+    case "reviewShift": {
+      const start = item.shiftStart ?? 0;
+      const values = {
+        date: formatBrusselsShortDate(new Date(start)),
+        range: formatShiftRange(start, item.shiftEnd ?? start),
+      };
+      return item.plannedEnd !== undefined
+        ? t("manage.noteReviewPlanned", { ...values, time: time(item.plannedEnd) })
+        : t("manage.noteReviewLong", {
+            ...values,
+            value: formatDurationMs(item.durationMs ?? 0),
+          });
+    }
     case "longBreak":
       return t("manage.noteLongBreak");
     case "notStarted":
@@ -207,23 +236,33 @@ export default async function ManagePage({
     ),
   );
 
-  const { count: pendingCount, error: pendingError } = await supabase
-    .from("correction_requests")
-    .select("id", { count: "exact", head: true })
-    .eq("organization_id", organizationId)
-    .eq("status", "pending");
-  if (pendingError)
-    throw new Error(`correction_requests_unavailable:${pendingError.code}`);
+  // The same cached read as the frame's badge: one count per request.
+  const [pending, correctionWindowDays] = await Promise.all([
+    loadPendingCount(organizationId),
+    loadCorrectionWindowDays(supabase, organizationId),
+  ]);
+  if (pending.errorCode !== null) {
+    throw new Error(`correction_requests_unavailable:${pending.errorCode}`);
+  }
+  const pendingCount = pending.count;
+  // The oldest day a manager's correction is still accepted (the picker's days).
+  const oldestCorrectableDay = addDays(todayKey, -(correctionWindowDays - 1));
 
   const week = brusselsWeekRange(now);
   const employeeIds = visibleEmployees.map((employee) => employee.id);
-  // Everything this week (all pages), plus the open shift of anyone clocked in
-  // since before the window: the database still counts them as clocked in.
+  // Closed shifts of the last 7 Brussels days are checked for "Nakijken".
+  const reviewSince = brusselsLocalToInstant(
+    addDays(todayKey, -(REVIEW_DAYS - 1)),
+    "00:00",
+  ).getTime();
+  // Everything this week and the last 7 days (all pages), plus the open shift
+  // of anyone clocked in since before the window: the database still counts
+  // them as clocked in.
   const eventRows = await loadBoardEventRows(
     supabase,
     organizationId,
     employeeIds,
-    Math.min(now - EVENTS_LOOKBACK_MS, week.start),
+    Math.min(now - EVENTS_LOOKBACK_MS, week.start, reviewSince),
   );
 
   // This week's offline events by sync time: an event backdated up to 72
@@ -238,6 +277,7 @@ export default async function ManagePage({
           .eq("offline", true)
           .in("employee_id", employeeIds)
           .gte("server_at", new Date(week.start).toISOString())
+          .gte("occurred_at", new Date(week.start - OFFLINE_BACKDATE_MS).toISOString())
           .order("server_at");
   if (offlineError) throw new Error(`clock_events_unavailable:${offlineError.code}`);
   const employeeNames = new Map(
@@ -270,20 +310,30 @@ export default async function ManagePage({
     eventsByEmployee.set(row.employee_id, list);
   }
 
-  const scheduleResults = await Promise.all(
-    visibleEmployees.map((employee) =>
-      // From yesterday on (an overnight block started then) or the start of
-      // the week, whichever is earlier, to Sunday: the panel's "gepland".
-      scheduleFor(supabase, {
-        employeeId: employee.id,
-        from: [
-          brusselsDayKey(nightLookbackStart(todayKey)),
-          brusselsDayKey(week.start),
-        ].sort()[0]!,
-        to: brusselsDayKey(week.end - 1),
-      }),
-    ),
-  );
+  // From the day before the "Nakijken" window (an overnight block that
+  // started then), which is also before yesterday and the start of the week,
+  // to Sunday: the panel's "gepland".
+  const scheduleFrom = [
+    addDays(todayKey, -REVIEW_DAYS),
+    brusselsDayKey(nightLookbackStart(todayKey)),
+    brusselsDayKey(week.start),
+  ].sort()[0]!;
+  const scheduleTo = brusselsDayKey(week.end - 1);
+  const scheduleResults: Awaited<ReturnType<typeof scheduleFor>>[] = [];
+  for (let index = 0; index < visibleEmployees.length; index += PARALLEL) {
+    const batch = visibleEmployees.slice(index, index + PARALLEL);
+    scheduleResults.push(
+      ...(await Promise.all(
+        batch.map((employee) =>
+          scheduleFor(supabase, {
+            employeeId: employee.id,
+            from: scheduleFrom,
+            to: scheduleTo,
+          }),
+        ),
+      )),
+    );
+  }
   const scheduleByEmployee = new Map(
     visibleEmployees.map((employee, index) => [employee.id, scheduleResults[index]!]),
   );
@@ -295,6 +345,7 @@ export default async function ManagePage({
   const boardSince =
     now < baseWindow.start ? nightLookbackStart(todayKey) : baseWindow.start;
   const openShifts: OpenShiftStatus[] = [];
+  const closedShifts: ClosedShiftStatus[] = [];
   const scheduledStarts: ScheduledStart[] = [];
   const clockedInEmployeeIds = new Set<string>();
   const boardShiftsByEmployee = new Map<string, Shift[]>();
@@ -340,6 +391,19 @@ export default async function ManagePage({
 
     const last = shifts.at(-1) ?? null;
     const open = last && last.open ? last : null;
+    // Closed shifts for "Nakijken": the rule itself keeps the last 7 days.
+    for (const shift of shifts) {
+      if (shift.end === null || shift.start < reviewSince) continue;
+      closedShifts.push({
+        employeeId: employee.id,
+        employeeName: employee.display_name,
+        start: shift.start,
+        end: shift.end,
+        netMs: shift.netMs,
+        plannedEnd: plannedEndForClosedShift(shift.start, blocks),
+        edited: shift.edited,
+      });
+    }
     // Planned blocks to draw: the ones around the open shift, else what is
     // still ahead or running today (an overnight block from yesterday too).
     blocksByEmployee.set(
@@ -395,10 +459,11 @@ export default async function ManagePage({
 
   const attentionItems = buildAttention({
     openShifts,
+    closedShifts,
     scheduledStarts,
     clockedInEmployeeIds,
     offlineEvents,
-    pendingCorrectionsCount: pendingCount ?? 0,
+    pendingCorrectionsCount: pendingCount,
     now,
   });
   // Pending requests have their own count on Aanvragen; here only people.
@@ -456,11 +521,21 @@ export default async function ManagePage({
       },
     );
     const personHref = `/manage/medewerker/${employee.id}`;
+    // A long closed shift opens the correction on its day, while that day can
+    // still be corrected; else the person's page, to look.
+    const reviewHref = (item: AttentionItem): string | null => {
+      if (item.reason !== "reviewShift" || item.shiftStart === undefined) return null;
+      const date = brusselsDayKey(item.shiftStart);
+      return canCorrect && date >= oldestCorrectableDay
+        ? correctionHref(employee.id, { date, returnTo: "vandaag" })
+        : null;
+    };
     const attentionItemsOfPerson = personAttention
       ? personAttention.items.map((item) => ({
           id: item.id,
           label: noteFor(item, noteContext),
-          action: actionFor(item),
+          action:
+            reviewHref(item) !== null ? t("manage.reviewAction") : actionFor(item),
           fix: item.reason === "forgotClockOut" || item.reason === "notStarted",
           // A forgotten clock-out is fixed right there; the rest only looks.
           href:
@@ -470,7 +545,7 @@ export default async function ManagePage({
                   forgotClockOut: true,
                   returnTo: "vandaag",
                 })
-              : personHref,
+              : (reviewHref(item) ?? personHref),
         }))
       : [];
     const attentionSummary = personAttention
@@ -635,7 +710,7 @@ export default async function ManagePage({
                   <SiteFilter sites={siteRows} selectedSiteId={selectedSiteId} />
                 ) : null}
                 <RequestsPanelButton
-                  count={Math.max(pendingCount ?? 0, pendingRequests.length)}
+                  count={Math.max(pendingCount, pendingRequests.length)}
                 />
                 <span className="hidden items-center gap-2 md:flex">
                   <NavBarButton href="/manage/meer/exports">
@@ -689,7 +764,7 @@ export default async function ManagePage({
               nowLabel={time(now)}
               windowLabel={`${time(day.start)} – ${time(day.end)}`}
               requests={pendingRequests}
-              totalRequests={Math.max(pendingCount ?? 0, pendingRequests.length)}
+              totalRequests={Math.max(pendingCount, pendingRequests.length)}
               approveAction={approveCorrectionAction}
               rejectAction={rejectCorrectionAction}
             />
