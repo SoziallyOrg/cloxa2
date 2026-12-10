@@ -57,13 +57,16 @@ fresh MFA a privileged member sees only their own rows, like an employee.
     clocking, the captured device time for offline events and the approved time for
     corrections. The append trigger enforces `occurred_at = server_at` for every
     non-`correction` source, except `offline` app events, whose `occurred_at` must lie
-    in `[server_at − 72 h, server_at]` (refused otherwise, never moved).
+    in `[server_at − 72 h, server_at]` (refused otherwise, never moved). A late offline
+    event (`offline_skew`, see below) is stamped at `server_at`; its captured time must
+    still lie in that window.
   - `server_at` is the insert time, stamped by the append trigger.
   - `client_captured_at` is nullable.
 - **Provenance:**
   - `source` is one of `app`, `kiosk`, `mobile` or `correction`.
   - `offline` (boolean, default false): queued on the device and synced later (ADR 006).
-    Only for `source='app'`, with `client_captured_at = occurred_at`.
+    Only for `source='app'`, with `client_captured_at = occurred_at`, or (late)
+    `occurred_at = server_at`.
   - `device_id` is nullable.
   - `geo` is nullable: one point, only when the org setting allows it.
   - `work_location` is nullable: `site` or `home`, only on a `clock_in`, only when the
@@ -148,11 +151,18 @@ everything from the earliest affected event to the latest one, under the same lo
 - `rpc_clock_offline(type, key, site, captured_at)`: the caller's own record, if
   `settings.offline_clocking` is not false. Same locks and order as live clocking (1003
   → 1002 → 1001). Returns `{outcome, event_id, correction_id, reason}`; a replay of the
-  key returns the original `recorded` or `correction_requested` answer.
+  key returns the original `recorded` (with its request, if any) or
+  `correction_requested` answer.
 - `recorded` (`occurred_at = captured`, `offline = true`) when the time is in the
   72-hour window (5 minutes of margin for the chain lock), no more than
   `settings.offline_max_skew_minutes` (default 240) before the sync, strictly after the
   latest effective event, the transition is valid and the site is assigned.
+- `recorded` at the server time (`occurred_at = server_at`, `offline = true`,
+  `client_captured_at` = the device time) when only the skew setting is exceeded, plus a
+  pending `adjust` request of that event to the captured time (`offline = true`,
+  `offline_reason = 'offline_skew'`); `correction_id` and `reason` carry it. With 20
+  pending requests the event is recorded without the request. The shift never stays open
+  waiting for a manager.
 - Otherwise a pending `add` request, reason "Offline geregistreerd", `offline = true`,
   `offline_reason` (`outside_window`, `offline_skew`, `later_event_exists`,
   `invalid_transition`, `site_not_assigned`), when the time is not in the future and
@@ -167,8 +177,9 @@ everything from the earliest affected event to the latest one, under the same lo
   `target_event_ids`, `proposed` jsonb, `reason` (≤280 chars, UI warns: no medical
   details), status (`pending`, `approved`, `rejected` or `withdrawn`), `decided_by`,
   `decided_at`, `decision_note` (≤280), `offline`, `idempotency_key` and
-  `offline_reason` (set only by `rpc_clock_offline`). Only the decision of a pending
-  request may change, once; rows are never deleted.
+  `offline_reason` (set only by `rpc_clock_offline`: an `add`, or an `adjust` of one
+  late event with `offline_skew`). Only the decision of a pending request may change,
+  once; rows are never deleted.
 - `proposed = {"events": [...]}`: `add` 1–8 `{type, occurred_at, site_id}` at assigned,
   active sites; `adjust` one `{target_event_id, occurred_at}` per target (type and site
   kept); `remove` none. Times are ISO 8601 with an explicit offset, strictly increasing

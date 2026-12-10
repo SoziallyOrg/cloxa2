@@ -762,6 +762,42 @@ describe("clockOffline", () => {
     ]);
   });
 
+  it("maps a late event recorded at sync time with its adjust request", async () => {
+    const late = fakeClient({
+      data: [
+        {
+          outcome: "recorded",
+          event_id: ID_B,
+          correction_id: ID_A,
+          reason: "offline_skew",
+        },
+      ],
+      error: null,
+    });
+    await expect(clockOffline(late.client, input)).resolves.toEqual({
+      outcome: "recorded",
+      eventId: ID_B,
+      late: { correctionId: ID_A },
+    });
+
+    const capped = fakeClient({
+      data: [
+        {
+          outcome: "recorded",
+          event_id: ID_B,
+          correction_id: null,
+          reason: "offline_skew",
+        },
+      ],
+      error: null,
+    });
+    await expect(clockOffline(capped.client, input)).resolves.toEqual({
+      outcome: "recorded",
+      eventId: ID_B,
+      late: { correctionId: null },
+    });
+  });
+
   it("returns a correction request and a refusal as values", async () => {
     const requested = fakeClient({
       data: [
