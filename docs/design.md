@@ -125,6 +125,16 @@ surfaces 2px lime), keyboard reachable, works at 320px width and at 200% zoom.
 nl-BE via `packages/i18n` only. Short and concrete ("Stop werk", "Pauze nemen", "Verder
 werken"). Counters are labelled "indicatief". No compliance claims (see CLAUDE.md).
 
+Glossary (one word per concept; `packages/i18n/src/terminology.test.ts` guards it):
+
+- Roles: Medewerker / Leidinggevende / Beheerder / Eigenaar; "leidinggevende" in text.
+- An employee's request to fix hours: "vraag" on both sides. "Aanvraag" = pilot only.
+- A manager's own change: "correctie". Outcomes: Goedgekeurd / Geweigerd / Ingetrokken.
+- A worked period: "dienst", never "shift". Worked time: "Gewerkt", never "Netto".
+- Cancel: "Annuleer". Clocked in: "je werkt" ("aangemeld" means logged in).
+- Integrity check: "geen breuk in de keten", never "onveranderd" or "alles klopt".
+- Frozen v2 export headers keep their words ("Netto (min)", "Afgewezen").
+
 ## Accessibility (non-negotiable)
 
 Text contrast ≥4.5:1 (lime is only a background with `forest-deep` text, or a non-text

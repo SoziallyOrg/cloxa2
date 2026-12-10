@@ -46,7 +46,7 @@ test("owner reads the activity log and verifies the integrity chains", async ({
   // 2. Integrity check.
   await page.getByRole("button", { name: "Controleer integriteit" }).click();
   await expect(page.getByRole("status")).toContainText(
-    "zijn onveranderd sinds ze werden opgeslagen",
+    "geen breuk in de keten van registraties en logboekregels",
     { timeout: 15_000 },
   );
 
