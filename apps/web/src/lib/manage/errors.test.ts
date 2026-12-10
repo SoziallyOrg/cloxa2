@@ -157,6 +157,14 @@ describe("mapInviteError", () => {
     );
   });
 
+  it("maps Supabase's mail limit to its own message", () => {
+    expect(
+      mapInviteError(
+        new InviteDeliveryError("mail_rate_limited", "over_email_send_rate_limit"),
+      ),
+    ).toBe("manageTeam.errorMailLimit");
+  });
+
   it("falls back to a generic error", () => {
     expect(mapInviteError(rpcError("anything"))).toBe("manageTeam.errorGeneric");
   });

@@ -3,7 +3,13 @@ import "server-only";
 import { createHmac, randomUUID } from "node:crypto";
 
 import { readHqConfig, type HqConfig } from "./config";
-import { buildReportData, type ReportData, type ServerErrorInput } from "./scrub";
+import {
+  buildOpsReportData,
+  buildReportData,
+  type OpsFailureKind,
+  type ReportData,
+  type ServerErrorInput,
+} from "./scrub";
 
 /**
  * Server-side error and job reporting to Sozially HQ. Fire-and-forget: it
@@ -46,6 +52,8 @@ export interface Deps {
 }
 
 const defaultLimiter = createRateLimiter(30);
+/** Its own bucket: a burst of handled failures never crowds out server errors. */
+const opsLimiter = createRateLimiter(10);
 
 export async function sendEvent(
   event: HqEventName,
@@ -104,4 +112,20 @@ export function reportJobFailed(job: string, error: unknown): void {
     "job_failed",
     buildReportData({ error, routePath: `/job/${job}` }, meta()),
   );
+}
+
+/**
+ * Report a handled operational failure (a mail that did not go out, an export
+ * that failed its check, a broken chain): it reaches HQ as a `job_failed` on
+ * route `/ops/<kind>` with only the error code. Never an id, address or text.
+ */
+export function reportOpsFailure(
+  kind: OpsFailureKind,
+  code: unknown,
+  deps: Deps = {},
+): Promise<void> {
+  return sendEvent("job_failed", buildOpsReportData(kind, code, meta()), {
+    limiter: opsLimiter,
+    ...deps,
+  });
 }

@@ -10,13 +10,15 @@ import { getAuthContext, manageGate } from "@/lib/auth/context";
 import { isPrivileged } from "@/lib/auth/routing";
 import { downloadHeaders, type ExportFormat } from "@/lib/exports/download";
 import {
+  auditIntegrityReason,
   downloadAccess,
   downloadRpcFailureStatus,
   integrityVerdict,
 } from "@/lib/exports/route-decisions";
 import { serveExport } from "@/lib/exports/serve";
 import { checkExportSignature, signExportContent } from "@/lib/exports/sign";
-import { sha256Hex } from "@/lib/exports/signing";
+import { KEY_ID_PATTERN, sha256Hex } from "@/lib/exports/signing";
+import { reportOpsFailure } from "@/lib/monitoring/report";
 import { createClient } from "@/lib/supabase/server";
 
 /** URL segment -> format. `correcties` and `controle` exist for v2 exports only. */
@@ -93,12 +95,19 @@ export async function GET(
     signature: signatureCheck,
   });
   if (!verdict.ok) {
-    console.error("export_integrity_failed", stored.id, verdict.reason);
+    // The key id (a public label like `prod-2`), not the export id: enough to
+    // tell a rotation mistake from tampering. HQ gets the reason only.
+    console.error(
+      "export_integrity_failed",
+      verdict.reason,
+      KEY_ID_PATTERN.test(stored.signing_key_id) ? stored.signing_key_id : "malformed",
+    );
+    void reportOpsFailure("export_integrity", verdict.reason);
     try {
       await recordExportIntegrityFailure(supabase, {
         organizationId,
         exportId: stored.id,
-        reason: verdict.reason,
+        reason: auditIntegrityReason(verdict.reason),
       });
     } catch (error) {
       console.error("export_integrity_audit_failed", (error as { code?: string }).code);

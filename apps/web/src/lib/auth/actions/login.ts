@@ -8,6 +8,7 @@ import { after } from "next/server";
 import { t } from "@cloxa/i18n";
 
 import { env } from "@/lib/env.server";
+import { reportOpsFailure } from "@/lib/monitoring/report";
 import { createClient, createOtpSender } from "@/lib/supabase/server";
 
 import { COOKIE, FLOW_TTL_SECONDS } from "../cookies";
@@ -23,7 +24,7 @@ import {
 import { safeNextPath } from "../redirects";
 import { deleteCloxaCookie, setCloxaCookie } from "../server-cookies";
 import { mintFlow, newFlowNonce, readFlow } from "../session-cookies";
-import { verifyTurnstile } from "../turnstile";
+import { authErrorCode, isAuthRateLimited } from "../supabase-errors";
 
 /**
  * Step 1: send a code. After the email passes validation the user always
@@ -43,11 +44,6 @@ export async function requestCode(
   if (!email) return { error: t("login.emailInvalid") };
   const next = safeNextPath(formData.get("next"));
 
-  // Before the limiter: bots must not use up a real person's request budget.
-  const human = await verifyTurnstile(formData, "login");
-  if (human === "unavailable") return { error: t("login.unavailable") };
-  if (human === "failed") return { error: t("auth.turnstile.failed") };
-
   const attempt = await recordOtpRequest(email);
   if (attempt.kind === "unavailable") return { error: t("login.unavailable") };
 
@@ -59,8 +55,12 @@ export async function requestCode(
         options: { shouldCreateUser: false },
       });
       // Unknown addresses fail here by design; log only the code, never the address.
+      // Nothing reaches the person either way (a mail limit included), so the
+      // screen never tells known and unknown addresses apart.
       if (error && error.code !== "otp_disabled" && error.code !== "user_not_found") {
-        console.error("otp_request_failed", error.code ?? error.status);
+        const code = authErrorCode(error);
+        console.error("otp_request_failed", code);
+        await reportOpsFailure("otp_request", code);
       }
     });
 
@@ -103,7 +103,14 @@ export async function verifyCode(
     token: code,
     type: "email",
   });
-  if (error) return { error: t("loginCode.invalid") };
+  if (error) {
+    // Supabase's own limit, not a wrong code: say "try again later".
+    if (isAuthRateLimited(error)) {
+      console.error("otp_verify_rate_limited", authErrorCode(error));
+      return { error: t("login.unavailable") };
+    }
+    return { error: t("loginCode.invalid") };
+  }
 
   await resetEmailAttempts(flow.email);
   await deleteCloxaCookie(COOKIE.flow);

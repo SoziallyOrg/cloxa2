@@ -7,7 +7,6 @@ import { LoginForm } from "@/components/auth/LoginForm";
 import { ClearShellCache } from "@/components/offline/ShellWorker";
 import { getAuthContext } from "@/lib/auth/context";
 import { safeNextPath } from "@/lib/auth/redirects";
-import { turnstileSiteKey } from "@/lib/auth/turnstile";
 
 export default async function LoginPage({
   searchParams,
@@ -33,7 +32,7 @@ export default async function LoginPage({
       }
     >
       <ClearShellCache />
-      <LoginForm next={next} turnstileSiteKey={turnstileSiteKey()} />
+      <LoginForm next={next} />
     </AuthShell>
   );
 }

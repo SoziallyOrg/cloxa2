@@ -163,14 +163,14 @@ describe("a v2 export", () => {
     expect(canonicalJson(JSON.parse(text))).toBe(text);
   });
 
-  it("is invalid when the history is edited, a signature is swapped or the key is unknown", () => {
+  it("is refused when the history is edited, a signature is swapped or the key is unknown", () => {
     const tampered = Buffer.from(
       text.replace("Vergeten uit te klokken", "Niets aan de hand"),
       "utf8",
     );
     expect(check(tampered, signatureHex)).toBe("invalid");
     expect(check(bytes, V1_SIGNATURE)).toBe("invalid");
-    expect(check(bytes, signatureHex, "other-key")).toBe("invalid");
+    expect(check(bytes, signatureHex, "other-key")).toBe("unknown_key");
   });
 
   it("is refused by the verifier when a shift leaves out its correction references", () => {

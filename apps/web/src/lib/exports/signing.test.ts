@@ -101,7 +101,9 @@ describe("key rotation (EXPORT_VERIFY_KEYS)", () => {
     const check = (keyId: string) =>
       checkSignature({ bytes: content, signatureHex, keyId, keys, production: true });
     expect(check("prod-1")).toBe("valid");
-    expect(check("prod-9")).toBe("invalid");
+    // Missing from the ring (e.g. dropped during a rotation): named apart from a bad signature.
+    expect(check("prod-9")).toBe("unknown_key");
+    expect(check("dev-unsigned")).toBe("invalid");
   });
 
   it("refuses malformed lists, duplicate kids and the dev key id", () => {
