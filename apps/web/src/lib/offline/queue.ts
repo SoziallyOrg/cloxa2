@@ -156,7 +156,11 @@ export function indexedDbQueueStorage(
 
 /** What the server made of one entry; `retry` keeps it queued. */
 export type SyncOutcome =
-  | { outcome: "recorded" }
+  | {
+      outcome: "recorded";
+      /** Synced too late: stored at the server time; a manager confirms the device time. */
+      late?: { adjustRequested: boolean };
+    }
   | { outcome: "correction_requested"; reason: string | null }
   | { outcome: "rejected"; reason: string }
   | { outcome: "retry" };

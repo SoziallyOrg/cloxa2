@@ -233,7 +233,7 @@ export default async function ManagePage({
       ? { data: [], error: null }
       : await supabase
           .from("clock_events")
-          .select("employee_id, occurred_at, server_at")
+          .select("employee_id, occurred_at, server_at, client_captured_at")
           .eq("organization_id", organizationId)
           .eq("offline", true)
           .in("employee_id", employeeIds)
@@ -246,7 +246,8 @@ export default async function ManagePage({
   const offlineEvents: OfflineEvent[] = offlineRows.map((row) => ({
     employeeId: row.employee_id,
     employeeName: employeeNames.get(row.employee_id) ?? "",
-    occurredAt: Date.parse(row.occurred_at),
+    // The device time: a late offline event stands at the server time (ADR 006).
+    occurredAt: Date.parse(row.client_captured_at ?? row.occurred_at),
     serverAt: Date.parse(row.server_at),
   }));
 

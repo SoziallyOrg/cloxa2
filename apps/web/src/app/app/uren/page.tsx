@@ -89,7 +89,7 @@ export default async function HoursPage({
   const { data: eventRows, error } = await supabase
     .from("clock_events")
     .select(
-      "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline, work_location, server_at",
+      "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline, work_location, server_at, client_captured_at",
     )
     .eq("employee_id", context.employeeId)
     .gte(

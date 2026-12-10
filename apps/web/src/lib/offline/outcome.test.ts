@@ -27,6 +27,20 @@ describe("outcomeFromResult", () => {
     });
     expect(
       outcomeFromResult({
+        outcome: "recorded",
+        eventId: "e",
+        late: { correctionId: "c" },
+      }),
+    ).toEqual({ outcome: "recorded", late: { adjustRequested: true } });
+    expect(
+      outcomeFromResult({
+        outcome: "recorded",
+        eventId: "e",
+        late: { correctionId: null },
+      }),
+    ).toEqual({ outcome: "recorded", late: { adjustRequested: false } });
+    expect(
+      outcomeFromResult({
         outcome: "correction_requested",
         correctionId: "c",
         reason: "later_event_exists",
@@ -84,6 +98,15 @@ describe("outcomeFromError", () => {
 describe("messageFor", () => {
   it("says nothing for a recorded entry", () => {
     expect(messageFor(ENTRY, { outcome: "recorded" })).toBeNull();
+  });
+
+  it("explains a late entry stored at the time it came in", () => {
+    expect(
+      messageFor(ENTRY, { outcome: "recorded", late: { adjustRequested: true } }),
+    ).toEqual({ tone: "info", key: "offline.recordedLate", values: { time: "08:02" } });
+    expect(
+      messageFor(ENTRY, { outcome: "recorded", late: { adjustRequested: false } })?.key,
+    ).toBe("offline.recordedLateNoRequest");
   });
 
   it("tells the employee a request went to the manager, with the captured time", () => {

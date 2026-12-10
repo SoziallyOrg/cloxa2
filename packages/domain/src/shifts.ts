@@ -37,7 +37,8 @@ export interface Shift {
   readonly hasOffline: boolean;
   /**
    * The longest delay between an offline event and its arrival at the server
-   * (`serverAt - occurredAt`), or null when unknown or there is none.
+   * (`serverAt - capturedAt`, else `serverAt - occurredAt`), or null when
+   * unknown or there is none.
    */
   readonly offlineSkewMs: number | null;
   /** From the clock_in (telework); absent when it was not asked. */
@@ -63,7 +64,7 @@ export function deriveShifts(events: readonly ClockEvent[]): Shift[] {
     const offline = event.offline === true;
     const skew =
       offline && event.serverAt !== undefined
-        ? event.serverAt - event.occurredAt
+        ? event.serverAt - (event.capturedAt ?? event.occurredAt)
         : null;
 
     switch (event.type) {

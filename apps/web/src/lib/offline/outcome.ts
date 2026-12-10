@@ -12,7 +12,12 @@ import type { QueueEntry, SettledOutcome, SyncOutcome } from "./queue";
 export function outcomeFromResult(result: ClockOfflineResult): SyncOutcome {
   switch (result.outcome) {
     case "recorded":
-      return { outcome: "recorded" };
+      return result.late
+        ? {
+            outcome: "recorded",
+            late: { adjustRequested: result.late.correctionId !== null },
+          }
+        : { outcome: "recorded" };
     case "correction_requested":
       return { outcome: "correction_requested", reason: result.reason };
     case "rejected":
@@ -38,6 +43,8 @@ export function outcomeFromError(error: unknown): SyncOutcome {
 
 export type OfflineMessageKey =
   | "offline.correctionRequested"
+  | "offline.recordedLate"
+  | "offline.recordedLateNoRequest"
   | "offline.rejectedDisabled"
   | "offline.rejectedDeviceClock"
   | "offline.rejectedTooOld"
@@ -50,7 +57,10 @@ export interface OfflineMessage {
   readonly values: Readonly<Record<string, string>>;
 }
 
-/** What to tell the employee about a settled entry; recorded needs no words. */
+/**
+ * What to tell the employee about a settled entry. Recorded needs no words,
+ * unless it came in too late to keep the device time.
+ */
 export function messageFor(
   entry: QueueEntry,
   result: SettledOutcome,
@@ -58,7 +68,14 @@ export function messageFor(
   const values = { time: formatBrusselsTime(new Date(entry.capturedAt)) };
   switch (result.outcome) {
     case "recorded":
-      return null;
+      if (!result.late) return null;
+      return {
+        tone: "info",
+        key: result.late.adjustRequested
+          ? "offline.recordedLate"
+          : "offline.recordedLateNoRequest",
+        values,
+      };
     case "correction_requested":
       return { tone: "info", key: "offline.correctionRequested", values };
     case "rejected":
