@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cookieSecurity, isCloxaCookie, isSecureContext } from "./cookies";
+import { COOKIE, cookieSecurity, isCloxaCookie, isSecureContext } from "./cookies";
 
 describe("isSecureContext", () => {
   it("is always secure in production, even over http", () => {
@@ -41,5 +41,10 @@ describe("isCloxaCookie", () => {
     expect(isCloxaCookie("cx_flow")).toBe(true);
     expect(isCloxaCookie("sb-127-auth-token.0")).toBe(true);
     expect(isCloxaCookie("theme")).toBe(false);
+  });
+
+  it("covers every registered cookie, the chosen site included (logout clears them)", () => {
+    expect(COOKIE.site).toBe("cx_site");
+    for (const name of Object.values(COOKIE)) expect(isCloxaCookie(name)).toBe(true);
   });
 });

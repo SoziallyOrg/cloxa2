@@ -187,6 +187,11 @@ export const catalog = {
     noneTitle: "Nog geen locatie",
     submit: "Kies deze locatie",
     none: "Je bent nog aan geen enkele locatie toegewezen. Vraag je werkgever om dit in orde te brengen.",
+    change: "Andere locatie",
+    changeIntro:
+      "Kies waar je nu werkt. Je kunt dit altijd weer veranderen als je niet aan het werk bent.",
+    changeBlocked: "Stop eerst je werk om van locatie te wisselen.",
+    current: "Huidige locatie",
   },
   clockErrors: {
     invalidTransition:

@@ -4,9 +4,11 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import type { ShiftState } from "@cloxa/domain";
 import {
   clock,
   clockOffline,
+  myStatus,
   RpcError,
   type ClockInput,
   type ClockOfflineInput,
@@ -14,7 +16,10 @@ import {
 
 import { requireEmployeeArea } from "@/lib/auth/context";
 import { mapClockError, type ClockErrorKey } from "@/lib/clock/errors";
+import { canChooseSite } from "@/lib/clock/site-choice";
 import { setChosenSiteId } from "@/lib/clock/site-cookie";
+import { loadClockingSites } from "@/lib/clock/sites";
+import { statusForEmployee } from "@/lib/clock/status";
 import { outcomeFromError, outcomeFromResult } from "@/lib/offline/outcome";
 import type { SyncOutcome } from "@/lib/offline/queue";
 import { createClient } from "@/lib/supabase/server";
@@ -92,21 +97,37 @@ export async function syncOfflineClockAction(
 
 const siteIdSchema = z.uuid();
 
-/** Remembers the employee's chosen site, after checking it's really theirs. */
+/**
+ * Remembers the employee's chosen site, after checking it's really theirs.
+ * Never mid-shift: while a shift is open the site stays the shift's own, so a
+ * stale picker (another tab) is refused and Klok shows why
+ * (`sitePicker.changeBlocked`).
+ */
 export async function chooseSiteAction(formData: FormData): Promise<void> {
   const context = await requireEmployeeArea();
   const parsed = siteIdSchema.safeParse(formData.get("siteId"));
   if (!parsed.success) redirect("/app");
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("site_assignments")
-    .select("site_id")
-    .eq("organization_id", context.membership.organizationId)
-    .eq("employee_id", context.employeeId)
-    .eq("site_id", parsed.data)
-    .maybeSingle();
-  if (error || !data) redirect("/app");
+  let sites: Awaited<ReturnType<typeof loadClockingSites>>;
+  let statusRows: Awaited<ReturnType<typeof myStatus>>;
+  try {
+    [sites, statusRows] = await Promise.all([
+      loadClockingSites(supabase, context.employeeId),
+      myStatus(supabase),
+    ]);
+  } catch {
+    redirect("/app");
+  }
+
+  const status = statusForEmployee(statusRows, context.employeeId);
+  const allowed = canChooseSite({
+    siteIds: sites.map((site) => site.id),
+    state: (status?.state as ShiftState | undefined) ?? "off",
+    openShiftSiteId: status?.last_event_site_id ?? null,
+    siteId: parsed.data,
+  });
+  if (!allowed) redirect("/app");
 
   await setChosenSiteId(parsed.data);
   redirect("/app");
