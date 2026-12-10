@@ -8,6 +8,8 @@ export const COOKIE = {
   activity: "cx_act",
   /** A paired kiosk tablet's device secret (path `/kiosk`, see lib/kiosk/device-cookie). */
   kiosk: "cx_kiosk",
+  /** The site a multi-site employee clocks at (see lib/clock/site-cookie). */
+  site: "cx_site",
 } as const;
 
 export const FLOW_TTL_SECONDS = 10 * 60;

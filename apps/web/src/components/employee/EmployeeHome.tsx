@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, ChevronRight, MapPin } from "lucide-react";
 
 import type { Shift, ShiftState } from "@cloxa/domain";
 import { t } from "@cloxa/i18n";
 
+import { cx } from "../ui/cx";
 import { EmptyState } from "../ui/EmptyState";
 import { ClockActions, type ClockActionCallback } from "../clock/ClockActions";
 import { type PendingClockAction, type PlannedDay } from "../clock/clock-face";
@@ -71,6 +73,40 @@ function FactRows({ rows }: { rows: readonly HeroRow[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * "Andere locatie" for people with more than one site: a link to the picker
+ * while off, and why it's not there while working (never a switch mid-shift;
+ * `chooseSiteAction` refuses it too).
+ */
+function SiteSwitch({ shiftState }: { shiftState: ShiftState }) {
+  if (shiftState !== "off") {
+    return (
+      <p className="px-1 pt-2 text-subhead text-ink-2">
+        {t("sitePicker.changeBlocked")}
+      </p>
+    );
+  }
+  return (
+    <Link
+      href="/app?locatie=kiezen"
+      className={cx(
+        WHITE_ROW,
+        "focus-ring mt-2 font-semibold text-forest transition-colors active:bg-pressed",
+      )}
+    >
+      <span className="flex items-center gap-3">
+        <MapPin aria-hidden="true" className="size-5 shrink-0" strokeWidth={2} />
+        <span className="text-body">{t("sitePicker.change")}</span>
+      </span>
+      <ChevronRight
+        aria-hidden="true"
+        className="size-5 shrink-0 text-ink-3"
+        strokeWidth={2.5}
+      />
+    </Link>
   );
 }
 
@@ -146,6 +182,7 @@ export function EmployeeHome({
               />
             </div>
           )}
+          {siteName ? <SiteSwitch shiftState={shiftState} /> : null}
         </section>
 
         {week && weekWorked !== null ? (

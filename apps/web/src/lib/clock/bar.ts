@@ -14,7 +14,9 @@ import { myStatus } from "@cloxa/db";
 import { createClient } from "@/lib/supabase/server";
 
 import { nowMs } from "./now";
+import { clockingSiteId } from "./site-choice";
 import { readChosenSiteId } from "./site-cookie";
+import { loadClockingSites } from "./sites";
 import { statusForEmployee } from "./status";
 
 const RECENT_EVENTS_WINDOW_MS = 3 * 24 * 3600 * 1000;
@@ -51,27 +53,16 @@ export async function loadClockBar(employeeId: string): Promise<ClockBarData | n
     const since = Date.parse(status.open_shift_started_at);
     const now = nowMs();
 
-    const { data: assignments, error: assignmentsError } = await supabase
-      .from("site_assignments")
-      .select("site_id")
-      .eq("employee_id", employeeId);
-    if (assignmentsError) return null;
-    const siteIds = assignments.map((row) => row.site_id);
-    if (siteIds.length === 0) return null;
+    const sites = await loadClockingSites(supabase, employeeId);
+    if (sites.length === 0) return null;
 
-    const { data: sites, error: sitesError } = await supabase
-      .from("sites")
-      .select("id, name")
-      .in("id", siteIds)
-      .eq("active", true)
-      .order("name");
-    if (sitesError || sites.length === 0) return null;
-
-    let siteId = sites.length === 1 ? sites[0]!.id : null;
-    if (siteId === null) {
-      const chosen = await readChosenSiteId();
-      if (chosen !== null && sites.some((site) => site.id === chosen)) siteId = chosen;
-    }
+    // The same site as Klok: the open shift's own (see `clockingSiteId`).
+    const siteId = clockingSiteId({
+      siteIds: sites.map((site) => site.id),
+      state,
+      openShiftSiteId: status.last_event_site_id,
+      chosenSiteId: sites.length > 1 ? await readChosenSiteId() : null,
+    });
     if (siteId === null) return null;
 
     const { data: eventRows, error: eventsError } = await supabase
