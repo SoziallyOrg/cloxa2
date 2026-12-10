@@ -183,7 +183,11 @@ function RequestsTab({
               <p className="text-subhead">{item.label}</p>
               <Link
                 href={item.href as Route}
-                aria-label={t("manage.fixFor", { name: person.name })}
+                aria-label={t("manage.actionFor", {
+                  action: item.action,
+                  name: person.name,
+                  label: item.label,
+                })}
                 className={buttonClassName(
                   item.fix ? "danger" : "secondary",
                   "sm",

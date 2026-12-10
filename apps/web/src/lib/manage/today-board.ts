@@ -4,6 +4,8 @@
  * which side-panel tab is showing. No I/O; the attention and count rules
  * themselves stay in `attention.ts` and `board-counts.ts`.
  */
+import type { AttentionReason } from "./attention";
+
 export type StatusGroup = "working" | "break" | "attention" | "idle";
 
 /** Phones list groups in this order; an empty group is left out. */
@@ -19,6 +21,17 @@ export interface GroupInput {
   readonly open: boolean;
   readonly onBreak: boolean;
   readonly hasAttention: boolean;
+}
+
+/**
+ * Whether a person's live status needs attention. A flag on a past, closed
+ * shift (`reviewShift`) is listed with its link but leaves today's group and
+ * bar alone: it is not something happening now.
+ */
+export function hasLiveAttention(
+  items: readonly { readonly reason: AttentionReason }[] | undefined,
+): boolean {
+  return items?.some((item) => item.reason !== "reviewShift") ?? false;
 }
 
 /** Attention wins over everything: it is the one thing the manager must see. */

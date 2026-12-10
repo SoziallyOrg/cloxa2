@@ -54,7 +54,7 @@ import { GROUP_LABEL_KEY } from "@/lib/manage/labels";
 import { decideErrorKey } from "@/lib/manage/errors";
 import { loadPendingCount } from "@/lib/manage/pending-count";
 import { loadRequests } from "@/lib/manage/requests";
-import { statusGroup, trackTone } from "@/lib/manage/today-board";
+import { hasLiveAttention, statusGroup, trackTone } from "@/lib/manage/today-board";
 import {
   boardWindow,
   nightLookbackStart,
@@ -559,10 +559,11 @@ export default async function ManagePage({
           .join(" ")
       : null;
 
+    const liveAttention = hasLiveAttention(personAttention?.items);
     const group = statusGroup({
       open: open !== undefined,
       onBreak: open?.openBreak ?? false,
-      hasAttention: personAttention !== undefined,
+      hasAttention: liveAttention,
     });
 
     // The ring measures against today's plan, or an 8-hour day without one.
@@ -650,7 +651,7 @@ export default async function ManagePage({
       group,
       tone: trackTone({
         open: open !== undefined,
-        hasAttention: personAttention !== undefined,
+        hasAttention: liveAttention,
       }),
       track: timelineRow({
         shifts: todays,
