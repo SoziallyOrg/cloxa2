@@ -11,6 +11,9 @@ Database → Backups.
   de backup. Eén klant apart terugzetten kan niet.
 - Alles van na de backup is weg, voor iedereen: registraties, correcties, uitnodigingen,
   nieuwe logins en beveiligingsapps, exports.
+- Ook intrekkingen van na de backup (afmeldingen, MFA-resets, ingetrokken kiosks en
+  uitnodigingen, uit dienst) worden ongedaan gemaakt. Na een incident kan zo een sessie
+  van een aanvaller of een ingetrokken tablet weer binnen. Stap 1, 5 en 7 vangen dat op.
 - Prikmomenten die een telefoon offline bewaarde en na de backup al verstuurde, komen
   **niet opnieuw**: de telefoon wist ze zodra de server ze aannam. De kiosk bewaart
   niets offline. Die uren moeten via een correctie terugkomen.
@@ -26,6 +29,23 @@ Database → Backups.
      per organisatie het aantal rijen, de kop van elke keten en de laatste registratie.
    - De laatste migratie:
      `select version, name from supabase_migrations.schema_migrations order by version desc limit 5;`
+   - De beveiligingsacties sinds de backup (`<backup-tijd>` in UTC). Na de restore staan
+     ze nergens meer, ook niet in het activiteitenlog:
+
+     ```sql
+     select organization_id, actor_user_id, action, entity, entity_id, metadata,
+            created_at
+     from public.audit_log
+     where created_at >= '<backup-tijd>'
+       and action in ('member.signed_out_everywhere', 'member.invitation_revoked',
+                      'kiosk.revoked', 'kiosk.device_paused',
+                      'employee.offboarded', 'employee.updated')
+     order by created_at;
+     ```
+
+   - Elke `pnpm ops reset-mfa` en `delete from auth.sessions` sinds de backup: die komen
+     niet in het activiteitenlog. Haal ze uit het interne register
+     ([incident-response.md](../incident-response.md), stap 6).
 2. **App stoppen**, zodat er niets meer bijkomt dat toch verloren gaat:
    `cd ~/cloxa && docker compose -f deploy/docker-compose.yml stop app`. Zet een korte
    melding naar de klanten (mail/telefoon).
@@ -34,11 +54,29 @@ Database → Backups.
 4. **Migraties**: vergelijk de laatste migratie met stap 1 en met `supabase/migrations`.
    Ontbreken er, laat dan de deploy-workflow ze opnieuw toepassen met de huidige release
    (geen handmatige `supabase db push`).
-5. **App starten**:
+5. **Intrekkingen opnieuw doen, vóór de app start**. Werk de lijst van stap 1 af:
+   - `member.signed_out_everywhere` en elke `delete from auth.sessions`: opnieuw
+     afmelden, als `postgres` in de SQL-editor:
+     `delete from auth.sessions where user_id = '<metadata->>user_id>';` (of alles,
+     zoals toen). Ververstokens verdwijnen mee.
+   - Elke `pnpm ops reset-mfa`: opnieuw draaien voor hetzelfde e-mailadres.
+   - Volgt de restore op een beveiligingsincident, meld dan iedereen af:
+     `delete from auth.sessions;`.
+6. **App starten**:
    `cd ~/cloxa && TAG=$(cat CURRENT_TAG) docker compose -f deploy/docker-compose.yml up -d app`
+7. **Meteen daarna, vóór je meldt dat Cloxa terug werkt**: de rest van de lijst kan
+   alleen in `/manage`, door de eigenaar of beheerder van die organisatie. Bel hen en
+   laat het samen meteen opnieuw doen:
+   - `kiosk.revoked` en `kiosk.device_paused`: de tablet opnieuw intrekken of pauzeren
+     via `/manage/meer/kiosks`.
+   - `member.invitation_revoked`: de uitnodiging opnieuw intrekken.
+   - `employee.offboarded`: de medewerker opnieuw uit dienst zetten.
+   - `employee.updated`: nakijken of de wijziging (bv. rol of status) er nog is.
 
 ## Controles na de restore
 
+- [ ] **Intrekkingen** uit stap 5 en 7 zijn allemaal opnieuw gedaan (afvinken per regel
+      van de lijst uit stap 1).
 - [ ] **Ketens**: draai `verify_all_chains.sql` opnieuw en bewaar de uitvoer.
   - `clock_broken_id` en `audit_broken_id` zijn overal leeg (null), en `*_rows` is
     gelijk aan `*_head_length`. Zo niet: [integrity.md](integrity.md).
