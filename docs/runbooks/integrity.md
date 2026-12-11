@@ -10,6 +10,16 @@ Achtergrond: [security.md](../security.md), ADR [004](../decisions/004-exports.m
 
 - De eigenaar ziet bij "Integriteit controleren" "Er is een probleem gevonden" met een
   ID, en neemt contact op.
+- De nachtelijke job `cloxa-integrity` (ADR 017) of de deploystap "Verify hash chains"
+  faalt. In `cron.job_run_details.return_message` (het deploylog toont uit privacy geen
+  ids) staat per keten `breaks at <id>` (gebroken rij), `shrank from N to M rows` (keten
+  korter dan bij de vorige groene run) of `was rewritten` (de vorige kop van de keten
+  bestaat niet meer). Dezelfde controle met de hand, als `postgres`:
+  `select private.run_integrity_check();` (schrijft bij succes een basisregel in
+  `private.integrity_checks`, nooit in `audit_log`). Een keten die echt korter is (bv.
+  na een afgesproken restore) blijft elke nacht falen tot de oorzaak bekend is; pas
+  daarna haal je de oude basisregels van die organisatie weg
+  (`delete from private.integrity_checks where organization_id = '<id>';`).
 - [`supabase/snippets/verify_all_chains.sql`](../../supabase/snippets/verify_all_chains.sql)
   (als `postgres`, alleen lezen) geeft een `clock_broken_id` of `audit_broken_id`, of
   `*_rows` verschilt van `*_head_length`.

@@ -194,6 +194,30 @@ jobs:
           supabase link --project-ref "$SUPABASE_PROJECT_REF"
           supabase db push
 
+      # Right after the migrations and before any container is touched: both
+      # hash chains of every organization must still verify, and none may be
+      # shorter or rewritten since the last green nightly run. Same function
+      # as the nightly pg_cron job; it raises on a problem and the step fails,
+      # so the new image never goes live on top of a broken chain. The repo
+      # (and so this log) is public: the raw output names organization and row
+      # ids, so it is never printed. Only the ok marker is, and without it the
+      # step fails too. Uses the link made above; db query --remote
+      # authenticates with the access token only.
+      - name: Verify hash chains
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          # The SQL comes first so --remote cannot take it as its value.
+          out="$(supabase db query "select private.run_integrity_check() as result" --remote --yes 2>&1)" || out=""
+          marker="$(grep -Eo 'integrity_ok: [0-9]+ chains verified' <<<"$out" | head -n 1 || true)"
+          if [[ -z "$marker" ]]; then
+            echo "::error::Integriteitscontrole mislukt: bekijk cron.job_run_details en docs/runbooks/integrity.md. Deploy gestopt." >&2
+            exit 1
+          fi
+          echo "$marker"
+
       - name: Configure SSH
         id: ssh
         shell: bash

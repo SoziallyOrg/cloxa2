@@ -315,6 +315,15 @@ De bewaartermijn-job (`private.run_retention`, dagelijks) en de opruimjob voor p
 (`private.purge_attempts`, elk uur, `cloxa-purge-attempts`) draaien in pg_cron en melden
 zich niet bij HQ; controleer die via de Supabase-logs (`cron.job_run_details`).
 
+De ketencontrole (`private.run_integrity_check`, `cloxa-integrity`, elke nacht 02:30
+UTC, ADR 017) werkt hetzelfde: een gebroken of ingekorte keten laat de job mislukken
+(`status = 'failed'`, de ids staan in `return_message`). Kijk er minstens wekelijks
+naar:
+`select run.status, run.start_time, run.return_message from cron.job_run_details as run join cron.job as job using (jobid) where job.jobname = 'cloxa-integrity' order by run.start_time desc limit 7;`
+De deploy draait dezelfde controle na de migraties (stap "Verify hash chains") en stopt
+vóór de containerwissel als een keten niet klopt. Het token in `SUPABASE_ACCESS_TOKEN`
+moet SQL op het project mogen uitvoeren (`database_write`).
+
 ## Wat nog ontbreekt
 
 - Controle of de bewaartermijn-job echt draait (zie §6); tot dan niet aannemen dat hij
