@@ -297,6 +297,11 @@ everything from the earliest affected event to the latest one, under the same lo
   and kiosks are kept.
 - `rpc_accept_membership()`: the invited user activates their linked, unexpired
   memberships (never a suspended one).
+- `rpc_am_privileged(org)`: read-only, any signed-in user: whether the caller is still
+  privileged in the organization (fresh MFA, a live session, an active
+  owner/admin/manager membership). The `/manage` layout asks once per request; on "no"
+  for an aal2 manager it sends them to `/auth/afgemeld`, which signs out locally and
+  shows "Je bent afgemeld".
 - `rpc_sign_out_everywhere(employee)`: privileged with fresh MFA (managers: employees
   only; owners only by an owner); refused for a login that has only been invited here.
   Deletes the login's `auth.sessions` (cascading to refresh tokens); access tokens

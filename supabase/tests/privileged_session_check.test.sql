@@ -57,7 +57,7 @@ begin
 end;
 $$;
 
-select plan(32);
+select plan(40);
 
 -- Fixtures (rolled back). Org A: owner u1, manager u2 (manages site A1), employee u3,
 -- admin u5. Org B: owner u4. Every person has an employee row (e1..e5) at their site.
@@ -114,18 +114,29 @@ select ok(
   'has_fresh_mfa stays granted to no API role'
 );
 
+select ok(
+  has_function_privilege('authenticated', 'public.rpc_am_privileged(uuid)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.rpc_am_privileged(uuid)', 'EXECUTE')
+  and not has_function_privilege('service_role', 'public.rpc_am_privileged(uuid)', 'EXECUTE')
+  and not has_function_privilege('public', 'public.rpc_am_privileged(uuid)', 'EXECUTE'),
+  'rpc_am_privileged is executable by authenticated only'
+);
+
 -- A live session keeps privileged access ------------------------------------------------------
 
 set local role authenticated;
 select pg_temp.login('00000000-0000-4000-8000-000000004501', '1 minute');
 select is(private.is_privileged('10000000-0000-4000-8000-00000000450a'), true, 'owner with fresh MFA and a live session is privileged');
 select is((select count(*) from public.employees), 5::bigint, 'and sees the whole organization');
+select is(public.rpc_am_privileged('10000000-0000-4000-8000-00000000450a'), true, 'rpc_am_privileged says yes for the owner of A');
 select pg_temp.login('00000000-0000-4000-8000-000000004502', '1 minute');
 select is(private.is_privileged('10000000-0000-4000-8000-00000000450a'), true, 'manager with fresh MFA and a live session is privileged');
 select is((select count(*) from public.employees), 4::bigint, 'and sees the employees of the managed site');
 select pg_temp.login('00000000-0000-4000-8000-000000004504', '1 minute');
 select is(private.is_privileged('10000000-0000-4000-8000-00000000450a'), false, 'the owner of org B is not privileged in org A');
 select is((select count(*) from public.employees), 1::bigint, 'and sees only their own organization');
+select is(public.rpc_am_privileged('10000000-0000-4000-8000-00000000450a'), false, 'cross-tenant: rpc_am_privileged is false for the owner of B in A');
+select is(public.rpc_am_privileged('10000000-0000-4000-8000-00000000450b'), true, 'and true in B');
 
 -- Deleting the session ends privileged access at once -----------------------------------------
 
@@ -140,6 +151,7 @@ delete from auth.sessions where user_id = '00000000-0000-4000-8000-000000004501'
 set local role authenticated;
 select is(private.is_privileged('10000000-0000-4000-8000-00000000450a'), false, 'after: the same token no longer makes the owner privileged');
 select is((select count(*) from public.employees), 1::bigint, 'and falls back to self-only visibility');
+select is(public.rpc_am_privileged('10000000-0000-4000-8000-00000000450a'), false, 'rpc_am_privileged says no once the session is gone');
 select throws_ok(
   $$select public.rpc_sign_out_everywhere('40000000-0000-4000-8000-000000004503')$$,
   '42501', 'not_authorized', 'and a privileged RPC (require_privileged) refuses it'
@@ -148,6 +160,8 @@ select pg_temp.login('00000000-0000-4000-8000-000000004504', '1 minute');
 select is(private.is_privileged('10000000-0000-4000-8000-00000000450b'), true, 'cross-tenant: the other owner''s own session is unaffected');
 select pg_temp.login('00000000-0000-4000-8000-000000004501', '1 minute');
 select is(private.is_privileged('10000000-0000-4000-8000-00000000450a'), true, 'a new sign-in (new session) restores access');
+select is(public.rpc_am_privileged(null), false, 'rpc_am_privileged is false for a null organization');
+select is(public.rpc_am_privileged(gen_random_uuid()), false, 'and for an organization that does not exist');
 
 -- The employee self-access path needs no session ----------------------------------------------
 
@@ -179,6 +193,10 @@ select is(private.is_privileged('10000000-0000-4000-8000-00000000450a'), false, 
 select pg_temp.login('00000000-0000-4000-8000-000000004501', '1 minute',
   jsonb_build_object('session_id', upper(pg_temp.session_for('00000000-0000-4000-8000-000000004501'))));
 select is(private.is_privileged('10000000-0000-4000-8000-00000000450a'), true, 'an upper-case spelling of a live session id still counts');
+
+select pg_temp.login('00000000-0000-4000-8000-000000004501', '1 minute',
+  jsonb_build_object('session_id', pg_temp.session_for('00000000-0000-4000-8000-000000004503')));
+select is(private.is_privileged('10000000-0000-4000-8000-00000000450a'), false, 'a live session that belongs to another user is denied');
 
 -- Sign out everywhere and an MFA reset cut off tokens that were already issued -----------------
 

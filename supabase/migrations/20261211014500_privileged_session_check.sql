@@ -48,23 +48,24 @@ as $$
                 and extract(epoch from pg_catalog.now()) + 300
       end
     )
-    -- The login session must still exist. The regex keeps a malformed claim from
-    -- raising 22P02 in the cast: it simply matches no session.
+    -- The login session must still exist and belong to the caller. The regex keeps a
+    -- malformed claim from raising 22P02 in the cast: it simply matches no session.
     and exists (
       select 1
       from auth.sessions as login_session
-      where login_session.id = (
-        case
-          when (select auth.jwt() ->> 'session_id')
-            ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-            then ((select auth.jwt()) ->> 'session_id')::uuid
-        end
-      )
+      where login_session.user_id = (select auth.uid())
+        and login_session.id = (
+          case
+            when (select auth.jwt() ->> 'session_id')
+              ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+              then ((select auth.jwt()) ->> 'session_id')::uuid
+          end
+        )
     );
 $$;
 
 comment on function private.has_fresh_mfa() is
-  'True only for aal2 JWTs whose totp/webauthn amr entry is at most 12 hours old and whose session_id still exists in auth.sessions (so sign-out everywhere and an MFA reset end privileged access at once).';
+  'True only for aal2 JWTs whose totp/webauthn amr entry is at most 12 hours old and whose session_id still exists in auth.sessions for the caller (so sign-out everywhere and an MFA reset end privileged access at once).';
 
 -- Same grants as before (create or replace keeps them); stated again on purpose.
 revoke all on function private.has_fresh_mfa() from public, anon, authenticated, service_role;

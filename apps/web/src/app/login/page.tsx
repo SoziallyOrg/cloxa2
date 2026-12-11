@@ -20,6 +20,7 @@ export default async function LoginPage({
   const params = await searchParams;
   const next = safeNextPath(params["next"]);
   const linkFailed = params["fout"] === "link";
+  const signedOut = params["melding"] === "afgemeld";
 
   return (
     <AuthShell
@@ -28,6 +29,10 @@ export default async function LoginPage({
         linkFailed ? (
           <p role="alert" className="text-body font-medium text-danger">
             {t("login.linkInvalid")}
+          </p>
+        ) : signedOut ? (
+          <p role="status" className="text-body font-medium">
+            {t("login.signedOut")}
           </p>
         ) : null
       }

@@ -948,6 +948,7 @@ export type Database = {
         Args: { p_request_id: string };
         Returns: boolean;
       };
+      rpc_am_privileged: { Args: { p_organization_id: string }; Returns: boolean };
       rpc_auth_attempt: {
         Args: {
           p_email_hash: string;
