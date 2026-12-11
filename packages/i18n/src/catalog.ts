@@ -318,6 +318,8 @@ export const catalog = {
     // A moment of a night shift that falls on the next day.
     targetOptionOtherDay: "{type} om {time} ({day})",
     noTargets: "Er zijn geen registraties op deze dag om te kiezen.",
+    afterHint: "Je eindtijd is na {time}.",
+    mustBeAfter: "Je eindtijd moet na {time} liggen. Dat is je vorige registratie.",
     step3Title: "Waarom?",
     reasonLabel: "Reden",
     reasonHint: "Geen medische details. Dit is niet verplicht.",
@@ -1577,6 +1579,9 @@ export const catalog = {
     heroBreak: "Je bent op pauze",
     heroOff: "Niet aan het werk",
     heroDone: "Klaar voor vandaag",
+    forgottenTitle: "Vergeten af te stempelen?",
+    forgottenBody: "Stop je werk nu. Daarna geef je de echte eindtijd door.",
+    forgottenAction: "Stop nu en geef eindtijd door",
     heroNotStarted: "Nog niet gestart",
     heroSince: "sinds {time}",
     heroStoppedAt: "gestopt om {time}",
@@ -1658,6 +1663,9 @@ export const catalog = {
     oldOpenShift:
       "Volgens Cloxa werk je nog sinds {since}. Was je al klaar? Geef dan de echte eindtijd door.",
     oldOpenShiftLink: "Eindtijd doorgeven",
+    oldOpenShiftBreak: "Ga eerst verder werken en stop dan je werk.",
+    forgottenQueued:
+      "Je stop wordt verstuurd zodra je weer online bent. Geef daarna je echte eindtijd door via Vragen.",
     signOutAnyway: "Toch afmelden",
     signOutCancel: "Annuleer",
     staleDropped:

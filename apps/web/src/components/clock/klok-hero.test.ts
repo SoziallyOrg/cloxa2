@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Shift } from "@cloxa/domain";
 
-import { klokHero } from "./klok-hero";
+import { isLongOpenShift, klokHero, LONG_OPEN_SHIFT_MS } from "./klok-hero";
 
 // 2026-09-28 is a Monday; Brussels is UTC+2 (CEST).
 const at = (hour: number, minute: number) => Date.UTC(2026, 8, 28, hour - 2, minute);
@@ -133,5 +133,36 @@ describe("klokHero", () => {
       "planned",
       "site",
     ]);
+  });
+  describe("long open shift (forgotten clock-out)", () => {
+    const base = (now: number, state: "working" | "on_break" = "working") => {
+      const open = shift({ start: at(8, 0) });
+      return klokHero({
+        state,
+        since: open.start,
+        now,
+        todayShifts: [open],
+        pending: [],
+        planned: null,
+      });
+    };
+
+    it("offers one question and action after 16 hours of work", () => {
+      const hero = base(at(8, 0) + LONG_OPEN_SHIFT_MS + 60_000);
+      expect(hero.forgotten).toEqual({
+        title: "Vergeten af te stempelen?",
+        body: "Stop je werk nu. Daarna geef je de echte eindtijd door.",
+        action: "Stop nu en geef eindtijd door",
+      });
+    });
+
+    it("is not offered for a normal or night shift, or on a break", () => {
+      expect(base(at(20, 0)).forgotten).toBeNull();
+      expect(base(at(8, 0) + LONG_OPEN_SHIFT_MS).forgotten).toBeNull();
+      expect(
+        base(at(8, 0) + LONG_OPEN_SHIFT_MS + 60_000, "on_break").forgotten,
+      ).toBeNull();
+      expect(isLongOpenShift("off", null, at(8, 0))).toBe(false);
+    });
   });
 });

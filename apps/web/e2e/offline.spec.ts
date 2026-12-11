@@ -27,6 +27,7 @@ async function ensureOff(page: Page): Promise<void> {
   }
   if (await stop.isVisible()) {
     await stop.click();
+    await button(page, "Ja, stop werk").click();
     await expect(start).toBeVisible(SETTLED);
   }
 }

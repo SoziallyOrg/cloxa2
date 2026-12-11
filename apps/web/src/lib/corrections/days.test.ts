@@ -77,6 +77,16 @@ describe("correctionDays", () => {
     expect(days[3]!.summary).toBe("08:02–16:31, 18:00–19:00 · 8 u 59 min");
   });
 
+  it("marks only the day of a still open shift", () => {
+    const days = correctionDays({ events: EVENTS, now: NOW });
+    expect(days.map((day) => day.hasOpenShift).slice(0, 4)).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+
   it("offers the day's events, or only the asked shift's", () => {
     const all = correctionDays({ events: EVENTS, now: NOW });
     expect(all[3]!.targets).toHaveLength(6);

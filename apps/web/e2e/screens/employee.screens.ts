@@ -60,6 +60,7 @@ const confirmation = (page: Page) =>
 
 async function press(page: Page, action: string): Promise<void> {
   await button(page, action).click();
+  if (action === "Stop werk") await button(page, "Ja, stop werk").click();
   await expect(confirmation(page)).toBeVisible(SETTLED);
   await expect(confirmation(page)).toHaveCount(0, SETTLED);
 }

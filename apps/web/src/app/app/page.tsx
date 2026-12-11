@@ -19,6 +19,7 @@ import { MapPin } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import type { PlannedDay } from "@/components/clock/clock-face";
+import { LONG_OPEN_SHIFT_MS } from "@/components/clock/klok-hero";
 import { brusselsWeekRange } from "@/components/clock/week-total";
 import { EmployeeHomeContainer } from "@/components/employee/EmployeeHomeContainer";
 import type { LatestEvent } from "@/components/employee/EmployeeHome";
@@ -50,7 +51,6 @@ import { chooseSiteAction } from "./actions";
 const RECENT_EVENTS_WINDOW_MS = 3 * 24 * 3600 * 1000;
 const DAY_MS = 24 * 3600 * 1000;
 const LATEST_EVENTS = 5;
-const LONG_OPEN_SHIFT_MS = 16 * 3600 * 1000;
 const EVENT_COLUMNS =
   "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline";
 

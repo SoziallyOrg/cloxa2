@@ -71,6 +71,9 @@ export function useClockRunner({
   const [error, setError] = useState<string | null>(null);
   const [messages, setMessages] = useState<readonly OfflineMessage[]>([]);
   const keysRef = useRef<Partial<Record<ClockInput["type"], string>>>({});
+  // The event the last live (not queued) press recorded: the forgotten
+  // clock-out flow adjusts exactly that one.
+  const lastEventIdRef = useRef<string | null>(null);
 
   const onReport = useCallback((report: SyncReport) => {
     const next = [
@@ -153,6 +156,7 @@ export function useClockRunner({
         if (result === TIMED_OUT) {
           errorKey = "clockErrors.unavailable";
         } else if (result.ok) {
+          lastEventIdRef.current = result.eventId;
           delete keysRef.current[type];
           setError(null);
           return true;
@@ -187,5 +191,15 @@ export function useClockRunner({
     [online, queue, siteId],
   );
 
-  return { now, online, queue, error, setError, messages, setMessages, run };
+  return {
+    now,
+    online,
+    queue,
+    error,
+    setError,
+    messages,
+    setMessages,
+    run,
+    lastEventIdRef,
+  };
 }

@@ -66,6 +66,7 @@ async function ensureOff(page: Page): Promise<void> {
   }
   if (await stop.isVisible()) {
     await stop.click();
+    await button(page, "Ja, stop werk").click();
     await expect(start).toBeVisible(SETTLED);
   }
 }
@@ -142,6 +143,7 @@ test("owner turns on modules; a student's hours and a shift at home show up", as
 
   // 6. Clean up: the student stops work (no question on the way out).
   await button(student, "Stop werk").click();
+  await button(student, "Ja, stop werk").click();
   await expect(button(student, "Start werk")).toBeVisible(SETTLED);
 
   expect(ownerErrors).toEqual([]);

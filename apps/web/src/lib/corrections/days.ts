@@ -46,6 +46,8 @@ export interface CorrectionDay {
   readonly longLabel: string;
   /** "08:02–16:31 · 7 u 59 min", or "Geen uren". */
   readonly summary: string;
+  /** A shift that started this day is still open: no "add clock_out" then. */
+  readonly hasOpenShift: boolean;
   /** Events to pick from: the day's, or only one shift's when asked for. */
   readonly targets: readonly CorrectionTargetOption[];
 }
@@ -159,6 +161,7 @@ export function correctionDays({
         dayShifts.length === 0
           ? t("correctionForm.dayNoHours")
           : `${ranges.join(", ")} · ${formatDurationMs(worked)}`,
+      hasOpenShift: dayShifts.some((shift) => shift.open),
       targets,
     };
   });
