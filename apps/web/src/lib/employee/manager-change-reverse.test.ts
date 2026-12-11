@@ -132,7 +132,11 @@ describe("reverseOfManagerChange", () => {
       newEvents: [],
       days: days(),
     });
-    expect(pause).toMatchObject({ eventType: "break_pair", time: "12:00", endTime: "12:30" });
+    expect(pause).toMatchObject({
+      eventType: "break_pair",
+      time: "12:00",
+      endTime: "12:30",
+    });
   });
 
   it("gives up (null) when it cannot be one simple request", () => {
@@ -173,7 +177,12 @@ describe("reverseOfManagerChange", () => {
       }),
     ).toBeNull();
     expect(
-      reverseOfManagerChange({ kind: "other", oldEvents: [], newEvents: [], days: days() }),
+      reverseOfManagerChange({
+        kind: "other",
+        oldEvents: [],
+        newEvents: [],
+        days: days(),
+      }),
     ).toBeNull();
   });
 });

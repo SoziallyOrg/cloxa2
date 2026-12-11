@@ -85,7 +85,8 @@ export function reverseOfManagerChange(input: ReverseInput): ReverseStart | null
     const day = dayWith(written.id);
     if (!day) return null;
     // The form moves the time from the registration's own day: -1, 0 or +1.
-    const offset = dayNumber(dayOf(old.occurredAt)) - dayNumber(dayOf(written.occurredAt));
+    const offset =
+      dayNumber(dayOf(old.occurredAt)) - dayNumber(dayOf(written.occurredAt));
     if (offset !== -1 && offset !== 0 && offset !== 1) return null;
     return {
       ...BLANK,
@@ -104,7 +105,13 @@ export function reverseOfManagerChange(input: ReverseInput): ReverseStart | null
     if (!written || rest.length > 0) return null;
     const day = dayWith(written.id);
     if (!day) return null;
-    return { ...BLANK, step: 3, kind: "remove", date: day.key, targetEventId: written.id };
+    return {
+      ...BLANK,
+      step: 3,
+      kind: "remove",
+      date: day.key,
+      targetEventId: written.id,
+    };
   }
 
   if (input.kind === "remove") {
