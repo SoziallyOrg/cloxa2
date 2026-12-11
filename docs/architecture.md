@@ -221,11 +221,12 @@ everything from the earliest affected event to the latest one, under the same lo
   is in the data-subject export.
 - Clock and request rate limits (`54000`): `rpc_clock` refuses the 13th live app press
   (not kiosk, not offline, not corrections) within 10 minutes (`clock_rate_limited`),
-  after the idempotent replay. `rpc_clock_offline` refuses the 201st offline event per
-  hour (`clock_rate_limited`) and an offline request beyond 20 per hour
-  (`correction_rate_limited`; a late event is then recorded without its adjust request).
-  `rpc_request_correction` refuses more than 20 created per hour, withdrawn included.
-  Offline refusals keep the entry queued on the device; the live one shows a message.
+  after the idempotent replay. `rpc_clock_offline` refuses the 101st offline event per
+  hour or the 301st per 24 hours (`clock_rate_limited`) and an offline request beyond 20
+  per hour (`correction_rate_limited`; a late event is then recorded without its adjust
+  request). `rpc_request_correction` refuses more than 20 created per hour, withdrawn
+  included. Offline refusals keep the entry queued on the device; the live one shows a
+  message.
 
 ## Modules (ADR 008)
 

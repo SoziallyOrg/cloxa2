@@ -202,7 +202,7 @@ export const catalog = {
     notAssigned:
       "Je bent niet toegewezen aan deze locatie. Vraag je werkgever om hulp.",
     rateLimited:
-      "Je klikte net te vaak na elkaar. Wacht een paar minuten en probeer dan opnieuw. Klopt je tijd niet? Stel een vraag bij Vragen.",
+      "Je klik is niet geregistreerd: je klikte te vaak kort na elkaar. Wacht 10 minuten en probeer opnieuw. Klopt je tijd niet? Stel een vraag bij Vragen.",
     network: "Geen verbinding. Controleer je internet en probeer opnieuw.",
     unavailable:
       "Cloxa is even niet bereikbaar. Je klik wordt bewaard en later verstuurd.",

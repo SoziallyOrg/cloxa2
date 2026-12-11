@@ -34,7 +34,7 @@ select plan(29);
 -- Fixtures (rolled back). Org A, site A1, employees u1..u13 and u15 (all at A1);
 -- org B, site B1, employee u14. Every employee has one job:
 --   u1 live cap · u2 and u14 unaffected by it · u3 a three-day offline queue
---   u4 kiosk events · u5 offline rows · u7 offline cap 200 · u15 offline cap boundary
+--   u4 kiosk events · u5 offline rows · u7 offline cap 100 · u15 offline cap boundary
 --   u8 and u13 offline correction cap · u9 u10 u11 u12 manual correction cap.
 insert into auth.users (id, email)
 select ('00000000-0000-4000-8000-0000000026' || lpad(n::text, 2, '0'))::uuid, 'clock-rate-limit-u' || n || '@example.test'
@@ -76,7 +76,7 @@ insert into public.kiosk_devices (id, organization_id, site_id, name, created_by
    '20000000-0000-4000-8000-0000000026a1', 'Ingang', '00000000-0000-4000-8000-000000002601');
 
 -- Offline rows already stored (direct insert, as the append trigger stamps them):
--- u5 twelve (never counted for the live cap), u7 200 and u15 199 (the hourly offline cap).
+-- u5 twelve (never counted for the live cap), u7 100 and u15 99 (the hourly offline cap; the 300 per 24 hours cannot be tested, server_at is stamped by the trigger).
 -- Alternating types ending in "off", captured 71 hours back in 10-minute steps.
 insert into public.clock_events (organization_id, site_id, employee_id, type, occurred_at, client_captured_at,
   source, actor_user_id, idempotency_key, prev_hash, hash, offline)
@@ -87,7 +87,7 @@ select '10000000-0000-4000-8000-00000000260a', '20000000-0000-4000-8000-00000000
   now() - interval '71 hours' + n * interval '10 minutes',
   'app', ('00000000-0000-4000-8000-0000000026' || lpad(u::text, 2, '0'))::uuid,
   md5('p26-seed-u' || u || '-' || n)::uuid, '\x00', '\x00', true
-from (values (5, 12), (7, 200), (15, 199)) as seeds (u, total)
+from (values (5, 12), (7, 100), (15, 99)) as seeds (u, total)
 cross join lateral generate_series(1, seeds.total) as n;
 
 -- Correction requests already created, all withdrawn so none is pending:
@@ -245,14 +245,14 @@ select pg_temp.login('00000000-0000-4000-8000-000000002607');
 select throws_ok(
   $$select * from public.rpc_clock_offline('clock_in', gen_random_uuid(),
       '20000000-0000-4000-8000-0000000026a1', now() - interval '5 minutes')$$,
-  '54000', 'clock_rate_limited', 'with 200 offline events in the last hour, another is refused with 54000'
+  '54000', 'clock_rate_limited', 'with 100 offline events in the last hour, another is refused with 54000'
 );
 select pg_temp.sync('replay', 'clock_in', md5('p26-seed-u7-1')::uuid, now() - interval '71 hours' + interval '10 minutes');
 reset role;
 
 select is(
   (select count(*) from public.clock_events where employee_id = '40000000-0000-4000-8000-000000002607'),
-  200::bigint, 'the refused offline press stored nothing'
+  100::bigint, 'the refused offline press stored nothing'
 );
 select results_eq(
   $$select r.outcome, r.event_id = event.id
@@ -271,13 +271,13 @@ select results_eq(
   'another employee is not affected by that cap'
 );
 
--- Boundary: the 200th offline event of the hour is accepted, the 201st is not.
+-- Boundary: the 100th offline event of the hour is accepted, the 101st is not.
 select pg_temp.login('00000000-0000-4000-8000-000000002615');
 select pg_temp.sync('b200', 'clock_in', md5('p26-b200')::uuid, now() - interval '5 minutes');
 select results_eq(
   $$select outcome from r where label = 'b200'$$,
   $$values ('recorded'::text)$$,
-  'with 199 stored the next offline event is accepted (the 200th)'
+  'with 99 stored the next offline event is accepted (the 100th)'
 );
 select throws_ok(
   $$select * from public.rpc_clock_offline('clock_out', gen_random_uuid(),

@@ -7,7 +7,7 @@
 --     employee lock (1003) that is already held, after the idempotent replay
 --     (a retry of an accepted press still gets its event). The kiosk is not
 --     counted and not limited; corrections and voids never count.
---   - clock_offline: its own cap of 200 offline events per hour (a queue of a
+--   - clock_offline: its own caps of 100 offline events per hour and 300 per 24 hours (a queue of a
 --     few days is far below), also 54000 'clock_rate_limited'. Raised before
 --     anything is written, so the client keeps the entry and retries on its
 --     normal 60 s cadence instead of dropping it.
@@ -554,13 +554,15 @@ begin
     -- script replaying captured times does not. Refused with 54000, not
     -- rejected: the entry stays on the device and goes through later.
     if (
-      select pg_catalog.count(*)
+      select
+        pg_catalog.count(*) filter (where recent.server_at > v_now - interval '1 hour') >= 100
+        or pg_catalog.count(*) >= 300
       from public.clock_events as recent
       where recent.organization_id = v_organization_id
         and recent.employee_id = v_employee_id
         and recent.offline
-        and recent.server_at > v_now - interval '1 hour'
-    ) >= 200 then
+        and recent.server_at > v_now - interval '24 hours'
+    ) then
       raise exception using errcode = '54000', message = 'clock_rate_limited';
     end if;
 

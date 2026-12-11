@@ -43,10 +43,11 @@ export function mapClockError(error: unknown): ClockErrorKey {
   if (error instanceof RpcError) {
     if (error.message === "invalid_transition") return "clockErrors.invalidTransition";
     if (error.message === "site_not_assigned") return "clockErrors.notAssigned";
-    // 54000 (too many presses in a short time) is a refusal, not an outage: it
-    // must not count as transient, or the press would be queued and retried
-    // against the same limit. The screen says so; the press can be repeated
-    // (same idempotency key) once the window has passed.
+    // 54000 (too many presses in a short time) is a refusal, not an outage. It
+    // must not count as transient: a queued press goes through rpc_clock_offline,
+    // which does not count live presses, and would be recorded at device time,
+    // bypassing the live cap. The screen says the press did not count; it can be
+    // repeated (same idempotency key) once the window has passed.
     if (error.code === "54000") return "clockErrors.rateLimited";
     // A business refusal or bad input will not change on retry. Anything else
     // (a 5xx or timeout between Next and the database) is on us, not the press.

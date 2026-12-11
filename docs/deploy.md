@@ -146,6 +146,10 @@ Zie ook ADR 007.
 Controleer in Supabase → Database → Backups dat er een recente backup is. Terugzetten
 gaat alleen via Supabase, zie `docs/runbooks/restore.md`.
 
+De index `clock_events_employee_server_at_idx` (migratie `20261211002600`) wordt
+niet-concurrent aangemaakt: dat blokkeert schrijven op `clock_events` heel even, wat bij
+de grootte van de pilot geen probleem is.
+
 ## 7. Rollback
 
 - Een rollback wisselt **alleen de image**. Migraties draai je nooit terug: het schema
