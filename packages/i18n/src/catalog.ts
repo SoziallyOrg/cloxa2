@@ -588,8 +588,12 @@ export const catalog = {
     noteNotStarted: "Nog niet gestart (gepland {time})",
     noteOfflineLate: "Offline, {delay} later verstuurd",
     noteOfflineWeekly: "{count} keer offline deze week",
+    noteReviewLong: "Nakijken: lange dienst op {date}, {range} ({value})",
+    noteReviewPlanned: "Nakijken: lange dienst op {date}, {range} (gepland tot {time})",
+    reviewAction: "Uren nakijken",
     fix: "Oplossen",
-    fixFor: "Oplossen voor {name}",
+    // Starts with the visible button text (WCAG 2.5.3); the label tells days apart.
+    actionFor: "{action} voor {name}: {label}",
     netToday: "Vandaag gewerkt: {value}",
     timelineLabel: "Je team vandaag",
     siteFilterTitle: "Welke locatie?",

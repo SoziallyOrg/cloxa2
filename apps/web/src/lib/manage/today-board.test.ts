@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   activePanelTab,
   groupPeople,
+  hasLiveAttention,
   requestTiles,
   statusGroup,
   trackTone,
@@ -37,6 +38,26 @@ describe("trackTone", () => {
     expect(trackTone({ open: true, hasAttention: false })).toBe("working");
     expect(trackTone({ open: false, hasAttention: true })).toBe("done");
     expect(trackTone({ open: false, hasAttention: false })).toBe("done");
+  });
+});
+
+describe("hasLiveAttention", () => {
+  it("ignores a flag on a past shift, so someone working now stays working", () => {
+    const live = hasLiveAttention([{ reason: "reviewShift" }]);
+    expect(live).toBe(false);
+    expect(statusGroup({ open: true, onBreak: false, hasAttention: live })).toBe(
+      "working",
+    );
+    expect(trackTone({ open: true, hasAttention: live })).toBe("working");
+  });
+
+  it("counts any other reason, also next to a past-shift flag", () => {
+    expect(hasLiveAttention([{ reason: "reviewShift" }, { reason: "longBreak" }])).toBe(
+      true,
+    );
+    expect(hasLiveAttention([{ reason: "forgotClockOut" }])).toBe(true);
+    expect(hasLiveAttention([])).toBe(false);
+    expect(hasLiveAttention(undefined)).toBe(false);
   });
 });
 
