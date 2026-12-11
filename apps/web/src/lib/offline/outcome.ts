@@ -38,6 +38,10 @@ export function outcomeFromError(error: unknown): SyncOutcome {
   if (error instanceof RpcError && (error.code === "42501" || error.code === "22023")) {
     return { outcome: "rejected", reason: error.message };
   }
+  // 54000: too many offline events or requests in the last hour (a script or a
+  // broken clock, not a three-day queue). Never dropped: the entry stays on the
+  // device and goes through once the hour has room. The run stops at the first
+  // retry and the next one comes on the 60 s tick, so this cannot spin.
   return { outcome: "retry" };
 }
 

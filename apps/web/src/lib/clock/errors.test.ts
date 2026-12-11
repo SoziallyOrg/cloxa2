@@ -36,6 +36,12 @@ describe("mapClockError", () => {
     );
   });
 
+  it("maps the rate limit (54000) to its own message, not to an outage", () => {
+    expect(mapClockError(rpcError("clock_rate_limited", "54000"))).toBe(
+      "clockErrors.rateLimited",
+    );
+  });
+
   it("maps a fetch failure to the network message", () => {
     expect(mapClockError(new TypeError("Failed to fetch"))).toBe("clockErrors.network");
   });
@@ -81,6 +87,8 @@ describe("mapClockError", () => {
     expect(isTransientClockError("clockErrors.unavailable")).toBe(true);
     expect(isTransientClockError("clockErrors.staleBuild")).toBe(true);
     expect(isTransientClockError("clockErrors.generic")).toBe(false);
+    // Queued and retried against the same limit would never get through.
+    expect(isTransientClockError("clockErrors.rateLimited")).toBe(false);
     expect(isTransientClockError("clockErrors.invalidTransition")).toBe(false);
   });
 
@@ -109,6 +117,12 @@ describe("mapCorrectionError", () => {
     );
     expect(mapCorrectionError(rpcError("too_many_pending"))).toBe(
       "correctionForm.tooManyPending",
+    );
+  });
+
+  it("maps the hourly request cap (54000) to its own message", () => {
+    expect(mapCorrectionError(rpcError("correction_rate_limited", "54000"))).toBe(
+      "correctionForm.rateLimited",
     );
   });
 
