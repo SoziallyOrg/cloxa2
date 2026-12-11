@@ -22,7 +22,7 @@ FROM base AS pruner
 WORKDIR /app
 RUN corepack prepare pnpm@12.25.1 --activate
 COPY . .
-RUN pnpm dlx turbo@2.5.6 prune @cloxa/web --docker
+RUN pnpm dlx turbo@2.11.13 prune @cloxa/web --docker
 
 # --- installer --------------------------------------------------------------
 FROM base AS installer

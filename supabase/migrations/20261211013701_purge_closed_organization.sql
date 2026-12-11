@@ -331,9 +331,11 @@ begin
 
   -- Events that supersede others go first (the self-reference is restrictive), then the rest;
   -- they refer to correction requests, which come after.
+  -- chain-guard: allow whole-org purge 1 year after closing (owner decision 2026-12-11, ADR 018), one org, xid-bound purge bypass
   delete from public.clock_events as t
   where t.organization_id = p_organization_id and t.supersedes_event_id is not null;
   get diagnostics v_count = row_count;
+  -- chain-guard: allow whole-org purge 1 year after closing (owner decision 2026-12-11, ADR 018), one org, xid-bound purge bypass
   delete from public.clock_events as t where t.organization_id = p_organization_id;
   get diagnostics v_count_more = row_count;
   v_counts := v_counts || pg_catalog.jsonb_build_object('clock_events', v_count + v_count_more);
@@ -354,6 +356,7 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || pg_catalog.jsonb_build_object('kiosk_devices', v_count);
 
+  -- chain-guard: allow whole-org purge 1 year after closing (owner decision 2026-12-11, ADR 018), one org, xid-bound purge bypass
   delete from public.audit_log as t where t.organization_id = p_organization_id;
   get diagnostics v_count = row_count;
   v_counts := v_counts || pg_catalog.jsonb_build_object('audit_log', v_count);
@@ -370,6 +373,7 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || pg_catalog.jsonb_build_object('sites', v_count);
 
+  -- chain-guard: allow whole-org purge 1 year after closing (owner decision 2026-12-11, ADR 018), one org, xid-bound purge bypass
   delete from private.hash_chain_heads as t where t.organization_id = p_organization_id;
   get diagnostics v_count = row_count;
   v_counts := v_counts || pg_catalog.jsonb_build_object('hash_chain_heads', v_count);
