@@ -538,6 +538,9 @@ export default async function ManagePage({
           action:
             reviewHref(item) !== null ? t("manage.reviewAction") : actionFor(item),
           fix: item.reason === "forgotClockOut" || item.reason === "notStarted",
+          ...(item.reason === "notStarted"
+            ? { dayOff: { employeeId: employee.id, date: todayKey } }
+            : {}),
           // A forgotten clock-out is fixed right there; the rest only looks.
           href:
             item.reason === "forgotClockOut" && canCorrect && open

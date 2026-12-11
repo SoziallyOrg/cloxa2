@@ -274,6 +274,37 @@ describe("longBreaks", () => {
   });
 });
 
+describe("a day off", () => {
+  it("raises no notStarted once the day's blocks are empty (no scheduled start)", () => {
+    const now = Date.parse("2026-09-28T10:00:00+02:00");
+    const planned = buildAttention({
+      openShifts: [],
+      scheduledStarts: [
+        {
+          employeeId: "emp-1",
+          employeeName: "Jan Jansen",
+          startAt: Date.parse("2026-09-28T08:00:00+02:00"),
+        },
+      ],
+      clockedInEmployeeIds: new Set(),
+      offlineEvents: [],
+      pendingCorrectionsCount: 0,
+      now,
+    });
+    expect(planned.map((item) => item.reason)).toEqual(["notStarted"]);
+    // schedule_for returns no block for a day off, so the page adds no start.
+    const dayOff = buildAttention({
+      openShifts: [],
+      scheduledStarts: [],
+      clockedInEmployeeIds: new Set(),
+      offlineEvents: [],
+      pendingCorrectionsCount: 0,
+      now,
+    });
+    expect(dayOff).toEqual([]);
+  });
+});
+
 describe("notStartedAttention", () => {
   const scheduled: ScheduledStart[] = [
     {

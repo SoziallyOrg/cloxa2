@@ -22,6 +22,7 @@ import { ShiftTags } from "@/components/clock/ShiftTags";
 import { workedMs } from "@/components/clock/week-total";
 import { ModuleFieldsSheet } from "@/components/modules/ModuleFieldsSheet";
 import { ModuleSection } from "@/components/modules/ModuleSection";
+import { DayOverrideSheet } from "@/components/manage/DayOverrideSheet";
 import { EmployeeEdit } from "@/components/manage/EmployeeEdit";
 import { EmployeeStatute } from "@/components/manage/EmployeeStatute";
 import { InviteExisting } from "@/components/manage/InviteExisting";
@@ -398,6 +399,10 @@ export default async function ManageEmployeeDetailPage({
     return {
       key,
       label: formatBrusselsShortDate(new Date(at)),
+      blocks: blocks.map((row) => ({
+        start: formatBrusselsTime(new Date(row.start_at)),
+        end: formatBrusselsTime(new Date(row.end_at)),
+      })),
       value:
         blocks.length === 0
           ? t("manageEmployee.dayOff")
@@ -643,7 +648,15 @@ export default async function ManageEmployeeDetailPage({
             }
           >
             {upcoming.map((day) => (
-              <Row key={day.key} title={day.label} value={day.value} />
+              <DayOverrideSheet
+                key={day.key}
+                employeeId={employee.id}
+                employeeName={employee.display_name}
+                date={day.key}
+                label={day.label}
+                value={day.value}
+                blocks={day.blocks}
+              />
             ))}
             <Row
               href={`/manage/medewerker/${employee.id}/rooster`}

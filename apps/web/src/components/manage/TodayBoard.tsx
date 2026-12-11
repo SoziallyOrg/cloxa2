@@ -13,6 +13,7 @@ import { activePanelTab, type PanelTabId } from "@/lib/manage/today-board";
 import { buttonClassName } from "../ui/Button";
 import { PanelTabs } from "../ui/PanelTabs";
 import { SidePanel } from "../ui/SidePanel";
+import { DayOffButton } from "./DayOverrideSheet";
 import { DayTimeline, type DayTimelineProps } from "./DayTimeline";
 import { PersonPanel } from "./PersonPanel";
 import { RequestCard } from "./RequestCard";
@@ -196,6 +197,13 @@ function RequestsTab({
               >
                 {item.action}
               </Link>
+              {item.dayOff ? (
+                <DayOffButton
+                  employeeId={item.dayOff.employeeId}
+                  employeeName={person.name}
+                  date={item.dayOff.date}
+                />
+              ) : null}
             </div>
           ))}
         </div>

@@ -23,6 +23,8 @@ export interface PersonAttentionItem {
   readonly fix: boolean;
   /** Where the action goes: the correction for a forgotten clock-out, else the person. */
   readonly href: string;
+  /** "Nog niet gestart": a one-tap "Vrij vandaag" for this person and day. */
+  readonly dayOff?: { readonly employeeId: string; readonly date: string };
 }
 
 export interface TodayPerson {
