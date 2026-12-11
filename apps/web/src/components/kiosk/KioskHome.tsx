@@ -33,6 +33,8 @@ export interface KioskHomeProps {
   busy?: boolean;
   /** Shown above the pad, e.g. a wrong PIN. */
   error?: string | null;
+  /** Shown above the name tiles, e.g. that the tablet has no internet. */
+  notice?: string | null;
 }
 
 const SEARCH_THRESHOLD = 12;
@@ -60,6 +62,7 @@ export function KioskHome({
   onSubmitPin,
   busy = false,
   error = null,
+  notice = null,
 }: KioskHomeProps) {
   const [query, setQuery] = useState("");
   const [pin, setPin] = useState("");
@@ -120,6 +123,13 @@ export function KioskHome({
       <KioskShell tagline className="items-center">
         <div className="flex w-full max-w-5xl flex-col gap-6 p-6 md:p-8">
           <h1 className="text-large-title">{t("kiosk.chooseEmployee")}</h1>
+
+          {/* No focus grab: it must not take the keyboard away from the search. */}
+          {notice ? (
+            <Notice tone="error" autoFocus={false}>
+              {notice}
+            </Notice>
+          ) : null}
 
           {employees.length > SEARCH_THRESHOLD ? (
             <label className="flex min-h-16 items-center gap-3 rounded-clock border-[1.5px] border-field bg-card px-5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-forest">

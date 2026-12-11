@@ -474,6 +474,8 @@ export const catalog = {
     errorTransition: "Dit lukt niet vanuit je huidige status. Kies opnieuw je naam.",
     errorNetwork: "Geen verbinding. Probeer het opnieuw.",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",
+    offlineNotice:
+      "Geen internet. Klokken lukt nu even niet. Zeg je begin- en einduur aan je leidinggevende.",
     menuLink: "Kiosk-pincode",
     settingsTitle: "Instellingen",
     pinStateSet: "Ingesteld",
