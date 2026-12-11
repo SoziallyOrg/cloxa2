@@ -187,8 +187,9 @@ methode, de foutnaam, een opgeschoonde korte melding en een foutcode.
    VPS uitvalt. Zet daarom ook een gratis externe uptime-check (bijvoorbeeld een pinger
    met e-mailmelding) op `https://cloxa.app/healthz`.
 
-De bewaartermijn-job (`private.run_retention`) draait in pg_cron en meldt zich niet bij
-HQ; controleer die via de Supabase-logs.
+De bewaartermijn-job (`private.run_retention`, dagelijks) en de opruimjob voor pogingen
+(`private.purge_attempts`, elk uur, `cloxa-purge-attempts`) draaien in pg_cron en melden
+zich niet bij HQ; controleer die via de Supabase-logs (`cron.job_run_details`).
 
 ## Wat nog ontbreekt
 
