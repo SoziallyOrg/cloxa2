@@ -8,31 +8,58 @@ export type ClockErrorKey =
   | "clockErrors.invalidTransition"
   | "clockErrors.notAssigned"
   | "clockErrors.network"
+  | "clockErrors.unavailable"
+  | "clockErrors.staleBuild"
   | "clockErrors.generic";
+
+/** Failures that say nothing about the press itself: keep it and send it later. */
+export function isTransientClockError(key: ClockErrorKey): boolean {
+  return (
+    key === "clockErrors.network" ||
+    key === "clockErrors.unavailable" ||
+    key === "clockErrors.staleBuild"
+  );
+}
+
+/**
+ * A tab from before a deploy throws Next's `UnrecognizedActionError`. Matched
+ * by name: the Next helper throws when this module runs on the server (it is
+ * used by `clockAction`), and the class is internal.
+ */
+export function isStaleBuildError(error: unknown): boolean {
+  return error instanceof Error && error.name === "UnrecognizedActionError";
+}
 
 /**
  * `error` is `unknown` because it crosses a server action boundary (caught
- * in a try/catch); a network failure surfaces as a plain `TypeError` there,
- * never an `RpcError`.
+ * in a try/catch). A lost connection surfaces as a plain `TypeError` there
+ * (Chrome "Failed to fetch", Safari "Load failed", Firefox "NetworkError when
+ * attempting to fetch resource."), never an `RpcError`. A tab from before a
+ * deploy throws `UnrecognizedActionError`.
  */
 export function mapClockError(error: unknown): ClockErrorKey {
+  if (isStaleBuildError(error)) return "clockErrors.staleBuild";
   if (error instanceof RpcError) {
     if (error.message === "invalid_transition") return "clockErrors.invalidTransition";
     if (error.message === "site_not_assigned") return "clockErrors.notAssigned";
-    return "clockErrors.generic";
+    // A business refusal or bad input will not change on retry. Anything else
+    // (a 5xx or timeout between Next and the database) is on us, not the press.
+    if (error.code === "P0001" || error.code === "42501" || error.code === "22023") {
+      return "clockErrors.generic";
+    }
+    return "clockErrors.unavailable";
   }
-  if (isNetworkError(error)) return "clockErrors.network";
+  if (isTypeError(error)) return "clockErrors.network";
   return "clockErrors.generic";
 }
 
-function isNetworkError(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  const name = "name" in error ? String((error as { name: unknown }).name) : "";
-  const message =
-    "message" in error ? String((error as { message: unknown }).message) : "";
+function isTypeError(error: unknown): boolean {
+  if (error instanceof TypeError) return true;
   return (
-    name === "TypeError" &&
-    (/fetch/i.test(message) || /network/i.test(message) || message === "")
+    typeof error === "object" &&
+    error !== null &&
+    "name" in error &&
+    (error as { name: unknown }).name === "TypeError"
   );
 }
 

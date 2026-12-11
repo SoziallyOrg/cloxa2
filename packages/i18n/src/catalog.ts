@@ -202,6 +202,9 @@ export const catalog = {
     notAssigned:
       "Je bent niet toegewezen aan deze locatie. Vraag je werkgever om hulp.",
     network: "Geen verbinding. Controleer je internet en probeer opnieuw.",
+    unavailable:
+      "Cloxa is even niet bereikbaar. Je klik wordt bewaard en later verstuurd.",
+    staleBuild: "Cloxa is net bijgewerkt. Je klik wordt bewaard en de pagina herlaadt.",
     generic: "Er ging iets mis. Probeer het opnieuw.",
   },
   offlineClock: {

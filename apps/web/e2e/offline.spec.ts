@@ -77,3 +77,65 @@ test("a clock-in made offline is kept, synced when back online and marked offlin
   await ensureOff(page);
   await expect(button(page, "Start werk")).toBeVisible();
 });
+
+/**
+ * Answers the first Server Action POST with `respond` (one-shot), then lets
+ * everything through. The live press and the sync both use Server Actions.
+ */
+async function failFirstAction(
+  page: Page,
+  respond: Parameters<import("@playwright/test").Route["fulfill"]>[0],
+): Promise<void> {
+  let used = false;
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    if (!used && request.method() === "POST" && request.headers()["next-action"]) {
+      used = true;
+      await route.fulfill(respond);
+      return;
+    }
+    await route.continue();
+  });
+}
+
+test("a press after a deploy (unknown action) is kept, the page reloads and it syncs", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+
+  await loginWithEmailCode(page, EMPLOYEE);
+  await expect(page).toHaveURL(/\/app$/);
+  await ensureOff(page);
+
+  await failFirstAction(page, {
+    status: 404,
+    headers: { "x-nextjs-action-not-found": "1" },
+    body: "Server action not found.",
+  });
+  const reloaded = page.waitForEvent("load", SETTLED);
+  await button(page, "Start werk").click();
+  // The sync may already send it before a badge shows: assert the end state.
+  await reloaded;
+  await expect(page.getByText("Nog niet verstuurd")).toHaveCount(0, SETTLED);
+  await expect(page.getByText("Je werkt", { exact: true })).toBeVisible(SETTLED);
+
+  await ensureOff(page);
+});
+
+test("a 502 on the press keeps it on the device instead of showing an error", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+
+  await loginWithEmailCode(page, EMPLOYEE);
+  await expect(page).toHaveURL(/\/app$/);
+  await ensureOff(page);
+
+  await failFirstAction(page, { status: 502, body: "Bad Gateway" });
+  await button(page, "Start werk").click();
+  await expect(page.getByText("Er ging iets mis")).toHaveCount(0);
+  await expect(page.getByText("Nog niet verstuurd")).toHaveCount(0, SETTLED);
+  await expect(page.getByText("Je werkt", { exact: true })).toBeVisible(SETTLED);
+
+  await ensureOff(page);
+});
