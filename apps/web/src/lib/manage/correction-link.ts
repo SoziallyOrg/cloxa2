@@ -6,11 +6,11 @@
 import { z } from "zod";
 
 /** Where a saved correction returns to: a fixed choice, never a free URL. */
-export const CORRECTION_RETURNS = ["vandaag", "medewerker"] as const;
+export const CORRECTION_RETURNS = ["vandaag", "medewerker", "week"] as const;
 export type CorrectionReturn = (typeof CORRECTION_RETURNS)[number];
 
 export function correctionReturn(value: unknown): CorrectionReturn {
-  return value === "vandaag" ? "vandaag" : "medewerker";
+  return value === "vandaag" || value === "week" ? value : "medewerker";
 }
 
 const dateSchema = z.iso.date();
@@ -70,9 +70,9 @@ export function correctionDoneHref(
   employeeId: string,
 ): string {
   const query = `gecorrigeerd=${encodeURIComponent(employeeId)}`;
-  return returnTo === "vandaag"
-    ? `/manage?${query}`
-    : `/manage/medewerker/${employeeId}?${query}`;
+  if (returnTo === "vandaag") return `/manage?${query}`;
+  if (returnTo === "week") return `/manage/week?${query}`;
+  return `/manage/medewerker/${employeeId}?${query}`;
 }
 
 /** `?gecorrigeerd=` as an employee id, or `null`. */

@@ -64,9 +64,10 @@ describe("parseCorrectionPrefill", () => {
 });
 
 describe("correctionReturn", () => {
-  it("is one of two fixed places", () => {
+  it("is one of three fixed places", () => {
     expect(correctionReturn("vandaag")).toBe("vandaag");
     expect(correctionReturn("medewerker")).toBe("medewerker");
+    expect(correctionReturn("week")).toBe("week");
     expect(correctionReturn("/manage/team")).toBe("medewerker");
     expect(correctionReturn(undefined)).toBe("medewerker");
   });
@@ -101,6 +102,7 @@ describe("correctionHref / correctionDoneHref", () => {
     expect(correctionDoneHref("medewerker", ID)).toBe(
       `/manage/medewerker/${ID}?gecorrigeerd=${ID}`,
     );
+    expect(correctionDoneHref("week", ID)).toBe(`/manage/week?gecorrigeerd=${ID}`);
     expect(correctedEmployeeId(ID)).toBe(ID);
     expect(correctedEmployeeId("nope")).toBeNull();
     expect(correctedEmployeeId(undefined)).toBeNull();

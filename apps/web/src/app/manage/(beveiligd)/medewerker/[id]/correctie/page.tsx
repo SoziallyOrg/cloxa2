@@ -29,6 +29,7 @@ import {
 } from "@/lib/manage/correct-access";
 import { defaultSiteId, parseCorrectionPrefill } from "@/lib/manage/correction-link";
 import { earliestTargetMs } from "@/lib/manage/request-batch";
+import { mondayOf, weekParam } from "@/lib/manage/week";
 import { CLOCK_EVENT_COLUMNS, clockEventFromRow } from "@/lib/modules/events";
 import { previewHold } from "@/lib/preview";
 import { plannedEndForOpenShift } from "@/lib/schedule/open-shift";
@@ -113,7 +114,15 @@ export default async function ManagerCorrectionPage({
   const back =
     prefill.returnTo === "vandaag"
       ? { href: "/manage", label: t("manageToday.heading") }
-      : { href: `/manage/medewerker/${employee.id}`, label: employee.display_name };
+      : prefill.returnTo === "week"
+        ? {
+            // Back to the week of the day being fixed.
+            href: prefill.date
+              ? `/manage/week?week=${weekParam(mondayOf(prefill.date))}`
+              : "/manage/week",
+            label: t("manageWeek.heading"),
+          }
+        : { href: `/manage/medewerker/${employee.id}`, label: employee.display_name };
   const title = t("manageCorrection.title", { name: employee.display_name });
 
   // A leaver stays correctable for 30 days, for hours up to left_at only.

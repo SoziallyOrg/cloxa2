@@ -4,6 +4,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 import {
   findOpenShiftRows,
+  loadBoardEventRows,
   openShiftRows,
   startsMidShift,
   type BoardEventRow,
@@ -85,5 +86,64 @@ describe("findOpenShiftRows", () => {
   it("returns nothing when the person is not clocked in", async () => {
     const all = [...history(2), row("clock_out", "2026-11-20T17:00:00Z")];
     expect(await findOpenShiftRows(serve(all))).toEqual([]);
+  });
+});
+
+describe("loadBoardEventRows", () => {
+  /** A query builder that records every call and answers with `rows`. */
+  function fakeSupabase(rows: BoardEventRow[]) {
+    const calls: { op: string; args: unknown[] }[] = [];
+    const builder: Record<string, unknown> = {};
+    for (const op of ["select", "eq", "in", "gte", "lt", "order"]) {
+      builder[op] = (...args: unknown[]) => {
+        calls.push({ op, args });
+        return builder;
+      };
+    }
+    builder.range = (from: number) => {
+      calls.push({ op: "range", args: [from] });
+      // The window query comes first; the older-history lookups return nothing.
+      const isWindow = !calls.some(
+        (c) =>
+          c.op === "lt" &&
+          c.args[0] === "occurred_at" &&
+          c.args[1] === "2026-12-07T00:00:00.000Z",
+      );
+      return Promise.resolve({ data: isWindow ? rows : [], error: null });
+    };
+    return {
+      calls,
+      client: { from: () => builder } as unknown as Parameters<
+        typeof loadBoardEventRows
+      >[0],
+    };
+  }
+
+  const since = Date.parse("2026-12-07T00:00:00Z");
+  const until = Date.parse("2026-12-14T00:00:00Z");
+
+  it("ends the window at `until` when given", async () => {
+    const { calls, client } = fakeSupabase([row("clock_in", "2026-12-08T08:00:00Z")]);
+    await loadBoardEventRows(client, "org", ["emp"], since, until);
+    expect(calls.filter((c) => c.op === "lt")).toContainEqual({
+      op: "lt",
+      args: ["occurred_at", "2026-12-14T00:00:00.000Z"],
+    });
+  });
+
+  it("has no upper bound without `until`", async () => {
+    const { calls, client } = fakeSupabase([row("clock_in", "2026-12-08T08:00:00Z")]);
+    await loadBoardEventRows(client, "org", ["emp"], since);
+    expect(calls.filter((c) => c.op === "lt")).toEqual([]);
+  });
+
+  it("still looks for a shift left open before the window", async () => {
+    // Opens mid-shift (a clock-out first): the earlier history is read.
+    const { calls, client } = fakeSupabase([row("clock_out", "2026-12-08T08:00:00Z")]);
+    await loadBoardEventRows(client, "org", ["emp"], since, until);
+    expect(calls).toContainEqual({
+      op: "lt",
+      args: ["occurred_at", "2026-12-07T00:00:00.000Z"],
+    });
   });
 });

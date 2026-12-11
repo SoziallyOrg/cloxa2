@@ -6,6 +6,7 @@ describe("isWideManagePage", () => {
   it("is wide for the timeline, tables and an employee's page", () => {
     for (const path of [
       "/manage",
+      "/manage/week",
       "/manage/team",
       "/manage/vragen",
       "/manage/medewerker/abc",

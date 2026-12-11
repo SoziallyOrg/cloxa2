@@ -31,7 +31,8 @@ const OLDER_CHUNK = 100;
 const OLDER_MAX = 400;
 const PARALLEL = 20;
 
-function toEvent(row: BoardEventRow): ClockEvent {
+/** A board row as a domain event. */
+export function toEvent(row: BoardEventRow): ClockEvent {
   return {
     id: row.id,
     type: row.type as ClockEventType,
@@ -41,6 +42,7 @@ function toEvent(row: BoardEventRow): ClockEvent {
     source: row.source as ClockEventSource,
     ...(row.supersedes_event_id ? { supersedesEventId: row.supersedes_event_id } : {}),
     ...(row.correction_id ? { correctionId: row.correction_id } : {}),
+    ...(row.offline ? { offline: true } : {}),
   };
 }
 
@@ -89,26 +91,34 @@ export async function findOpenShiftRows(
  * for anyone who may have been clocked in before that, the events of the shift
  * that is still open. A shift left open on Friday is still "clocked in" on
  * Monday in the database, so the board must not forget it with a fixed window.
+ * With `until` (exclusive, epoch ms) the window also ends there, for looking
+ * at a past week; the lookup for a shift open before `since` is unchanged.
  */
 export async function loadBoardEventRows(
   supabase: Supabase,
   organizationId: string,
   employeeIds: readonly string[],
   since: number,
+  until?: number,
 ): Promise<BoardEventRow[]> {
   if (employeeIds.length === 0) return [];
   const sinceIso = new Date(since).toISOString();
-  const windowRows = await allPages<BoardEventRow>("clock_events", (from, to) =>
-    supabase
+  const windowRows = await allPages<BoardEventRow>("clock_events", (from, to) => {
+    const query = supabase
       .from("clock_events")
       .select(BOARD_EVENT_COLUMNS)
       .eq("organization_id", organizationId)
       .in("employee_id", [...employeeIds])
-      .gte("occurred_at", sinceIso)
+      .gte("occurred_at", sinceIso);
+    return (
+      until === undefined
+        ? query
+        : query.lt("occurred_at", new Date(until).toISOString())
+    )
       .order("occurred_at")
       .order("id")
-      .range(from, to),
-  );
+      .range(from, to);
+  });
 
   const byEmployee = new Map<string, BoardEventRow[]>();
   for (const row of windowRows) {
