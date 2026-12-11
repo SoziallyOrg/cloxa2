@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 
@@ -16,15 +17,29 @@ export interface SiteFilterOption {
 export interface SiteFilterProps {
   sites: readonly SiteFilterOption[];
   selectedSiteId: string | null;
+  /** The page the choice stays on; the other query values are the page's own. */
+  basePath?: "/manage" | "/manage/week";
+  /** Query values to keep when the site changes (the week being looked at). */
+  keep?: Readonly<Record<string, string>>;
 }
 
 /**
  * A quiet trailing bar button with the current site; the choice is an
  * action sheet. Only rendered when there is more than one visible site.
  */
-export function SiteFilter({ sites, selectedSiteId }: SiteFilterProps) {
+export function SiteFilter({
+  sites,
+  selectedSiteId,
+  basePath = "/manage",
+  keep = {},
+}: SiteFilterProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const hrefFor = (siteId: string | null) => {
+    const query = new URLSearchParams(keep);
+    if (siteId) query.set("site", siteId);
+    return query.size > 0 ? `${basePath}?${query.toString()}` : basePath;
+  };
   const current =
     sites.find((site) => site.id === selectedSiteId)?.name ?? t("manage.siteFilterAll");
 
@@ -52,12 +67,12 @@ export function SiteFilter({ sites, selectedSiteId }: SiteFilterProps) {
           {
             key: "all",
             label: t("manage.siteFilterAll"),
-            onSelect: () => router.replace("/manage"),
+            onSelect: () => router.replace(hrefFor(null) as Route),
           },
           ...sites.map((site) => ({
             key: site.id,
             label: site.name,
-            onSelect: () => router.replace(`/manage?site=${site.id}`),
+            onSelect: () => router.replace(hrefFor(site.id) as Route),
           })),
         ]}
       />

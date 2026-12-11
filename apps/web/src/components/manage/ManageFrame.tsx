@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import {
   ChartNoAxesGantt,
+  CalendarRange,
   Ellipsis,
   FileDown,
   Inbox,
@@ -37,7 +38,7 @@ function isTeam(pathname: string): boolean {
 
 /**
  * Desktop has room for Exports (and Kiosks, for owners and admins) as their
- * own items; phones keep four tabs and reach them through Meer, so Meer stays
+ * own items; phones keep five tabs and reach them through Meer, so Meer stays
  * current there.
  */
 function navItems(
@@ -55,6 +56,13 @@ function navItems(
       href: "/manage",
       icon: ChartNoAxesGantt,
       current: pathname === "/manage",
+    },
+    {
+      key: "week",
+      label: t("manageNav.week"),
+      href: "/manage/week",
+      icon: CalendarRange,
+      current: pathname.startsWith("/manage/week"),
     },
     {
       key: "requests",

@@ -31,12 +31,20 @@ export interface TabBarProps {
  * together. Place it fixed at the bottom (see `SidebarLayout`).
  */
 export function TabBar({ items, label }: TabBarProps) {
+  // Five tabs share 320px: about 61px each, so the word gets 14px type and no
+  // side padding ("Vandaag" is about 55px) instead of being cut short.
+  const compact = items.length >= 5;
   return (
     <nav
       aria-label={label}
       className="border-t border-line bg-card pb-[env(safe-area-inset-bottom)]"
     >
-      <ul className="mx-auto flex h-tab-bar max-w-readable items-stretch gap-1 px-2 py-2">
+      <ul
+        className={cx(
+          "mx-auto flex h-tab-bar max-w-readable items-stretch py-2",
+          compact ? "gap-0.5 px-1" : "gap-1 px-2",
+        )}
+      >
         {items
           .slice(0, 5)
           .map(
@@ -76,7 +84,14 @@ export function TabBar({ items, label }: TabBarProps) {
                       />
                     ) : null}
                   </span>
-                  <span className="max-w-full truncate px-1 text-subhead font-bold">
+                  <span
+                    className={cx(
+                      "max-w-full font-bold",
+                      compact
+                        ? "text-[14px] leading-[18px] tracking-tight"
+                        : "truncate px-1 text-subhead",
+                    )}
+                  >
                     {itemLabel}
                   </span>
                 </Link>

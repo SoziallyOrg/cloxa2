@@ -106,6 +106,21 @@ export interface ClosedShiftStatus {
 }
 
 /**
+ * The "second look" rule for one closed shift: more than 12h net, or ended
+ * more than 2h after the planned end (when there is a schedule).
+ */
+export function isLongShift(
+  netMs: number,
+  end: number,
+  plannedEnd: number | null,
+): boolean {
+  return (
+    netMs > FORGOT_CLOCK_OUT_MS ||
+    (plannedEnd !== null && end > plannedEnd + PLANNED_END_GRACE_MS)
+  );
+}
+
+/**
  * Closed shift worth a second look, started in the last 7 Brussels days:
  * more than 12h net, or (with a schedule) ended more than 2h after the
  * planned end. The same limits as a forgotten clock-out, because that is

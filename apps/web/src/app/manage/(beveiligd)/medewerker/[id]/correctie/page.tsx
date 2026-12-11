@@ -27,8 +27,13 @@ import {
   loadTargetRoles,
   mayCorrect,
 } from "@/lib/manage/correct-access";
-import { defaultSiteId, parseCorrectionPrefill } from "@/lib/manage/correction-link";
+import {
+  defaultSiteId,
+  parseCorrectionPrefill,
+  weekHref,
+} from "@/lib/manage/correction-link";
 import { earliestTargetMs } from "@/lib/manage/request-batch";
+import { mondayOf, weekParam } from "@/lib/manage/week";
 import { CLOCK_EVENT_COLUMNS, clockEventFromRow } from "@/lib/modules/events";
 import { previewHold } from "@/lib/preview";
 import { plannedEndForOpenShift } from "@/lib/schedule/open-shift";
@@ -37,7 +42,6 @@ import { createClient } from "@/lib/supabase/server";
 import { managerCorrectAction } from "../actions";
 
 const DAY_MS = 24 * 3600 * 1000;
-const PREFILL_DAYS = 60;
 
 /**
  * The employee's own pending request about `date`, if any. Best-effort: the
@@ -94,12 +98,16 @@ export default async function ManagerCorrectionPage({
   if (!z.uuid().safeParse(id).success) notFound();
   const now = nowMs();
   const today = brusselsDayKey(now);
-  // A link can only point at the recent past (the database refuses older anyway).
+  const supabase = await createClient();
+  const windowDays = await loadCorrectionWindowDays(
+    supabase,
+    context.membership.organizationId,
+  );
+  // A link can only point at the correction window (the database refuses older anyway).
   const prefill = parseCorrectionPrefill(await searchParams, {
-    earliest: addDays(today, -PREFILL_DAYS),
+    earliest: addDays(today, -windowDays),
     latest: today,
   });
-  const supabase = await createClient();
 
   const { data: employee, error: employeeError } = await supabase
     .from("employees")
@@ -113,7 +121,16 @@ export default async function ManagerCorrectionPage({
   const back =
     prefill.returnTo === "vandaag"
       ? { href: "/manage", label: t("manageToday.heading") }
-      : { href: `/manage/medewerker/${employee.id}`, label: employee.display_name };
+      : prefill.returnTo === "week"
+        ? {
+            // Back to the week of the day being fixed.
+            href: weekHref(
+              prefill.week ?? (prefill.date ? weekParam(mondayOf(prefill.date)) : null),
+              prefill.site,
+            ),
+            label: t("manageWeek.heading"),
+          }
+        : { href: `/manage/medewerker/${employee.id}`, label: employee.display_name };
   const title = t("manageCorrection.title", { name: employee.display_name });
 
   // A leaver stays correctable for 30 days, for hours up to left_at only.
@@ -188,10 +205,6 @@ export default async function ManagerCorrectionPage({
   // Registrations from a day before the oldest listed day (so a shift that
   // started the evening before still derives) up to now. The employee's rows
   // are readable through the manager's RLS scope.
-  const windowDays = await loadCorrectionWindowDays(
-    supabase,
-    context.membership.organizationId,
-  );
   const oldestDay = [addDays(brusselsDayKey(now), -(windowDays - 1)), prefill.date]
     .filter((day): day is string => day !== null)
     .sort()[0]!;
@@ -315,7 +328,10 @@ export default async function ManagerCorrectionPage({
       days={days}
       preselectedDate={date}
       back={back}
-      submitAction={managerCorrectAction.bind(null, employee.id, prefill.returnTo)}
+      submitAction={managerCorrectAction.bind(null, employee.id, prefill.returnTo, {
+        week: prefill.week,
+        site: prefill.site,
+      })}
     />
   );
 }

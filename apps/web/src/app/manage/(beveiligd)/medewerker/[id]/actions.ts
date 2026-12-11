@@ -26,7 +26,11 @@ import type { ModuleFieldsResult } from "@/components/modules/ModuleFieldsSheet"
 import { requireManager } from "@/lib/auth/context";
 import { pinErrorKey } from "@/lib/kiosk/errors";
 import { pinFormProblem, type PinActionResult } from "@/lib/kiosk/pin";
-import { correctionDoneHref, correctionReturn } from "@/lib/manage/correction-link";
+import {
+  correctionDoneHref,
+  correctionReturn,
+  weekReturn,
+} from "@/lib/manage/correction-link";
 import { parseManagerCorrection } from "@/lib/manage/correct-input";
 import {
   mapInviteError,
@@ -347,6 +351,7 @@ export interface ManagerCorrectResult {
 export async function managerCorrectAction(
   employeeId: string,
   returnTo: string,
+  back: { week: string | null; site: string | null },
   input: RequestCorrectionInput,
 ): Promise<ManagerCorrectResult> {
   await requireManager();
@@ -364,9 +369,15 @@ export async function managerCorrectAction(
 
   revalidatePath("/manage");
   revalidatePath("/manage/vragen");
+  revalidatePath("/manage/week");
   revalidatePath(`/manage/medewerker/${id.data}`);
   // The employee's own pages (the paths are shared; the data is per person).
   revalidatePath("/app/uren");
   revalidatePath("/app/vragen");
-  redirect(correctionDoneHref(correctionReturn(returnTo), id.data) as Route);
+  // Re-validated here: the bound values come from the page, but are plain data.
+  const checked = weekReturn({
+    week: back.week ?? undefined,
+    site: back.site ?? undefined,
+  });
+  redirect(correctionDoneHref(correctionReturn(returnTo), id.data, checked) as Route);
 }
