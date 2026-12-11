@@ -22,6 +22,7 @@ import { workedMs } from "@/components/clock/week-total";
 import { ModuleFieldsSheet } from "@/components/modules/ModuleFieldsSheet";
 import { ModuleSection } from "@/components/modules/ModuleSection";
 import { EmployeeEdit } from "@/components/manage/EmployeeEdit";
+import { EmployeeStatute } from "@/components/manage/EmployeeStatute";
 import {
   OffboardSection,
   PinSection,
@@ -57,6 +58,7 @@ import {
   reinstateEmployeeAction,
   setEmployeePinAction,
   setModuleFieldsAction,
+  setStatuteAction,
   updateEmployeeAction,
 } from "./actions";
 
@@ -447,6 +449,17 @@ export default async function ManageEmployeeDetailPage({
               }}
               sites={editableSites.map((site) => ({ id: site.id, name: site.name }))}
               action={updateEmployeeAction.bind(null, employee.id)}
+            />
+          )}
+
+          {employee.anonymised_at || leftDate ? null : (
+            <EmployeeStatute
+              employeeName={employee.display_name}
+              current={employee.statute}
+              currentLabel={t(
+                STATUTE_LABEL_KEY[employee.statute] ?? "manageTeam.statuteOther",
+              )}
+              action={setStatuteAction.bind(null, employee.id)}
             />
           )}
 

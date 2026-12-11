@@ -975,6 +975,7 @@ export type Database = {
           p_employee_code?: string;
           p_org: string;
           p_site_ids?: string[];
+          p_statute?: string;
         };
         Returns: string;
       };
@@ -1262,6 +1263,10 @@ export type Database = {
       };
       rpc_set_employee_pin: {
         Args: { p_employee_id: string; p_pin: string };
+        Returns: undefined;
+      };
+      rpc_set_employee_statute: {
+        Args: { p_employee_id: string; p_statute: string };
         Returns: undefined;
       };
       rpc_set_my_pin: { Args: { p_pin: string }; Returns: number };
