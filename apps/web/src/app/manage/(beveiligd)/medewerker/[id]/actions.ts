@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import {
+  changeMemberRole,
   managerCorrect,
   offboardEmployee,
   reinstateEmployee,
@@ -14,6 +15,7 @@ import {
   setEmployeeModuleData,
   setEmployeePin,
   setEmployeeStatute,
+  setManagerSites,
   updateEmployee,
 } from "@cloxa/db";
 import type { CatalogKey } from "@cloxa/i18n";
@@ -28,13 +30,18 @@ import { correctionDoneHref, correctionReturn } from "@/lib/manage/correction-li
 import { parseManagerCorrection } from "@/lib/manage/correct-input";
 import {
   mapManagerCorrectError,
+  mapMemberRoleError,
   mapPersonError,
   type ManagerCorrectErrorKey,
 } from "@/lib/manage/errors";
 import {
+  validateManagerSitesForm,
   validatePersonForm,
+  validateRoleForm,
   validateStatuteForm,
+  type ManagerSitesFormInput,
   type PersonFormInput,
+  type RoleFormInput,
   type StatuteFormInput,
 } from "@/lib/manage/people-form";
 import { mapOffboardError, type OffboardErrorKey } from "@/lib/manage/offboarding";
@@ -134,6 +141,64 @@ export async function setStatuteAction(
   revalidateEmployee(id.data);
   // The employee's own hours page shows the counters that follow the statute.
   revalidatePath("/app/uren");
+  return { ok: true };
+}
+
+/**
+ * "Rol wijzigen" (ADR 014): the role of an active member, never owner. The
+ * employee comes from the route (bound in the page); the database decides who
+ * may (owner/admin hierarchy, never yourself, fresh MFA), seeds or deletes the
+ * managed sites, signs the person out when rights drop, and audits it.
+ */
+export async function changeMemberRoleAction(
+  employeeId: string,
+  input: RoleFormInput,
+): Promise<EditEmployeeResult> {
+  await requireManager();
+  const id = employeeIdSchema.safeParse(employeeId);
+  if (!id.success) return { ok: false, errorKey: "manageTeam.errorGeneric" };
+  const validated = validateRoleForm(input);
+  if (!validated.ok || !validated.values) {
+    return { ok: false, fieldErrors: validated.fieldErrors };
+  }
+
+  try {
+    await changeMemberRole(await createClient(), {
+      employeeId: id.data,
+      role: validated.values.role,
+    });
+  } catch (error) {
+    return { ok: false, errorKey: mapMemberRoleError(error) };
+  }
+  revalidateEmployee(id.data);
+  return { ok: true };
+}
+
+/**
+ * "Beheert locaties": the sites an active manager manages. Owner/admin only
+ * (the database decides, with fresh MFA); at least one active site.
+ */
+export async function setManagerSitesAction(
+  employeeId: string,
+  input: ManagerSitesFormInput,
+): Promise<EditEmployeeResult> {
+  await requireManager();
+  const id = employeeIdSchema.safeParse(employeeId);
+  if (!id.success) return { ok: false, errorKey: "manageTeam.errorGeneric" };
+  const validated = validateManagerSitesForm(input);
+  if (!validated.ok || !validated.values) {
+    return { ok: false, fieldErrors: validated.fieldErrors };
+  }
+
+  try {
+    await setManagerSites(await createClient(), {
+      employeeId: id.data,
+      siteIds: validated.values.siteIds,
+    });
+  } catch (error) {
+    return { ok: false, errorKey: mapMemberRoleError(error) };
+  }
+  revalidateEmployee(id.data);
   return { ok: true };
 }
 

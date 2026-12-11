@@ -1,6 +1,6 @@
 /**
  * Pure validation for "Medewerker zonder e-mail toevoegen", "Gegevens
- * wijzigen" and "Statuut wijzigen". Mirrors `createStaffInput` /
+ * wijzigen", "Statuut wijzigen", "Rol wijzigen" and "Beheert locaties". Mirrors `createStaffInput` /
  * `updateEmployeeInput` / `setEmployeeStatuteInput` (`@cloxa/db`) so the form
  * fails early with the rules the RPCs enforce; the database has the last word
  * (scope, roles, sites). The organization and employee ids come from the
@@ -8,7 +8,7 @@
  */
 import { z } from "zod";
 
-import { statuteValues } from "@cloxa/db";
+import { assignableRoles, statuteValues } from "@cloxa/db";
 
 const person = {
   displayName: z.string().trim().min(1, "required").max(200),
@@ -31,6 +31,11 @@ const statute = z.enum(statuteValues);
 export const staffFormSchema = z.strictObject({ ...person, statute });
 export const employeeFormSchema = z.strictObject(person);
 export const statuteFormSchema = z.strictObject({ statute });
+export const roleFormSchema = z.strictObject({ role: z.enum(assignableRoles) });
+/** A manager manages at least one site, never twice the same. */
+export const managerSitesFormSchema = z.strictObject({
+  siteIds: person.siteIds,
+});
 
 export type StaffFormInput = z.input<typeof staffFormSchema>;
 export type StaffFormValues = z.output<typeof staffFormSchema>;
@@ -38,6 +43,10 @@ export type PersonFormInput = z.input<typeof employeeFormSchema>;
 export type PersonFormValues = z.output<typeof employeeFormSchema>;
 export type StatuteFormInput = z.input<typeof statuteFormSchema>;
 export type StatuteFormValues = z.output<typeof statuteFormSchema>;
+export type RoleFormInput = z.input<typeof roleFormSchema>;
+export type RoleFormValues = z.output<typeof roleFormSchema>;
+export type ManagerSitesFormInput = z.input<typeof managerSitesFormSchema>;
+export type ManagerSitesFormValues = z.output<typeof managerSitesFormSchema>;
 
 export interface FormResult<T> {
   readonly ok: boolean;
@@ -78,4 +87,16 @@ export function validateStaffForm(input: unknown): FormResult<StaffFormValues> {
 /** "Statuut wijzigen". */
 export function validateStatuteForm(input: unknown): FormResult<StatuteFormValues> {
   return validate(statuteFormSchema, input);
+}
+
+/** "Rol wijzigen": never owner. */
+export function validateRoleForm(input: unknown): FormResult<RoleFormValues> {
+  return validate(roleFormSchema, input);
+}
+
+/** "Beheert locaties". */
+export function validateManagerSitesForm(
+  input: unknown,
+): FormResult<ManagerSitesFormValues> {
+  return validate(managerSitesFormSchema, input);
 }

@@ -17,4 +17,4 @@ the invitee accepts or declines in the chooser, and sign-out everywhere refuses 
 who have not accepted (sessions belong to the login). `pnpm ops reset-mfa`: factors,
 sessions and audit rows in one transaction.
 
-**Open.** Generic mail for existing logins; no role edits; tokens live 1 hour.
+**Open.** Generic mail for existing logins; tokens live 1 hour. (Role edits: ADR 014.)

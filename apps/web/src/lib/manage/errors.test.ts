@@ -9,6 +9,7 @@ import {
   mapDecideCorrectionError,
   mapInviteError,
   mapManagerCorrectError,
+  mapMemberRoleError,
   mapPersonError,
   mapSetScheduleError,
   mapSiteError,
@@ -140,6 +141,9 @@ describe("mapInviteError", () => {
     expect(mapInviteError(rpcError("already_member"))).toBe(
       "manageTeam.errorEmailInUse",
     );
+    expect(mapInviteError(rpcError("already_member_suspended"))).toBe(
+      "manageTeam.errorEmailLeft",
+    );
     expect(mapInviteError(rpcError("resend_too_soon"))).toBe(
       "manageTeam.errorResendTooSoon",
     );
@@ -195,6 +199,39 @@ describe("mapPersonError", () => {
   it("falls back to generic for anything else", () => {
     expect(mapPersonError(rpcError("anything"))).toBe("manageTeam.errorGeneric");
     expect(mapPersonError(new TypeError("network"))).toBe("manageTeam.errorGeneric");
+  });
+});
+
+describe("mapMemberRoleError", () => {
+  it("maps the refusals of role and managed-site changes", () => {
+    expect(mapMemberRoleError(rpcError("self_change_not_allowed"))).toBe(
+      "manageEmployee.errorRoleSelf",
+    );
+    expect(mapMemberRoleError(rpcError("role_not_allowed"))).toBe(
+      "manageTeam.errorRoleNotAllowed",
+    );
+    expect(mapMemberRoleError(rpcError("site_required"))).toBe(
+      "manageEmployee.errorRoleNoSites",
+    );
+    expect(mapMemberRoleError(rpcError("member_not_active"))).toBe(
+      "manageEmployee.errorRoleNotActive",
+    );
+    expect(mapMemberRoleError(rpcError("not_a_manager"))).toBe(
+      "manageEmployee.errorNotManager",
+    );
+    expect(mapMemberRoleError(rpcError("update_rate_limited"))).toBe(
+      "manageTeam.errorRateLimited",
+    );
+    expect(mapMemberRoleError(rpcError("not_authorized"))).toBe(
+      "manageTeam.errorNotAllowed",
+    );
+  });
+
+  it("falls back to generic for anything else", () => {
+    expect(mapMemberRoleError(rpcError("anything"))).toBe("manageTeam.errorGeneric");
+    expect(mapMemberRoleError(new TypeError("network"))).toBe(
+      "manageTeam.errorGeneric",
+    );
   });
 });
 

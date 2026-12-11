@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  validateManagerSitesForm,
   validatePersonForm,
+  validateRoleForm,
   validateStaffForm,
   validateStatuteForm,
 } from "./people-form";
@@ -100,5 +102,27 @@ describe("validateStatuteForm", () => {
     expect(validateStatuteForm({ statute: "flexi", employeeId: SITE_A }).ok).toBe(
       false,
     );
+  });
+});
+
+describe("validateRoleForm", () => {
+  it("accepts admin, manager and employee, never owner", () => {
+    for (const role of ["admin", "manager", "employee"]) {
+      expect(validateRoleForm({ role }).values).toEqual({ role });
+    }
+    expect(validateRoleForm({ role: "owner" }).ok).toBe(false);
+    expect(validateRoleForm({}).fieldErrors["role"]).toBeDefined();
+    expect(validateRoleForm({ role: "manager", employeeId: SITE_A }).ok).toBe(false);
+  });
+});
+
+describe("validateManagerSitesForm", () => {
+  it("needs at least one distinct site", () => {
+    expect(validateManagerSitesForm({ siteIds: [SITE_A, SITE_B] }).ok).toBe(true);
+    expect(
+      validateManagerSitesForm({ siteIds: [] }).fieldErrors["siteIds"],
+    ).toBeDefined();
+    expect(validateManagerSitesForm({ siteIds: [SITE_A, SITE_A] }).ok).toBe(false);
+    expect(validateManagerSitesForm({ siteIds: ["x"] }).ok).toBe(false);
   });
 });
