@@ -95,3 +95,61 @@ describe("validateScheduleForm", () => {
     expect(validateScheduleForm(form)).toEqual({ mon: "zeroLength" });
   });
 });
+
+describe("validateScheduleForm overnight blocks", () => {
+  const overnight = [{ start: "22:00", end: "06:00" }];
+
+  it("rejects a next-day block that starts before the overnight block ends", () => {
+    const form = {
+      ...EMPTY_SCHEDULE_FORM_STATE,
+      mon: overnight,
+      tue: [{ start: "05:00", end: "09:00" }],
+    };
+    expect(validateScheduleForm(form)).toEqual({ tue: "overlapNextDay" });
+  });
+
+  it("accepts a next-day block that starts exactly when it ends", () => {
+    const form = {
+      ...EMPTY_SCHEDULE_FORM_STATE,
+      mon: overnight,
+      tue: [{ start: "06:00", end: "09:00" }],
+    };
+    expect(validateScheduleForm(form)).toEqual({});
+  });
+
+  it("wraps sunday into monday", () => {
+    const form = {
+      ...EMPTY_SCHEDULE_FORM_STATE,
+      sun: overnight,
+      mon: [{ start: "04:00", end: "08:00" }],
+    };
+    expect(validateScheduleForm(form)).toEqual({ mon: "overlapNextDay" });
+  });
+
+  it("ignores a block that ends exactly at 24:00", () => {
+    const form = {
+      ...EMPTY_SCHEDULE_FORM_STATE,
+      mon: [{ start: "18:00", end: "24:00" }],
+      tue: [{ start: "00:00", end: "04:00" }],
+    };
+    expect(validateScheduleForm(form)).toEqual({});
+  });
+
+  it("ignores a plain daytime block before an early start", () => {
+    const form = {
+      ...EMPTY_SCHEDULE_FORM_STATE,
+      mon: [{ start: "08:00", end: "16:00" }],
+      tue: [{ start: "05:00", end: "09:00" }],
+    };
+    expect(validateScheduleForm(form)).toEqual({});
+  });
+
+  it("keeps the day's own error instead of the overnight one", () => {
+    const form = {
+      ...EMPTY_SCHEDULE_FORM_STATE,
+      mon: overnight,
+      tue: [{ start: "05:00", end: "05:00" }],
+    };
+    expect(validateScheduleForm(form)).toEqual({ tue: "zeroLength" });
+  });
+});
