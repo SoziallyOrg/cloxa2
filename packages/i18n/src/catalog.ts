@@ -476,6 +476,8 @@ export const catalog = {
     revokedBody:
       "Een beheerder heeft de koppeling stopgezet. Vraag een nieuwe koppelcode.",
     revokedAction: "Opnieuw koppelen",
+    siteInactiveTitle: "Deze locatie is niet actief",
+    siteInactive: "Deze locatie is gesloten in Cloxa. Vraag een beheerder.",
     pausedTitle: "Deze tablet is even gepauzeerd",
     pausedBody:
       "Er werden te veel verkeerde pincodes ingevuld. Probeer het over 15 minuten opnieuw.",
@@ -491,7 +493,7 @@ export const catalog = {
     errorPinTriesLeft:
       "Deze pincode klopt niet. Nog {count, plural, one {# poging} other {# pogingen}}.",
     errorLocked:
-      "Te veel verkeerde pincodes. Probeer het over 15 minuten opnieuw of vraag je leidinggevende om hulp.",
+      "Probeer het over 15 minuten opnieuw of vraag je leidinggevende om hulp.",
     errorPaused:
       "Er werden te veel verkeerde pincodes ingevuld. Probeer het over 15 minuten opnieuw.",
     errorUnpaired: "Deze tablet is niet meer gekoppeld.",
@@ -520,7 +522,8 @@ export const catalog = {
     pinErrorNotAllowed: "Je kan de pincode van deze persoon niet instellen.",
     pinErrorGeneric: "Opslaan lukte niet. Probeer het opnieuw.",
     managerPinSubmit: "Kiosk-pincode instellen",
-    managerPinSaved: "De pincode is ingesteld. Geef ze persoonlijk door.",
+    managerPinSaved:
+      "De pincode is ingesteld. Geef ze persoonlijk door. Een nieuwe pincode heft ook een blokkade op de tablet op.",
     managerPinSetAt: "Pincode ingesteld op {date}.",
     managerPinNone: "Nog geen pincode.",
     stateWorking: "Je werkt",
@@ -551,8 +554,12 @@ export const catalog = {
     neverSeen: "Nog niet gekoppeld",
     statusActive: "Actief",
     statusPaused: "Gepauzeerd",
+    statusSiteInactive: "Locatie niet actief",
     statusRevoked: "Ingetrokken",
     newCode: "Nieuwe koppelcode",
+    newCodeWarning:
+      "Gebruik je deze code op een andere tablet, dan stopt de huidige tablet.",
+    unpause: "Pauze opheffen",
     revoke: "Intrekken",
     revokeConfirm: "{name} intrekken? De tablet werkt dan meteen niet meer.",
     revokeTitle: "{name} intrekken?",
@@ -1176,6 +1183,7 @@ export const catalog = {
       integrityChainsVerified: "Integriteit van registraties en logboek gecontroleerd",
       kioskCreated: "Kiosk aangemaakt",
       kioskDevicePaused: "Kiosk tijdelijk gepauzeerd na te veel foute pincodes",
+      kioskDeviceUnpaused: "Pauze van kiosk opgeheven",
       kioskPaired: "Kiosk gekoppeld",
       kioskPairingCodeCreated: "Nieuwe koppelcode voor kiosk aangemaakt",
       kioskPinFailed: "Verkeerde kiosk-pincode ingevoerd",

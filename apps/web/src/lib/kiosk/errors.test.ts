@@ -34,6 +34,10 @@ describe("kioskErrorView", () => {
   it("maps locks, pauses and transitions", () => {
     expect(kioskErrorView("pin_locked").key).toBe("kiosk.errorLocked");
     expect(kioskErrorView("device_paused").key).toBe("kiosk.errorPaused");
+    expect(kioskErrorView("site_inactive")).toMatchObject({
+      key: "kiosk.siteInactive",
+      unpaired: false,
+    });
     expect(kioskErrorView("invalid_transition")).toMatchObject({
       key: "kiosk.errorTransition",
       pinAgain: false,
@@ -57,6 +61,7 @@ describe("kioskFailureCode", () => {
   it("keeps the device refusals of a thrown roster call", () => {
     expect(kioskFailureCode(rpcError("device_unknown"))).toBe("device_unknown");
     expect(kioskFailureCode(rpcError("device_paused", "P0001"))).toBe("device_paused");
+    expect(kioskFailureCode(rpcError("site_inactive", "P0001"))).toBe("site_inactive");
     expect(kioskFailureCode(rpcError("empty_response"))).toBe("generic");
   });
 

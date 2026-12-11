@@ -1129,6 +1129,7 @@ export type Database = {
           tries_left: number;
         }[];
       };
+      rpc_kiosk_unpause: { Args: { p_device_id: string }; Returns: undefined };
       rpc_link_invited_user: {
         Args: { p_invitation_id: string; p_user_id: string };
         Returns: string;

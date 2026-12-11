@@ -26,6 +26,15 @@ service key in a request path.
     minutes. A login on their own phone is unaffected.
   - 30 failures per device in 15 minutes pauses the device.
   - Every failure is audited.
+  - A correct PIN deletes that person's failures on that device, so typos on different
+    visits do not add up. A new PIN also lifts a lockout.
+  - A pause is lifted by an owner or admin with fresh MFA (`rpc_kiosk_unpause`, audited
+    as `kiosk.device_unpaused`). It also clears the device's recent failures, so one
+    more typo does not pause the tablet again at once. Managers cannot do this (owner
+    decision).
+  - A deactivated site is a state: the roster raises `site_inactive`, the tablet says so
+    and checks again every minute, `/manage` shows "Locatie niet actief", and no new
+    pairing code is issued for it.
 - **Facts.** Kiosk events have `source='kiosk'` and `device_id` set to the kiosk, and
   `actor_user_id` may be null (a CHECK allows this only for kiosk). Server time stays
   authoritative. The kiosk never shows hours, only the confirmation, and it returns to

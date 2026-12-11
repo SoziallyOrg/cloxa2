@@ -13,7 +13,11 @@ export { kioskErrorView, SHOW_TRIES_LEFT_AT, type KioskErrorView } from "./error
 /** A thrown failure (roster, or the network) as a kiosk code. */
 export function kioskFailureCode(error: unknown): string {
   if (error instanceof RpcError) {
-    if (error.message === "device_unknown" || error.message === "device_paused") {
+    if (
+      error.message === "device_unknown" ||
+      error.message === "device_paused" ||
+      error.message === "site_inactive"
+    ) {
       return error.message;
     }
     return "generic";
