@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { unstable_isUnrecognizedActionError } from "next/navigation";
+
 import { supportsOfflineQueue } from "./browser";
 import {
   indexedDbQueueStorage,
@@ -12,6 +14,13 @@ import {
   type SyncOutcome,
   type SyncReport,
 } from "./queue";
+import {
+  reloadOncePerMinute,
+  STALE_RELOAD_DELAY_MS,
+  SYNC_SEND_TIMEOUT_MS,
+  TIMED_OUT,
+  withTimeout,
+} from "./transport";
 
 const SYNC_INTERVAL_MS = 60_000;
 
@@ -55,6 +64,21 @@ export function useOfflineQueue(
     reportRef.current = onReport;
   });
 
+  // One entry per call, with a timeout. A tab from before a deploy can't call
+  // the new server actions: the entry stays queued (a throw counts as
+  // transient) and one guarded reload fetches the new build.
+  const sendGuarded = useCallback(async (entry: QueueEntry): Promise<SyncOutcome> => {
+    try {
+      const outcome = await withTimeout(sendRef.current(entry), SYNC_SEND_TIMEOUT_MS);
+      return outcome === TIMED_OUT ? { outcome: "retry" } : outcome;
+    } catch (error) {
+      if (unstable_isUnrecognizedActionError(error)) {
+        window.setTimeout(reloadOncePerMinute, STALE_RELOAD_DELAY_MS);
+      }
+      throw error;
+    }
+  }, []);
+
   const storage = useCallback((): QueueStorage | null => {
     if (!supported) return null;
     storageRef.current ??= indexedDbQueueStorage();
@@ -78,9 +102,7 @@ export function useOfflineQueue(
     if (!syncingRef.current && navigator.onLine) {
       syncingRef.current = true;
       try {
-        const report = await syncQueue(store, employeeId, (entry) =>
-          sendRef.current(entry),
-        );
+        const report = await syncQueue(store, employeeId, sendGuarded);
         reportRef.current(report);
       } catch {
         // Storage failed mid-run: whatever is left stays queued.
@@ -89,7 +111,7 @@ export function useOfflineQueue(
       }
     }
     await reload();
-  }, [storage, employeeId, reload]);
+  }, [storage, employeeId, reload, sendGuarded]);
 
   const enqueue = useCallback<OfflineQueue["enqueue"]>(
     async (entry) => {

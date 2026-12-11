@@ -24,10 +24,8 @@ import { outcomeFromError, outcomeFromResult } from "@/lib/offline/outcome";
 import type { SyncOutcome } from "@/lib/offline/queue";
 import { createClient } from "@/lib/supabase/server";
 
-export interface ClockActionResult {
-  ok: boolean;
-  errorKey?: ClockErrorKey;
-}
+export type ClockActionResult =
+  { ok: true; eventId: string } | { ok: false; errorKey: ClockErrorKey };
 
 /**
  * The clock-in is the fact; where it happens is extra. When telework was
@@ -62,15 +60,17 @@ async function withoutLocationWhenOff<I extends { workLocation?: unknown }, R>(
 export async function clockAction(input: ClockInput): Promise<ClockActionResult> {
   await requireEmployeeArea();
   const supabase = await createClient();
+  let eventId: string;
   try {
-    await withoutLocationWhenOff(input, (next) => clock(supabase, next));
+    const event = await withoutLocationWhenOff(input, (next) => clock(supabase, next));
+    eventId = event.id;
   } catch (error) {
     return { ok: false, errorKey: mapClockError(error) };
   }
   // The new state travels back with this response, so the screen can't show
   // the old one after the confirmation (a separate client refresh could race).
   refresh();
-  return { ok: true };
+  return { ok: true, eventId };
 }
 
 /**

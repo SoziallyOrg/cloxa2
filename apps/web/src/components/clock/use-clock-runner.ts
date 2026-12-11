@@ -7,9 +7,21 @@ import type { WorkLocation } from "@cloxa/domain";
 import { t } from "@cloxa/i18n";
 
 import { clockAction, syncOfflineClockAction } from "@/app/app/actions";
-import { mapClockError, type ClockErrorKey } from "@/lib/clock/errors";
+import {
+  isTransientClockError,
+  mapClockError,
+  type ClockErrorKey,
+} from "@/lib/clock/errors";
 import { staleMessage, messageFor, type OfflineMessage } from "@/lib/offline/outcome";
 import type { QueueEntry, SyncReport } from "@/lib/offline/queue";
+import {
+  CLOCK_TIMEOUT_MS,
+  reloadOncePerMinute,
+  STALE_RELOAD_DELAY_MS,
+  TIMED_OUT,
+  trackPress,
+  withTimeout,
+} from "@/lib/offline/transport";
 import { useOfflineQueue } from "@/lib/offline/use-offline-queue";
 
 import type { ClockActionResult } from "./ClockActions";
@@ -73,8 +85,14 @@ export function useClockRunner({
   const queue = useOfflineQueue(employeeId, sendQueued, onReport);
 
   useEffect(() => {
+    // The server's "now" can be old by the time the page hydrates (or after a
+    // reload from cache): correct it once, then tick.
+    const first = window.setTimeout(() => setNow(Date.now()), 0);
     const id = window.setInterval(() => setNow(Date.now()), TICK_MS);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+    };
   }, []);
 
   const run = useCallback(
@@ -118,25 +136,45 @@ export function useClockRunner({
 
       let errorKey: ClockErrorKey;
       try {
-        const result = await clockAction({
-          type,
-          idempotencyKey: key,
-          siteId,
-          ...(workLocation ? { workLocation } : {}),
-        });
-        if (result.ok) {
+        // Any throw, a hung call or a transport failure leaves the press
+        // unanswered: it stays on the device under the same key. A late
+        // answer after the timeout is ignored; the sync replays idempotently.
+        const result = await withTimeout(
+          trackPress(() =>
+            clockAction({
+              type,
+              idempotencyKey: key,
+              siteId,
+              ...(workLocation ? { workLocation } : {}),
+            }),
+          ),
+          CLOCK_TIMEOUT_MS,
+        );
+        if (result === TIMED_OUT) {
+          errorKey = "clockErrors.unavailable";
+        } else if (result.ok) {
           delete keysRef.current[type];
           setError(null);
           return true;
+        } else {
+          errorKey = result.errorKey;
         }
-        errorKey = result.errorKey ?? "clockErrors.generic";
       } catch (caught) {
         errorKey = mapClockError(caught);
       }
 
-      // Same key: if the live call did land after all, the sync replays it.
-      if (errorKey === "clockErrors.network" && queue.supported) return keepOnDevice();
-      setError(t(errorKey));
+      if (isTransientClockError(errorKey) && queue.supported) {
+        const outcome = await keepOnDevice();
+        // A tab from before a deploy can't clock: the press is safe, so
+        // fetch the new build (at most once a minute).
+        if (outcome === "queued" && errorKey === "clockErrors.staleBuild") {
+          window.setTimeout(reloadOncePerMinute, STALE_RELOAD_DELAY_MS);
+        }
+        return outcome;
+      }
+      setError(
+        t(errorKey === "clockErrors.staleBuild" ? "errors.appUpdated" : errorKey),
+      );
       return false;
     },
     [online, queue, siteId],

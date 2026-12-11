@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { UnrecognizedActionError } from "next/dist/client/components/unrecognized-action-error";
 
 import {
   displayedState,
@@ -170,6 +171,15 @@ describe("syncQueue", () => {
       Promise.reject(new TypeError("Failed to fetch")),
     );
     expect(report).toEqual({ settled: [], dropped: [], stopped: true });
+    expect(await storage.list()).toEqual([{ ...IN, attempts: 1 }]);
+  });
+
+  it("keeps the entry when the action no longer exists after a deploy", async () => {
+    const storage = memoryQueueStorage([IN]);
+    const report = await syncQueue(storage, "emp-1", () =>
+      Promise.reject(new UnrecognizedActionError("Server Action was not found")),
+    );
+    expect(report.stopped).toBe(true);
     expect(await storage.list()).toEqual([{ ...IN, attempts: 1 }]);
   });
 

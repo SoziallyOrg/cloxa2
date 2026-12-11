@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { AppFreshness } from "@/components/clock/AppFreshness";
 import { AccountProvider } from "@/components/employee/Account";
 import { shortDisplayName } from "@/components/employee/account-name";
 import { EmployeeFrame } from "@/components/employee/EmployeeNav";
@@ -46,6 +47,7 @@ export default async function EmployeeAppLayout({ children }: { children: ReactN
         clockBar={clockBar}
       >
         <RegisterShellWorker />
+        <AppFreshness />
         {children}
       </EmployeeFrame>
     </AccountProvider>
