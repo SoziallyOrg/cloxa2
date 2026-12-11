@@ -493,7 +493,7 @@ export const catalog = {
     errorPinTriesLeft:
       "Deze pincode klopt niet. Nog {count, plural, one {# poging} other {# pogingen}}.",
     errorLocked:
-      "Probeer het over 15 minuten opnieuw of vraag je leidinggevende om hulp.",
+      "Te veel verkeerde pincodes. Probeer het over 15 minuten opnieuw of vraag je leidinggevende om hulp.",
     errorPaused:
       "Er werden te veel verkeerde pincodes ingevuld. Probeer het over 15 minuten opnieuw.",
     errorUnpaired: "Deze tablet is niet meer gekoppeld.",
@@ -575,6 +575,7 @@ export const catalog = {
     errorSite: "Kies een actieve locatie.",
     errorNotAllowed: "Alleen een eigenaar of beheerder beheert kiosks.",
     errorRevoked: "Deze kiosk is ingetrokken.",
+    errorNotPaused: "Deze kiosk is niet gepauzeerd.",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",
   },
   manage: {

@@ -142,7 +142,9 @@ export interface KioskRowProps {
   paused: boolean;
   pairUrl: string;
   newCodeAction: (deviceId: string) => Promise<PairingCodeResult>;
-  unpauseAction: (formData: FormData) => Promise<void>;
+  unpauseAction: (
+    formData: FormData,
+  ) => Promise<{ ok: boolean; errorKey?: CatalogKey }>;
   revokeAction: (formData: FormData) => Promise<void>;
 }
 
@@ -192,7 +194,8 @@ function useKioskDevice({
         () => unpauseAction(formData),
         "manageKiosks.errorGeneric",
       );
-      if (!call.ok) setErrorKey(call.errorKey);
+      const result = call.ok ? call.value : call;
+      if (!result.ok) setErrorKey(result.errorKey ?? "manageKiosks.errorGeneric");
     });
   }
 

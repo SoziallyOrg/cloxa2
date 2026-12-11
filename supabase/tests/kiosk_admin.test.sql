@@ -29,7 +29,7 @@ begin
 end;
 $$;
 
-select plan(40);
+select plan(42);
 
 -- Fixtures (rolled back). Org A: owner u1, admin u2, manager u3, employee u4,
 -- site A1 with two kiosk-only employees (Eva, Tom). Org B: owner u5, site B1.
@@ -252,6 +252,19 @@ select ok(
   'and the device stays unpaused'
 );
 
+-- Nothing to lift on a kiosk that is not paused
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000002701', '1 minute');
+select throws_ok(
+  $$select public.rpc_kiosk_unpause(pg_temp.v('deviceA')::uuid)$$,
+  '22023', 'not_paused', 'a kiosk that is not paused is refused'
+);
+reset role;
+select is(
+  (select count(*) from private.kiosk_attempts where device_id = pg_temp.v('deviceA')::uuid),
+  1::bigint, 'and the refused call cleared no failures (no audit row either: see the count below)'
+);
+
 -- A correct PIN forgives earlier typos of that person only -----------------------------------------
 
 select pg_temp.as_anon();
@@ -303,6 +316,10 @@ select throws_ok(
   $$select public.rpc_kiosk_unpause(pg_temp.v('deviceB')::uuid)$$,
   '42501', 'not_authorized', 'owner A cannot lift the pause of a kiosk of org B'
 );
+reset role;
+update public.kiosk_devices set paused_until = now() + interval '15 minutes'
+where id = pg_temp.v('deviceB')::uuid;
+set local role authenticated;
 select pg_temp.login('00000000-0000-4000-8000-000000002705', '1 minute');
 select lives_ok(
   $$select public.rpc_kiosk_unpause(pg_temp.v('deviceB')::uuid)$$,

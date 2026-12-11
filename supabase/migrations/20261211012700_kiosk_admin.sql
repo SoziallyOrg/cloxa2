@@ -5,7 +5,8 @@
 --   paused_until and the device's recent pin_failure rows, so one more typo does
 --   not pause the tablet again at once. Audited as 'kiosk.device_unpaused'.
 --   Lock order as kiosk_verify_pin: 1007 (device) -> device row -> audit chain
---   (1001, inside write_audit).
+--   (1001, inside write_audit). A device that is not paused is refused with
+--   'not_paused' (no audit row, no clearing of lockouts).
 -- * kiosk_verify_pin: a correct PIN deletes that (device, employee) pin_failure
 --   rows, so typos on different visits no longer add up to a lockout.
 --   (Body copied from 20260929120000_kiosk_fixes.sql, every check kept.)
@@ -54,6 +55,11 @@ begin
 
   if v_device.status <> 'active' then
     raise exception using errcode = '22023', message = 'device_revoked';
+  end if;
+
+  -- Nothing to lift: no audit row, and the failures keep counting.
+  if v_device.paused_until is null or v_device.paused_until <= pg_catalog.clock_timestamp() then
+    raise exception using errcode = '22023', message = 'not_paused';
   end if;
 
   update public.kiosk_devices as device

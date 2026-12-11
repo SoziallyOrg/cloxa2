@@ -90,13 +90,22 @@ export async function newPairingCodeAction(id: string): Promise<PairingCodeResul
 }
 
 /** Lifts a pause after too many wrong PINs. Owner/admin with fresh MFA, audited. */
-export async function unpauseKioskAction(formData: FormData): Promise<void> {
+export async function unpauseKioskAction(
+  formData: FormData,
+): Promise<{ ok: boolean; errorKey?: CatalogKey }> {
   await requireKioskAdmin();
   const parsed = deviceId.safeParse(formData.get("deviceId"));
-  if (!parsed.success) return;
+  if (!parsed.success) return { ok: false, errorKey: "manageKiosks.errorGeneric" };
   const supabase = await createClient();
-  await kioskUnpause(supabase, { deviceId: parsed.data });
+  try {
+    await kioskUnpause(supabase, { deviceId: parsed.data });
+  } catch (error) {
+    // Already unpaused (not_paused) too: the list shows the real state.
+    revalidatePath("/manage/meer/kiosks");
+    return { ok: false, errorKey: manageKioskErrorKey(error) };
+  }
   revalidatePath("/manage/meer/kiosks");
+  return { ok: true };
 }
 
 export async function revokeKioskAction(formData: FormData): Promise<void> {

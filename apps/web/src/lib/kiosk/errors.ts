@@ -55,6 +55,8 @@ export function manageKioskErrorKey(error: unknown): CatalogKey {
       return "manageKiosks.errorNotAllowed";
     case "device_revoked":
       return "manageKiosks.errorRevoked";
+    case "not_paused":
+      return "manageKiosks.errorNotPaused";
     default:
       return "manageKiosks.errorGeneric";
   }
