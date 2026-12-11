@@ -4,7 +4,7 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public, pg_catalog;
 set local "request.jwt.claim.sub" = '';
 
-select plan(23);
+select plan(27);
 
 -- Fixtures (rolled back). Org A: clock events (one of them an old fact for a leaver
 -- that retention will anonymise) and audit rows. Org B: its own rows. Org C: nothing.
@@ -238,6 +238,60 @@ select throws_ok(
   'XX001',
   'integrity check failed: clock_events of organization 10000000-0000-4000-8000-00000000340a shrank from 4 to 3 rows',
   'a chain that got shorter since the last green run makes the check raise'
+);
+
+-- Rewritten history: every link is consistent again and the count did not drop, but the
+-- head the last green run saw is gone. Org B's last event is changed and re-hashed, and
+-- the recorded head follows. (Org A still fails with its shrinkage above, hence LIKE.)
+create temporary table tail_b on commit drop as
+select event.id
+from public.clock_events as event
+where event.organization_id = '10000000-0000-4000-8000-00000000340b'
+  and not exists (
+    select 1 from public.clock_events as later
+    where later.organization_id = '10000000-0000-4000-8000-00000000340b'
+      and later.prev_hash = event.hash
+  );
+
+set local session_replication_role = replica;
+update public.clock_events set type = 'break_start' where id = (select id from tail_b);
+update public.clock_events as event
+set hash = private.chain_hash(event.prev_hash, private.clock_event_canonical(event))
+where event.id = (select id from tail_b);
+update private.hash_chain_heads as head
+set head_hash = event.hash
+from public.clock_events as event
+where event.id = (select id from tail_b)
+  and head.organization_id = event.organization_id
+  and head.chain = 'clock_events';
+set local session_replication_role = origin;
+
+select is(
+  private.verify_clock_chain('10000000-0000-4000-8000-00000000340b'),
+  null::uuid,
+  'a re-hashed last event with a matching head passes the chain verification itself'
+);
+select throws_like(
+  $$select private.run_integrity_check()$$,
+  '%clock_events of organization 10000000-0000-4000-8000-00000000340b was rewritten%',
+  'a rewritten history of the same length makes the check raise'
+);
+
+-- The same, with the chain grown since: the append continues from the rewritten head.
+insert into public.clock_events (organization_id, site_id, employee_id, type, occurred_at, source, actor_user_id, idempotency_key)
+values ('10000000-0000-4000-8000-00000000340b', '20000000-0000-4000-8000-0000000034b1',
+  '40000000-0000-4000-8000-0000000034e3', 'clock_in', now(), 'app',
+  '00000000-0000-4000-8000-0000000034f1', gen_random_uuid());
+
+select is(
+  private.verify_clock_chain('10000000-0000-4000-8000-00000000340b'),
+  null::uuid,
+  'the grown chain on top of the rewritten history verifies by itself'
+);
+select throws_like(
+  $$select private.run_integrity_check()$$,
+  '%clock_events of organization 10000000-0000-4000-8000-00000000340b was rewritten%',
+  'a rewritten history that has grown since still makes the check raise'
 );
 
 select * from finish();

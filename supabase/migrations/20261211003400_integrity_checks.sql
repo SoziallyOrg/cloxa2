@@ -8,8 +8,10 @@
 --      per organization and chain). Nobody but the owner role can read it.
 --   2. private.run_integrity_check(): verifies, compares the row count with
 --      the previous green run (a chain that got SHORTER means rows were
---      removed, even when the head was rewritten to match) and raises at the
---      end when anything is wrong. A raise rolls the run back, so this table
+--      removed, even when the head was rewritten to match), checks that the
+--      previous green head is still part of the chain (a rewritten history
+--      of the same or a longer length loses it) and raises at the end when
+--      anything is wrong. A raise rolls the run back, so this table
 --      only ever holds green runs: the baseline never moves down, and a break
 --      or shrinkage keeps failing every night until it is dealt with. The
 --      cause is in the error text, which pg_cron stores in
@@ -68,6 +70,8 @@ declare
   v_length bigint;
   v_head_hash bytea;
   v_previous bigint;
+  v_previous_head bytea;
+  v_found boolean;
   v_checked integer := 0;
   v_problems text[] := array[]::text[];
 begin
@@ -106,8 +110,8 @@ begin
         );
       end if;
 
-      select previous.length
-      into v_previous
+      select previous.length, previous.head_hash
+      into v_previous, v_previous_head
       from private.integrity_checks as previous
       where previous.organization_id = v_org.id
         and previous.chain = v_chain
@@ -122,6 +126,32 @@ begin
             v_chain, v_org.id, v_previous, v_length
           )
         );
+      elsif v_previous_head is not null and v_head_hash is distinct from v_previous_head then
+        -- The chain only grows, so the previous head is still the head or
+        -- the predecessor of some row (the unique (organization_id,
+        -- prev_hash) index makes this a lookup). Otherwise history was
+        -- rewritten, whatever its length is now.
+        if v_chain = 'clock_events' then
+          select exists (
+            select 1 from public.clock_events as event
+            where event.organization_id = v_org.id and event.prev_hash = v_previous_head
+          ) into v_found;
+        else
+          select exists (
+            select 1 from public.audit_log as log
+            where log.organization_id = v_org.id and log.prev_hash = v_previous_head
+          ) into v_found;
+        end if;
+
+        if not v_found then
+          v_problems := pg_catalog.array_append(
+            v_problems,
+            pg_catalog.format(
+              '%s of organization %s was rewritten (the previous head is gone)',
+              v_chain, v_org.id
+            )
+          );
+        end if;
       end if;
 
       insert into private.integrity_checks (organization_id, chain, length, head_hash)
@@ -146,7 +176,7 @@ end;
 $$;
 
 comment on function private.run_integrity_check() is
-  'Nightly pg_cron job and post-migration deploy check: verifies both hash chains of every organization, compares row counts with the previous green run, writes no audit_log rows, raises on any break or shrinkage. Granted to no role.';
+  'Nightly pg_cron job and post-migration deploy check: verifies both hash chains of every organization, compares row count and head with the previous green run, writes no audit_log rows, raises on any break, shrinkage or rewrite. Granted to no role.';
 
 revoke all on function private.run_integrity_check() from public, anon, authenticated, service_role;
 
