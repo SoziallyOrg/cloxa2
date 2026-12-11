@@ -20,9 +20,20 @@
 -- of a chained row, a delete of another organization's row, and every statement outside
 -- that transaction stay refused. The anonymise bypass does NOT open any of this.
 --
--- Lock order: the organization row first (NO KEY UPDATE), then plain deletes. No 1001/1002/
--- 1003 locks are taken: nothing appends to a closed organization, and the delete triggers do
--- not use them.
+-- Lock order: advisory 1012 (per organization), then the organization row (NO KEY UPDATE),
+-- then plain deletes. No 1001/1002/1003 locks are taken: nothing appends to a closed
+-- organization, and the delete triggers do not use them.
+--   1012  purge vs. integrity check, per organization. private.purge_organization takes it
+--         (blocking) before anything else; private.run_integrity_check takes it with the
+--         try variant for anonymised, not yet purged organizations only, holds it to the end
+--         of its transaction, and skips an organization whose purge is running (or finished:
+--         it re-reads purged_at after the lock). So the check never sees a half-deleted
+--         chain (a false tamper alarm) and never leaves integrity_checks rows behind.
+--
+-- FAILURES ARE VISIBLE. The nightly jobs only WARN (the audit row of a failing organization
+-- is in a log nobody can open). private.run_integrity_check, which is monitored and raises,
+-- also reports every organization still waiting for anonymising or purging more than 3 days
+-- after it was due (ids only).
 
 -- 1. Tombstone ---------------------------------------------------------------------------------
 
@@ -230,6 +241,15 @@ begin
 end;
 $$;
 
+comment on function private.reject_mutation() is
+  'Before-row/statement trigger of the append-only tables: refuses UPDATE, DELETE and TRUNCATE, except the DELETE of a row of an organization that private.purge_organization is purging in this transaction (private.purging_now).';
+comment on function private.exports_reject_mutation() is
+  'Before-row trigger of exports: refuses UPDATE and DELETE, except the retention purge flag (private.purge_org_exports) and the DELETE of a row of an organization that private.purge_organization is purging in this transaction.';
+comment on function private.refuse_write_when_org_closed() is
+  'Before-row guard: refuses any write for a closed organization (55000 organization_closed), except inside the transaction in which private.anonymise_organization works on it (any write) or private.purge_organization purges it (DELETE only).';
+comment on function private.refuse_organization_change_when_closed() is
+  'Before-row guard on organizations: a closed organization row is read-only, except for the anonymise job (names) and the purge (tombstone) in their own transactions. Closing itself (closed_at null -> set) passes.';
+
 -- 3. The purge ------------------------------------------------------------------------------------------
 
 create function private.purge_organization(
@@ -252,6 +272,9 @@ begin
   if p_organization_id is null or p_now is null then
     raise exception using errcode = '22023', message = 'invalid_input';
   end if;
+
+  -- Serialises with the integrity check (see the header); first, before the row lock.
+  perform pg_catalog.pg_advisory_xact_lock(1012, pg_catalog.hashtext(p_organization_id::text));
 
   -- NO KEY UPDATE, like closing and anonymising.
   select organization.*
@@ -429,7 +452,14 @@ begin
   for v_org in
     select due.organization_id
     from private.closed_organizations_past_purge(p_now) as due
-    order by due.closed_at, due.organization_id
+    -- Organizations that failed before go last, so one broken organization cannot starve the rest.
+    order by (
+        select pg_catalog.max(log.created_at)
+        from public.audit_log as log
+        where log.organization_id = due.organization_id
+          and log.action = 'organization.purge_failed'
+      ) nulls first,
+      due.closed_at, due.organization_id
     limit 10
   loop
     begin
@@ -460,10 +490,12 @@ $$;
 comment on function private.run_org_purge(timestamptz) is
   'Nightly job (pg_cron): deletes anonymised organizations one year after closing, at most ten per run. Granted to no role.';
 
--- 5. The integrity check skips tombstones ---------------------------------------------------------------
+-- 5. The integrity check: tombstones, a running purge, overdue jobs --------------------------------------
 
--- Body from 20261211003400_integrity_checks.sql. The only change: purged organizations are left
--- out (nothing to verify, and no baseline rows should be written for a tombstone).
+-- Body from 20261211003400_integrity_checks.sql. Changes: purged organizations are left out
+-- (nothing to verify, no baseline rows for a tombstone); an organization whose purge is running
+-- is skipped (lock 1012, see the header); organizations whose anonymising or purge is more than
+-- 3 days overdue are reported as problems (ids only).
 create or replace function private.run_integrity_check()
 returns text
 language plpgsql
@@ -482,13 +514,28 @@ declare
   v_found boolean;
   v_checked integer := 0;
   v_problems text[] := array[]::text[];
+  v_late record;
 begin
   for v_org in
-    select organization.id
+    select organization.id, organization.anonymised_at
     from public.organizations as organization
     where organization.purged_at is null
     order by organization.id
   loop
+    -- Only an anonymised organization can be purged. Its purge holds lock 1012: skip it while
+    -- that runs, and skip it when the purge finished after the list above was read.
+    if v_org.anonymised_at is not null then
+      if not pg_catalog.pg_try_advisory_xact_lock(1012, pg_catalog.hashtext(v_org.id::text)) then
+        continue;
+      end if;
+      if exists (
+        select 1 from public.organizations as organization
+        where organization.id = v_org.id and organization.purged_at is not null
+      ) then
+        continue;
+      end if;
+    end if;
+
     foreach v_chain in array array['clock_events', 'audit_log']
     loop
       -- One statement, so the verification, the row count and the head come
@@ -568,6 +615,30 @@ begin
     end loop;
   end loop;
 
+  -- The nightly anonymise and purge jobs only warn when an organization fails. A job that has not
+  -- done its work 3 days after the due date is a problem for the operator: ids only, no names.
+  for v_late in
+    select late.organization_id
+    from private.closed_organizations_past_grace(pg_catalog.clock_timestamp() - interval '3 days') as late
+    order by late.organization_id
+  loop
+    v_problems := pg_catalog.array_append(
+      v_problems,
+      pg_catalog.format('organization %s is still not anonymised 3 days after it was due', v_late.organization_id)
+    );
+  end loop;
+
+  for v_late in
+    select late.organization_id
+    from private.closed_organizations_past_purge(pg_catalog.clock_timestamp() - interval '3 days') as late
+    order by late.organization_id
+  loop
+    v_problems := pg_catalog.array_append(
+      v_problems,
+      pg_catalog.format('organization %s is still not purged 3 days after it was due', v_late.organization_id)
+    );
+  end loop;
+
   if pg_catalog.cardinality(v_problems) > 0 then
     -- Ids and counts only: no names, no hours, no hashes. Rolls the run back
     -- on purpose (see the header); pg_cron records this text.
@@ -585,7 +656,7 @@ end;
 $$;
 
 comment on function private.run_integrity_check() is
-  'Nightly pg_cron job and post-migration deploy check: verifies both hash chains of every organization (purged ones excluded), compares row count and head with the previous green run, writes no audit_log rows, raises on any break, shrinkage or rewrite. Granted to no role.';
+  'Nightly pg_cron job and post-migration deploy check: verifies both hash chains of every organization (purged ones excluded, one being purged skipped), compares row count and head with the previous green run, reports organizations whose anonymising or purge is more than 3 days overdue, writes no audit_log rows, raises on any problem. Granted to no role.';
 
 -- 6. Operator status --------------------------------------------------------------------------------------
 

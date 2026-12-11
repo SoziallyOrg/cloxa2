@@ -31,7 +31,7 @@ describe("offboardConfirmLines", () => {
       "Jan kan niet meer klokken, ook niet op de kiosk.",
       "De kiosk-pincode van Jan wordt gewist.",
       "Alle geregistreerde uren blijven bewaard.",
-      "Na 7 jaar maakt Cloxa de gegevens automatisch anoniem: de naam verdwijnt, de uren blijven.",
+      "Na 7 jaar haalt Cloxa de naam automatisch weg: de uren blijven zonder naam bewaard.",
       'Vergist? Met de knop "Terug in dienst" draai je dit terug.',
     ]);
   });

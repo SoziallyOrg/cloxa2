@@ -631,7 +631,14 @@ begin
   for v_org in
     select past.organization_id
     from private.closed_organizations_past_grace(p_now) as past
-    order by past.closed_at, past.organization_id
+    -- Organizations that failed before go last, so one broken organization cannot starve the rest.
+    order by (
+        select pg_catalog.max(log.created_at)
+        from public.audit_log as log
+        where log.organization_id = past.organization_id
+          and log.action = 'organization.anonymise_failed'
+      ) nulls first,
+      past.closed_at, past.organization_id
     limit 10
   loop
     begin

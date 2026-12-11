@@ -408,13 +408,13 @@ export const catalog = {
     noAccessBody:
       "Je bent ingelogd, maar je hebt nog geen toegang tot Cloxa. Vraag je werkgever om je uit te nodigen.",
     leaverExportBody:
-      "Heb je bij een werkgever gewerkt die Cloxa gebruikte? Dan kun je je eigen gegevens daar nog downloaden, tot ze anoniem worden gemaakt.",
+      "Heb je bij een werkgever gewerkt die Cloxa gebruikte? Dan kun je je eigen gegevens daar nog downloaden, tot je naam daar wordt verwijderd.",
     leaverExportLink: "Download mijn gegevens",
     leaverExportFormat: "Een bestand voor de computer (JSON).",
   },
   closedOrg: {
     manageBanner:
-      "Deze organisatie is gesloten op {closed}. Je kunt tot {until} je gegevens downloaden. Daarna worden ze anoniem gemaakt. Er kan niets meer worden gewijzigd.",
+      "Deze organisatie is gesloten op {closed}. Je kunt tot {until} je gegevens downloaden. Daarna worden de namen verwijderd en een jaar na het sluiten wordt alles gewist. Er kan niets meer worden gewijzigd.",
     manageBannerExpired:
       "Deze organisatie is gesloten op {closed}. De periode om je gegevens te downloaden was tot {until}. Er kan niets meer worden gewijzigd.",
     manageBannerAction: "Naar exports",
@@ -1446,7 +1446,7 @@ export const catalog = {
     offboardConsequenceRecords: "Alle geregistreerde uren blijven bewaard.",
     offboardConsequencePin: "De kiosk-pincode van {name} wordt gewist.",
     offboardConsequenceRetention:
-      "Na {years} jaar maakt Cloxa de gegevens automatisch anoniem: de naam verdwijnt, de uren blijven.",
+      "Na {years} jaar haalt Cloxa de naam automatisch weg: de uren blijven zonder naam bewaard.",
     offboardConsequenceUndo:
       'Vergist? Met de knop "Terug in dienst" draai je dit terug.',
     offboardConfirm: "Ja, zet uit dienst",
@@ -1542,7 +1542,7 @@ export const catalog = {
     intro: "Deze instellingen gelden voor je hele organisatie.",
     retentionLabel: "Bewaartermijn na uit dienst (jaren)",
     retentionHint:
-      "Zo lang na de laatste werkdag bewaart Cloxa naam en persoonlijke gegevens. Daarna worden ze anoniem. Minstens 5, hoogstens 10 jaar.",
+      "Zo lang na de laatste werkdag bewaart Cloxa naam en persoonlijke gegevens. Daarna wordt de naam verwijderd. Minstens 5, hoogstens 10 jaar.",
     offlineLabel: "Klokken zonder internet toestaan",
     offlineHint:
       "De app bewaart de klok-actie op het toestel en verstuurt ze zodra er weer verbinding is.",
@@ -1573,7 +1573,7 @@ export const catalog = {
     download: "Download al mijn gegevens",
     format: "Een bestand voor de computer. Je uren zie je altijd onder Uren.",
     leaversNote:
-      "Ben je bij een werkgever uit dienst? Ook die gegevens zitten in het bestand, tot ze anoniem worden gemaakt.",
+      "Ben je bij een werkgever uit dienst? Ook die gegevens zitten in het bestand, tot je naam daar wordt verwijderd.",
     privacyLink: "Privacy",
     privacyHint: "Wie is verantwoordelijk en wat Cloxa doet met gegevens",
   },

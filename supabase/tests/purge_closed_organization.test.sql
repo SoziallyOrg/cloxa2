@@ -48,7 +48,7 @@ create function pg_temp.rows_of(p_org uuid) returns bigint language sql as $$
     + (select count(*) from private.kiosk_pairing_codes where organization_id = p_org);
 $$;
 
-select plan(47);
+select plan(51);
 
 -- Fixtures (rolled back). Org A: closed, anonymised, purged in this test. Org B: open, the other tenant.
 -- Org C: closed but not anonymised. Org D: closed and anonymised, its purge fails once.
@@ -330,10 +330,20 @@ select throws_ok(
 );
 delete from private.purge_bypass;
 
+-- The exact boundary: one second before is refused, exactly at it is purged ---------------------------------------
+
+select throws_ok(
+  $$select private.purge_organization('10000000-0000-4000-8000-00000000380a',
+      (select private.closed_purge_at(closed_at) - interval '1 second' from public.organizations
+       where id = '10000000-0000-4000-8000-00000000380a'))$$,
+  '55000', 'retention_not_over', 'one second before the end of the year: refused'
+);
+
 -- Day 366: A is deleted ----------------------------------------------------------------------------------------
 
 insert into snap
-select 'result', private.purge_organization('10000000-0000-4000-8000-00000000380a', now() + interval '366 days')::text;
+select 'result', private.purge_organization('10000000-0000-4000-8000-00000000380a',
+  (select private.closed_purge_at(closed_at) from public.organizations where id = '10000000-0000-4000-8000-00000000380a'))::text;
 
 select is(
   pg_temp.rows_of('10000000-0000-4000-8000-00000000380a'),
@@ -471,6 +481,30 @@ select is(
   (select count(*)::integer from private.purge_log),
   2,
   'two purges are in the operator log'
+);
+
+-- Failures become visible: the integrity check reports work that is more than 3 days overdue -------------------
+
+insert into public.organizations (id, name, closed_at, closed_by) values
+  ('10000000-0000-4000-8000-00000000380e', 'Net te laat', now() - interval '31 days', 'tester');
+select lives_ok(
+  $$select private.run_integrity_check()$$,
+  'anonymising that was due a day ago is not a problem yet'
+);
+
+insert into public.organizations (id, name, closed_at, closed_by) values
+  ('10000000-0000-4000-8000-00000000380f', 'Niet anoniem', now() - interval '45 days', 'tester');
+insert into public.organizations (id, name, closed_at, closed_by, anonymised_at) values
+  ('10000000-0000-4000-8000-000000003810', 'Niet gewist', now() - interval '400 days', 'tester', now() - interval '300 days');
+select throws_like(
+  $$select private.run_integrity_check()$$,
+  '%integrity check failed%organization 10000000-0000-4000-8000-00000000380f is still not anonymised 3 days after it was due%',
+  'an organization still not anonymised 3 days after its due date fails the check (id only)'
+);
+select throws_like(
+  $$select private.run_integrity_check()$$,
+  '%organization 10000000-0000-4000-8000-000000003810 is still not purged 3 days after it was due%',
+  'and so does one still not purged'
 );
 
 select * from finish();

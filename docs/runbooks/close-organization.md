@@ -125,6 +125,18 @@ Per organisatie in één transactie, veilig om opnieuw te draaien.
 - **Zien:** `pnpm ops org-status <organisatie-id>`. Een mislukte nacht schrijft
   `organization.purge_failed` en probeert opnieuw. De werklijst is
   `select * from private.closed_organizations_past_purge();`.
+- **Fouten zien:** de nachtelijke taken zelf melden alleen een waarschuwing. De
+  ketencontrole (`private.run_integrity_check`, `cloxa-integrity`, 02:30 UTC en de
+  deploystap) mislukt als een organisatie meer dan 3 dagen na de einddatum nog niet is
+  geanonimiseerd of gewist ("organization <id> is still not anonymised/purged 3 days
+  after it was due", alleen een id). Los eerst de oorzaak op (de waarschuwing staat in
+  het Postgres-log; `organization.anonymise_failed` en `organization.purge_failed` staan
+  in het activiteitenlog van die organisatie, alleen voor `postgres`); de taak probeert
+  het elke nacht opnieuw en zet een organisatie die faalde achteraan, zodat die de
+  andere niet ophoudt.
+- De ketencontrole slaat een organisatie over waarvan de wissing loopt (adviesslot 1012)
+  en een gewiste, zodat er geen vals alarm komt en er geen controleregels van een
+  grafsteen overblijven.
 - Daarna staan de gegevens nog tot 7 dagen in oudere back-ups (zie hieronder).
 
 ## Back-ups
@@ -135,42 +147,39 @@ oudere back-ups en verdwijnen daar vanzelf. Zeg dat tegen de klant. Een restore 
 die 7 dagen brengt alles terug (`restore.md`): draai dan het verwijderen van de namen of
 het wissen opnieuw.
 
-## Volledig wissen (alleen op uitdrukkelijk verzoek)
+## Volledig wissen vóór de automatische stappen (alleen op uitdrukkelijk verzoek)
 
-Normaal is het automatische wissen na een jaar (sectie 5) genoeg. Wil de klant echt
-alles eerder weg en is dat afgestemd, dan doe je het met de hand, als `postgres` in de
-SQL-editor, in één transactie, **nadat je het eerst op een lokale kopie geprobeerd
-hebt** (`supabase db reset`, zelfde organisatiestructuur):
+Normaal is het automatische verwijderen van de namen (30 dagen) en het wissen (een jaar)
+genoeg. Wil de klant echt alles eerder weg en is dat afgestemd, dan draai je dezelfde
+twee stappen met de hand, in de volgorde en met dezelfde controles als de nachtelijke
+taken, in plaats van de beveiligingen uit te zetten. Dat kan alleen voor een organisatie
+die al gesloten is (`pnpm ops close-org`, sectie 2). Je doet het als `postgres`, met
+`psql` in één sessie (`psql "<connection string>"`), **nadat je het eerst op een lokale
+kopie hebt geprobeerd** (`supabase db reset`, zelfde organisatiestructuur):
 
-1. Verifieer dat de klant zijn export heeft en dat de 30 dagen voorbij zijn. Noteer het
-   organisatie-id en de datum in je register (geen persoonsgegevens).
-2. **Oefen eerst**: begin met `begin;`, voer de stappen hieronder uit, controleer de
-   aantallen (`select count(*) from <tabel> where organization_id = '<id>'` moet overal
-   0 zijn, en de andere organisaties moeten hun oude aantallen houden) en sluit af met
-   `rollback;`. Pas als dat klopt doe je het echt, met `commit;`.
-3. De tabellen zijn append-only (hash-ketens) of vergrendeld door de sluiting. Zet in de
-   transactie de triggers uit met `set local session_replication_role = replica;` (lukt
-   dat niet met jouw rol: `alter table <tabel> disable trigger user;` per tabel, en
-   daarna weer `enable`). **Let op:** in die stand staan de append-only-triggers, de
-   hash-keten en de vreemde-sleutelcontroles (ook `on delete`-acties) uit. Daarom: elke
-   instructie krijgt `where organization_id = '<id>'` (zonder filter wis je alle
-   klanten), gebruik alleen `set local` (nooit op sessieniveau, dan geldt het voor alles
-   wat je daarna in die verbinding doet) en voer niets anders uit in die transactie.
-   Verwijder zelf in deze volgorde: `private.kiosk_pairing_codes`,
-   `public.kiosk_devices`, `public.employee_pins`, `public.employee_module_data`,
-   `public.org_modules`, `public.correction_requests`, `public.clock_events`,
-   `public.schedules`, `public.exports`, `public.invitations`,
-   `public.site_assignments`, `public.audit_log`, `public.employees`,
-   `public.memberships`, `public.sites`, `private.hash_chain_heads`,
-   `private.integrity_checks`, en vlak vóór het laatste: de aanvraag van de klant los
-   koppelen met
-   `update private.pilot_requests set organization_id = null where organization_id = '<id>';`
-   (de vreemde-sleutelactie doet dat anders niet in deze stand). Tot slot
-   `public.organizations` (op `id`).
-4. Logins zonder lidmaatschap in een andere organisatie verwijder je daarna via het
-   Supabase-dashboard (Authentication) of met `auth.admin.deleteUser`.
-5. Controleer met `supabase/snippets/verify_all_chains.sql` dat de andere organisaties
-   nog kloppen, en commit pas dan.
+1. Verifieer dat de klant zijn export heeft. Noteer het organisatie-id en de datum in je
+   register (geen persoonsgegevens).
+2. **Oefen eerst**, in één transactie die je terugdraait:
 
-Dit pad is bewust handwerk en niet in de app: het breekt de append-only garantie voor
-één organisatie en hoort een zeldzame, bewuste beslissing te blijven.
+   ```sql
+   begin;
+   select private.anonymise_organization('<id>', closed_at + interval '31 days')
+     from public.organizations where id = '<id>';
+   select private.purge_organization('<id>', private.closed_purge_at(closed_at))
+     from public.organizations where id = '<id>';
+   -- controleer de aantallen die terugkomen; de andere organisaties houden hun aantallen
+   select state, purged_at from public.rpc_admin_organization_status('<id>');
+   rollback;
+   ```
+
+3. Klopt dat, dan herhaal je precies dezelfde instructies met `commit;` in plaats van
+   `rollback;`. De tijdstippen zijn de grenzen van de nachtelijke taken: dezelfde
+   weigeringen en dezelfde controle "nergens blijft een rij over" gelden dus ook hier.
+4. Wat overblijft is de grafsteen (id en data, geen naam; sectie 5) en één regel in
+   `private.purge_log`. Logins die nergens anders lid zijn zijn al gewist bij stap 1.
+   Controleer met `supabase/snippets/verify_all_chains.sql` dat de andere organisaties
+   nog kloppen.
+
+Zet hier nooit `session_replication_role = replica` of `disable trigger` voor aan: de
+functies hierboven zijn het enige pad dat de append-only-ketens en de sluiting mag
+passeren, en alleen binnen hun eigen transactie voor die ene organisatie.
