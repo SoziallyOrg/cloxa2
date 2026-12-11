@@ -251,6 +251,24 @@ describe("confirmation guards", () => {
     ).toContain("--confirm");
   });
 
+  it("reads org-status (read-only) and refuses a bad id or changing options", () => {
+    expect(
+      parseOpsArgs(["org-status", ID.toUpperCase(), "--env-file", ".env.ops"]),
+    ).toEqual({
+      ok: true,
+      command: { kind: "org-status", id: ID, envFile: ".env.ops" },
+    });
+    for (const argv of [
+      ["org-status"],
+      ["org-status", "Bakkerij Zon BV"],
+      ["org-status", ID, "--confirm"],
+      ["org-status", ID, "--name", "x"],
+    ]) {
+      expect(parseOpsArgs(argv).ok, argv.join(" ")).toBe(false);
+    }
+    expect(confirmRefusal({ kind: "org-status", id: ID, envFile: null })).toBeNull();
+  });
+
   it("refuses close-org without --confirm", () => {
     const base = {
       kind: "close-org",

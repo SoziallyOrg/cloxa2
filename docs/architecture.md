@@ -111,7 +111,9 @@ fresh MFA a privileged member sees only their own rows, like an employee.
   follows: 1008 (pairing, global) or 1007 (PIN checks, per device) → the `kiosk_devices`
   row → its `kiosk_pairing_codes` rows → 1003 → 1002 → 1001. Revoking and issuing a code
   start at the device row. 1007 and 1008 are never held together; purges of old attempts
-  skip locked rows.
+  skip locked rows. The closed-organization jobs (ADR 018) take the organization row
+  first and no chain locks; 1012 (per organization) serializes the purge with the
+  integrity check, which only tries it and skips an organization being purged.
 
 **Effective events** are events that no other event supersedes; a `void` supersedes
 without replacing.

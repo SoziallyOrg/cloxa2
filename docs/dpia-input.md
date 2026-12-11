@@ -48,10 +48,10 @@ two tables below drift from it. Change legal.ts first, then this file.
 
 <!-- generated-check:bewaartermijn -->
 
-| Data                                                                     | Retention                                                                                                                                                                                               |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Gegevens van medewerkers, tijdsregistraties en de bijbehorende logboeken | Zolang iemand in dienst is. Na het vertrek minstens 5 jaar na de laatste registratie (of de langere termijn van de werkgever). Daarna maken we de gegevens anoniem: de uren blijven, de naam verdwijnt. |
-| Als een werkgever stopt met Cloxa                                        | De werkgever kan de gegevens nog 30 dagen bekijken en exporteren. Daarna maken we ze anoniem: de registraties blijven zonder naam bewaard.                                                              |
+| Data                                                                     | Retention                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gegevens van medewerkers, tijdsregistraties en de bijbehorende logboeken | Zolang iemand in dienst is. Na het vertrek minstens 5 jaar na de laatste registratie (of de langere termijn van de werkgever). Daarna halen we de naam en de andere persoonsgegevens weg: de uren blijven zonder naam bewaard.                                                                                          |
+| Als een werkgever stopt met Cloxa                                        | De werkgever kan de gegevens nog 30 dagen bekijken en exporteren. Daarna verwijderen we de namen en contactgegevens: de registraties blijven alleen met een nummer bewaard. Een jaar na het einde van de dienst verwijderen we alles. Back-ups bij onze databaseleverancier verdwijnen volgens hun eigen bewaartermijn. |
 
 A leaving employee can keep downloading their own data until it is anonymised.
 

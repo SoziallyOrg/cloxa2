@@ -637,31 +637,37 @@ export type Database = {
       };
       organizations: {
         Row: {
+          anonymised_at: string | null;
           closed_at: string | null;
           closed_by: string | null;
           created_at: string;
           id: string;
-          name: string;
+          name: string | null;
+          purged_at: string | null;
           settings: NonNullable<Json>;
           timezone: string;
           updated_at: string;
         };
         Insert: {
+          anonymised_at?: string | null;
           closed_at?: string | null;
           closed_by?: string | null;
           created_at?: string;
           id?: string;
           name: string;
+          purged_at?: string | null;
           settings?: NonNullable<Json>;
           timezone?: string;
           updated_at?: string;
         };
         Update: {
+          anonymised_at?: string | null;
           closed_at?: string | null;
           closed_by?: string | null;
           created_at?: string;
           id?: string;
-          name?: string;
+          name?: string | null;
+          purged_at?: string | null;
           settings?: NonNullable<Json>;
           timezone?: string;
           updated_at?: string;
@@ -887,6 +893,19 @@ export type Database = {
           membership_id: string;
           organization_id: string;
           site_id: string;
+        }[];
+      };
+      rpc_admin_organization_status: {
+        Args: { p_org: string };
+        Returns: {
+          anonymised_at: string | null;
+          closed_at: string | null;
+          grace_ends_at: string | null;
+          name: string | null;
+          organization_id: string;
+          purge_at: string | null;
+          purged_at: string | null;
+          state: string;
         }[];
       };
       rpc_admin_mfa_reset_info: {

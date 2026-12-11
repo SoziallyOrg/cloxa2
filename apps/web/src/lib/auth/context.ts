@@ -159,7 +159,9 @@ export const getAuthContext = cache(async (): Promise<AuthContext> => {
     throw new Error(`employee_unavailable:${employeeResult.error.code}`);
   }
 
-  const names = new Map(organizationsResult.data.map((org) => [org.id, org.name]));
+  const names = new Map(
+    organizationsResult.data.map((org) => [org.id, org.name ?? ""]),
+  );
   const memberships = toActiveMemberships(active, names);
   const choice = chooseMembership(memberships, selected);
 

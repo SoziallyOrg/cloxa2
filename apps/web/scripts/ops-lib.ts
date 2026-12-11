@@ -18,6 +18,7 @@ export type OpsCommand =
   | { kind: "reject"; id: string; confirm: boolean; envFile: string | null }
   | { kind: "forget-request"; id: string; confirm: boolean; envFile: string | null }
   | { kind: "reset-mfa"; email: string; confirm: boolean; envFile: string | null }
+  | { kind: "org-status"; id: string; envFile: string | null }
   | {
       kind: "close-org";
       /** The organization id (not the name: names are not unique). */
@@ -45,6 +46,7 @@ export const USAGE = [
   "  reset-mfa <e-mail> --confirm             beveiligingsapp(s) van een gebruiker wissen en overal afmelden",
   '  close-org <organisatie-id> --name "Exacte naam" [--by "Naam"] --confirm',
   "                                           einde dienst: organisatie sluiten (alleen lezen en exporteren, 30 dagen)",
+  "  org-status <organisatie-id>              open, gesloten, namen verwijderd of gewist (alleen lezen)",
   "",
   "  --env-file <pad>   omgevingsbestand laden (bv. voor productie)",
   "  --confirm          voer het echt uit (zonder dit toont het alleen wat er zou gebeuren)",
@@ -139,6 +141,19 @@ export function parseOpsArgs(argv: readonly string[]): ParseResult {
         envFile,
       },
     };
+  }
+
+  if (name === "org-status") {
+    if (id === undefined || !UUID.test(id)) {
+      return {
+        ok: false,
+        message: "org-status heeft een geldig organisatie-id nodig.",
+      };
+    }
+    if (site !== null || orgName !== null || confirm) {
+      return { ok: false, message: "org-status kent alleen --env-file." };
+    }
+    return { ok: true, command: { kind: "org-status", id: id.toLowerCase(), envFile } };
   }
 
   if (name === "requests") {
@@ -260,6 +275,8 @@ export function closeOrgNameRefusal(
 
 /** Changing commands refuse without `--confirm`; returns the refusal, or null when fine. */
 export function confirmRefusal(command: OpsCommand): string | null {
-  if (command.kind === "requests" || command.confirm) return null;
+  if (command.kind === "requests" || command.kind === "org-status" || command.confirm) {
+    return null;
+  }
   return "Niets gewijzigd. Voeg --confirm toe om dit echt uit te voeren.";
 }

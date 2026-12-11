@@ -335,7 +335,9 @@ async function closeOrg(
   const info = found[0];
   if (!info) die("Geen organisatie met dit id.");
   if (info.closed_at !== null) {
-    die(`Deze organisatie is al gesloten op ${info.closed_at}. Niets te doen.`);
+    die(
+      `Deze organisatie is al gesloten op ${info.closed_at}. Niets te doen (zie: pnpm ops org-status ${info.organization_id}).`,
+    );
   }
 
   console.log("Organisatie:");
@@ -392,6 +394,47 @@ async function closeOrg(
   );
 }
 
+/**
+ * Read-only: open, closed (30 days to read and export), names removed, or deleted a year
+ * after closing (ADR 018). Dates come from the database; the nightly jobs do the work.
+ */
+async function orgStatus(
+  client: Client,
+  command: Extract<OpsCommand, { kind: "org-status" }>,
+): Promise<void> {
+  const { data, error } = await client.rpc("rpc_admin_organization_status", {
+    p_org: command.id,
+  });
+  if (error) die(describeError("Organisatie opzoeken", error));
+  const info = data[0];
+  if (!info) die("Geen organisatie met dit id.");
+
+  const labels: Record<string, string> = {
+    open: "open",
+    closed: "gesloten",
+    anonymised: "namen verwijderd",
+    purged: "alles gewist",
+  };
+  console.log(`  id:               ${info.organization_id}`);
+  console.log(`  naam:             ${info.name ?? "(gewist)"}`);
+  console.log(`  status:           ${labels[info.state] ?? info.state}`);
+  if (info.closed_at !== null) console.log(`  gesloten op:      ${info.closed_at}`);
+  if (info.state === "closed") {
+    console.log(
+      `  namen weg na:     ${info.grace_ends_at} (de nachtelijke taak doet het vanzelf)`,
+    );
+  }
+  if (info.anonymised_at !== null) {
+    console.log(`  namen weg op:     ${info.anonymised_at}`);
+  }
+  if (info.state === "closed" || info.state === "anonymised") {
+    console.log(
+      `  alles gewist na:  ${info.purge_at} (een jaar na het sluiten, ook vanzelf)`,
+    );
+  }
+  if (info.purged_at !== null) console.log(`  gewist op:        ${info.purged_at}`);
+}
+
 async function run(command: OpsCommand): Promise<void> {
   const { client, url } = connect();
   console.log(`Doel: ${targetHost(url)}\n`);
@@ -413,6 +456,11 @@ async function run(command: OpsCommand): Promise<void> {
 
   if (command.kind === "close-org") {
     await closeOrg(client, url, command);
+    return;
+  }
+
+  if (command.kind === "org-status") {
+    await orgStatus(client, command);
     return;
   }
 
