@@ -1482,7 +1482,7 @@ export const catalog = {
     errorLeftAtBeforeLastEvent:
       "De laatste werkdag kan niet voor de laatste registratie liggen.",
     errorAnonymised:
-      "Deze persoon is anoniem gemaakt en kan niet meer terug in dienst.",
+      "De naam van deze persoon is verwijderd. Terug in dienst nemen kan niet meer.",
     errorOpenShift:
       "Deze persoon is nog aan het werk of in pauze. Sluit eerst de dienst af, daarna kun je uit dienst zetten.",
     openShiftLink: "Dienst afsluiten",
