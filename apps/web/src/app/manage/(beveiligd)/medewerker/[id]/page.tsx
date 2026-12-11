@@ -41,7 +41,7 @@ import { StatusLine } from "@/components/ui/StatusLine";
 import { requireManager } from "@/lib/auth/context";
 import { isRole } from "@/lib/auth/routing";
 import { nowMs } from "@/lib/clock/now";
-import { mayCorrect } from "@/lib/manage/correct-access";
+import { leaverGraceEnd, mayCorrect } from "@/lib/manage/correct-access";
 import { correctedEmployeeId, correctionHref } from "@/lib/manage/correction-link";
 import { STATUTE_LABEL_KEY } from "@/lib/manage/labels";
 import { assignableRolesFor, ROLE_LABEL_KEY } from "@/lib/manage/member-role";
@@ -133,6 +133,13 @@ export default async function ManageEmployeeDetailPage({
           .maybeSingle()
       : { data: null };
   const canOffboard = !isSelf && targetMembership?.role !== "owner";
+  // Someone who left: hours up to the last working day stay correctable for
+  // 30 days (the database enforces the window and the date).
+  const graceEnd = leaverGraceEnd(
+    employee.left_at,
+    employee.anonymised_at,
+    brusselsDayKey(nowMs()),
+  );
   // Only a button: the database enforces who may correct whom.
   const canCorrect = mayCorrect(
     { role: context.membership.role, employeeId: context.employeeId },
@@ -140,7 +147,9 @@ export default async function ManageEmployeeDetailPage({
       employeeId: employee.id,
       userId: employee.user_id,
       role: isRole(targetMembership?.role) ? targetMembership.role : undefined,
-      inactive: employee.left_at !== null || employee.anonymised_at !== null,
+      inactive:
+        employee.anonymised_at !== null ||
+        (employee.left_at !== null && graceEnd === null),
     },
   );
   const query = await searchParams;
@@ -455,6 +464,13 @@ export default async function ManageEmployeeDetailPage({
                 href={correctionHref(employee.id, { returnTo: "medewerker" })}
                 icon={PencilLine}
                 title={t("manageEmployee.addCorrection")}
+                subtitle={
+                  graceEnd !== null
+                    ? t("manageEmployee.graceUntil", {
+                        endDate: formatBrusselsDate(new Date(`${graceEnd}T12:00:00Z`)),
+                      })
+                    : undefined
+                }
               />
             ) : null}
           </Section>

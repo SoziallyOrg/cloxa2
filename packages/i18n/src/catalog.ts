@@ -711,6 +711,10 @@ export const catalog = {
       "Je kan de uren van deze persoon niet aanpassen. Vraag het aan een beheerder.",
     inactiveBody:
       "Deze medewerker is uit dienst. Er zijn geen uren meer aan te passen.",
+    graceNotice:
+      "{name} is uit dienst. Je kan tot en met {endDate} nog uren aanpassen, alleen van {lastDay} of vroeger.",
+    errorAfterLeft:
+      "Deze medewerker is uit dienst. Je kan alleen uren tot en met de laatste werkdag aanpassen.",
     errorNotAuthorized:
       "Je mag de uren van deze persoon niet aanpassen. Misschien is die persoon beheerder of eigenaar, of werkt die buiten jouw locaties.",
     errorSelf: "Je kan je eigen uren niet zelf aanpassen. Vraag het aan een collega.",
@@ -814,6 +818,8 @@ export const catalog = {
     viewDayLabel: "Bekijk de dag van {name}: {day}",
     errorEmployeeInactive:
       "Deze medewerker is uit dienst. Je kan de vraag alleen weigeren.",
+    errorAfterLeft:
+      "Deze medewerker is uit dienst. Alleen uren tot de laatste werkdag kunnen nog aangepast worden. Je kan de vraag weigeren.",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",
   },
   manageTeam: {
@@ -1365,6 +1371,7 @@ export const catalog = {
     backLink: "Terug naar team",
     shiftsHeading: "Laatste 14 dagen",
     addCorrection: "Correctie toevoegen",
+    graceUntil: "Aanpassen kan tot en met {endDate}",
     adjustShift: "Aanpassen",
     adjustShiftFor: "Uren van {date} aanpassen",
     correctionsHeading: "Vragen en correcties",
@@ -1384,7 +1391,7 @@ export const catalog = {
     offboardConfirmTitle: "{name} uit dienst zetten?",
     offboardConfirmIntro: "Dit gebeurt er:",
     offboardPendingRequests:
-      "Beslis eerst over {count, plural, one {# openstaande vraag} other {# openstaande vragen}}: na uit dienst kan dat niet meer.",
+      "Beslis eerst over {count, plural, one {# openstaande vraag} other {# openstaande vragen}}: tot 30 dagen na de laatste werkdag kan dat nog, daarna niet meer.",
     offboardConsequenceLogin: "{name} kan niet meer inloggen bij {organization}.",
     offboardConsequenceExport:
       "{name} kan nog wel een bestand met de eigen gegevens downloaden.",

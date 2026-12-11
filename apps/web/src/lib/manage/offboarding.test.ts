@@ -64,10 +64,10 @@ describe("offboardConfirmLines", () => {
         }),
       )[0];
     expect(first(1)).toBe(
-      "Beslis eerst over 1 openstaande vraag: na uit dienst kan dat niet meer.",
+      "Beslis eerst over 1 openstaande vraag: tot 30 dagen na de laatste werkdag kan dat nog, daarna niet meer.",
     );
     expect(first(2)).toBe(
-      "Beslis eerst over 2 openstaande vragen: na uit dienst kan dat niet meer.",
+      "Beslis eerst over 2 openstaande vragen: tot 30 dagen na de laatste werkdag kan dat nog, daarna niet meer.",
     );
     expect(first(0)).toBe("Els kan niet meer klokken, ook niet op de kiosk.");
   });

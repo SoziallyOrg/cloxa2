@@ -5,7 +5,12 @@ import { z } from "zod";
 
 import { scheduleFor } from "@cloxa/db";
 import { brusselsDayKey, deriveShifts, effectiveEvents } from "@cloxa/domain";
-import { brusselsLocalToInstant, formatBrusselsTime, t } from "@cloxa/i18n";
+import {
+  brusselsLocalToInstant,
+  formatBrusselsDate,
+  formatBrusselsTime,
+  t,
+} from "@cloxa/i18n";
 
 import { CorrectionForm } from "@/components/employee/CorrectionForm";
 import { Notice } from "@/components/ui/Notice";
@@ -17,7 +22,11 @@ import { nowMs } from "@/lib/clock/now";
 import { addDays, correctionDays } from "@/lib/corrections/days";
 import { loadCorrectionWindowDays } from "@/lib/corrections/window";
 import type { CorrectionFormState } from "@/lib/corrections/form";
-import { loadTargetRoles, mayCorrect } from "@/lib/manage/correct-access";
+import {
+  leaverGraceEnd,
+  loadTargetRoles,
+  mayCorrect,
+} from "@/lib/manage/correct-access";
 import { defaultSiteId, parseCorrectionPrefill } from "@/lib/manage/correction-link";
 import { earliestTargetMs } from "@/lib/manage/request-batch";
 import { CLOCK_EVENT_COLUMNS, clockEventFromRow } from "@/lib/modules/events";
@@ -107,7 +116,10 @@ export default async function ManagerCorrectionPage({
       : { href: `/manage/medewerker/${employee.id}`, label: employee.display_name };
   const title = t("manageCorrection.title", { name: employee.display_name });
 
-  const inactive = employee.left_at !== null || employee.anonymised_at !== null;
+  // A leaver stays correctable for 30 days, for hours up to left_at only.
+  const graceEnd = leaverGraceEnd(employee.left_at, employee.anonymised_at, today);
+  const inactive =
+    employee.anonymised_at !== null || (employee.left_at !== null && graceEnd === null);
   const roles = await loadTargetRoles(
     supabase,
     context.membership.role,
@@ -232,7 +244,20 @@ export default async function ManagerCorrectionPage({
     now,
     preselected: date,
     windowDays,
-  });
+  }).filter((day) => employee.left_at === null || day.key <= employee.left_at);
+  // A leaver with no day left to pick (everything older than the window).
+  if (employee.left_at !== null && days.length === 0) {
+    return (
+      <PageTransition>
+        <NavBar title={title} back={back} />
+        <EmptyState
+          icon={ShieldAlert}
+          title={t("manageCorrection.notAllowedTitle")}
+          body={t("manageCorrection.inactiveBody")}
+        />
+      </PageTransition>
+    );
+  }
   const siteId = defaultSiteId(effective, siteRows, brusselsDayKey, prefill.date);
 
   // The employee may already have asked about this day: say so before the
@@ -250,23 +275,38 @@ export default async function ManagerCorrectionPage({
   return (
     <CorrectionForm
       notice={
-        alreadyAskedId ? (
-          <Notice
-            tone="info"
-            autoFocus={false}
-            action={
-              <Link
-                href={`/manage/vragen?vraag=${alreadyAskedId}#vraag-${alreadyAskedId}`}
-                className="focus-ring inline-flex min-h-touch-target items-center rounded-control font-semibold text-forest underline"
+        graceEnd !== null || alreadyAskedId ? (
+          <div className="flex flex-col gap-3">
+            {graceEnd !== null && employee.left_at !== null ? (
+              <Notice tone="info" autoFocus={false}>
+                {t("manageCorrection.graceNotice", {
+                  name: employee.display_name,
+                  lastDay: formatBrusselsDate(
+                    new Date(`${employee.left_at}T12:00:00Z`),
+                  ),
+                  endDate: formatBrusselsDate(new Date(`${graceEnd}T12:00:00Z`)),
+                })}
+              </Notice>
+            ) : null}
+            {alreadyAskedId ? (
+              <Notice
+                tone="info"
+                autoFocus={false}
+                action={
+                  <Link
+                    href={`/manage/vragen?vraag=${alreadyAskedId}#vraag-${alreadyAskedId}`}
+                    className="focus-ring inline-flex min-h-touch-target items-center rounded-control font-semibold text-forest underline"
+                  >
+                    {t("manageCorrection.pendingRequestLink")}
+                  </Link>
+                }
               >
-                {t("manageCorrection.pendingRequestLink")}
-              </Link>
-            }
-          >
-            {t("manageCorrection.pendingRequestNotice", {
-              name: employee.display_name,
-            })}
-          </Notice>
+                {t("manageCorrection.pendingRequestNotice", {
+                  name: employee.display_name,
+                })}
+              </Notice>
+            ) : null}
+          </div>
         ) : null
       }
       siteId={siteId ?? siteRows[0]!.id}

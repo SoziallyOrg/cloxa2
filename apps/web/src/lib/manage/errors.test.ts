@@ -60,6 +60,15 @@ describe("mapDecideCorrectionError, inactive employee", () => {
       "manageVragen.errorEmployeeInactive",
     );
   });
+
+  it("says only hours up to the last working day can still change", () => {
+    expect(mapDecideCorrectionError(rpcError("event_after_left_at"))).toBe(
+      "manageVragen.errorAfterLeft",
+    );
+    expect(decideErrorKey("manageVragen.errorAfterLeft")).toBe(
+      "manageVragen.errorAfterLeft",
+    );
+  });
 });
 
 describe("mapManagerCorrectError", () => {
@@ -74,6 +83,7 @@ describe("mapManagerCorrectError", () => {
     ["invalid_targets", "manageCorrection.errorInvalid"],
     ["employee_anonymised", "manageCorrection.errorAnonymised"],
     ["employee_inactive", "manageCorrection.errorInactive"],
+    ["event_after_left_at", "manageCorrection.errorAfterLeft"],
     ["site_inactive", "manageCorrection.errorSiteInactive"],
     ["target_not_effective", "manageCorrection.errorTargetStale"],
     ["target_too_old", "manageCorrection.errorTooOld"],
