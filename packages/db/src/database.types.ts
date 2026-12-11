@@ -637,6 +637,8 @@ export type Database = {
       };
       organizations: {
         Row: {
+          closed_at: string | null;
+          closed_by: string | null;
           created_at: string;
           id: string;
           name: string;
@@ -645,6 +647,8 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          closed_at?: string | null;
+          closed_by?: string | null;
           created_at?: string;
           id?: string;
           name: string;
@@ -653,6 +657,8 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          closed_at?: string | null;
+          closed_by?: string | null;
           created_at?: string;
           id?: string;
           name?: string;
@@ -838,6 +844,36 @@ export type Database = {
           membership_id: string;
           organization_id: string;
           site_id: string;
+        }[];
+      };
+      rpc_admin_close_organization: {
+        Args: { p_closed_by: string; p_expected_name: string; p_org: string };
+        Returns: {
+          closed_at: string;
+          devices_revoked: number;
+          grace_ends_at: string;
+          invitations_closed: number;
+          memberships_suspended: number;
+          open_shifts: number;
+          owners_admins_kept: number;
+          pairing_codes_deleted: number;
+          sessions_revoked: number;
+        }[];
+      };
+      rpc_admin_close_organization_info: {
+        Args: { p_org: string };
+        Returns: {
+          closed_at: string | null;
+          devices_to_revoke: number;
+          employees: number;
+          invitations_open: number;
+          logins_to_sign_out: number;
+          memberships_to_suspend: number;
+          name: string;
+          open_shifts: number;
+          organization_id: string;
+          owners_admins_kept: number;
+          pairing_codes: number;
         }[];
       };
       rpc_admin_create_organization: {
@@ -1168,6 +1204,14 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      rpc_my_closed_organizations: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          closed_at: string;
+          grace_ends_at: string;
+          organization_name: string;
+        }[];
       };
       rpc_my_data_export: { Args: Record<PropertyKey, never>; Returns: Json };
       rpc_my_pending_invitations: {

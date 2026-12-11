@@ -75,6 +75,17 @@ describe("outcomeFromError", () => {
     });
   });
 
+  it("drops an entry for an organization that was closed", () => {
+    const closed = new RpcError("rpc_clock_offline", {
+      message: "organization_closed",
+      code: "55000",
+    });
+    expect(outcomeFromError(closed)).toEqual({
+      outcome: "rejected",
+      reason: "organization_closed",
+    });
+  });
+
   it("drops an entry that fails input validation", () => {
     const zod = Object.assign(new Error("bad"), { name: "ZodError" });
     expect(outcomeFromError(zod)).toEqual({

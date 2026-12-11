@@ -201,6 +201,8 @@ export const catalog = {
       "Dit lukt niet vanuit je huidige status. Ververs de pagina en probeer opnieuw.",
     notAssigned:
       "Je bent niet toegewezen aan deze locatie. Vraag je werkgever om hulp.",
+    closed:
+      "Deze organisatie is gesloten. Je kunt hier niet meer inklokken of wijzigen.",
     rateLimited:
       "Je klik is niet geregistreerd: je klikte te vaak kort na elkaar. Wacht 10 minuten en probeer opnieuw. Klopt je tijd niet? Stel een vraag bij Vragen.",
     network: "Geen verbinding. Controleer je internet en probeer opnieuw.",
@@ -410,6 +412,17 @@ export const catalog = {
     leaverExportLink: "Download mijn gegevens",
     leaverExportFormat: "Een bestand voor de computer (JSON).",
   },
+  closedOrg: {
+    manageBanner:
+      "Deze organisatie is gesloten op {closed}. Je kunt tot {until} je gegevens downloaden. Daarna worden ze anoniem gemaakt. Er kan niets meer worden gewijzigd.",
+    manageBannerExpired:
+      "Deze organisatie is gesloten op {closed}. De periode om je gegevens te downloaden was tot {until}. Er kan niets meer worden gewijzigd.",
+    manageBannerAction: "Naar exports",
+    employeeTitle: "Deze organisatie is gesloten",
+    employeeBody:
+      "{organization} gebruikt Cloxa niet meer sinds {closed}. Je kunt hier niet meer inklokken. Je eigen gegevens kun je nog downloaden. Heb je een vraag over je uren? Neem dan contact op met je werkgever.",
+    downloadLink: "Download al mijn gegevens",
+  },
   chooseOrg: {
     title: "Kies je organisatie",
     intro: "Je werkt voor meer dan één organisatie. Waar wil je nu verder?",
@@ -584,6 +597,7 @@ export const catalog = {
     errorSite: "Kies een actieve locatie.",
     errorNotAllowed: "Alleen een eigenaar of beheerder beheert kiosks.",
     errorRevoked: "Deze kiosk is ingetrokken.",
+    errorClosed: "Deze organisatie is gesloten. Er kan niets meer gewijzigd worden.",
     errorNotPaused: "Deze kiosk is niet gepauzeerd.",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",
   },
@@ -1239,6 +1253,8 @@ export const catalog = {
       memberRoleChanged: "Rol van een teamlid gewijzigd",
       memberSitesChanged: "Locaties van een leidinggevende gewijzigd",
       memberSignedOutEverywhere: "Overal uitgelogd",
+      organizationClosed:
+        "Organisatie gesloten door de beheerder van Cloxa (kiosken uit, geen wijzigingen meer)",
       organizationCreated: "Organisatie aangemaakt",
       organizationRetentionFailed:
         "Bewaartermijn toepassen mislukt (wordt opnieuw geprobeerd)",

@@ -18,6 +18,13 @@ function rpcError(message: string, code = "P0001"): RpcError {
 }
 
 describe("mapClockError", () => {
+  it("says a closed organization is final, not a hiccup", () => {
+    expect(mapClockError(rpcError("organization_closed", "55000"))).toBe(
+      "clockErrors.closed",
+    );
+    expect(isTransientClockError("clockErrors.closed")).toBe(false);
+  });
+
   it("maps an invalid transition", () => {
     expect(mapClockError(rpcError("invalid_transition"))).toBe(
       "clockErrors.invalidTransition",
