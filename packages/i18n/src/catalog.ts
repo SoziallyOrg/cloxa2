@@ -257,6 +257,7 @@ export const catalog = {
     statusRejected: "Geweigerd",
     statusWithdrawn: "Ingetrokken",
     managerNote: "Notitie van je leidinggevende: {note}",
+    newAnswerNotice: "Je leidinggevende heeft een antwoord voor je.",
     withdraw: "Intrekken",
     withdrawn: "Ingetrokken",
     withdrawFailed: "Intrekken lukte niet. Probeer het opnieuw.",
@@ -750,6 +751,8 @@ export const catalog = {
     today: "Vandaag",
     questions: "Vragen",
     questionsWithCount: "Vragen ({count})",
+    questionsPendingLabel:
+      "Aanvragen, {count, plural, one {# aanvraag wacht} other {# aanvragen wachten}}",
     team: "Team",
     more: "Meer",
     switchToEmployee: "Naar mijn klok",
@@ -1618,6 +1621,9 @@ export const catalog = {
     clock: "Klok",
     hours: "Uren",
     questions: "Vragen",
+    questionsPendingLabel:
+      "Vragen, {count, plural, one {# vraag wacht} other {# vragen wachten}}",
+    questionsNewAnswerLabel: "Vragen, nieuw antwoord",
     me: "Ik",
   },
   account: {
