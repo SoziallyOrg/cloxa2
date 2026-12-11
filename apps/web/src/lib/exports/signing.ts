@@ -76,13 +76,15 @@ export function publicJwk(kid: string, publicKey: KeyObject): PublishedKey {
   };
 }
 
-export type SignatureCheck = "valid" | "invalid" | "unverifiable";
+export type SignatureCheck = "valid" | "invalid" | "unknown_key" | "unverifiable";
 
 /**
  * Check a stored export against the key ring (current key plus retired
  * `EXPORT_VERIFY_KEYS`). `unverifiable`: a `dev-unsigned` export outside
- * production, whose per-process key may be gone. Anything else must verify;
- * a manager calling the RPC directly cannot produce that.
+ * production, whose per-process key may be gone. `unknown_key`: the key id is
+ * not in the ring, most likely a retired key left out of `EXPORT_VERIFY_KEYS`
+ * after a rotation (an operator fix, not proof of tampering). Anything else
+ * must verify; a manager calling the RPC directly cannot produce that.
  */
 export function checkSignature(input: {
   bytes: Uint8Array;
@@ -100,7 +102,7 @@ export function checkSignature(input: {
   }
   if (input.keyId === DEV_UNSIGNED_KEY_ID) return "invalid";
   const key = input.keys.get(input.keyId);
-  if (!key) return "invalid";
+  if (!key) return "unknown_key";
   return verifyBytes(key, input.bytes, Buffer.from(input.signatureHex, "hex"))
     ? "valid"
     : "invalid";

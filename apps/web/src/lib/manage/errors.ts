@@ -166,11 +166,21 @@ export function mapSetScheduleError(error: unknown): SetScheduleErrorKey {
   return "schedule.errorGeneric";
 }
 
-/** The invitation exists, but the e-mail to the person could not be sent or accepted. */
+/**
+ * The invitation exists, but the e-mail to the person could not be sent or
+ * accepted. `mail_rate_limited`: Supabase's hourly mail limit; the invitation
+ * then stays open for "Opnieuw versturen". `code` is the error code for the
+ * log and HQ, never a message or address.
+ */
 export class InviteDeliveryError extends Error {
-  constructor() {
+  readonly reason: "mail_rate_limited" | "failed";
+  readonly code: string;
+
+  constructor(reason: "mail_rate_limited" | "failed" = "failed", code = "unknown") {
     super("invite_delivery_failed");
     this.name = "InviteDeliveryError";
+    this.reason = reason;
+    this.code = code;
   }
 }
 
@@ -179,13 +189,18 @@ export type InviteErrorKey =
   | "manageTeam.errorSiteNotManaged"
   | "manageTeam.errorRoleNotAllowed"
   | "manageTeam.errorEmailDelivery"
+  | "manageTeam.errorMailLimit"
   | "manageTeam.errorResendTooSoon"
   | "manageTeam.errorRateLimited"
   | "manageTeam.errorInviteClosed"
   | "manageTeam.errorGeneric";
 
 export function mapInviteError(error: unknown): InviteErrorKey {
-  if (error instanceof InviteDeliveryError) return "manageTeam.errorEmailDelivery";
+  if (error instanceof InviteDeliveryError) {
+    return error.reason === "mail_rate_limited"
+      ? "manageTeam.errorMailLimit"
+      : "manageTeam.errorEmailDelivery";
+  }
   if (error instanceof RpcError) {
     switch (error.message) {
       case "already_invited":

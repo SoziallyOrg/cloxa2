@@ -7,6 +7,7 @@ import { t } from "@cloxa/i18n";
 import { SITE_WIDTH, SiteChrome } from "@/components/site/SiteChrome";
 import { buttonClassName } from "@/components/ui/Button";
 import { CRing } from "@/components/ui/CRing";
+import { TURNSTILE_PAGE } from "@/lib/auth/turnstile-config";
 
 export const metadata: Metadata = {
   title: { absolute: t("landing.metaTitle") },
@@ -73,9 +74,12 @@ function Hero() {
           {t("landing.hero.subtitle")}
         </p>
         <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-          <Link href="/aanvragen" className={buttonClassName("action")}>
+          {/* A plain <a> on purpose: the CSP belongs to the document, and only
+              /aanvragen allows the Turnstile iframe. A client-side <Link> would
+              keep this page's CSP and block the challenge. */}
+          <a href={TURNSTILE_PAGE} className={buttonClassName("action")}>
             {t("landing.hero.primary")}
-          </Link>
+          </a>
           <Link href="/login" className={buttonClassName("ghost-on-forest")}>
             {t("landing.hero.secondary")}
           </Link>
@@ -215,9 +219,10 @@ export default function LandingPage() {
             </h2>
             <p className="mt-3 text-body text-on-forest-2">{t("landing.cta.body")}</p>
             <div className="mt-8">
-              <Link href="/aanvragen" className={buttonClassName("action")}>
+              {/* Plain <a> for a full page load: see the hero CTA. */}
+              <a href={TURNSTILE_PAGE} className={buttonClassName("action")}>
                 {t("landing.hero.primary")}
-              </Link>
+              </a>
             </div>
           </div>
           <CRing

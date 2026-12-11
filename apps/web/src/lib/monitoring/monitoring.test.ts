@@ -5,14 +5,16 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { hqEventsUrlSchema, readHqConfig } from "./config";
-import { createRateLimiter, sendEvent, signBody } from "./report";
+import { createRateLimiter, reportOpsFailure, sendEvent, signBody } from "./report";
 import {
+  buildOpsReportData,
   buildReportData,
   scrubDigest,
   scrubEnvironment,
   scrubErrorName,
   scrubMessage,
   scrubMethod,
+  scrubOpsCode,
   scrubRelease,
   scrubRoute,
 } from "./scrub";
@@ -280,5 +282,85 @@ describe("sendEvent", () => {
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0])).not.toContain("secret-host");
     warn.mockRestore();
+  });
+});
+
+describe("ops failures", () => {
+  const EMAIL = "jan.peeters@example.be";
+  const UUID = "3f2b8c1e-1d2a-4b3c-8d4e-5f6a7b8c9d0e";
+  const IP = "203.0.113.7";
+  const IP6 = "2001:db8::1";
+
+  it("keeps plain error codes and replaces anything else with unknown", () => {
+    expect(scrubOpsCode("over_email_send_rate_limit")).toBe(
+      "over_email_send_rate_limit",
+    );
+    expect(scrubOpsCode("EAUTH")).toBe("EAUTH");
+    expect(scrubOpsCode(429)).toBe("429");
+    expect(scrubOpsCode("http_503")).toBe("http_503");
+    for (const leak of [
+      EMAIL,
+      UUID,
+      IP,
+      IP6,
+      "0471234567",
+      "a b",
+      "",
+      "x".repeat(65),
+    ]) {
+      expect(scrubOpsCode(leak)).toBe("unknown");
+    }
+    expect(scrubOpsCode(undefined)).toBe("unknown");
+    expect(scrubOpsCode({ code: "x" })).toBe("unknown");
+  });
+
+  it("builds only route, errorName, release and environment", () => {
+    expect(
+      buildOpsReportData("invite_delivery", "over_email_send_rate_limit", META),
+    ).toEqual({
+      route: "/ops/invite_delivery",
+      errorName: "over_email_send_rate_limit",
+      release: "r1",
+      environment: "production",
+    });
+  });
+
+  it("sends a job_failed event with no email, uuid or IP in the body", async () => {
+    for (const code of [EMAIL, UUID, IP, IP6, `user ${EMAIL} at ${IP}`]) {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 202 });
+      await reportOpsFailure("otp_request", code, {
+        config: { url: URL_OK, secret: SECRET },
+        fetch: fetchMock,
+        limiter: createRateLimiter(10),
+      });
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      const body = init.body as string;
+      const parsed = JSON.parse(body) as {
+        event: string;
+        data: Record<string, string>;
+      };
+      expect(parsed.event).toBe("job_failed");
+      expect(
+        Object.keys(parsed.data).every((key) =>
+          ["route", "errorName", "release", "environment"].includes(key),
+        ),
+      ).toBe(true);
+      expect(parsed.data["route"]).toBe("/ops/otp_request");
+      expect(parsed.data["errorName"]).toBe("unknown");
+      expect(body).not.toContain("example.be");
+      expect(body).not.toContain("3f2b8c1e");
+      expect(body).not.toContain("203.0.113");
+      expect(body).not.toContain("2001:db8");
+    }
+  });
+
+  it("has its own bucket of 10 per minute", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 202 });
+    const deps = { config: { url: URL_OK, secret: SECRET }, fetch: fetchMock };
+    for (let i = 0; i < 12; i += 1) await reportOpsFailure("pilot_mail", "EAUTH", deps);
+    expect(fetchMock).toHaveBeenCalledTimes(10);
+    // Server errors still have room in theirs.
+    await sendEvent("server_error", data, deps);
+    expect(fetchMock).toHaveBeenCalledTimes(11);
   });
 });

@@ -232,7 +232,7 @@ export const privacyDocument: LegalDocument = {
             ],
             [
               "Cloudflare Turnstile",
-              "Nagaan of een formulier door een persoon wordt ingevuld. We gebruiken dit alleen als we het inschakelen. Cloudflare kan dan je IP-adres en browsergegevens verwerken.",
+              "Nagaan of het aanvraagformulier voor een pilot door een persoon wordt ingevuld. Niet bij het inloggen. We gebruiken dit alleen als we het inschakelen. Cloudflare kan dan je IP-adres en browsergegevens verwerken.",
               `${TO_FILL} (locatie controleren)`,
             ],
           ],

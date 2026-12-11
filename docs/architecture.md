@@ -374,12 +374,17 @@ everything from the earliest affected event to the latest one, under the same lo
 - Auth calls (OTP request and verification) go through server actions that check the
   attempt limiter below first. Supabase's own rate limits then see the server, so the
   per-IP limits here use the client IP from the trusted proxy header.
-- **Turnstile** (optional): when `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are
-  both set, the `/login` request form and the `/auth/confirm` POST carry a Cloudflare
+- **Turnstile** (optional, public pilot form only): when `TURNSTILE_SITE_KEY` and
+  `TURNSTILE_SECRET_KEY` are both set, the `/aanvragen` form carries a Cloudflare
   Turnstile token, checked server-side (siteverify, with the expected action) before the
-  limiter, so bots cannot use up a real person's limits. Only then does the CSP allow
-  `https://challenges.cloudflare.com` in `script-src` and `frame-src`. Off locally and
-  in e2e; setting only one key fails at startup.
+  limiter. Only on that page does the CSP allow `https://challenges.cloudflare.com` in
+  `script-src` and `frame-src`. Employees and managers sign in without it (`/login`,
+  `/auth/confirm`): no Cloudflare processing of staff data; the attempt limiter below
+  protects those forms. Off locally and in e2e; setting only one key fails at startup.
+- **Supabase Auth limits**: a 429 (or `over_*_rate_limit`) on code or link verification
+  shows "Inloggen lukt nu even niet" instead of "wrong code", and a link press refused
+  that way is not counted as a failed link. A failed login mail changes nothing on
+  screen (no enumeration); its code is logged and reported to HQ (`/ops/otp_request`).
 - **Attempt limiting** (`private.auth_attempts`, keyed HMAC-SHA256 hashes only, pepper
   `AUTH_HASH_PEPPER`; ADR 003). The server calls
   `rpc_auth_attempt(kind, email_hash, ip_hash, subject_hash)` (service_role) before
@@ -405,8 +410,7 @@ everything from the earliest affected event to the latest one, under the same lo
   takes the n-th `x-forwarded-for` hop from the right (for proxies that append); `none`
   trusts no header, so only the per-email and per-flow limits apply (logged once at
   startup). IPv6 is limited per /64. The IP is also forwarded to Supabase Auth as
-  `X-Forwarded-For`; hosted Supabase may ignore it, so our limiter and Turnstile remain
-  the backstop.
+  `X-Forwarded-For`; hosted Supabase may ignore it, so our limiter remains the backstop.
 - **First TOTP factor**: after a successful `confirmEnrolment` the factors are listed
   again; if another verified TOTP factor exists (two enrolments raced), the new one is
   unenrolled and the user sees "Er is al een beveiligingsapp gekoppeld".

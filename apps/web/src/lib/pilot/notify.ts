@@ -3,6 +3,7 @@ import "server-only";
 import nodemailer from "nodemailer";
 
 import { env } from "@/lib/env.server";
+import { reportOpsFailure } from "@/lib/monitoring/report";
 
 import type { ParsedPilotRequest } from "./form";
 import { formatPilotMail } from "./mail";
@@ -65,5 +66,6 @@ export async function notifyOperator(request: ParsedPilotRequest): Promise<void>
   } catch (error) {
     const code = (error as { code?: string }).code ?? (error as Error).name;
     console.error("pilot_mail_failed", code);
+    await reportOpsFailure("pilot_mail", code);
   }
 }

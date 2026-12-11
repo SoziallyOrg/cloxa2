@@ -168,7 +168,22 @@ methode, de foutnaam, een opgeschoonde korte melding en een foutcode.
    `http` alleen voor localhost of een privénetwerk (tailnet). De container moet HQ
    kunnen bereiken (tailnet-URL of de docker-hostgateway): controleer dit bij de deploy
    met een testfout. Zonder deze variabelen doet de app niets.
-3. **Externe controle**: de HQ-check draait op dezelfde VPS en ziet dus niet dat de hele
+3. **Afgehandelde storingen**: ook fouten die de app zelf opvangt, komen in HQ als
+   `job_failed` met route `/ops/<soort>` en alleen de foutcode als foutnaam (maximaal 10
+   per minuut, los van de serverfouten). Nooit een id, e-mailadres of IP-adres.
+   - `/ops/otp_request`: een inlogmail ging niet weg (bv. `over_email_send_rate_limit`:
+     verhoog de mail-limiet in Supabase Auth).
+   - `/ops/invite_delivery`: een uitnodigingsmail ging niet weg. Bij de mail-limiet
+     blijft de uitnodiging open en kan de leidinggevende later "Opnieuw versturen".
+   - `/ops/export_integrity`: een opgeslagen export kwam niet door de controle (`hash`,
+     `signature` of `unknown_key`). `unknown_key` betekent bijna altijd dat een oude
+     sleutel na een sleutelwissel ontbreekt in `EXPORT_VERIFY_KEYS`; de serverlog
+     (`export_integrity_failed`) noemt de sleutel-id. Zet die sleutel terug.
+   - `/ops/pilot_mail`: de melding van een pilotaanvraag ging niet weg (SMTP-code).
+   - `/ops/turnstile`: Cloudflare Turnstile op het aanvraagformulier gaf geen antwoord.
+   - `/ops/chain_integrity`: een eigenaar controleerde de ketens en `chain_clock` of
+     `chain_audit` was gebroken. Neem contact op met de klant.
+4. **Externe controle**: de HQ-check draait op dezelfde VPS en ziet dus niet dat de hele
    VPS uitvalt. Zet daarom ook een gratis externe uptime-check (bijvoorbeeld een pinger
    met e-mailmelding) op `https://cloxa.app/healthz`.
 

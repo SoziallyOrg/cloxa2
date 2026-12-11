@@ -21,13 +21,21 @@ export function downloadAccess(input: DownloadAccessInput): 200 | 403 {
   return input.member && input.privileged && input.gateOk ? 200 : 403;
 }
 
+export type IntegrityFailureReason = "hash" | "signature" | "unknown_key";
+
 export type IntegrityVerdict =
   | { readonly ok: true }
-  | { readonly ok: false; readonly status: 409; readonly reason: "hash" | "signature" };
+  | {
+      readonly ok: false;
+      readonly status: 409;
+      readonly reason: IntegrityFailureReason;
+    };
 
 /**
  * Serve only bytes that still match their stored sha256 and carry a
  * signature we can vouch for (`unverifiable` is the dev-only per-process key).
+ * A key missing from the ring is refused too, but named apart so the operator
+ * sees a key-ring problem instead of a forged file.
  */
 export function integrityVerdict(input: {
   storedSha256Hex: string;
@@ -40,7 +48,21 @@ export function integrityVerdict(input: {
   if (input.signature === "invalid") {
     return { ok: false, status: 409, reason: "signature" };
   }
+  if (input.signature === "unknown_key") {
+    return { ok: false, status: 409, reason: "unknown_key" };
+  }
   return { ok: true };
+}
+
+/**
+ * The reason stored in the organization's audit log. The database only knows
+ * `hash` and `signature`; an unknown key is a signature that could not be
+ * checked, and the audit row already carries its `signing_key_id`.
+ */
+export function auditIntegrityReason(
+  reason: IntegrityFailureReason,
+): "hash" | "signature" {
+  return reason === "hash" ? "hash" : "signature";
 }
 
 /**

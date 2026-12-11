@@ -834,6 +834,8 @@ export const catalog = {
     errorSiteNotManaged: "Je beheert deze locatie niet.",
     errorRoleNotAllowed: "Je mag deze rol niet toewijzen.",
     errorEmailDelivery: "De uitnodigingsmail versturen lukte niet. Probeer opnieuw.",
+    errorMailLimit:
+      "Te veel mails dit uur. De uitnodiging staat in de lijst. Probeer later opnieuw met ‘Opnieuw versturen’.",
     errorResendTooSoon:
       "Wacht even. Je kunt de uitnodiging pas na een minuut opnieuw versturen.",
     errorRateLimited: "Je deed dit net te vaak. Probeer het later opnieuw.",

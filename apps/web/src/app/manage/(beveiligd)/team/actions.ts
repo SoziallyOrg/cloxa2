@@ -48,7 +48,10 @@ export async function inviteMemberAction(
         : {}),
     });
   } catch (error) {
-    return { ok: false, errorKey: mapInviteError(error) };
+    const errorKey = mapInviteError(error);
+    // The mail limit leaves the invitation open: show it in the list for a resend.
+    if (errorKey === "manageTeam.errorMailLimit") revalidatePath("/manage/team");
+    return { ok: false, errorKey };
   }
 
   revalidatePath("/manage/team");

@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   },
   linkFailures: 0,
   otpRequests: 0,
+  opsReports: [] as [string, unknown][],
   env: {
     FLOW_COOKIE_SECRET: "f".repeat(32),
     AUTH_HASH_PEPPER: "p".repeat(32),
@@ -56,6 +57,11 @@ vi.mock("next/server", () => ({
   after: (callback: () => Promise<void>) => state.afterCallbacks.push(callback),
 }));
 vi.mock("@/lib/env.server", () => ({ env: state.env }));
+vi.mock("@/lib/monitoring/report", () => ({
+  reportOpsFailure: async (kind: string, code: unknown) => {
+    state.opsReports.push([kind, code]);
+  },
+}));
 vi.mock("@/lib/supabase/server", () => ({
   requestIsSecure: async () => state.production,
   createClient: state.createClient,
@@ -80,6 +86,7 @@ const { confirmEmailLink } = await import("./actions/confirm");
 const { requestCode, verifyCode } = await import("./actions/login");
 const { default: ConfirmLinkPage } = await import("@/app/auth/confirm/page");
 const { setCloxaCookie } = await import("./server-cookies");
+const { verifyTurnstile } = await import("./turnstile");
 
 const TOKEN = "a".repeat(56);
 const INITIAL = { error: null };
@@ -112,6 +119,7 @@ beforeEach(() => {
   state.limiter.linkVerify = { kind: "allowed" };
   state.linkFailures = 0;
   state.otpRequests = 0;
+  state.opsReports = [];
   state.env.TURNSTILE_ENABLED = false;
   state.env.TURNSTILE_SITE_KEY = undefined;
   state.env.TURNSTILE_SECRET_KEY = undefined;
@@ -242,34 +250,42 @@ describe("requestCode", () => {
 });
 
 describe("Turnstile (when both keys are set)", () => {
-  function enable(answer: unknown) {
+  function enable(answer: unknown, ok = true) {
     state.env.TURNSTILE_ENABLED = true;
     state.env.TURNSTILE_SITE_KEY = "site-key";
     state.env.TURNSTILE_SECRET_KEY = "secret-key";
-    const fetchMock = vi.fn(async () => Response.json(answer));
+    const fetchMock = vi.fn(async () =>
+      ok ? Response.json(answer) : new Response("down", { status: 503 }),
+    );
     vi.stubGlobal("fetch", fetchMock);
     return fetchMock;
   }
 
-  it("refuses a login request without a token before touching the limiter", async () => {
-    const fetchMock = enable({ success: true, action: "login" });
-    const result = await outcome(() =>
-      requestCode(INITIAL, form({ email: "a@example.be" })),
-    );
-    expect(result).toEqual({ error: expect.stringContaining("persoon") });
+  it("is never asked for on the login request or the email link", async () => {
+    const fetchMock = enable({ success: false });
+    expect(
+      await outcome(() => requestCode(INITIAL, form({ email: "a@example.be" }))),
+    ).toBe("REDIRECT /login/code");
+    expect(state.otpRequests).toBe(1);
+    expect(
+      await outcome(() =>
+        confirmEmailLink(INITIAL, form({ token_hash: TOKEN, type: "email" })),
+      ),
+    ).toBe("REDIRECT /start");
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(state.otpRequests).toBe(0);
   });
 
-  it("checks the token server-side and then continues", async () => {
-    const fetchMock = enable({ success: true, action: "login" });
-    const result = await outcome(() =>
-      requestCode(
-        INITIAL,
-        form({ email: "a@example.be", "cf-turnstile-response": "token-1" }),
-      ),
-    );
-    expect(result).toBe("REDIRECT /login/code");
+  it("refuses a pilot form without a token without calling Cloudflare", async () => {
+    const fetchMock = enable({ success: true, action: "pilot" });
+    expect(await verifyTurnstile(form({}), "pilot")).toBe("failed");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("checks the pilot token server-side", async () => {
+    const fetchMock = enable({ success: true, action: "pilot" });
+    expect(
+      await verifyTurnstile(form({ "cf-turnstile-response": "token-1" }), "pilot"),
+    ).toBe("ok");
     expect(fetchMock).toHaveBeenCalledWith(
       "https://challenges.cloudflare.com/turnstile/v0/siteverify",
       expect.objectContaining({ method: "POST" }),
@@ -284,14 +300,74 @@ describe("Turnstile (when both keys are set)", () => {
 
   it("rejects a token issued for another form", async () => {
     enable({ success: true, action: "login" });
+    expect(
+      await verifyTurnstile(form({ "cf-turnstile-response": "token-1" }), "pilot"),
+    ).toBe("failed");
+    expect(state.opsReports).toEqual([]);
+  });
+
+  it("reports an outage to HQ with the status code only", async () => {
+    enable(null, false);
+    expect(
+      await verifyTurnstile(form({ "cf-turnstile-response": "token-1" }), "pilot"),
+    ).toBe("unavailable");
+    expect(state.opsReports).toEqual([["turnstile", "http_503"]]);
+  });
+});
+
+describe("Supabase Auth limits", () => {
+  it("reports a failed login mail with its code only, and the screen stays the same", async () => {
+    state.signInWithOtp.mockResolvedValue({
+      error: {
+        code: "over_email_send_rate_limit",
+        status: 429,
+        message: "a@example.be",
+      },
+    });
     const result = await outcome(() =>
-      confirmEmailLink(
-        INITIAL,
-        form({ token_hash: TOKEN, type: "email", "cf-turnstile-response": "token-1" }),
-      ),
+      requestCode(INITIAL, form({ email: "a@example.be" })),
     );
-    expect(result).toEqual({ error: expect.stringContaining("persoon") });
-    expect(state.verifyOtp).not.toHaveBeenCalled();
+    expect(result).toBe("REDIRECT /login/code");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const callback of state.afterCallbacks) await callback();
+    expect(error).toHaveBeenCalledWith(
+      "otp_request_failed",
+      "over_email_send_rate_limit",
+    );
+    expect(JSON.stringify(error.mock.calls)).not.toContain("example.be");
+    error.mockRestore();
+    expect(state.opsReports).toEqual([["otp_request", "over_email_send_rate_limit"]]);
+  });
+
+  it("does not report an unknown address", async () => {
+    state.signInWithOtp.mockResolvedValue({
+      error: { code: "otp_disabled", status: 422 },
+    });
+    await outcome(() => requestCode(INITIAL, form({ email: "nobody@example.be" })));
+    for (const callback of state.afterCallbacks) await callback();
+    expect(state.opsReports).toEqual([]);
+  });
+
+  it("says 'try later' instead of 'wrong code' when Supabase rate limits a code check", async () => {
+    await outcome(() => requestCode(INITIAL, form({ email: "jan@example.be" })));
+    state.verifyOtp.mockResolvedValue({
+      error: { code: "over_request_rate_limit", status: 429 },
+    });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await outcome(() => verifyCode(INITIAL, form({ code: "123456" })));
+    error.mockRestore();
+    expect(result).toEqual({ error: expect.stringContaining("lukt nu even niet") });
+  });
+
+  it("does not count a rate-limited link press as a failed link", async () => {
+    state.verifyOtp.mockResolvedValue({ error: { status: 429 } });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await outcome(() =>
+      confirmEmailLink(INITIAL, form({ token_hash: TOKEN, type: "email" })),
+    );
+    error.mockRestore();
+    expect(result).toEqual({ error: expect.stringContaining("lukt nu even niet") });
+    expect(state.linkFailures).toBe(0);
   });
 });
 

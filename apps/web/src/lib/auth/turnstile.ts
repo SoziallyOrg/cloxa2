@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { env } from "@/lib/env.server";
+import { reportOpsFailure } from "@/lib/monitoring/report";
 
 import { requestClientIp } from "./limiter";
 
@@ -10,8 +11,13 @@ const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverif
 /** Name of the hidden field the widget adds to the form. */
 export const TURNSTILE_FIELD = "cf-turnstile-response";
 
-/** Widget actions, checked on the server so a token for one form can't be replayed on another. */
-export type TurnstileAction = "login" | "confirm" | "pilot";
+/**
+ * Widget actions, checked on the server so a token for one form can't be
+ * replayed on another. Only the public pilot request form uses Turnstile:
+ * employees and managers sign in without it (no Cloudflare processing of
+ * staff data; the attempt limiter protects the login forms).
+ */
+export type TurnstileAction = "pilot";
 
 export type TurnstileResult = "ok" | "failed" | "unavailable";
 
@@ -61,11 +67,14 @@ export async function verifyTurnstile(
     });
     if (!response.ok) {
       console.error("turnstile_verify_failed", response.status);
+      void reportOpsFailure("turnstile", `http_${response.status}`);
       return "unavailable";
     }
     return acceptsTurnstile(await response.json(), action) ? "ok" : "failed";
   } catch (error) {
-    console.error("turnstile_verify_failed", (error as Error).name);
+    const name = (error as Error).name;
+    console.error("turnstile_verify_failed", name);
+    void reportOpsFailure("turnstile", name);
     return "unavailable";
   }
 }
