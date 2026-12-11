@@ -20,7 +20,12 @@
 -- that has no other membership anywhere (the auth user, with its e-mail and sessions).
 -- Owners, admins and everyone else lose access at once: all memberships are suspended and
 -- removed; a login that also works elsewhere keeps its sessions, any other login is signed
--- out. Nothing is written into other organizations.
+-- out. Rows of other organizations are never changed, with one exception: when a login
+-- is deleted, private._release_login sets invitations.user_id to null on that login's
+-- revoked or anonymised invitations in other (open) organizations, because the foreign key
+-- would otherwise block the delete (this is the existing retention behaviour). A closed
+-- organization is never written to that way: its invitation keeps the login, and the login
+-- stays. A deleted login's rows in auth.audit_log_entries (e-mail, IP) go with it.
 --
 -- THE BYPASS. P36's write guard refuses every write for a closed organization. The job must
 -- write, so the guard asks one more question: is there a row in private.anonymisation_bypass
@@ -111,6 +116,9 @@ begin
 end;
 $$;
 
+comment on function private.refuse_write_when_org_closed() is
+  'Before-row guard: refuses any write for a closed organization (55000 organization_closed), except inside the transaction in which private.anonymise_organization works on it (private.anonymising_now).';
+
 -- Body from 20261211013600_close_organization.sql, with the same one change.
 create or replace function private.refuse_organization_change_when_closed()
 returns trigger
@@ -128,6 +136,9 @@ begin
   return new;
 end;
 $$;
+
+comment on function private.refuse_organization_change_when_closed() is
+  'Before-row guard on organizations: a closed organization row is read-only, except for the anonymise job''s own transaction. Closing itself (closed_at null -> set) passes.';
 
 -- Body from 20261211013600_close_organization.sql. The only change: an organization that was
 -- anonymised is no longer on the work list.
@@ -154,9 +165,10 @@ comment on function private.closed_organizations_past_grace(timestamptz) is
 -- Releases a login from one organization: deletes the membership and, when the login then has
 -- no membership anywhere (and no other organization's invitation still points at it), the
 -- auth user itself. Body taken from private.anonymise_employee (20260929170000_gdpr_fixes.sql).
--- Changes: it also copes with a missing login, and an invitation of another organization that
--- is closed (write guard) is not touched: its login is then kept instead of failing the run.
--- Returns true when the auth user was deleted.
+-- Changes: it also copes with a missing login, an invitation of another organization that
+-- is closed (write guard) is not touched (its login is then kept instead of failing the run),
+-- and the login's GoTrue audit rows (auth.audit_log_entries: e-mail, IP address) are deleted
+-- with it. Returns true when the auth user was deleted.
 create function private._release_login(p_organization_id uuid, p_user_id uuid)
 returns boolean
 language plpgsql
@@ -166,6 +178,7 @@ set search_path = ''
 as $$
 declare
   v_deleted integer;
+  v_email text;
 begin
   if p_user_id is null then
     return false;
@@ -200,9 +213,24 @@ begin
     return false;
   end if;
 
+  select auth_user.email
+  into v_email
+  from auth.users as auth_user
+  where auth_user.id = p_user_id;
+
   delete from auth.users as auth_user
   where auth_user.id = p_user_id;
   get diagnostics v_deleted = row_count;
+
+  -- GoTrue's own audit trail holds the e-mail (actor_username) and IP address of this login's
+  -- sign-ins. Matched on the login id, and on the e-mail when the id is not in the payload.
+  -- Skipped where the table does not exist (the audit log can be switched off in GoTrue).
+  if v_deleted > 0 and pg_catalog.to_regclass('auth.audit_log_entries') is not null then
+    delete from auth.audit_log_entries as entry
+    where entry.payload ->> 'actor_id' = p_user_id::text
+      or entry.payload -> 'traits' ->> 'user_id' = p_user_id::text
+      or (v_email is not null and entry.payload ->> 'actor_username' = v_email);
+  end if;
 
   return v_deleted > 0;
 end;
@@ -428,6 +456,22 @@ begin
   where code.organization_id = p_organization_id;
   get diagnostics v_codes = row_count;
 
+  -- Every login that touches this organization: through a membership, or only through an
+  -- invitation (closing removes an invited membership but leaves invitations.user_id). Taken
+  -- before the invitations lose their link.
+  select coalesce(pg_catalog.array_agg(distinct linked.user_id order by linked.user_id), '{}'::uuid[])
+  into v_users
+  from (
+    select member.user_id
+    from public.memberships as member
+    where member.organization_id = p_organization_id
+    union
+    select invitation.user_id
+    from public.invitations as invitation
+    where invitation.organization_id = p_organization_id
+      and invitation.user_id is not null
+  ) as linked;
+
   -- 2. Invitations: the e-mail and the link to a login go, role and dates stay.
   update public.invitations as invitation
   set status = 'anonymised',
@@ -440,11 +484,6 @@ begin
 
   -- 3. Access: nobody keeps read or export. Every membership is suspended; it is removed
   -- below together with the person (or login).
-  select coalesce(pg_catalog.array_agg(distinct member.user_id order by member.user_id), '{}'::uuid[])
-  into v_users
-  from public.memberships as member
-  where member.organization_id = p_organization_id;
-
   update public.memberships as member
   set status = 'suspended'
   where member.organization_id = p_organization_id

@@ -27,15 +27,16 @@ create function pg_temp.logout() returns void language sql as $$
   select set_config('request.jwt.claims', '', true);
 $$;
 
-select plan(78);
+select plan(87);
 
 -- Fixtures (rolled back). Org A (closed, then anonymised): owner u01 (Olga), admin u02 (Ada), employee u03
 -- (Walt, open shift, has a code), employee u04 (Wanda, also active in B), employee u06 (Greta, suspended in B),
 -- admin u07 WITHOUT an employee row, kiosk-only Eva (PIN, pending invitation), Lena (left earlier).
 -- Org B (stays open): owner u05, u04, u06 (suspended). Org C (closed, anonymised by the nightly job): owner u08.
+-- u09 (Ivo) only exists through a linked invitation in A (an invited membership that closing removes).
 insert into auth.users (id, email)
 select ('00000000-0000-4000-8000-0000000037' || lpad(n::text, 2, '0'))::uuid, 'anon37-u' || n || '@example.test'
-from generate_series(1, 8) as n;
+from generate_series(1, 9) as n;
 
 insert into public.organizations (id, name) values
   ('10000000-0000-4000-8000-00000000370a', 'Anon Org A'),
@@ -54,6 +55,7 @@ insert into public.memberships (id, organization_id, user_id, role, status) valu
   ('30000000-0000-4000-8000-000000003704', '10000000-0000-4000-8000-00000000370a', '00000000-0000-4000-8000-000000003704', 'employee', 'active'),
   ('30000000-0000-4000-8000-000000003706', '10000000-0000-4000-8000-00000000370a', '00000000-0000-4000-8000-000000003706', 'employee', 'active'),
   ('30000000-0000-4000-8000-000000003707', '10000000-0000-4000-8000-00000000370a', '00000000-0000-4000-8000-000000003707', 'admin', 'active'),
+  ('30000000-0000-4000-8000-000000003709', '10000000-0000-4000-8000-00000000370a', '00000000-0000-4000-8000-000000003709', 'employee', 'invited'),
   ('30000000-0000-4000-8000-0000000037b5', '10000000-0000-4000-8000-00000000370b', '00000000-0000-4000-8000-000000003705', 'owner', 'active'),
   ('30000000-0000-4000-8000-0000000037b4', '10000000-0000-4000-8000-00000000370b', '00000000-0000-4000-8000-000000003704', 'employee', 'active'),
   ('30000000-0000-4000-8000-0000000037b6', '10000000-0000-4000-8000-00000000370b', '00000000-0000-4000-8000-000000003706', 'employee', 'suspended'),
@@ -66,6 +68,7 @@ insert into public.employees (id, organization_id, user_id, display_name, employ
   ('40000000-0000-4000-8000-000000003704', '10000000-0000-4000-8000-00000000370a', '00000000-0000-4000-8000-000000003704', 'Wanda in A', null),
   ('40000000-0000-4000-8000-000000003706', '10000000-0000-4000-8000-00000000370a', '00000000-0000-4000-8000-000000003706', 'Greta in A', null),
   ('40000000-0000-4000-8000-000000003791', '10000000-0000-4000-8000-00000000370a', null, 'Eva Een', null),
+  ('40000000-0000-4000-8000-000000003793', '10000000-0000-4000-8000-00000000370a', '00000000-0000-4000-8000-000000003709', 'Ivo Invited', null),
   ('40000000-0000-4000-8000-0000000037b4', '10000000-0000-4000-8000-00000000370b', '00000000-0000-4000-8000-000000003704', 'Wanda in B', null),
   ('40000000-0000-4000-8000-0000000037b5', '10000000-0000-4000-8000-00000000370b', '00000000-0000-4000-8000-000000003705', 'Bea Owner B', null),
   ('40000000-0000-4000-8000-0000000037b6', '10000000-0000-4000-8000-00000000370b', '00000000-0000-4000-8000-000000003706', 'Greta in B', null),
@@ -116,6 +119,10 @@ insert into public.invitations (organization_id, email, role, employee_id, invit
   ('10000000-0000-4000-8000-00000000370b', 'wanda@example.test', 'employee', '40000000-0000-4000-8000-0000000037b4',
    '00000000-0000-4000-8000-000000003705', 'accepted', '00000000-0000-4000-8000-000000003704',
    '30000000-0000-4000-8000-0000000037b4');
+insert into public.invitations (organization_id, email, role, employee_id, invited_by, status, user_id, membership_id) values
+  ('10000000-0000-4000-8000-00000000370a', 'ivo@example.test', 'employee', '40000000-0000-4000-8000-000000003793',
+   '00000000-0000-4000-8000-000000003701', 'linked', '00000000-0000-4000-8000-000000003709',
+   '30000000-0000-4000-8000-000000003709');
 insert into public.invitations (organization_id, email, role, employee_id, invited_by) values
   ('10000000-0000-4000-8000-00000000370a', 'eva@example.test', 'employee', '40000000-0000-4000-8000-000000003791',
    '00000000-0000-4000-8000-000000003701');
@@ -160,7 +167,15 @@ $$;
 insert into auth.sessions (id, user_id) values
   ('50000000-0000-4000-8000-000000003701', '00000000-0000-4000-8000-000000003701'),
   ('50000000-0000-4000-8000-000000003704', '00000000-0000-4000-8000-000000003704'),
-  ('50000000-0000-4000-8000-000000003706', '00000000-0000-4000-8000-000000003706');
+  ('50000000-0000-4000-8000-000000003706', '00000000-0000-4000-8000-000000003706'),
+  ('50000000-0000-4000-8000-000000003709', '00000000-0000-4000-8000-000000003709');
+
+-- GoTrue's own audit trail (e-mail, IP): one row per kind of payload, and one for a login that stays.
+insert into auth.audit_log_entries (id, payload, ip_address) values
+  (gen_random_uuid(), '{"actor_id": "00000000-0000-4000-8000-000000003703", "actor_username": "anon37-u3@example.test", "action": "login"}'::json, '203.0.113.7'),
+  (gen_random_uuid(), '{"actor_username": "anon37-u2@example.test", "action": "login"}'::json, '203.0.113.8'),
+  (gen_random_uuid(), '{"action": "user_signedup", "traits": {"user_id": "00000000-0000-4000-8000-000000003709"}}'::json, '203.0.113.9'),
+  (gen_random_uuid(), '{"actor_id": "00000000-0000-4000-8000-000000003704", "actor_username": "anon37-u4@example.test", "action": "login"}'::json, '203.0.113.10');
 
 create temporary table snap (label text primary key, value text) on commit drop;
 
@@ -329,7 +344,7 @@ select results_eq(
       r ->> 'invitations_anonymised', r ->> 'devices_scrubbed', r ->> 'sites_scrubbed', r ->> 'module_configs_cleared',
       r ->> 'exports_deleted', r ->> 'pilot_requests_deleted'
     from (select value::jsonb as r from snap where label = 'result') as result$$,
-  $$values ('7', '3', '4', '1', '2', '1', '1', '1', '2', '1')$$,
+  $$values ('8', '3', '5', '1', '3', '1', '1', '1', '2', '1')$$,
   'the job reports what it did (counts only)'
 );
 
@@ -473,6 +488,26 @@ select is(
                 '00000000-0000-4000-8000-000000003703', '00000000-0000-4000-8000-000000003707')),
   0,
   'logins that only belonged to A are deleted (owner, admin, employee, admin without an employee row)'
+);
+select is(
+  (select (select count(*)::integer from auth.users where id = '00000000-0000-4000-8000-000000003709'))
+    + (select count(*)::integer from auth.sessions where user_id = '00000000-0000-4000-8000-000000003709'),
+  0,
+  'a login that only existed through a linked invitation is deleted, with its sessions'
+);
+select is(
+  (select count(*)::integer from auth.audit_log_entries
+   where payload ->> 'actor_id' = '00000000-0000-4000-8000-000000003703'
+      or payload ->> 'actor_username' = 'anon37-u2@example.test'
+      or payload -> 'traits' ->> 'user_id' = '00000000-0000-4000-8000-000000003709'),
+  0,
+  'the GoTrue audit rows (e-mail, IP) of deleted logins are gone'
+);
+select is(
+  (select count(*)::integer from auth.audit_log_entries
+   where payload ->> 'actor_id' = '00000000-0000-4000-8000-000000003704'),
+  1,
+  'the GoTrue audit rows of a login that stays are kept'
 );
 select is(
   (select count(*)::integer from auth.users
@@ -650,6 +685,65 @@ select is(
   (select anonymised_at is not null from public.rpc_admin_organization_status('10000000-0000-4000-8000-00000000370a')),
   true,
   'the status shows when'
+);
+
+-- A failing organization rolls back completely and is logged --------------------------------------------
+
+insert into public.organizations (id, name) values ('10000000-0000-4000-8000-00000000370d', 'Anon Org D');
+insert into public.sites (id, organization_id, name) values
+  ('20000000-0000-4000-8000-0000000037d1', '10000000-0000-4000-8000-00000000370d', 'Site D1');
+insert into public.employees (id, organization_id, user_id, display_name) values
+  ('40000000-0000-4000-8000-0000000037d1', '10000000-0000-4000-8000-00000000370d', null, 'Dirk Fout');
+do $$
+begin
+  perform private.close_organization('10000000-0000-4000-8000-00000000370d', 'Anon Org D', 'tester');
+end;
+$$;
+
+-- Fails late (when the sites are scrubbed), after the person was already scrubbed.
+create function public.p37_fail_on_site() returns trigger language plpgsql as $$
+begin
+  raise exception 'p37 test failure';
+end;
+$$;
+create trigger zz_p37_fail before update on public.sites
+  for each row when (old.organization_id = '10000000-0000-4000-8000-00000000370d')
+  execute function public.p37_fail_on_site();
+
+select results_eq(
+  $$select r ->> 'organizations_anonymised', r ->> 'organizations_failed'
+    from (select private.run_org_anonymisation(now() + interval '31 days') as r) as result$$,
+  $$values ('0', '1')$$,
+  'a failing organization is counted as failed, the job carries on'
+);
+select is(
+  (select display_name from public.employees where id = '40000000-0000-4000-8000-0000000037d1'),
+  'Dirk Fout',
+  'its work was rolled back (the person was scrubbed before the failure)'
+);
+select ok(
+  (select anonymised_at is null and name = 'Anon Org D' from public.organizations
+   where id = '10000000-0000-4000-8000-00000000370d')
+    and not exists (select 1 from private.anonymisation_bypass),
+  'the organization is not marked anonymised and the bypass row was rolled back with it'
+);
+select is(
+  (select count(*)::integer from public.audit_log
+   where organization_id = '10000000-0000-4000-8000-00000000370d' and action = 'organization.anonymise_failed'),
+  1,
+  'the failure is logged once, counts only'
+);
+select throws_ok(
+  $$update public.employees set display_name = 'Gewijzigd' where id = '40000000-0000-4000-8000-0000000037d1'$$,
+  '55000', 'organization_closed', 'and the organization is still closed for writes'
+);
+
+drop trigger zz_p37_fail on public.sites;
+select results_eq(
+  $$select r ->> 'organizations_anonymised', r ->> 'organizations_failed'
+    from (select private.run_org_anonymisation(now() + interval '31 days') as r) as result$$,
+  $$values ('1', '0')$$,
+  'the next night retries it and succeeds'
 );
 
 -- Retention is unchanged -----------------------------------------------------------------------------------

@@ -75,8 +75,14 @@ opnieuw te draaien.
   bij correcties, moduledata en -instellingen, de ondertekende exports (daar staan namen
   in), de pilotaanvraag (contactpersoon) en alle logins die nergens anders lid zijn
   (inclusief e-mail en sessies). Eigenaar en beheerders kunnen daarna niets meer zien of
-  exporteren. Een login die ook in een andere organisatie werkt blijft bestaan (alleen
-  het lidmaatschap hier gaat).
+  exporteren. Ook een login die alleen via een uitnodiging aan de organisatie hing,
+  wordt gewist. Een login die ook in een andere organisatie werkt blijft bestaan (alleen
+  het lidmaatschap hier gaat). Bij een gewiste login gaan ook zijn regels in het eigen
+  logboek van het inlogsysteem (`auth.audit_log_entries`: e-mail, IP-adres) weg. Andere
+  organisaties blijven onaangeroerd, op één punt na: staat de login nog in een
+  ingetrokken of anoniem gemaakte uitnodiging van een andere (open) organisatie, dan
+  wordt daar alleen het `user_id` van die uitnodiging leeggemaakt, anders kan de login
+  niet weg. Is die andere organisatie gesloten, dan blijft de login bestaan.
 - **Blijft:** de registraties (klokacties), het activiteitenlog, roosters en correcties
   zonder tekst, als rijen met alleen id's. Beide hash-ketens kloppen daarna nog; er komt
   één regel `organization.anonymised` bij (alleen aantallen).
