@@ -5,7 +5,8 @@
 - **Keep facts, remove identity.** Records stay ≥5 years (legal-notes §3, §5); events
   and audit rows hold only UUIDs, so nothing is deleted and both chains keep verifying.
 - **Uit dienst** sets `left_at` (≤366 days back, not before the last clock event),
-  suspends the membership, signs out everywhere, deletes the kiosk PIN, deactivates;
+  suspends the membership, deletes the kiosk PIN, deactivates (sessions end only when
+  the login has no other active membership, ADR 016; refused while a shift is open);
   "Terug in dienst" undoes it (new PIN needed) until anonymisation. Never an owner or
   oneself; an admin only by the owner; managers only employees. Closing an invitation
   also sets `left_at`.
@@ -20,5 +21,6 @@
   migration once). Steps in docs/deploy.md section 6.
 - **Inzage:** `rpc_subject_export` (owner/admin, fresh MFA), `rpc_my_data_export`
   (self): audited JSON, `attachment`, `no-store`, no hashes. For a manager or admin it
-  includes audit rows they wrote, which name others by UUID only.
+  includes audit rows they wrote, which name others by UUID only. The self-export also
+  covers employers the person left, until anonymisation (ADR 016).
 - **Residual:** stored exports keep names until purged; clock `geo` stays with facts.

@@ -92,10 +92,20 @@ insert into public.clock_events (organization_id, site_id, employee_id, type, oc
 select fact.org::uuid, fact.site::uuid, fact.employee_id::uuid, 'clock_in', now() - fact.age, 'correction',
   '00000000-0000-4000-8000-000000000d01', gen_random_uuid()
 from (values
-  ('10000000-0000-4000-8000-000000000d0a', '20000000-0000-4000-8000-000000000da1', '40000000-0000-4000-8000-000000000d06', interval '3 days'),
-  ('10000000-0000-4000-8000-000000000d0a', '20000000-0000-4000-8000-000000000da1', '40000000-0000-4000-8000-000000000d07', interval '6 years'),
+  ('10000000-0000-4000-8000-000000000d0a', '20000000-0000-4000-8000-000000000da1', '40000000-0000-4000-8000-000000000d06', interval '3 days 2 hours'),
+  ('10000000-0000-4000-8000-000000000d0a', '20000000-0000-4000-8000-000000000da1', '40000000-0000-4000-8000-000000000d07', interval '6 years 2 hours'),
   ('10000000-0000-4000-8000-000000000d0a', '20000000-0000-4000-8000-000000000da1', '40000000-0000-4000-8000-000000000d08', interval '6 years 1 month'),
   ('10000000-0000-4000-8000-000000000d0c', '20000000-0000-4000-8000-000000000dc1', '40000000-0000-4000-8000-000000000dc1', interval '6 years 1 month')
+) as fact (org, site, employee_id, age);
+
+-- The last effective event of someone who is offboarded must be a clock-out (no open
+-- shift, P21): d06's last fact is 3 days ago, d07's 6 years ago.
+insert into public.clock_events (organization_id, site_id, employee_id, type, occurred_at, source, actor_user_id, idempotency_key)
+select fact.org::uuid, fact.site::uuid, fact.employee_id::uuid, 'clock_out', now() - fact.age, 'correction',
+  '00000000-0000-4000-8000-000000000d01', gen_random_uuid()
+from (values
+  ('10000000-0000-4000-8000-000000000d0a', '20000000-0000-4000-8000-000000000da1', '40000000-0000-4000-8000-000000000d06', interval '3 days'),
+  ('10000000-0000-4000-8000-000000000d0a', '20000000-0000-4000-8000-000000000da1', '40000000-0000-4000-8000-000000000d07', interval '6 years')
 ) as fact (org, site, employee_id, age);
 
 insert into public.correction_requests (id, organization_id, employee_id, requested_by, kind, reason, status,

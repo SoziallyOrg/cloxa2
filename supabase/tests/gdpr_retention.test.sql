@@ -354,15 +354,15 @@ select results_eq(
     where entity_id = '40000000-0000-4000-8000-000000000c08'
       and actor_user_id = '00000000-0000-4000-8000-000000000c03'
     order by created_at$$,
-  $$values ('employee.offboarded'::text), ('member.signed_out_everywhere'::text)$$,
-  'offboarding and the sign-out are audited'
+  $$values ('employee.offboarded'::text)$$,
+  'offboarding is audited (one row; the session count is in its metadata)'
 );
 
 set local role authenticated;
 select pg_temp.login('00000000-0000-4000-8000-000000000c08');
-select throws_ok(
+select lives_ok(
   $$select public.rpc_my_data_export()$$,
-  '42501', 'not_authorized', 'an offboarded person has no access'
+  'an offboarded person keeps the self-export (ADR 016)'
 );
 select is(
   (select count(*)::integer from public.employees),
@@ -475,8 +475,8 @@ reset role;
 select is(
   (select count(*)::integer from public.audit_log
    where action = 'employee.self_data_exported' and entity_id = '40000000-0000-4000-8000-000000000c08'),
-  1,
-  'the self export is audited'
+  2,
+  'the self exports (as leaver, then reinstated) are audited'
 );
 set local role authenticated;
 

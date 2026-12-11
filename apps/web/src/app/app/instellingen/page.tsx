@@ -1,5 +1,6 @@
 import { Download, KeyRound } from "lucide-react";
 
+import { hasLeaverRecords } from "@cloxa/db";
 import { t } from "@cloxa/i18n";
 
 import { AccountCard } from "@/components/employee/Account";
@@ -18,11 +19,15 @@ export default async function EmployeeSettingsPage() {
   const supabase = await createClient();
 
   // Whether a PIN is set, never the PIN (the hash column is not even granted).
-  const { data: pin, error } = await supabase
-    .from("employee_pins")
-    .select("set_at")
-    .eq("employee_id", context.employeeId)
-    .maybeSingle();
+  const [{ data: pin, error }, leftSomewhere] = await Promise.all([
+    supabase
+      .from("employee_pins")
+      .select("set_at")
+      .eq("employee_id", context.employeeId)
+      .maybeSingle(),
+    // The download also holds employers the person left (ADR 016): say so only then.
+    hasLeaverRecords(supabase),
+  ]);
   if (error) throw new Error(`employee_pins_unavailable:${error.code}`);
 
   return (
@@ -38,9 +43,15 @@ export default async function EmployeeSettingsPage() {
             value={pin ? t("kiosk.pinStateSet") : t("kiosk.pinStateNotSet")}
           />
         </Section>
-        <Section footer={t("myData.intro")}>
+        <Section
+          footer={
+            leftSomewhere
+              ? `${t("myData.intro")} ${t("myData.leaversNote")}`
+              : t("myData.intro")
+          }
+        >
           <Row
-            href="/app/instellingen/mijn-gegevens"
+            href="/mijn-gegevens"
             download
             icon={Download}
             title={t("myData.download")}

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { KeyRound, MonitorSmartphone, UserCheck, UserX } from "lucide-react";
 
@@ -14,7 +16,7 @@ import type { CopyLine } from "@/lib/manage/offboarding";
 import { PinForm } from "../kiosk/PinForm";
 import { ErrorNotice } from "../ui/ActionError";
 import { Alert } from "../ui/Alert";
-import { Button } from "../ui/Button";
+import { Button, buttonClassName } from "../ui/Button";
 import { Row, Section } from "../ui/List";
 import { Notice } from "../ui/Notice";
 import { Sheet } from "../ui/Sheet";
@@ -146,6 +148,12 @@ export interface OffboardSectionProps {
   lines: readonly CopyLine[];
   /** `false` for the owner and oneself: the row is left out. */
   canOffboard: boolean;
+  /**
+   * Where the manager closes a forgotten shift (`correctionHref`), shown when the
+   * database refuses because the person is still working. `null` when this
+   * manager may not correct.
+   */
+  openShiftHref: string | null;
   action: () => Promise<ActionResult>;
 }
 
@@ -158,6 +166,7 @@ export function OffboardSection({
   footer,
   lines,
   canOffboard,
+  openShiftHref,
   action,
 }: OffboardSectionProps) {
   const router = useRouter();
@@ -211,6 +220,14 @@ export function OffboardSection({
           </ul>
         </div>
         {errorKey ? <ErrorNotice errorKey={errorKey} /> : null}
+        {errorKey === "manageEmployee.errorOpenShift" && openShiftHref ? (
+          <Link
+            href={openShiftHref as Route}
+            className={buttonClassName("secondary", "md", true)}
+          >
+            {t("manageEmployee.openShiftLink")}
+          </Link>
+        ) : null}
         <Button variant="danger" wide loading={pending} onClick={confirm}>
           {t("manageEmployee.offboardConfirm")}
         </Button>

@@ -44,6 +44,7 @@ const NO_STORE_PREFIXES = [
   "/login",
   "/kies-organisatie",
   "/geen-toegang",
+  "/mijn-gegevens",
 ] as const;
 
 export function isNoStorePath(pathname: string): boolean {

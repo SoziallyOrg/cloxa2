@@ -14,6 +14,7 @@ import {
   exportCorrections,
   exportCorrectionsInput,
   declineInvitation,
+  hasLeaverRecords,
   invitedAuthUserId,
   inviteExistingEmployee,
   inviteMember,
@@ -897,6 +898,12 @@ describe("offboarding and org settings", () => {
         args: { p_employee_id: ID_A, p_left_at: "2026-09-27" },
       },
     ]);
+  });
+
+  it("asks whether a leaver has records, and treats false as an answer", async () => {
+    const { client, calls } = fakeClient({ data: false, error: null });
+    await expect(hasLeaverRecords(client)).resolves.toBe(false);
+    expect(calls).toEqual([{ fn: "rpc_has_leaver_records", args: undefined }]);
   });
 
   it("maps the settings and refuses out-of-range values before calling", async () => {
