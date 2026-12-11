@@ -365,6 +365,9 @@ everything from the earliest affected event to the latest one, under the same lo
   leavers whose `left_at` and facts are older than `greatest(retention_years, 5)` years
   and purges exports. Facts and chains stay; names, codes, free text, PINs, invitation
   emails and logins go.
+- `private.run_integrity_check()` (pg_cron `cloxa-integrity`, daily 02:30 UTC; granted
+  to no role; ADR 017) verifies both chains of every organization, compares row counts
+  with the previous green run and raises on a break; it writes no `audit_log` rows.
 - `rpc_subject_export(employee)` (owner/admin, fresh MFA) and `rpc_my_data_export()`
   (self): one audited JSON document per person and org.
 - `rpc_update_org_settings(org, retention_years 5–10, offline_clocking, offline_max_skew_minutes 1–4320, correction_max_age_days 1–365)`:
