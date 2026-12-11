@@ -119,9 +119,13 @@ zet ze klaar met de operator-CLI. Er is bewust geen web-beheerpaneel.
    - Eerst zonder `--confirm`: het commando toont wat het gaat doen en wijzigt niets.
    - Activeren:
      `pnpm ops activate <aanvraag-id> --site "Naam van de eerste locatie" --confirm --env-file ../../.env.ops`
-     (het pad is relatief aan `apps/web`; `--site` mag weg, dan heet de locatie zoals
-     het bedrijf).
+     (het pad is relatief aan `apps/web`; `--site` mag weg, dan heet de locatie zoals de
+     organisatie). Met `--name "Juiste naam"` verbeter je de organisatienaam; die kan
+     later nog niet in de app aangepast worden.
    - Afwijzen: `pnpm ops reject <aanvraag-id> --confirm --env-file ../../.env.ops`.
+   - Wissen op verzoek van de aanvrager:
+     `pnpm ops forget-request <aanvraag-id> --confirm --env-file ../../.env.ops` (zie
+     `docs/runbooks/operator.md`, ook over back-ups).
 4. Voor iets anders dan je lokale stack toont het commando de host en vraagt het je die
    over te typen. Zo activeer je nooit per ongeluk op het verkeerde project.
 5. Bij activeren maakt het commando de organisatie en de eerste locatie aan, nodigt het

@@ -3,8 +3,9 @@
  * super-admin; this runs on the operator's machine with the service key.
  *
  *   pnpm ops requests
- *   pnpm ops activate <request-id> [--site "Naam"] --confirm
+ *   pnpm ops activate <request-id> [--name "Naam"] [--site "Naam"] --confirm
  *   pnpm ops reject <request-id> --confirm
+ *   pnpm ops forget-request <request-id> --confirm
  *   pnpm ops reset-mfa <email> --confirm
  *
  * Target: the Supabase URL and secret key from the environment
@@ -171,12 +172,14 @@ async function activate(
   client: Client,
   request: PilotRequest,
   site: string | null,
+  name: string | null,
 ): Promise<void> {
   const userId = await inviteContact(client, request.email);
   const { data, error } = await client.rpc("rpc_admin_activate_pilot_request", {
     p_request_id: request.id,
     p_owner_user_id: userId,
     ...(site === null ? {} : { p_site_name: site }),
+    ...(name === null ? {} : { p_org_name: name }),
   });
   if (error || !data[0]) {
     die(describeError("Organisatie aanmaken", error));
@@ -197,6 +200,47 @@ async function reject(client: Client, request: PilotRequest): Promise<void> {
   if (error) die(describeError("Afwijzen", error));
   console.log(
     data ? "Aanvraag afgewezen." : "Niets gewijzigd: de aanvraag is niet meer open.",
+  );
+}
+
+/**
+ * Erasure on request: deletes the pilot request record, whatever its status. Prints
+ * only the company name and status, never the contact details. An organization the
+ * request created stays. Backups keep the row until Supabase rotates them out.
+ */
+async function forgetRequest(
+  client: Client,
+  url: string,
+  command: Extract<OpsCommand, { kind: "forget-request" }>,
+): Promise<void> {
+  const [request] = await fetchRequests(client, command.id);
+  if (!request) die("Geen aanvraag met dit id.");
+
+  console.log("Aanvraag:");
+  console.log(`  id:         ${request.id}`);
+  console.log(`  bedrijf:    ${request.company_name}`);
+  console.log(`  status:     ${request.status}`);
+  console.log("\nDit gaat er gebeuren:");
+  console.log(
+    "  de aanvraag met alle contactgegevens definitief wissen (niet terug te draaien)",
+  );
+  if (request.status === "activated") {
+    console.log("  de organisatie die ervan gemaakt is, blijft bestaan");
+  }
+
+  const refusal = confirmRefusal(command);
+  if (refusal) die(`\n${refusal}`);
+  await confirmHost(url);
+
+  console.log("");
+  const { data, error } = await client.rpc("rpc_admin_forget_pilot_request", {
+    p_request_id: request.id,
+  });
+  if (error) die(describeError("Wissen", error));
+  console.log(
+    data
+      ? "Aanvraag gewist. Kopieën in Supabase-back-ups verdwijnen met de bewaartermijn van de back-ups."
+      : "Niets gewist: de aanvraag bestond niet meer.",
   );
 }
 
@@ -284,6 +328,11 @@ async function run(command: OpsCommand): Promise<void> {
     return;
   }
 
+  if (command.kind === "forget-request") {
+    await forgetRequest(client, url, command);
+    return;
+  }
+
   const [request] = await fetchRequests(client, command.id);
   if (!request) die("Geen aanvraag met dit id.");
   if (request.status !== "open")
@@ -294,8 +343,9 @@ async function run(command: OpsCommand): Promise<void> {
   console.log("\nDit gaat er gebeuren:");
   if (command.kind === "activate") {
     console.log(`  1. ${request.email} uitnodigen (of hun bestaande login gebruiken)`);
+    const organization = command.name ?? request.company_name;
     console.log(
-      `  2. organisatie "${request.company_name}" aanmaken met eerste locatie "${command.site ?? request.company_name}", en de contactpersoon als eigenaar`,
+      `  2. organisatie "${organization}" aanmaken met eerste locatie "${command.site ?? organization}", en de contactpersoon als eigenaar`,
     );
     console.log("  3. de aanvraag als geactiveerd markeren");
   } else {
@@ -307,7 +357,8 @@ async function run(command: OpsCommand): Promise<void> {
   await confirmHost(url);
 
   console.log("");
-  if (command.kind === "activate") await activate(client, request, command.site);
+  if (command.kind === "activate")
+    await activate(client, request, command.site, command.name);
   else await reject(client, request);
 }
 

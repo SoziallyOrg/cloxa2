@@ -698,14 +698,14 @@ export const submitPilotRequestInput = z.strictObject({
 export type SubmitPilotRequestInput = z.input<typeof submitPilotRequestInput>;
 
 /**
- * service_role only, after Turnstile and the honeypot. Returns whether the
- * request was stored: false means rate limited, and callers must answer the
- * same as for a stored one.
+ * service_role only, after Turnstile and the honeypot. Returns the id of the
+ * stored request, or null when rate limited: callers must answer the same for
+ * both.
  */
 export async function submitPilotRequest(
   client: CloxaClient,
   input: SubmitPilotRequestInput,
-): Promise<boolean> {
+): Promise<string | null> {
   const parsed = submitPilotRequestInput.parse(input);
   const args = {
     p_company_name: parsed.companyName,
@@ -720,14 +720,14 @@ export async function submitPilotRequest(
     p_email_hash: bytea(parsed.emailHash),
     p_ip_hash: parsed.ipHash === null ? null : bytea(parsed.ipHash),
   };
-  return unwrap(
+  // The generated types don't model SQL nulls for these arguments.
+  const response = await client.rpc(
     "rpc_submit_pilot_request",
-    // The generated types don't model SQL nulls for these arguments.
-    await client.rpc(
-      "rpc_submit_pilot_request",
-      args as Functions["rpc_submit_pilot_request"]["Args"],
-    ),
+    args as Functions["rpc_submit_pilot_request"]["Args"],
   );
+  // A null result is the rate-limited answer, not a failure: no unwrap.
+  if (response.error) throw new RpcError("rpc_submit_pilot_request", response.error);
+  return response.data;
 }
 
 export const inviteMemberInput = z.strictObject({

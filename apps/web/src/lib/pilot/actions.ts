@@ -52,10 +52,10 @@ export async function submitPilot(
   if (human === "unavailable") return { error: t("pilot.unavailable"), ...keep };
   if (human === "failed") return { error: t("auth.turnstile.failed"), ...keep };
 
-  let stored: boolean;
+  let requestId: string | null;
   try {
     const keys = await pilotRequestKeys(data.email);
-    stored = await submitPilotRequest(createServiceClient(), {
+    requestId = await submitPilotRequest(createServiceClient(), {
       companyName: data.company,
       vatNumber: data.vat,
       contactName: data.name,
@@ -77,6 +77,9 @@ export async function submitPilot(
     return { error: t("pilot.unavailable"), ...keep };
   }
 
-  if (stored) after(() => notifyOperator(data));
+  if (requestId !== null) {
+    const id = requestId;
+    after(() => notifyOperator(data, id));
+  }
   redirect(SENT_PATH);
 }

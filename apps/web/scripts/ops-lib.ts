@@ -10,10 +10,13 @@ export type OpsCommand =
       kind: "activate";
       id: string;
       site: string | null;
+      /** Corrected organization name; null keeps the company name of the request. */
+      name: string | null;
       confirm: boolean;
       envFile: string | null;
     }
   | { kind: "reject"; id: string; confirm: boolean; envFile: string | null }
+  | { kind: "forget-request"; id: string; confirm: boolean; envFile: string | null }
   | { kind: "reset-mfa"; email: string; confirm: boolean; envFile: string | null };
 
 export type ParseResult =
@@ -23,8 +26,11 @@ export const USAGE = [
   "Gebruik: pnpm ops <commando>",
   "",
   "  requests                                 open pilotaanvragen tonen",
-  '  activate <id> [--site "Naam"] --confirm  organisatie aanmaken en de contactpersoon uitnodigen',
+  '  activate <id> [--name "Naam"] [--site "Naam"] --confirm',
+  "                                           organisatie aanmaken en de contactpersoon uitnodigen",
+  "                                           (--name verbetert de organisatienaam, --site de eerste locatie)",
   "  reject <id> --confirm                    aanvraag afwijzen",
+  "  forget-request <id> --confirm            aanvraag definitief wissen (verzoek tot gegevenswissing)",
   "  reset-mfa <e-mail> --confirm             beveiligingsapp(s) van een gebruiker wissen en overal afmelden",
   "",
   "  --env-file <pad>   omgevingsbestand laden (bv. voor productie)",
@@ -50,7 +56,7 @@ export function parseOpsArgs(argv: readonly string[]): ParseResult {
     if (name === "confirm") {
       if (equals !== -1) return { ok: false, message: "--confirm heeft geen waarde." };
       flags.set(name, true);
-    } else if (name === "site" || name === "env-file") {
+    } else if (name === "site" || name === "name" || name === "env-file") {
       let value: string | undefined;
       if (equals !== -1) {
         value = arg.slice(equals + 1);
@@ -78,11 +84,13 @@ export function parseOpsArgs(argv: readonly string[]): ParseResult {
   const confirm = flags.get("confirm") === true;
   const siteFlag = flags.get("site");
   const site = typeof siteFlag === "string" ? siteFlag : null;
+  const nameFlag = flags.get("name");
+  const orgName = typeof nameFlag === "string" ? nameFlag : null;
 
   if (name === "requests") {
     if (id !== undefined)
       return { ok: false, message: "requests heeft geen argumenten." };
-    if (site !== null || confirm) {
+    if (site !== null || orgName !== null || confirm) {
       return { ok: false, message: "requests kent alleen --env-file." };
     }
     return { ok: true, command: { kind: "requests", envFile } };
@@ -93,27 +101,50 @@ export function parseOpsArgs(argv: readonly string[]): ParseResult {
     if (email.length > 254 || !EMAIL.test(email)) {
       return { ok: false, message: "reset-mfa heeft een geldig e-mailadres nodig." };
     }
-    if (site !== null) return { ok: false, message: "reset-mfa kent geen --site." };
+    if (site !== null || orgName !== null) {
+      return { ok: false, message: "reset-mfa kent alleen --confirm en --env-file." };
+    }
     return {
       ok: true,
       command: { kind: "reset-mfa", email: email.toLowerCase(), confirm, envFile },
     };
   }
 
-  if (name === "activate" || name === "reject") {
+  if (name === "activate" || name === "reject" || name === "forget-request") {
     if (id === undefined || !UUID.test(id)) {
       return { ok: false, message: `${name} heeft een geldig aanvraag-id nodig.` };
     }
-    if (name === "reject") {
-      if (site !== null) return { ok: false, message: "reject kent geen --site." };
+    if (name !== "activate") {
+      if (site !== null || orgName !== null) {
+        return { ok: false, message: `${name} kent alleen --confirm en --env-file.` };
+      }
       return {
         ok: true,
-        command: { kind: "reject", id: id.toLowerCase(), confirm, envFile },
+        command: {
+          kind: name === "reject" ? "reject" : "forget-request",
+          id: id.toLowerCase(),
+          confirm,
+          envFile,
+        },
       };
+    }
+    // The database checks the same 1-200 characters; fail early with a clear message.
+    if (site !== null && site.length > 200) {
+      return { ok: false, message: "--site mag hoogstens 200 tekens hebben." };
+    }
+    if (orgName !== null && orgName.length > 200) {
+      return { ok: false, message: "--name mag hoogstens 200 tekens hebben." };
     }
     return {
       ok: true,
-      command: { kind: "activate", id: id.toLowerCase(), site, confirm, envFile },
+      command: {
+        kind: "activate",
+        id: id.toLowerCase(),
+        site,
+        name: orgName,
+        confirm,
+        envFile,
+      },
     };
   }
 
