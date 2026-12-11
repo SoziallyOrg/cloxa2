@@ -201,6 +201,8 @@ export const catalog = {
       "Dit lukt niet vanuit je huidige status. Ververs de pagina en probeer opnieuw.",
     notAssigned:
       "Je bent niet toegewezen aan deze locatie. Vraag je werkgever om hulp.",
+    rateLimited:
+      "Je klik is niet geregistreerd: je klikte te vaak kort na elkaar. Wacht 10 minuten en probeer opnieuw. Klopt je tijd niet? Stel een vraag bij Vragen.",
     network: "Geen verbinding. Controleer je internet en probeer opnieuw.",
     unavailable:
       "Cloxa is even niet bereikbaar. Je klik wordt bewaard en later verstuurd.",
@@ -342,6 +344,7 @@ export const catalog = {
     inFuture: "Deze tijd ligt in de toekomst.",
     invalidSequence: "Deze wijziging past niet bij je andere uren. Kijk de tijden na.",
     tooManyPending: "Je hebt al te veel vragen in behandeling.",
+    rateLimited: "Je stelde veel vragen na elkaar. Probeer het over een uur opnieuw.",
     startOver: "Opnieuw beginnen",
     toQuestions: "Naar mijn vragen",
     doneTitle: "Verstuurd",

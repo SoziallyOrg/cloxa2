@@ -7,6 +7,7 @@ import { RpcError } from "@cloxa/db";
 export type ClockErrorKey =
   | "clockErrors.invalidTransition"
   | "clockErrors.notAssigned"
+  | "clockErrors.rateLimited"
   | "clockErrors.network"
   | "clockErrors.unavailable"
   | "clockErrors.staleBuild"
@@ -42,6 +43,12 @@ export function mapClockError(error: unknown): ClockErrorKey {
   if (error instanceof RpcError) {
     if (error.message === "invalid_transition") return "clockErrors.invalidTransition";
     if (error.message === "site_not_assigned") return "clockErrors.notAssigned";
+    // 54000 (too many presses in a short time) is a refusal, not an outage. It
+    // must not count as transient: a queued press goes through rpc_clock_offline,
+    // which does not count live presses, and would be recorded at device time,
+    // bypassing the live cap. The screen says the press did not count; it can be
+    // repeated (same idempotency key) once the window has passed.
+    if (error.code === "54000") return "clockErrors.rateLimited";
     // A business refusal or bad input will not change on retry. Anything else
     // (a 5xx or timeout between Next and the database) is on us, not the press.
     if (error.code === "P0001" || error.code === "42501" || error.code === "22023") {
@@ -68,11 +75,13 @@ export type CorrectionErrorKey =
   | "correctionForm.inFuture"
   | "correctionForm.invalidSequence"
   | "correctionForm.tooManyPending"
+  | "correctionForm.rateLimited"
   | "correctionForm.validationError"
   | "correctionForm.genericError";
 
 export function mapCorrectionError(error: unknown): CorrectionErrorKey {
   if (error instanceof RpcError) {
+    if (error.code === "54000") return "correctionForm.rateLimited";
     switch (error.message) {
       case "target_too_old":
       case "proposed_time_too_old":

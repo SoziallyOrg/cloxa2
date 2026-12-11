@@ -83,6 +83,13 @@ describe("outcomeFromError", () => {
     });
   });
 
+  it("keeps the entry when the server's hourly cap is reached", () => {
+    for (const message of ["clock_rate_limited", "correction_rate_limited"]) {
+      const limited = new RpcError("rpc_clock_offline", { message, code: "54000" });
+      expect(outcomeFromError(limited)).toEqual({ outcome: "retry" });
+    }
+  });
+
   it("keeps the entry on anything transient", () => {
     const deadlock = new RpcError("rpc_clock_offline", {
       message: "deadlock",
