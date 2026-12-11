@@ -1,5 +1,5 @@
 import { execSync } from "node:child_process";
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
@@ -44,8 +44,21 @@ export async function latestCode(
   return code!;
 }
 
+// The login limiter allows 20 code requests per 15 minutes per client IP, and a full round
+// logs in more often than that from the one IP of playwright.config.ts. So each login comes
+// from its own test address (198.18.0.0/15, reserved for testing), like separate people.
+const loginIpBase = randomBytes(2);
+let loginCount = 0;
+
+function freshClientIp(): string {
+  loginCount += 1;
+  const [a = 0, b = 0] = loginIpBase;
+  return `198.${18 + (a & 1)}.${(b + (loginCount >> 8)) & 0xff}.${loginCount & 0xff}`;
+}
+
 /** Requests a code on /login and signs in with it from Mailpit. */
 export async function loginWithEmailCode(page: Page, address: string): Promise<void> {
+  await page.context().setExtraHTTPHeaders({ "x-real-ip": freshClientIp() });
   await clearMailbox(page.request, address);
   await page.goto("/login");
   await page.getByLabel("Je e-mailadres").fill(address);
@@ -57,6 +70,33 @@ export async function loginWithEmailCode(page: Page, address: string): Promise<v
   await page
     .getByLabel("Code uit de e-mail")
     .fill(await latestCode(page.request, address));
+  await page.getByRole("button", { name: "Inloggen" }).click();
+}
+
+/**
+ * Opens the newest invitation mail to `address` and signs in with its button.
+ * A person who was only invited has no confirmed login yet, so Supabase sends
+ * no sign-in code to them (signup is off): the invitation link is their way in.
+ */
+export async function acceptInviteLink(page: Page, address: string): Promise<void> {
+  let path: string | null = null;
+  await expect
+    .poll(
+      async () => {
+        const search = await page.request.get(`${MAILPIT}/search`, {
+          params: { query: `to:"${address}" subject:"uitgenodigd"` },
+        });
+        const newest = ((await search.json()) as MailpitSearch).messages[0];
+        if (!newest) return null;
+        const message = await page.request.get(`${MAILPIT}/message/${newest.ID}`);
+        const { HTML } = (await message.json()) as { HTML: string };
+        path = /href="[^"]*(\/auth\/confirm\?[^"]+)"/.exec(HTML)?.[1] ?? null;
+        return path;
+      },
+      { timeout: 20_000, message: "no invitation email arrived in Mailpit" },
+    )
+    .not.toBeNull();
+  await page.goto(path!.replaceAll("&amp;", "&"));
   await page.getByRole("button", { name: "Inloggen" }).click();
 }
 

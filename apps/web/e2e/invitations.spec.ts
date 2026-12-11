@@ -12,7 +12,7 @@ import {
   runTag,
   teamRow,
 } from "./onboarding-support";
-import { collectConsoleErrors, loginWithEmailCode } from "./support";
+import { acceptInviteLink, collectConsoleErrors } from "./support";
 
 /**
  * Invitations (ADR 012, P18), in two organizations: the demo bakery and the
@@ -23,7 +23,8 @@ import { collectConsoleErrors, loginWithEmailCode } from "./support";
  *    refused, a later one goes out. Inviting someone who already has a login
  *    elsewhere shows the same message as inviting a new address: the UI never
  *    says whether a login exists.
- * 2. Both invitees log in (a first login joins the bakery on its own).
+ * 2. Both invitees open their invitation link (a first login joins the bakery on
+ *    its own). Only the link works for them: until then they have no confirmed login.
  * 3. The other organization's owner invites them too. A login that already
  *    works somewhere is never joined silently: a notice in /app links to
  *    /kies-organisatie, where it answers; the bakery stays usable meanwhile.
@@ -138,9 +139,9 @@ test("invitations: site picker, resend, same answer for every address, accept an
   // 2. Both invitees log in: a first login joins the bakery without asking.
   const decliner = await newActorPage(browser);
   const accepter = await newActorPage(browser);
-  await loginWithEmailCode(decliner, emailDecline);
+  await acceptInviteLink(decliner, emailDecline);
   await expect(decliner).toHaveURL(/\/app$/, { timeout: 20_000 });
-  await loginWithEmailCode(accepter, emailAccept);
+  await acceptInviteLink(accepter, emailAccept);
   await expect(accepter).toHaveURL(/\/app$/, { timeout: 20_000 });
 
   // 3. The other organization invites both. With one site the box is ticked already.
