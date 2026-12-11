@@ -279,6 +279,23 @@ export const catalog = {
     managerOriginOn: "Aangepast op {date}",
     managerReason: "Uitleg van je leidinggevende",
   },
+  // P47: the employee's notice of a change by their manager, with "Klopt niet".
+  managerChange: {
+    listLabel: "Aanpassingen aan je uren",
+    title: "{name} heeft je uren aangepast",
+    titleUnknown: "Je leidinggevende heeft je uren aangepast",
+    dayLabel: "Dag",
+    changeLine: "{type}: was {was}, nu {willBe}",
+    reasonLabel: "Reden",
+    notRight: "Klopt niet",
+    notRightHint: "Je ziet eerst wat er naar je leidinggevende gaat.",
+    seen: "Ik heb het gezien",
+    more: "{count, plural, one {Nog # aanpassing — bekijk ze bij Vragen} other {Nog # aanpassingen — bekijk ze bij Vragen}}",
+    objectionReason: "Klopt niet: de aanpassing van mijn uren.",
+    objectionReasonDay: "Klopt niet: de aanpassing van {day}.",
+    formNotice:
+      "Je vraag gaat over de aanpassing door je leidinggevende. Kijk na en tik op Versturen.",
+  },
   correctionForm: {
     stepOf: "Stap {step} van 3",
     step1Title: "Wat is er mis?",

@@ -1205,6 +1205,13 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      rpc_manager_correction_authors: {
+        Args: { p_ids: string[] };
+        Returns: {
+          author_name: string;
+          correction_id: string;
+        }[];
+      };
       rpc_my_closed_organizations: {
         Args: Record<PropertyKey, never>;
         Returns: {

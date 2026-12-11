@@ -9,11 +9,19 @@ import { brusselsLocalToInstant, t } from "@cloxa/i18n";
 
 import { MapPin } from "lucide-react";
 
+import { Notice } from "@/components/ui/Notice";
 import { CorrectionForm } from "@/components/employee/CorrectionForm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { addDays, correctionDays } from "@/lib/corrections/days";
+import { loadManagerChange } from "@/lib/employee/manager-changes-load";
+import { reverseOfManagerChange } from "@/lib/employee/manager-change-reverse";
+import {
+  OBJECTION_PARAM,
+  objectionReason,
+  parseObjectionId,
+} from "@/lib/employee/manager-changes";
 import { loadCorrectionWindowDays } from "@/lib/corrections/window";
 import { requireEmployeeArea } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
@@ -38,9 +46,27 @@ export default async function NewCorrectionPage({
   await previewHold();
   const params = await searchParams;
   const now = nowMs();
+  const supabase = await createClient();
+
+  // From "Klopt niet" on a manager's change: one of this employee's own (RLS and
+  // the employee filter); anything else is ignored. It sets the day and starts
+  // the reason, so the manager sees what the question is about.
+  const objectionId = parseObjectionId(params[OBJECTION_PARAM]);
+  const objectionDetail =
+    objectionId === null
+      ? null
+      : await loadManagerChange(
+          supabase,
+          context.membership.organizationId,
+          context.employeeId,
+          objectionId,
+        );
+  const objection = objectionDetail?.change ?? null;
+
   // From "Klopt er iets niet?": the day, and the shift, the question is about.
   const datumRaw = first(params.datum);
-  const preselected = datumRaw && DATE_PATTERN.test(datumRaw) ? datumRaw : null;
+  const preselected =
+    datumRaw && DATE_PATTERN.test(datumRaw) ? datumRaw : (objection?.dayKey ?? null);
   const dienstRaw = first(params.dienst);
   const parsedDienst = dienstRaw ? Date.parse(dienstRaw) : Number.NaN;
   const shiftStart = Number.isFinite(parsedDienst) ? parsedDienst : null;
@@ -49,13 +75,13 @@ export default async function NewCorrectionPage({
   const forgottenTarget =
     targetRaw && UUID_PATTERN.test(targetRaw) ? targetRaw.toLowerCase() : null;
 
-  // Back to where the question started: a day in Uren, or the Vragen list.
+  // Back to where the question started: Klok (the notice), a day in Uren, or the Vragen list.
   const back =
-    preselected !== null
-      ? { href: "/app/uren", label: t("hours.heading") }
-      : { href: "/app/vragen", label: t("questions.heading") };
-
-  const supabase = await createClient();
+    objection !== null
+      ? { href: "/app", label: t("bottomNav.clock") }
+      : preselected !== null
+        ? { href: "/app/uren", label: t("hours.heading") }
+        : { href: "/app/vragen", label: t("questions.heading") };
 
   const { data: assignments, error: assignmentsError } = await supabase
     .from("site_assignments")
@@ -153,25 +179,52 @@ export default async function NewCorrectionPage({
       )
     : null;
 
+  // "Klopt niet" is one tap: the question that undoes the manager's change, on the
+  // summary step with the reason started. When it cannot be built from this
+  // change, the form starts at the first step with only the day and reason.
+  const reverse =
+    objectionDetail !== null && objectionDetail.oldEvents !== null
+      ? reverseOfManagerChange({
+          kind: objectionDetail.kind,
+          oldEvents: objectionDetail.oldEvents,
+          newEvents: objectionDetail.newEvents,
+          days,
+        })
+      : null;
+
+  // The forgotten clock-out starts at "adjust"; a "Klopt niet" starts the reason.
+  const initial = {
+    ...(forgotten
+      ? {
+          kind: "adjust" as const,
+          step: 2 as const,
+          date: preselected!,
+          targetEventId: forgotten.id,
+        }
+      : {}),
+    ...(reverse ?? {}),
+    ...(objection ? { reason: objectionReason(objection) } : {}),
+  };
+
   return (
     <CorrectionForm
       siteId={siteId}
-      {...(forgotten
+      {...(Object.keys(initial).length > 0 ? { initial } : {})}
+      {...(forgotten && lastOther !== null && Number.isFinite(lastOther)
         ? {
-            initial: {
-              kind: "adjust" as const,
-              step: 2 as const,
-              date: preselected!,
+            notBefore: {
               targetEventId: forgotten.id,
+              iso: new Date(lastOther).toISOString(),
             },
-            ...(lastOther !== null && Number.isFinite(lastOther)
-              ? {
-                  notBefore: {
-                    targetEventId: forgotten.id,
-                    iso: new Date(lastOther).toISOString(),
-                  },
-                }
-              : {}),
+          }
+        : {})}
+      {...(objection
+        ? {
+            notice: (
+              <Notice tone="info" autoFocus={false}>
+                {t("managerChange.formNotice")}
+              </Notice>
+            ),
           }
         : {})}
       days={days}

@@ -25,6 +25,7 @@ import {
   kioskStatus,
   managerCorrect,
   managerCorrectInput,
+  managerCorrectionAuthors,
   myClosedOrganizations,
   myPendingInvitations,
   offboardEmployee,
@@ -1365,6 +1366,29 @@ describe("staff, employees, sites and invitations (ADR 012)", () => {
     ).rejects.toMatchObject({
       message: "invitation_not_open",
     });
+  });
+
+  it("managerCorrectionAuthors maps the rows and refuses more than 20 ids", async () => {
+    const { client, calls } = fakeClient({
+      data: [
+        { correction_id: ID_A, author_name: "Mia Manager" },
+        { correction_id: ID_B, author_name: null },
+      ],
+      error: null,
+    });
+    await expect(
+      managerCorrectionAuthors(client, { ids: [ID_A, ID_B] }),
+    ).resolves.toEqual([
+      { correctionId: ID_A, authorName: "Mia Manager" },
+      { correctionId: ID_B, authorName: null },
+    ]);
+    expect(calls[0]).toEqual({
+      fn: "rpc_manager_correction_authors",
+      args: { p_ids: [ID_A, ID_B] },
+    });
+    await expect(
+      managerCorrectionAuthors(client, { ids: Array.from({ length: 21 }, () => ID_A) }),
+    ).rejects.toThrow();
   });
 
   it("myPendingInvitations returns the rows", async () => {

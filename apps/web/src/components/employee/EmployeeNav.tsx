@@ -11,7 +11,7 @@ import { ClockBar, ClockBarProvider, ClockBarSpacer } from "../clock/ClockBar";
 import { OrganizationName, PhoneTopBar, SidebarHead } from "../shell/FrameParts";
 import { SidebarLayout, SidebarNav } from "../ui/SidebarLayout";
 import { TabBar, type NavItem } from "../ui/TabBar";
-import { NewAnswerNotice, useUnseenAnswer } from "./NewAnswer";
+import { AnswerMarkerProvider, useUnseenAnswer } from "./NewAnswer";
 import { AccountButton } from "./Account";
 import { CanManageProvider } from "./roles";
 
@@ -113,31 +113,32 @@ export function EmployeeFrame({
 
   return (
     <ClockBarProvider data={clockBar}>
-      <CanManageProvider canManage={canManage} organizationName={organizationName}>
-        <SidebarLayout
-          wide={wide}
-          {...(onKlok ? {} : { topBar: <PhoneTopBar {...roles} /> })}
-          organization={
-            organizationName ? <OrganizationName name={organizationName} /> : null
-          }
-          contentEnd={<ClockBarSpacer placement="content" />}
-          sidebar={
-            <>
-              <SidebarHead {...roles} />
-              <SidebarNav items={items} label={label} />
-              <div className="mt-auto flex flex-col gap-3">
-                <ClockBarSpacer placement="sidebar" />
-                <AccountButton placement="sidebar" />
-              </div>
-            </>
-          }
-          tabBar={<TabBar items={items} label={label} />}
-        >
-          {onKlok && unseenAnswer ? <NewAnswerNotice /> : null}
-          {children}
-        </SidebarLayout>
-        <ClockBar data={clockBar} />
-      </CanManageProvider>
+      <AnswerMarkerProvider employeeId={employeeId} latestDecidedAt={latestDecidedAt}>
+        <CanManageProvider canManage={canManage} organizationName={organizationName}>
+          <SidebarLayout
+            wide={wide}
+            {...(onKlok ? {} : { topBar: <PhoneTopBar {...roles} /> })}
+            organization={
+              organizationName ? <OrganizationName name={organizationName} /> : null
+            }
+            contentEnd={<ClockBarSpacer placement="content" />}
+            sidebar={
+              <>
+                <SidebarHead {...roles} />
+                <SidebarNav items={items} label={label} />
+                <div className="mt-auto flex flex-col gap-3">
+                  <ClockBarSpacer placement="sidebar" />
+                  <AccountButton placement="sidebar" />
+                </div>
+              </>
+            }
+            tabBar={<TabBar items={items} label={label} />}
+          >
+            {children}
+          </SidebarLayout>
+          <ClockBar data={clockBar} />
+        </CanManageProvider>
+      </AnswerMarkerProvider>
     </ClockBarProvider>
   );
 }
