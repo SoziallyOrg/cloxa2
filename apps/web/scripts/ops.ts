@@ -335,7 +335,9 @@ async function closeOrg(
   const info = found[0];
   if (!info) die("Geen organisatie met dit id.");
   if (info.closed_at !== null) {
-    die(`Deze organisatie is al gesloten op ${info.closed_at}. Niets te doen.`);
+    die(
+      `Deze organisatie is al gesloten op ${info.closed_at}. Niets te doen (zie: pnpm ops org-status ${info.organization_id}).`,
+    );
   }
 
   console.log("Organisatie:");
@@ -392,6 +394,40 @@ async function closeOrg(
   );
 }
 
+/**
+ * Read-only: is the organization open, closed (with the end of the 30 days) or already
+ * anonymised by the nightly job (ADR 018)?
+ */
+async function orgStatus(
+  client: Client,
+  command: Extract<OpsCommand, { kind: "org-status" }>,
+): Promise<void> {
+  const { data, error } = await client.rpc("rpc_admin_organization_status", {
+    p_org: command.id,
+  });
+  if (error) die(describeError("Organisatie opzoeken", error));
+  const info = data[0];
+  if (!info) die("Geen organisatie met dit id.");
+
+  const label =
+    info.state === "anonymised"
+      ? "anoniem gemaakt"
+      : info.state === "closed"
+        ? "gesloten"
+        : "open";
+  console.log(`  id:               ${info.organization_id}`);
+  console.log(`  naam:             ${info.name}`);
+  console.log(`  status:           ${label}`);
+  if (info.closed_at !== null) console.log(`  gesloten op:      ${info.closed_at}`);
+  if (info.state === "closed") {
+    console.log(
+      `  anoniem na:       ${info.grace_ends_at} (de nachtelijke taak doet het daarna vanzelf)`,
+    );
+  }
+  if (info.anonymised_at !== null)
+    console.log(`  anoniem op:       ${info.anonymised_at}`);
+}
+
 async function run(command: OpsCommand): Promise<void> {
   const { client, url } = connect();
   console.log(`Doel: ${targetHost(url)}\n`);
@@ -413,6 +449,11 @@ async function run(command: OpsCommand): Promise<void> {
 
   if (command.kind === "close-org") {
     await closeOrg(client, url, command);
+    return;
+  }
+
+  if (command.kind === "org-status") {
+    await orgStatus(client, command);
     return;
   }
 

@@ -3,9 +3,10 @@
 Eigenaarsbeslissing (2026-12-10): aan het einde van de dienst sluit de operator de
 organisatie. Niemand klokt dan nog, kiosken stoppen, er komen geen uitnodigingen of
 wijzigingen meer bij. De **eigenaar en beheerders** blijven **30 dagen** kunnen lezen en
-exporteren om hun ondertekende export te nemen. Daarna worden de gegevens anoniem
-gemaakt (pakket P37; de uren blijven zonder namen bestaan zodat de ketens kloppen).
-Volledig wissen gebeurt alleen op uitdrukkelijk verzoek, met de hand (onderaan).
+exporteren om hun ondertekende export te nemen. Daarna worden de gegevens
+**automatisch** anoniem gemaakt (elke nacht; de uren blijven zonder namen bestaan zodat
+de ketens kloppen). Volledig wissen gebeurt alleen op uitdrukkelijk verzoek, met de hand
+(onderaan).
 
 Alles draait met `pnpm ops` op je eigen machine (zie `docs/deploy.md` §10).
 
@@ -61,14 +62,38 @@ paar ogen.
 - Na een restore van een back-up is de organisatie weer open: zie
   `docs/runbooks/restore.md` (`organization.closed` opnieuw draaien).
 
-## 4. Na 30 dagen
+## 4. Na 30 dagen: automatisch anoniem
 
-De grens van dag 30 en het anonimiseren komen met pakket P37: **tot P37 er is, blijft
-eigenaar en beheerder de toegang houden en wordt er niets automatisch anoniem gemaakt.**
-Houd de datum zelf bij. De werklijst voor P37 is
-`select * from private.closed_organizations_past_grace();` (als `postgres`). Die job
-moet ook de laatste eigenaar- en beheerlidmaatschappen schorsen. De nachtelijke
-bewaartermijn-job (`run_retention`) slaat gesloten organisaties over.
+Elke nacht (01:45 UTC, pg_cron-job `cloxa-anonymise-closed`) maakt
+`private.run_org_anonymisation()` elke gesloten organisatie anoniem waarvan de 30 dagen
+om zijn (hoogstens 10 per nacht). Je hoeft niets te doen en er is geen knop; het is
+dezelfde beslissing als het sluiten. Per organisatie in één transactie, veilig om
+opnieuw te draaien.
+
+- **Weg:** namen (medewerkers worden "Voormalig medewerker xxxxxx"; locaties, kiosken en
+  de organisatie zelf), medewerkerscodes, PIN's, e-mails van uitnodigingen, vrije tekst
+  bij correcties, moduledata en -instellingen, de ondertekende exports (daar staan namen
+  in), de pilotaanvraag (contactpersoon) en alle logins die nergens anders lid zijn
+  (inclusief e-mail en sessies). Eigenaar en beheerders kunnen daarna niets meer zien of
+  exporteren. Een login die ook in een andere organisatie werkt blijft bestaan (alleen
+  het lidmaatschap hier gaat).
+- **Blijft:** de registraties (klokacties), het activiteitenlog, roosters en correcties
+  zonder tekst, als rijen met alleen id's. Beide hash-ketens kloppen daarna nog; er komt
+  één regel `organization.anonymised` bij (alleen aantallen).
+- **Let op, locatiepunt:** staat bij de organisatie locatie-vastlegging aan, dan staat
+  bij een klokactie één punt. Dat punt zit in de hash van de registratie en blijft dus
+  staan. De data zijn daarna gepseudonimiseerd (id's, tijden, locaties) en niet strikt
+  anoniem: zeg dat zo in de verwerkersovereenkomst en de DPIA. Echt alles weg kan alleen
+  met het handmatige wissen hieronder.
+- **Zien:** `pnpm ops org-status <organisatie-id>` toont open, gesloten (met de
+  einddatum van de 30 dagen) of anoniem gemaakt. Een mislukte nacht schrijft
+  `organization.anonymise_failed` (alleen een telling) en probeert de volgende nacht
+  opnieuw; zie `select jobname, status, return_message from cron.job_run_details ...`
+  (deploy.md §6).
+- De werklijst is `select * from private.closed_organizations_past_grace();` (als
+  `postgres`). De nachtelijke bewaartermijn-job (`run_retention`) slaat gesloten
+  organisaties over.
+- Terugdraaien kan niet (alleen een back-up van maximaal 7 dagen oud, zie hieronder).
 
 ## Back-ups
 
@@ -79,10 +104,10 @@ alles terug (`restore.md`): draai dan het wissen of anonimiseren opnieuw.
 
 ## Volledig wissen (alleen op uitdrukkelijk verzoek)
 
-Normaal is anonimiseren genoeg. Wil de klant echt alles weg en is dat afgestemd, dan doe
-je het met de hand, als `postgres` in de SQL-editor, in één transactie, **nadat je het
-eerst op een lokale kopie geprobeerd hebt** (`supabase db reset`, zelfde
-organisatiestructuur):
+Normaal is het automatische anonimiseren genoeg. Wil de klant echt alles weg en is dat
+afgestemd, dan doe je het met de hand, als `postgres` in de SQL-editor, in één
+transactie, **nadat je het eerst op een lokale kopie geprobeerd hebt**
+(`supabase db reset`, zelfde organisatiestructuur):
 
 1. Verifieer dat de klant zijn export heeft en dat de 30 dagen voorbij zijn. Noteer het
    organisatie-id en de datum in je register (geen persoonsgegevens).
