@@ -377,6 +377,7 @@ export const catalog = {
       "Inloggen lukt nu even niet. Probeer het over een paar minuten opnieuw.",
     brandHeading: "Werktijd registreren, rustig en duidelijk.",
     brandBody: "Start, pauze, stop: in een paar tikken. Je uren zie je altijd zelf.",
+    privacyLink: "Privacy",
   },
   loginCode: {
     title: "Vul je code in",
@@ -977,6 +978,30 @@ export const catalog = {
     settings: "Instellingen",
     security: "Beveiliging",
     signOut: "Afmelden",
+    privacy: "Privacy",
+    privacyHint: "Wie is verantwoordelijk en wat Cloxa doet met gegevens",
+  },
+  employeeNotice: {
+    moreLink: "Tekst voor je medewerkers",
+    moreHint: "Concept voor het arbeidsreglement",
+    metaTitle: "Tekst voor je medewerkers | Cloxa",
+    heading: "Tekst voor je medewerkers",
+    intro:
+      "Een concepttekst die je aan je medewerkers geeft of in je arbeidsreglement zet. Hij volgt de onderdelen die jij hebt aangezet.",
+    conceptTitle: "Concept, geen juridisch advies",
+    conceptNote:
+      "Dit is een voorbeeld om van te vertrekken. Laat het nakijken door een jurist of je sociaal secretariaat en pas het aan aan jouw situatie. Jij blijft zelf verantwoordelijk voor wat je medewerkers te lezen krijgen.",
+    featuresHeading: "Wat in deze tekst staat",
+    featureTelework:
+      "Thuiswerk: aan, de tekst vermeldt de keuze tussen op locatie en thuis.",
+    featureNoTelework: "Thuiswerk: uit, de tekst vermeldt het niet.",
+    copy: "Kopieer de tekst",
+    copied: "De tekst is gekopieerd.",
+    copyFailed: "Kopiëren lukte niet. Selecteer de tekst zelf, of print hem.",
+    print: "Print of bewaar als pdf",
+    textHeading: "De tekst",
+    workRegulations:
+      "Neem het systeem, de bewaartermijn en hoe medewerkers hun registraties bekijken ook op in je arbeidsreglement, in overleg met je medewerkers of hun vertegenwoordigers. Waar [in te vullen] staat, vul je zelf aan.",
   },
   modules: {
     moreLink: "Modules",
@@ -1533,6 +1558,8 @@ export const catalog = {
     format: "Een bestand voor de computer. Je uren zie je altijd onder Uren.",
     leaversNote:
       "Ben je bij een werkgever uit dienst? Ook die gegevens zitten in het bestand, tot ze anoniem worden gemaakt.",
+    privacyLink: "Privacy",
+    privacyHint: "Wie is verantwoordelijk en wat Cloxa doet met gegevens",
   },
   schedule: {
     heading: "Rooster aanpassen",

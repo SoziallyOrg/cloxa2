@@ -2,6 +2,8 @@ import {
   Building2,
   Clock,
   FileDown,
+  FileText,
+  Lock,
   MapPin,
   Puzzle,
   ScrollText,
@@ -58,6 +60,12 @@ export default async function ManageMeerPage() {
                 title={t("modules.moreLink")}
               />
               <Row
+                href="/manage/meer/privacy-tekst"
+                icon={FileText}
+                title={t("employeeNotice.moreLink")}
+                subtitle={t("employeeNotice.moreHint")}
+              />
+              <Row
                 href="/manage/meer/audit"
                 icon={ScrollText}
                 title={t("audit.moreLink")}
@@ -70,6 +78,12 @@ export default async function ManageMeerPage() {
             href="/manage/beveiliging/instellen"
             icon={ShieldCheck}
             title={t("manageMore.security")}
+          />
+          <Row
+            href="/privacy#rollen"
+            icon={Lock}
+            title={t("manageMore.privacy")}
+            subtitle={t("manageMore.privacyHint")}
           />
           {context.employeeId !== null ? (
             <Row href="/app" icon={Clock} title={t("manageNav.switchToEmployee")} />

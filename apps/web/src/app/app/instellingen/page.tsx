@@ -1,4 +1,4 @@
-import { Building2, Download, KeyRound } from "lucide-react";
+import { Building2, Download, KeyRound, Lock } from "lucide-react";
 
 import { hasLeaverRecords } from "@cloxa/db";
 import { t } from "@cloxa/i18n";
@@ -66,6 +66,14 @@ export default async function EmployeeSettingsPage() {
             icon={Download}
             title={t("myData.download")}
             subtitle={t("myData.format")}
+          />
+        </Section>
+        <Section>
+          <Row
+            href="/privacy#rollen"
+            icon={Lock}
+            title={t("myData.privacyLink")}
+            subtitle={t("myData.privacyHint")}
           />
         </Section>
         <SettingsSessionRows employeeId={context.employeeId} />

@@ -850,3 +850,106 @@ export const dpaDocument: LegalDocument = {
     },
   ],
 };
+
+export interface EmployeeNoticeOptions {
+  /** The organization's name, as the employer. */
+  employer: string;
+  /** The telework module is on: staff pick "op locatie" or "thuis" when they start. */
+  telework: boolean;
+}
+
+/**
+ * A concept text for an employer to give to staff or adapt for the work
+ * regulations. The employer is the controller. Retention and the end-of-service
+ * period come from the same constants as the privacy statement. Paragraphs for
+ * optional features only appear when the employer has them on. There is no GPS
+ * or other location feature, so none is described beyond "we don't track".
+ */
+export function employeeNoticeDocument(options: EmployeeNoticeOptions): LegalDocument {
+  const recorded = [
+    "Je naam, je statuut (bijvoorbeeld bediende of arbeider), je taal en je rol in Cloxa.",
+    "Je geplande uren.",
+    "Je echte registraties: starten, stoppen en pauzes. We bewaren de tijd van de server van Cloxa. Daarnaast bewaren we apart de tijd die je toestel gaf.",
+    "Bij een registratie op een kiosk-tablet: welke tablet het was.",
+    "Correcties, met de reden die jij of je leidinggevende opgaf. Een correctie komt erbij. De oorspronkelijke registratie blijft zichtbaar.",
+    "Een logboek van wat er in de organisatie gebeurde, zoals wie een correctie goedkeurde.",
+    "Een persoonlijke kioskcode, alleen in een afgeleide vorm die niemand kan teruglezen.",
+  ];
+  if (options.telework) {
+    recorded.push(
+      "Bij het starten kies je of je op de locatie of thuis werkt. Die keuze bewaren we bij je registratie.",
+    );
+  }
+  return {
+    title: "Informatie voor medewerkers over de tijdsregistratie",
+    ...UPDATED,
+    intro: `${options.employer} registreert je werktijd met Cloxa. In deze tekst lees je wat er bewaard wordt, hoelang, en hoe je het zelf kunt bekijken en laten verbeteren.`,
+    sections: [
+      {
+        id: "verantwoordelijke",
+        heading: "Wie is verantwoordelijk?",
+        blocks: [
+          {
+            kind: "p",
+            text: `${options.employer} is je werkgever en beslist waarom en hoe je werktijd wordt geregistreerd. Cloxa is de verwerker en handelt op instructie van je werkgever. Meer over de rol van Cloxa lees je in de privacyverklaring van Cloxa.`,
+          },
+          {
+            kind: "p",
+            text: `Waarom registreren we je werktijd? ${TO_FILL} (de werkgever vult dit in).`,
+          },
+        ],
+      },
+      {
+        id: "wat",
+        heading: "Wat wordt er bewaard?",
+        blocks: [{ kind: "list", items: recorded }],
+      },
+      {
+        id: "wat-niet",
+        heading: "Wat gebeurt er niet?",
+        blocks: [
+          {
+            kind: "list",
+            items: [
+              "Er worden geen biometrische gegevens gebruikt, zoals vingerafdrukken of gezichtsherkenning.",
+              "Cloxa houdt je locatie niet bij en volgt je niet.",
+              "Cloxa berekent geen loon. Het toont je uren en tellers als feitelijke registratie, met de vermelding “indicatief”.",
+              "Er worden geen beslissingen over jou genomen die alleen door een computer worden genomen.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "bewaren",
+        heading: "Hoelang worden gegevens bewaard?",
+        blocks: [
+          { kind: "p", text: RETENTION_RECORDS },
+          {
+            kind: "p",
+            text: `Ga je uit dienst, dan kun je je gegevens tot ze anoniem worden gemaakt nog downloaden. Als een werkgever stopt met Cloxa, kan die werkgever de gegevens nog ${GRACE_DAYS} dagen bekijken en exporteren. Daarna maakt Cloxa ze anoniem.`,
+          },
+        ],
+      },
+      {
+        id: "inzage",
+        heading: "Zelf kijken en laten verbeteren",
+        blocks: [
+          {
+            kind: "list",
+            items: [
+              "Zolang je in dienst bent, zie je je eigen uren in de app onder Uren.",
+              "Onder Instellingen, bij “Download al mijn gegevens”, haal je alles op wat je werkgever via Cloxa over jou bewaart.",
+              "Klopt een registratie niet? Vraag een correctie in de app. Je leidinggevende beoordeelt ze.",
+              "Verandert een leidinggevende iets aan je registraties, dan zie je dat in de app.",
+              "Voor andere vragen over je gegevens, of om je rechten te gebruiken, vraag je het aan je werkgever.",
+            ],
+          },
+          {
+            kind: "p",
+            text: "Ben je niet tevreden over het antwoord? Je kunt een klacht indienen bij de Gegevensbeschermingsautoriteit (GBA), via gegevensbeschermingsautoriteit.be.",
+          },
+        ],
+      },
+    ],
+  };
+}
