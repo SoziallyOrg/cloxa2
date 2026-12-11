@@ -7,6 +7,7 @@ import {
   requestChanges,
   type TargetEvent,
 } from "@/components/employee/request-changes";
+import { MarkAnswersSeen } from "@/components/employee/NewAnswer";
 import { RequestsList, type RequestRow } from "@/components/employee/RequestsList";
 import { buttonClassName } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -56,7 +57,7 @@ export default async function QuestionsPage() {
   const { data: requests, error } = await supabase
     .from("correction_requests")
     .select(
-      "id, kind, status, origin, reason, decision_note, created_at, proposed, target_event_ids",
+      "id, kind, status, origin, reason, decision_note, decided_at, created_at, proposed, target_event_ids",
     )
     .eq("employee_id", context.employeeId)
     .order("created_at", { ascending: false });
@@ -110,6 +111,13 @@ export default async function QuestionsPage() {
     };
   });
 
+  // Same rule as the layout: the newest decision that is no longer pending.
+  const latestDecidedAt =
+    requests
+      .filter((request) => request.status !== "pending" && request.decided_at)
+      .map((request) => request.decided_at as string)
+      .sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
+
   const newRequest = (
     <Link
       href="/app/vragen/nieuw"
@@ -122,6 +130,10 @@ export default async function QuestionsPage() {
 
   return (
     <PageTransition className="flex flex-1 flex-col">
+      <MarkAnswersSeen
+        employeeId={context.employeeId}
+        latestDecidedAt={latestDecidedAt}
+      />
       <PullToRefresh className="flex flex-1 flex-col">
         <NavBar
           title={t("questions.heading")}

@@ -162,7 +162,7 @@ function ClockBarRunner({ data }: { data: ClockBarData }) {
         </div>
       </div>
       {queue.pending.length > 0 ? (
-        <p className="text-footnote font-semibold">{t("shell.clockBarNotSent")}</p>
+        <p className="text-callout font-semibold">{t("shell.clockBarNotSent")}</p>
       ) : null}
       {messages.map((message, index) => (
         <Notice
@@ -177,7 +177,7 @@ function ClockBarRunner({ data }: { data: ClockBarData }) {
         </Notice>
       ))}
       {error ? (
-        <p role="alert" className="text-footnote font-semibold">
+        <p role="alert" className="text-callout font-semibold">
           {error}{" "}
           <button
             type="button"

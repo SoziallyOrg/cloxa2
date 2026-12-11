@@ -11,10 +11,15 @@ import { ClockBar, ClockBarProvider, ClockBarSpacer } from "../clock/ClockBar";
 import { OrganizationName, PhoneTopBar, SidebarHead } from "../shell/FrameParts";
 import { SidebarLayout, SidebarNav } from "../ui/SidebarLayout";
 import { TabBar, type NavItem } from "../ui/TabBar";
+import { NewAnswerNotice, useUnseenAnswer } from "./NewAnswer";
 import { AccountButton } from "./Account";
 import { CanManageProvider } from "./roles";
 
-function navItems(pathname: string, pendingQuestions: number): NavItem[] {
+function navItems(
+  pathname: string,
+  pendingQuestions: number,
+  unseenAnswer: boolean,
+): NavItem[] {
   return [
     {
       key: "clock",
@@ -37,6 +42,16 @@ function navItems(pathname: string, pendingQuestions: number): NavItem[] {
       icon: MessageSquare,
       current: pathname.startsWith("/app/vragen"),
       count: pendingQuestions,
+      dot: unseenAnswer,
+      ...(pendingQuestions > 0
+        ? {
+            accessibleLabel: t("bottomNav.questionsPendingLabel", {
+              count: pendingQuestions,
+            }),
+          }
+        : unseenAnswer
+          ? { accessibleLabel: t("bottomNav.questionsNewAnswerLabel") }
+          : {}),
     },
     {
       key: "me",
@@ -51,6 +66,10 @@ function navItems(pathname: string, pendingQuestions: number): NavItem[] {
 export interface EmployeeFrameProps {
   /** Questions still waiting for a manager: the Vragen badge. */
   pendingQuestions: number;
+  /** For the device-local "new answer" marker (`lib/employee/seen`). */
+  employeeId: string;
+  /** Newest `decided_at` of a request that is no longer pending, or null. */
+  latestDecidedAt: string | null;
   /** The person also has a manager, admin or owner role: the role switch shows. */
   canManage: boolean;
   /** Current organization, only for people with 2+ (`organizationToShow`). */
@@ -67,13 +86,20 @@ export interface EmployeeFrameProps {
  */
 export function EmployeeFrame({
   pendingQuestions,
+  employeeId,
+  latestDecidedAt,
   canManage,
   organizationName = null,
   clockBar,
   children,
 }: EmployeeFrameProps) {
   const pathname = usePathname();
-  const items = navItems(pathname, pendingQuestions);
+  const unseenAnswer = useUnseenAnswer(employeeId, latestDecidedAt);
+  const items = navItems(
+    pathname,
+    pendingQuestions,
+    unseenAnswer && pathname !== "/app/vragen",
+  );
   const label = t("bottomNav.label");
   const roles = {
     current: "app",
@@ -107,6 +133,7 @@ export function EmployeeFrame({
           }
           tabBar={<TabBar items={items} label={label} />}
         >
+          {onKlok && unseenAnswer ? <NewAnswerNotice /> : null}
           {children}
         </SidebarLayout>
         <ClockBar data={clockBar} />

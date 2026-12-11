@@ -63,6 +63,13 @@ function navItems(
       icon: Inbox,
       current: pathname.startsWith("/manage/vragen"),
       count: pendingRequests,
+      ...(pendingRequests > 0
+        ? {
+            accessibleLabel: t("manageNav.questionsPendingLabel", {
+              count: pendingRequests,
+            }),
+          }
+        : {}),
     },
     {
       key: "team",

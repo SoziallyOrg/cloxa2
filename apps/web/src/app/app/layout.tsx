@@ -16,26 +16,39 @@ import { createClient } from "@/lib/supabase/server";
 export default async function EmployeeAppLayout({ children }: { children: ReactNode }) {
   const context = await requireEmployeeArea();
   const supabase = await createClient();
-  const [employeeResult, pendingResult, clockBar, invitations] = await Promise.all([
-    supabase
-      .from("employees")
-      .select("display_name")
-      .eq("id", context.employeeId)
-      .single(),
-    supabase
-      .from("correction_requests")
-      .select("id", { count: "exact", head: true })
-      .eq("employee_id", context.employeeId)
-      .eq("status", "pending"),
-    // Shown off the Klok screen while clocked in; a failed read just hides it.
-    loadClockBar(context.employeeId),
-    // A new employer's invitation never blocks this organization: it is a notice.
-    loadPendingInvitations(supabase),
-  ]);
+  const [employeeResult, pendingResult, decidedResult, clockBar, invitations] =
+    await Promise.all([
+      supabase
+        .from("employees")
+        .select("display_name")
+        .eq("id", context.employeeId)
+        .single(),
+      supabase
+        .from("correction_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("employee_id", context.employeeId)
+        .eq("status", "pending"),
+      // The newest decision (manager-made changes included): the "new answer" marker.
+      supabase
+        .from("correction_requests")
+        .select("decided_at")
+        .eq("employee_id", context.employeeId)
+        .neq("status", "pending")
+        .not("decided_at", "is", null)
+        .order("decided_at", { ascending: false })
+        .limit(1),
+      // Shown off the Klok screen while clocked in; a failed read just hides it.
+      loadClockBar(context.employeeId),
+      // A new employer's invitation never blocks this organization: it is a notice.
+      loadPendingInvitations(supabase),
+    ]);
   const { data: employee, error } = employeeResult;
   if (error) throw new Error(`employee_unavailable:${error.code}`);
   // The badge is a nicety: a failed count shows none rather than an error page.
   const pendingQuestions = pendingResult.error ? 0 : (pendingResult.count ?? 0);
+  const latestDecidedAt = decidedResult.error
+    ? null
+    : (decidedResult.data[0]?.decided_at ?? null);
 
   return (
     <AccountProvider
@@ -47,6 +60,8 @@ export default async function EmployeeAppLayout({ children }: { children: ReactN
     >
       <EmployeeFrame
         pendingQuestions={pendingQuestions}
+        employeeId={context.employeeId}
+        latestDecidedAt={latestDecidedAt}
         canManage={isPrivileged(context.membership.role)}
         organizationName={organizationToShow(context.memberships, context.membership)}
         clockBar={clockBar}
