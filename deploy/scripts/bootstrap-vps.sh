@@ -35,6 +35,50 @@ else
   echo "Docker already installed, skipping"
 fi
 
+echo "==> Docker: bounded container logs (json-file, 10m x 5)"
+# Without this, json-file logs grow until the disk is full. Applies to
+# containers created after the restart; the compose file sets the same.
+daemon_json="/etc/docker/daemon.json"
+desired_daemon_json='{
+  "log-driver": "json-file",
+  "log-opts": { "max-size": "10m", "max-file": "5" }
+}'
+if [ -f "${daemon_json}" ] && [ "$(cat "${daemon_json}")" = "${desired_daemon_json}" ]; then
+  echo "daemon.json already set, skipping"
+else
+  mkdir -p /etc/docker
+  if [ -f "${daemon_json}" ]; then
+    backup="${daemon_json}.bak.$(date +%Y%m%d%H%M%S)"
+    cp "${daemon_json}" "${backup}"
+    echo "Existing daemon.json saved as ${backup}; merge any other settings back by hand."
+  fi
+  printf '%s\n' "${desired_daemon_json}" > "${daemon_json}"
+  # Running containers with `restart: unless-stopped` come back on their own.
+  systemctl restart docker
+fi
+
+echo "==> Clock: NTP time sync"
+# The server clock is the authoritative time for every clock event.
+# Fails with "NTP not supported" when no NTP service is installed; only then
+# add systemd-timesyncd (installing it next to chrony would remove chrony).
+if ! timedatectl set-ntp true 2>/dev/null; then
+  apt-get install -y systemd-timesyncd
+  timedatectl set-ntp true
+fi
+synced=""
+for _ in 1 2 3 4 5 6; do
+  if [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = "yes" ]; then
+    synced=1
+    break
+  fi
+  sleep 5
+done
+if [ -n "${synced}" ]; then
+  echo "Clock is synchronised"
+else
+  echo "WARNING: the clock is not synchronised yet. Check later with: timedatectl status" >&2
+fi
+
 echo "==> Creating deploy user (${DEPLOY_USER})"
 if ! id -u "${DEPLOY_USER}" >/dev/null 2>&1; then
   adduser --disabled-password --gecos "" "${DEPLOY_USER}"

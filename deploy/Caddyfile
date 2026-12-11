@@ -42,7 +42,12 @@ cloxa.app {
 	import no_pii_log
 	encode zstd gzip
 	header -Server
-	reverse_proxy app:3000
+	# During a deploy the app container is replaced; instead of answering 502,
+	# keep retrying the dial for up to 10s so requests wait for the new one.
+	reverse_proxy app:3000 {
+		lb_try_duration 10s
+		lb_try_interval 250ms
+	}
 }
 
 www.cloxa.app {
