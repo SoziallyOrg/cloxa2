@@ -1303,6 +1303,25 @@ export async function hasLeaverRecords(client: CloxaClient): Promise<boolean> {
   return unwrap("rpc_has_leaver_records", await client.rpc("rpc_has_leaver_records"));
 }
 
+export const amPrivilegedInput = z.strictObject({ organizationId: uuid });
+export type AmPrivilegedInput = z.input<typeof amPrivilegedInput>;
+
+/**
+ * Whether the caller is still privileged in the organization: fresh MFA, a live
+ * session and an active owner/admin/manager membership. False is an answer, not an
+ * error (for example after sign-out everywhere).
+ */
+export async function amPrivileged(
+  client: CloxaClient,
+  input: AmPrivilegedInput,
+): Promise<boolean> {
+  const parsed = amPrivilegedInput.parse(input);
+  return unwrap(
+    "rpc_am_privileged",
+    await client.rpc("rpc_am_privileged", { p_organization_id: parsed.organizationId }),
+  );
+}
+
 /**
  * Days after closing during which an owner or admin can still read and export
  * (ADR 018). Mirrored from `private.closed_grace_ends_at`.

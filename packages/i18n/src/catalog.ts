@@ -392,6 +392,8 @@ export const catalog = {
     emailInvalid: "Dit e-mailadres klopt niet. Kijk het even na.",
     submit: "Stuur mij een code",
     linkInvalid: "Deze link werkt niet meer. Vraag hieronder een nieuwe code aan.",
+    // After a privileged session was ended elsewhere (sign out everywhere, MFA reset).
+    signedOut: "Je bent afgemeld. Log opnieuw in.",
     unavailable:
       "Inloggen lukt nu even niet. Probeer het over een paar minuten opnieuw.",
     brandHeading: "Werktijd registreren, rustig en duidelijk.",

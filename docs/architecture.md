@@ -39,8 +39,11 @@ timezones must be names from `pg_timezone_names` (enforced by a trigger).
 
 **Privileged roles** (`owner`, `admin`, `manager`) require fresh MFA for every
 privileged read and write: `aal2` in the JWT **and** a `totp`/`webauthn` entry in `amr`
-that is at most 12 hours old (missing or malformed claims fail closed). This is enforced
-in the database by `private.has_fresh_mfa()`, used by
+that is at most 12 hours old, **and** the JWT's `session_id` must still exist in
+`auth.sessions` (missing or malformed claims fail closed). So sign-out everywhere and an
+MFA reset end privileged access at once, not when the access token expires; employees
+and the self-only fallback never need the session row. This is enforced in the database
+by `private.has_fresh_mfa()` (SECURITY DEFINER, it reads `auth.sessions`), used by
 `private.require_privileged(org_id)` and the RLS helpers, not only in the UI. The
 30-minute idle timeout lives in app code; the database cannot see idleness. Without
 fresh MFA a privileged member sees only their own rows, like an employee.
@@ -294,12 +297,18 @@ everything from the earliest affected event to the latest one, under the same lo
   and kiosks are kept.
 - `rpc_accept_membership()`: the invited user activates their linked, unexpired
   memberships (never a suspended one).
+- `rpc_am_privileged(org)`: read-only, any signed-in user: whether the caller is still
+  privileged in the organization (fresh MFA, a live session, an active
+  owner/admin/manager membership). The `/manage` layout asks once per request; on "no"
+  for an aal2 manager it sends them to `/auth/afgemeld`, which signs out locally and
+  shows "Je bent afgemeld".
 - `rpc_sign_out_everywhere(employee)`: privileged with fresh MFA (managers: employees
   only; owners only by an owner); refused for a login that has only been invited here.
   Deletes the login's `auth.sessions` (cascading to refresh tokens); access tokens
-  already issued live until they expire. Sessions belong to the login, not to an org, so
-  this signs the user out of **every** organization they belong to, not only the
-  caller's.
+  already issued stop working for privileged access at once (`has_fresh_mfa` checks the
+  session) but stay valid for an employee's own records until they expire. Sessions
+  belong to the login, not to an org, so this signs the user out of **every**
+  organization they belong to, not only the caller's.
 
 ## Audit
 

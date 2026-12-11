@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   acceptInvitation,
+  amPrivileged,
   adminMfaResetInfo,
   adminResetMfa,
   authAttempt,
@@ -908,6 +909,16 @@ describe("offboarding and org settings", () => {
     const { client, calls } = fakeClient({ data: false, error: null });
     await expect(hasLeaverRecords(client)).resolves.toBe(false);
     expect(calls).toEqual([{ fn: "rpc_has_leaver_records", args: undefined }]);
+  });
+
+  it("asks whether the caller is still privileged, and treats false as an answer", async () => {
+    const organizationId = "10000000-0000-4000-8000-000000000001";
+    const { client, calls } = fakeClient({ data: false, error: null });
+    await expect(amPrivileged(client, { organizationId })).resolves.toBe(false);
+    expect(calls).toEqual([
+      { fn: "rpc_am_privileged", args: { p_organization_id: organizationId } },
+    ]);
+    await expect(amPrivileged(client, { organizationId: "nope" })).rejects.toThrow();
   });
 
   it("lists the organizations that closed and suspended the caller", async () => {
