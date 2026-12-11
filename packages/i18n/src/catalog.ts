@@ -1274,6 +1274,11 @@ export const catalog = {
       organizationClosed:
         "Organisatie gesloten door de beheerder van Cloxa (kiosken uit, geen wijzigingen meer)",
       organizationCreated: "Organisatie aangemaakt",
+      organizationAnonymised:
+        "Namen en contactgegevens verwijderd, 30 dagen na het sluiten",
+      organizationAnonymiseFailed:
+        "Namen verwijderen mislukt (wordt opnieuw geprobeerd)",
+      organizationPurgeFailed: "Alles wissen mislukt (wordt opnieuw geprobeerd)",
       organizationRetentionFailed:
         "Bewaartermijn toepassen mislukt (wordt opnieuw geprobeerd)",
       organizationRetentionApplied:
