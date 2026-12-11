@@ -1467,8 +1467,25 @@ export const catalog = {
     errorZeroLength: "Een blok kan niet op hetzelfde tijdstip beginnen en eindigen.",
     errorOverlap: "De blokken overlappen. Zet ze in volgorde, zonder overlap.",
     errorAfterOvernight: "Enkel het laatste blok mag doorlopen tot de volgende dag.",
+    errorOverlapNextDay:
+      "Het blok van de vorige dag loopt door tot na dit startuur. Begin later of kort het blok van de vorige dag in.",
+    plannedNotice: "Er staat al een nieuw rooster klaar vanaf {date}.",
+    plannedNoticeDetail:
+      "Je past dat rooster aan. Je huidige rooster blijft tot dan gelden.",
+    beforePlannedWarning:
+      "Let op: deze datum ligt vóór het rooster dat klaarstaat (vanaf {date}). Dat rooster blijft daarna gewoon gelden.",
+    pastDateWarning:
+      "Deze datum ligt in het verleden. Het nieuwe rooster verandert ook voor dagen die al voorbij zijn (ook in nieuwe exports).",
+    pastConfirmTitle: "Rooster ook voor het verleden aanpassen?",
+    pastConfirmBody:
+      "Het geplande aantal uren van dagen die al voorbij zijn, verandert. Nieuwe exports tonen dan ook het nieuwe rooster voor die dagen.",
+    pastConfirmYes: "Ja, toch opslaan",
+    pastConfirmNo: "Nee, datum aanpassen",
+    historyPlannedHeading: "Gepland",
+    historyCurrentHeading: "Nu geldig",
     historyHeading: "Vorige versies",
     historyRow: "Vanaf {date}: {hours} per week",
+    historyRowReplaced: "Vanaf {date}: {hours} per week (vervangen)",
     historyCreatedBy: "ingesteld door {name}",
     noHistory: "Nog geen eerdere versies.",
     myScheduleHeading: "Mijn rooster",
