@@ -171,7 +171,11 @@ export async function inviteExistingEmployeeAction(
   if (!id.success) return { ok: false, errorKey: "manageTeam.errorGeneric" };
   const canInvitePrivilegedRoles =
     context.membership.role === "owner" || context.membership.role === "admin";
-  const validated = validateInviteExistingForm(input, canInvitePrivilegedRoles);
+  const validated = validateInviteExistingForm(
+    input,
+    canInvitePrivilegedRoles,
+    context.membership.role === "owner",
+  );
   if (!validated.ok || !validated.values) {
     return { ok: false, fieldErrors: validated.fieldErrors };
   }

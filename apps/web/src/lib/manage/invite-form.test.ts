@@ -56,6 +56,13 @@ describe("validateInviteForm", () => {
     expect(result.values?.role).toBe("manager");
   });
 
+  it("lets only the owner invite an admin", () => {
+    const asAdmin = validateInviteForm({ ...VALID, role: "admin" }, true);
+    expect(asAdmin.ok).toBe(false);
+    expect(asAdmin.fieldErrors["role"]).toBe("role_not_allowed");
+    expect(validateInviteForm({ ...VALID, role: "admin" }, true, true).ok).toBe(true);
+  });
+
   it("treats a blank employee code as absent", () => {
     const result = validateInviteForm({ ...VALID, employeeCode: "  " }, false);
     expect(result.values?.employeeCode).toBeUndefined();
@@ -87,6 +94,17 @@ describe("validateInviteExistingForm", () => {
     ).toBe("role_not_allowed");
     expect(
       validateInviteExistingForm({ email: "jan@demo.test", role: "manager" }, true).ok,
+    ).toBe(true);
+  });
+
+  it("lets only the owner pick admin", () => {
+    expect(
+      validateInviteExistingForm({ email: "jan@demo.test", role: "admin" }, true)
+        .fieldErrors["role"],
+    ).toBe("role_not_allowed");
+    expect(
+      validateInviteExistingForm({ email: "jan@demo.test", role: "admin" }, true, true)
+        .ok,
     ).toBe(true);
   });
 });

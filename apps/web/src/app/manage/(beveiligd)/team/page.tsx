@@ -319,6 +319,7 @@ export default async function ManageTeamPage({
             <InviteSheet
               sites={siteRows}
               canInvitePrivilegedRoles={canInvitePrivilegedRoles}
+              canInviteAdmins={context.membership.role === "owner"}
               action={inviteMemberAction}
             />
           }

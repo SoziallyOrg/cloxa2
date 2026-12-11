@@ -29,7 +29,11 @@ export async function inviteMemberAction(
   const context = await requireManager();
   const canInvitePrivilegedRoles =
     context.membership.role === "owner" || context.membership.role === "admin";
-  const validated = validateInviteForm(input, canInvitePrivilegedRoles);
+  const validated = validateInviteForm(
+    input,
+    canInvitePrivilegedRoles,
+    context.membership.role === "owner",
+  );
   if (!validated.ok || !validated.values) {
     return { ok: false, fieldErrors: validated.fieldErrors };
   }

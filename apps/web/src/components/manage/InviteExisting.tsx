@@ -21,6 +21,8 @@ export interface InviteExistingProps {
   employeeName: string;
   /** Owners and admins may also pick manager or admin; the database checks it again. */
   canInvitePrivilegedRoles: boolean;
+  /** Only the owner may also pick admin (ADR 014). */
+  canInviteAdmins: boolean;
   /** The page binds the employee id. */
   action: (input: InviteExistingFormInput) => Promise<EditEmployeeResult>;
 }
@@ -33,6 +35,7 @@ export interface InviteExistingProps {
 export function InviteExisting({
   employeeName,
   canInvitePrivilegedRoles,
+  canInviteAdmins,
   action,
 }: InviteExistingProps) {
   const router = useRouter();
@@ -140,7 +143,9 @@ export function InviteExisting({
                 >
                   <option value="employee">{t("manageTeam.roleEmployee")}</option>
                   <option value="manager">{t("manageTeam.roleManager")}</option>
-                  <option value="admin">{t("manageTeam.roleAdmin")}</option>
+                  {canInviteAdmins ? (
+                    <option value="admin">{t("manageTeam.roleAdmin")}</option>
+                  ) : null}
                 </select>
               </Field>
             ) : null}

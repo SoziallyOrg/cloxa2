@@ -753,6 +753,8 @@ export const catalog = {
       "{name} is uit dienst. Je kan tot en met {endDate} nog uren aanpassen, alleen van {lastDay} of vroeger.",
     errorAfterLeft:
       "Deze medewerker is uit dienst. Je kan alleen uren tot en met de laatste werkdag aanpassen.",
+    errorOpenShift:
+      "Na deze aanpassing staat er nog een dienst open. Iemand die uit dienst is, kan geen open dienst hebben.",
     errorNotAuthorized:
       "Je mag de uren van deze persoon niet aanpassen. Misschien is die persoon beheerder of eigenaar, of werkt die buiten jouw locaties.",
     errorSelf: "Je kan je eigen uren niet zelf aanpassen. Vraag het aan een collega.",
@@ -861,6 +863,8 @@ export const catalog = {
       "Deze medewerker is uit dienst. Je kan de vraag alleen weigeren.",
     errorAfterLeft:
       "Deze medewerker is uit dienst. Alleen uren tot de laatste werkdag kunnen nog aangepast worden. Je kan de vraag weigeren.",
+    errorOpenShift:
+      "Na deze aanpassing staat er nog een dienst open. Iemand die uit dienst is, kan geen open dienst hebben. Je kan de vraag weigeren.",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",
   },
   manageTeam: {

@@ -71,6 +71,17 @@ describe("mapDecideCorrectionError, inactive employee", () => {
   });
 });
 
+describe("mapDecideCorrectionError, open shift of a leaver", () => {
+  it("says the shift would stay open", () => {
+    expect(mapDecideCorrectionError(rpcError("open_shift"))).toBe(
+      "manageVragen.errorOpenShift",
+    );
+    expect(decideErrorKey("manageVragen.errorOpenShift")).toBe(
+      "manageVragen.errorOpenShift",
+    );
+  });
+});
+
 describe("mapManagerCorrectError", () => {
   const cases: [string, string][] = [
     ["not_authorized", "manageCorrection.errorNotAuthorized"],
@@ -84,6 +95,7 @@ describe("mapManagerCorrectError", () => {
     ["employee_anonymised", "manageCorrection.errorAnonymised"],
     ["employee_inactive", "manageCorrection.errorInactive"],
     ["event_after_left_at", "manageCorrection.errorAfterLeft"],
+    ["open_shift", "manageCorrection.errorOpenShift"],
     ["site_inactive", "manageCorrection.errorSiteInactive"],
     ["target_not_effective", "manageCorrection.errorTargetStale"],
     ["target_too_old", "manageCorrection.errorTooOld"],

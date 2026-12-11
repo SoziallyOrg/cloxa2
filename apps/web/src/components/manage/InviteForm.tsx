@@ -27,6 +27,8 @@ export interface InviteFormResult {
 export interface InviteFormProps {
   sites: readonly InviteFormSite[];
   canInvitePrivilegedRoles: boolean;
+  /** Only the owner may also pick admin (ADR 014). */
+  canInviteAdmins: boolean;
   action: (input: InviteFormInput) => Promise<InviteFormResult>;
   /** After a sent invitation (the sheet closes and the list shows it). */
   onSent: () => void;
@@ -44,6 +46,7 @@ const STATUTE_OPTIONS: readonly { value: string; labelKey: string }[] = [
 export function InviteForm({
   sites,
   canInvitePrivilegedRoles,
+  canInviteAdmins,
   action,
   onSent,
 }: InviteFormProps) {
@@ -183,7 +186,9 @@ export function InviteForm({
           >
             <option value="employee">{t("manageTeam.roleEmployee")}</option>
             <option value="manager">{t("manageTeam.roleManager")}</option>
-            <option value="admin">{t("manageTeam.roleAdmin")}</option>
+            {canInviteAdmins ? (
+              <option value="admin">{t("manageTeam.roleAdmin")}</option>
+            ) : null}
           </select>
         </Field>
       ) : null}
