@@ -60,3 +60,43 @@ export function validateInviteForm(
 
   return { ok: true, values: parsed.data, fieldErrors: {} };
 }
+
+/**
+ * "Uitnodigen voor de app" for a person who already exists: only an e-mail address
+ * (and, for owners and admins, a role). Name, code, statute and sites stay those of
+ * the record, so they are not part of this form at all.
+ */
+export const inviteExistingFormSchema = z.strictObject({
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+  role: z.enum(["employee", "manager", "admin"]).default("employee"),
+});
+
+export type InviteExistingFormInput = z.input<typeof inviteExistingFormSchema>;
+export type InviteExistingFormValues = z.output<typeof inviteExistingFormSchema>;
+
+export interface InviteExistingFormResult {
+  readonly ok: boolean;
+  readonly values: InviteExistingFormValues | null;
+  readonly fieldErrors: Readonly<Record<string, string>>;
+}
+
+export function validateInviteExistingForm(
+  input: InviteExistingFormInput,
+  canInvitePrivilegedRoles: boolean,
+): InviteExistingFormResult {
+  const parsed = inviteExistingFormSchema.safeParse(input);
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const field = issue.path[0];
+      if (typeof field === "string" && !(field in fieldErrors)) {
+        fieldErrors[field] = issue.code === "invalid_type" ? "required" : issue.code;
+      }
+    }
+    return { ok: false, values: null, fieldErrors };
+  }
+  if (!canInvitePrivilegedRoles && parsed.data.role !== "employee") {
+    return { ok: false, values: null, fieldErrors: { role: "role_not_allowed" } };
+  }
+  return { ok: true, values: parsed.data, fieldErrors: {} };
+}

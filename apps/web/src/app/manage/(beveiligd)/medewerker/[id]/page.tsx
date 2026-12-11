@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Route } from "next";
-import { CalendarDays, Download, PencilLine, UserRoundCog } from "lucide-react";
+import { CalendarDays, Download, Mail, PencilLine, UserRoundCog } from "lucide-react";
 
 import { scheduleFor } from "@cloxa/db";
 import { brusselsDayKey, deriveShifts, effectiveEvents } from "@cloxa/domain";
@@ -23,6 +23,7 @@ import { ModuleFieldsSheet } from "@/components/modules/ModuleFieldsSheet";
 import { ModuleSection } from "@/components/modules/ModuleSection";
 import { EmployeeEdit } from "@/components/manage/EmployeeEdit";
 import { EmployeeStatute } from "@/components/manage/EmployeeStatute";
+import { InviteExisting } from "@/components/manage/InviteExisting";
 import { ManagedSitesSheet } from "@/components/manage/ManagedSitesSheet";
 import { RoleSheet } from "@/components/manage/RoleSheet";
 import {
@@ -58,6 +59,7 @@ import { createClient } from "@/lib/supabase/server";
 import { signOutEverywhereAction } from "../../team/actions";
 import {
   changeMemberRoleAction,
+  inviteExistingEmployeeAction,
   offboardEmployeeAction,
   reinstateEmployeeAction,
   setEmployeePinAction,
@@ -178,6 +180,26 @@ export default async function ManageEmployeeDetailPage({
     .eq("employee_id", employee.id)
     .maybeSingle();
   if (pinError) throw new Error(`employee_pins_unavailable:${pinError.code}`);
+
+  // An open invitation (RLS shows the caller the ones in their scope). Someone
+  // without a login and without one can be invited for the app; with one, the row
+  // says it is waiting.
+  const { data: openInvitation, error: invitationError } = await supabase
+    .from("invitations")
+    .select("id")
+    .eq("organization_id", context.membership.organizationId)
+    .eq("employee_id", employee.id)
+    .in("status", ["pending", "linked"])
+    .limit(1)
+    .maybeSingle();
+  if (invitationError)
+    throw new Error(`invitations_unavailable:${invitationError.code}`);
+  const canInviteToApp =
+    employee.user_id === null &&
+    openInvitation === null &&
+    employee.active &&
+    !employee.left_at &&
+    !employee.anonymised_at;
 
   const todayKey = brusselsDayKey(now);
   const toKey = brusselsDayKey(now + SCHEDULE_DAYS_AHEAD * DAY_MS);
@@ -547,6 +569,23 @@ export default async function ManageEmployeeDetailPage({
               action={setStatuteAction.bind(null, employee.id)}
             />
           )}
+
+          {canInviteToApp ? (
+            <InviteExisting
+              employeeName={employee.display_name}
+              canInvitePrivilegedRoles={isOrgAdmin}
+              action={inviteExistingEmployeeAction.bind(null, employee.id)}
+            />
+          ) : openInvitation && employee.active && !leftDate ? (
+            <Section footer={t("manageEmployee.inviteOpenHint")}>
+              <Row
+                href="/manage/team?toon=uitgenodigd"
+                icon={Mail}
+                title={t("manageEmployee.inviteOpenRow")}
+                value={t("manageEmployee.inviteOpenValue")}
+              />
+            </Section>
+          ) : null}
 
           {employee.anonymised_at ? null : (
             <PinSection

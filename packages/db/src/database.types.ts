@@ -438,6 +438,7 @@ export type Database = {
           email: string;
           employee_id: string;
           expires_at: string;
+          for_existing_employee: boolean;
           id: string;
           invited_by: string;
           last_sent_at: string;
@@ -454,6 +455,7 @@ export type Database = {
           email: string;
           employee_id: string;
           expires_at?: string;
+          for_existing_employee?: boolean;
           id?: string;
           invited_by: string;
           last_sent_at?: string;
@@ -470,6 +472,7 @@ export type Database = {
           email?: string;
           employee_id?: string;
           expires_at?: string;
+          for_existing_employee?: boolean;
           id?: string;
           invited_by?: string;
           last_sent_at?: string;
@@ -1034,6 +1037,10 @@ export type Database = {
           p_window_start: string;
         };
         Returns: Json;
+      };
+      rpc_invite_existing_employee: {
+        Args: { p_email: string; p_employee_id: string; p_role?: string };
+        Returns: string;
       };
       rpc_invite_member: {
         Args: {

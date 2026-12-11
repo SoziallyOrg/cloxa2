@@ -29,11 +29,17 @@ import { pinFormProblem, type PinActionResult } from "@/lib/kiosk/pin";
 import { correctionDoneHref, correctionReturn } from "@/lib/manage/correction-link";
 import { parseManagerCorrection } from "@/lib/manage/correct-input";
 import {
+  mapInviteError,
   mapManagerCorrectError,
   mapMemberRoleError,
   mapPersonError,
   type ManagerCorrectErrorKey,
 } from "@/lib/manage/errors";
+import { sendInviteToExisting } from "@/lib/manage/invite";
+import {
+  validateInviteExistingForm,
+  type InviteExistingFormInput,
+} from "@/lib/manage/invite-form";
 import {
   validateManagerSitesForm,
   validatePersonForm,
@@ -141,6 +147,45 @@ export async function setStatuteAction(
   revalidateEmployee(id.data);
   // The employee's own hours page shows the counters that follow the statute.
   revalidatePath("/app/uren");
+  return { ok: true };
+}
+
+/**
+ * "Uitnodigen voor de app" (ADR 015): a login for a person who already clocks on
+ * the kiosk, on the same record. The employee comes from the route (bound in the
+ * page); only an e-mail address and (for owners and admins) a role are input. The
+ * database checks the organization, who may, and that the person has no login and
+ * no open invitation; the mail step is the one of the team page (a login the address
+ * has elsewhere is neither shown nor needed).
+ */
+export async function inviteExistingEmployeeAction(
+  employeeId: string,
+  input: InviteExistingFormInput,
+): Promise<EditEmployeeResult> {
+  const context = await requireManager();
+  const id = employeeIdSchema.safeParse(employeeId);
+  if (!id.success) return { ok: false, errorKey: "manageTeam.errorGeneric" };
+  const canInvitePrivilegedRoles =
+    context.membership.role === "owner" || context.membership.role === "admin";
+  const validated = validateInviteExistingForm(input, canInvitePrivilegedRoles);
+  if (!validated.ok || !validated.values) {
+    return { ok: false, fieldErrors: validated.fieldErrors };
+  }
+
+  try {
+    await sendInviteToExisting(await createClient(), {
+      employeeId: id.data,
+      email: validated.values.email,
+      role: validated.values.role,
+    });
+  } catch (error) {
+    const errorKey = mapInviteError(error, context.membership.role);
+    // The mail limit leaves the invitation open: show it in the list for a resend.
+    if (errorKey === "manageTeam.errorMailLimit") revalidatePath("/manage/team");
+    return { ok: false, errorKey };
+  }
+  revalidateEmployee(id.data);
+  revalidatePath("/manage/team");
   return { ok: true };
 }
 
