@@ -65,6 +65,9 @@ Database → Backups.
    - Elke `auth.mfa_reset` uit de lijst en elke `pnpm ops reset-mfa` uit het interne
      register (login zonder lidmaatschap): `pnpm ops reset-mfa` opnieuw draaien voor
      hetzelfde e-mailadres (genoteerd in stap 1).
+   - Elke wisverzoek van een pilotaanvrager uit het register van de laatste 7 dagen
+     (`docs/runbooks/operator.md`): `pnpm ops forget-request <aanvraag-id> --confirm`
+     opnieuw draaien voor elk id, want de aanvraag komt met de restore terug.
    - Volgt de restore op een beveiligingsincident, meld dan iedereen af:
      `delete from auth.sessions;`.
 6. **App starten**:

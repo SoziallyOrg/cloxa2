@@ -24,21 +24,23 @@ maanden overleeft.
 ## Wissen op verzoek (recht op gegevenswissing)
 
 Vraagt een aanvrager om zijn gegevens te wissen (of trekt hij zijn toestemming in), dan
-verwijder je de aanvraag volledig, ongeacht de status (open, afgewezen of geactiveerd):
+verwijder je de aanvraag volledig, ongeacht de status (open, afgewezen of geactiveerd).
+Het commando wist alleen het aanvraagrecord, niets anders:
 
 `pnpm ops forget-request <aanvraag-id> --confirm --env-file ../../.env.ops`
 
 - Zonder `--confirm` toont het commando alleen bedrijfsnaam en status, nooit
   contactgegevens. Zoek het id op in de melding of met `pnpm ops requests` (toont alleen
-  open aanvragen). Van een afgewezen of geactiveerde aanvraag vind je het id in de
-  Supabase SQL-editor: `select id, company_name, status from private.pilot_requests;`.
+  open aanvragen). Van een afgewezen of geactiveerde aanvraag zoek je het id op
+  e-mailadres in de Supabase SQL-editor:
+  `select id, company_name, status from private.pilot_requests where email = lower('<e-mailadres>');`.
 - Het wist de hele rij (contactpersoon, e-mail, telefoon, bericht, ondernemingsnummer).
   Er komt bewust geen regel in het activiteitenlog: dat log hoort bij een organisatie,
   en een open of afgewezen aanvraag heeft er geen.
-- Is de aanvraag al geactiveerd, dan blijft de organisatie bestaan. De contactpersoon is
-  dan klant en valt onder de gewone regels voor klantgegevens (uit dienst,
-  anonimiseren). Een wisverzoek van die persoon behandel je als klantverzoek, niet met
-  dit commando.
+- Is de aanvraag al geactiveerd, dan blijft de organisatie bestaan. De gegevens van die
+  persoon als klant (login, medewerkerrecord, registraties) wist dit commando niet: die
+  vallen onder de gewone regels voor klantgegevens (uit dienst, anonimiseren). Een
+  wisverzoek daarover behandel je als klantverzoek.
 - Zoek ook in je mailbox: oude meldingen van vóór 2026-12-11 bevatten nog naam, e-mail
   en telefoon. Verwijder die mails voor dezelfde persoon.
 - Houd zelf een kort register bij van wie wanneer een wisverzoek deed (aanvraag-id en
