@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { UnrecognizedActionError } from "next/dist/client/components/unrecognized-action-error";
-
 import { RpcError } from "@cloxa/db";
 
 import {
@@ -10,6 +8,10 @@ import {
   mapCorrectionError,
   mapWithdrawError,
 } from "./errors";
+
+class UnrecognizedActionError extends Error {
+  override name = "UnrecognizedActionError";
+}
 
 function rpcError(message: string, code = "P0001"): RpcError {
   return new RpcError("rpc_clock", { message, code });

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { unstable_isUnrecognizedActionError } from "next/navigation";
+import { isStaleBuildError } from "@/lib/clock/errors";
 
 import { supportsOfflineQueue } from "./browser";
 import {
@@ -72,7 +72,7 @@ export function useOfflineQueue(
       const outcome = await withTimeout(sendRef.current(entry), SYNC_SEND_TIMEOUT_MS);
       return outcome === TIMED_OUT ? { outcome: "retry" } : outcome;
     } catch (error) {
-      if (unstable_isUnrecognizedActionError(error)) {
+      if (isStaleBuildError(error)) {
         window.setTimeout(reloadOncePerMinute, STALE_RELOAD_DELAY_MS);
       }
       throw error;

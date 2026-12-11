@@ -160,7 +160,12 @@ export function useClockRunner({
           errorKey = result.errorKey;
         }
       } catch (caught) {
-        errorKey = mapClockError(caught);
+        // Business refusals are returned, never thrown: whatever throws here
+        // (TypeError, Next's "unexpected response" Error on a 502, ...) is
+        // transport, so the press stays on the device.
+        const mapped = mapClockError(caught);
+        errorKey =
+          mapped === "clockErrors.generic" ? "clockErrors.unavailable" : mapped;
       }
 
       if (isTransientClockError(errorKey) && queue.supported) {
@@ -172,9 +177,11 @@ export function useClockRunner({
         }
         return outcome;
       }
-      setError(
-        t(errorKey === "clockErrors.staleBuild" ? "errors.appUpdated" : errorKey),
-      );
+      // Nothing was stored (no queue here), so don't say it will be sent later.
+      if (errorKey === "clockErrors.staleBuild") setError(t("errors.appUpdated"));
+      else if (errorKey === "clockErrors.unavailable")
+        setError(t("clockErrors.network"));
+      else setError(t(errorKey));
       return false;
     },
     [online, queue, siteId],

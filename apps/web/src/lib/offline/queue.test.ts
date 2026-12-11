@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { UnrecognizedActionError } from "next/dist/client/components/unrecognized-action-error";
 
 import {
   displayedState,
@@ -128,6 +127,10 @@ describe("pendingFor", () => {
     expect(pendingFor([IN, other, BREAK], "emp-1")).toEqual([IN, BREAK]);
   });
 });
+
+class UnrecognizedActionError extends Error {
+  override name = "UnrecognizedActionError";
+}
 
 describe("syncQueue", () => {
   it("sends oldest first and removes every settled entry", async () => {

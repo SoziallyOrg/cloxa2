@@ -2,8 +2,6 @@
  * Map RPC failures to friendly Dutch copy. Pure so it's unit-testable
  * without a DOM: no `t()` calls here — callers translate the returned key.
  */
-import { unstable_isUnrecognizedActionError } from "next/navigation";
-
 import { RpcError } from "@cloxa/db";
 
 export type ClockErrorKey =
@@ -24,6 +22,15 @@ export function isTransientClockError(key: ClockErrorKey): boolean {
 }
 
 /**
+ * A tab from before a deploy throws Next's `UnrecognizedActionError`. Matched
+ * by name: the Next helper throws when this module runs on the server (it is
+ * used by `clockAction`), and the class is internal.
+ */
+export function isStaleBuildError(error: unknown): boolean {
+  return error instanceof Error && error.name === "UnrecognizedActionError";
+}
+
+/**
  * `error` is `unknown` because it crosses a server action boundary (caught
  * in a try/catch). A lost connection surfaces as a plain `TypeError` there
  * (Chrome "Failed to fetch", Safari "Load failed", Firefox "NetworkError when
@@ -31,7 +38,7 @@ export function isTransientClockError(key: ClockErrorKey): boolean {
  * deploy throws `UnrecognizedActionError`.
  */
 export function mapClockError(error: unknown): ClockErrorKey {
-  if (unstable_isUnrecognizedActionError(error)) return "clockErrors.staleBuild";
+  if (isStaleBuildError(error)) return "clockErrors.staleBuild";
   if (error instanceof RpcError) {
     if (error.message === "invalid_transition") return "clockErrors.invalidTransition";
     if (error.message === "site_not_assigned") return "clockErrors.notAssigned";
