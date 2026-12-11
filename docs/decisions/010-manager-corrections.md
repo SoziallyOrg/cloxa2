@@ -23,8 +23,10 @@ and including `left_at`: every corrected target and every proposed time must fal
 before that local day (`event_after_left_at`). Day 31 refuses as before
 (`employee_inactive`); anonymised people never (`employee_anonymised`); inactive without
 `left_at` gets no window. The organization's age window (default 60 days) still applies,
-and clocking is untouched. The person page shows "Nog N dagen aan te passen" (N counts
-today) with the wizard link. Migration `20261211014800_leaver_grace.sql`.
+and clocking is untouched. The person page shows "Aanpassen kan tot en met <left_at +
+30>" with the wizard link. A clock_out after midnight on the leave day is refused:
+`left_at` is the last day worked and offboarding requires `left_at` >= the last event
+date. Migration `20261211014800_leaver_grace.sql`.
 
 **Open.** `legal-notes.md` wants records not "silently editable by the employer": we
 rely on visibility, reason and audit; notification and contest are future work. An admin

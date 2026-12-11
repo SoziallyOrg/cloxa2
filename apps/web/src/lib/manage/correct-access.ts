@@ -7,6 +7,7 @@
 import type { CloxaClient } from "@cloxa/db";
 
 import { isRole, type Role } from "@/lib/auth/routing";
+import { addDays } from "@/lib/corrections/days";
 
 export interface CorrectionTarget {
   readonly employeeId: string;
@@ -15,7 +16,7 @@ export interface CorrectionTarget {
   /** Their role, when the viewer can read it; `undefined` when not. */
   readonly role: Role | undefined;
   /**
-   * Anonymised, or left and past the grace window (`leaverGraceDaysLeft` is
+   * Anonymised, or left and past the grace window (`leaverGraceEnd` is
    * null): nothing to correct any more. A leaver inside the window is not
    * inactive here.
    */
@@ -25,26 +26,21 @@ export interface CorrectionTarget {
 /** Managers may still correct a leaver's hours this many days after `left_at` (ADR 010). */
 export const LEAVER_GRACE_DAYS = 30;
 
-const DAY_MS = 24 * 3600 * 1000;
-
 /**
- * Days left (today included, so 1 on the last day) in which the hours of
- * someone who left can still be corrected, or `null` when it does not apply:
- * still in service, anonymised, or the window has closed. Mirrors
- * `private.leaver_grace_open`: open while today <= left_at + 30. Keys are
- * YYYY-MM-DD in the organisation's day (Brussels); the database decides.
+ * The last day (YYYY-MM-DD, inclusive) on which the hours of someone who left
+ * can still be corrected, or `null` when it does not apply: still in service,
+ * anonymised, or the window has closed. Mirrors `private.leaver_grace_open`:
+ * open while today <= left_at + 30. Keys are the organisation's day
+ * (Brussels); the database decides.
  */
-export function leaverGraceDaysLeft(
+export function leaverGraceEnd(
   leftAt: string | null,
   anonymisedAt: string | null,
   todayKey: string,
-): number | null {
+): string | null {
   if (leftAt === null || anonymisedAt !== null) return null;
-  const elapsed = Math.round((Date.parse(todayKey) - Date.parse(leftAt)) / DAY_MS);
-  if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > LEAVER_GRACE_DAYS) {
-    return null;
-  }
-  return LEAVER_GRACE_DAYS - elapsed + 1;
+  const end = addDays(leftAt, LEAVER_GRACE_DAYS);
+  return todayKey <= end ? end : null;
 }
 
 export interface CorrectionViewer {

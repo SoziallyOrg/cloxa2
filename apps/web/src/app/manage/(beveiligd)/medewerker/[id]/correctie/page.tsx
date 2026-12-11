@@ -23,7 +23,7 @@ import { addDays, correctionDays } from "@/lib/corrections/days";
 import { loadCorrectionWindowDays } from "@/lib/corrections/window";
 import type { CorrectionFormState } from "@/lib/corrections/form";
 import {
-  leaverGraceDaysLeft,
+  leaverGraceEnd,
   loadTargetRoles,
   mayCorrect,
 } from "@/lib/manage/correct-access";
@@ -117,14 +117,9 @@ export default async function ManagerCorrectionPage({
   const title = t("manageCorrection.title", { name: employee.display_name });
 
   // A leaver stays correctable for 30 days, for hours up to left_at only.
-  const graceDaysLeft = leaverGraceDaysLeft(
-    employee.left_at,
-    employee.anonymised_at,
-    today,
-  );
+  const graceEnd = leaverGraceEnd(employee.left_at, employee.anonymised_at, today);
   const inactive =
-    employee.anonymised_at !== null ||
-    (employee.left_at !== null && graceDaysLeft === null);
+    employee.anonymised_at !== null || (employee.left_at !== null && graceEnd === null);
   const roles = await loadTargetRoles(
     supabase,
     context.membership.role,
@@ -250,6 +245,19 @@ export default async function ManagerCorrectionPage({
     preselected: date,
     windowDays,
   }).filter((day) => employee.left_at === null || day.key <= employee.left_at);
+  // A leaver with no day left to pick (everything older than the window).
+  if (employee.left_at !== null && days.length === 0) {
+    return (
+      <PageTransition>
+        <NavBar title={title} back={back} />
+        <EmptyState
+          icon={ShieldAlert}
+          title={t("manageCorrection.notAllowedTitle")}
+          body={t("manageCorrection.inactiveBody")}
+        />
+      </PageTransition>
+    );
+  }
   const siteId = defaultSiteId(effective, siteRows, brusselsDayKey, prefill.date);
 
   // The employee may already have asked about this day: say so before the
@@ -267,16 +275,16 @@ export default async function ManagerCorrectionPage({
   return (
     <CorrectionForm
       notice={
-        graceDaysLeft !== null || alreadyAskedId ? (
+        graceEnd !== null || alreadyAskedId ? (
           <div className="flex flex-col gap-3">
-            {graceDaysLeft !== null && employee.left_at !== null ? (
+            {graceEnd !== null && employee.left_at !== null ? (
               <Notice tone="info" autoFocus={false}>
                 {t("manageCorrection.graceNotice", {
                   name: employee.display_name,
                   lastDay: formatBrusselsDate(
                     new Date(`${employee.left_at}T12:00:00Z`),
                   ),
-                  count: graceDaysLeft,
+                  endDate: formatBrusselsDate(new Date(`${graceEnd}T12:00:00Z`)),
                 })}
               </Notice>
             ) : null}

@@ -24,12 +24,13 @@ records at that employer (invariant: employees can always see their own records)
   is working or on break, at any site. The manager closes it first (correction "vergeten
   uit te klokken"); if already offboarded, reinstate, correct, offboard again. The
   confirm sheet also says how many correction requests are open (deciding them is
-  impossible after 30 days); not blocking. The check runs under the employee row lock
-  (`FOR UPDATE`). `append_live_event` and `clock_offline` re-check `active` and
-  `anonymised_at` after their 1003 lock with `FOR SHARE` on the employee row (pattern of
-  `manager_correct`), so a press that raced the offboarding cannot create a shift nobody
-  can close; offboarding itself never takes 1003 after its row lock. A voided clock-out
-  reopens the shift, so the check reads the last effective event.
+  possible until 30 days after the last working day); not blocking. The check runs under
+  the employee row lock (`FOR UPDATE`). `append_live_event` and `clock_offline` re-check
+  `active` and `anonymised_at` after their 1003 lock with `FOR SHARE` on the employee
+  row (pattern of `manager_correct`), so a press that raced the offboarding cannot
+  create a shift nobody can close; offboarding itself never takes 1003 after its row
+  lock. A voided clock-out reopens the shift, so the check reads the last effective
+  event.
 - **Leavers keep only the JSON self-export** at that employer until anonymisation: no
   live screens, no correction requests. `my_data_export` includes suspended memberships
   with `left_at` set and no anonymisation (audited per org as
@@ -40,5 +41,5 @@ records at that employer (invariant: employees can always see their own records)
   (accepted, for accountability).
 
 **Done (P48).** For 30 days after `left_at` managers may still correct the leaver's
-hours up to `left_at` (see ADR 010). The confirm sheet's "impossible afterwards" is now
-"after 30 days". Clocking stays refused.
+hours up to `left_at` (see ADR 010). The confirm sheet now says deciding stays possible
+"tot 30 dagen na de laatste werkdag". Clocking stays refused.

@@ -712,7 +712,7 @@ export const catalog = {
     inactiveBody:
       "Deze medewerker is uit dienst. Er zijn geen uren meer aan te passen.",
     graceNotice:
-      "{name} is uit dienst. Je kan alleen nog uren tot en met {lastDay} aanpassen, en dat nog {count, plural, one {# dag} other {# dagen}}.",
+      "{name} is uit dienst. Je kan tot en met {endDate} nog uren aanpassen, alleen van {lastDay} of vroeger.",
     errorAfterLeft:
       "Deze medewerker is uit dienst. Je kan alleen uren tot en met de laatste werkdag aanpassen.",
     errorNotAuthorized:
@@ -1371,7 +1371,7 @@ export const catalog = {
     backLink: "Terug naar team",
     shiftsHeading: "Laatste 14 dagen",
     addCorrection: "Correctie toevoegen",
-    graceDaysLeft: "Nog {count, plural, one {# dag} other {# dagen}} aan te passen",
+    graceUntil: "Aanpassen kan tot en met {endDate}",
     adjustShift: "Aanpassen",
     adjustShiftFor: "Uren van {date} aanpassen",
     correctionsHeading: "Vragen en correcties",
@@ -1391,7 +1391,7 @@ export const catalog = {
     offboardConfirmTitle: "{name} uit dienst zetten?",
     offboardConfirmIntro: "Dit gebeurt er:",
     offboardPendingRequests:
-      "Beslis eerst over {count, plural, one {# openstaande vraag} other {# openstaande vragen}}: na 30 dagen uit dienst kan dat niet meer.",
+      "Beslis eerst over {count, plural, one {# openstaande vraag} other {# openstaande vragen}}: tot 30 dagen na de laatste werkdag kan dat nog, daarna niet meer.",
     offboardConsequenceLogin: "{name} kan niet meer inloggen bij {organization}.",
     offboardConsequenceExport:
       "{name} kan nog wel een bestand met de eigen gegevens downloaden.",

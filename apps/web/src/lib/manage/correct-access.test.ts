@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Role } from "@/lib/auth/routing";
 
-import { leaverGraceDaysLeft, mayCorrect } from "./correct-access";
+import { leaverGraceEnd, mayCorrect } from "./correct-access";
 
 const ME = "me";
 const THEM = "them";
@@ -62,27 +62,25 @@ describe("mayCorrect", () => {
   });
 });
 
-describe("leaverGraceDaysLeft", () => {
-  it("counts the days left, today included", () => {
-    expect(leaverGraceDaysLeft("2026-12-01", null, "2026-12-01")).toBe(31);
-    expect(leaverGraceDaysLeft("2026-12-01", null, "2026-12-10")).toBe(22);
-    expect(leaverGraceDaysLeft("2026-12-01", null, "2026-12-31")).toBe(1);
+describe("leaverGraceEnd", () => {
+  it("is left_at + 30 days while the window is open", () => {
+    expect(leaverGraceEnd("2026-12-01", null, "2026-12-01")).toBe("2026-12-31");
+    expect(leaverGraceEnd("2026-12-01", null, "2026-12-31")).toBe("2026-12-31");
   });
 
   it("closes on day 31", () => {
-    expect(leaverGraceDaysLeft("2026-12-01", null, "2027-01-01")).toBeNull();
+    expect(leaverGraceEnd("2026-12-01", null, "2027-01-01")).toBeNull();
   });
 
-  it("does not apply to people in service, anonymised people or a future date", () => {
-    expect(leaverGraceDaysLeft(null, null, "2026-12-10")).toBeNull();
+  it("does not apply to people in service or anonymised people", () => {
+    expect(leaverGraceEnd(null, null, "2026-12-10")).toBeNull();
     expect(
-      leaverGraceDaysLeft("2026-12-01", "2026-12-05T10:00:00Z", "2026-12-10"),
+      leaverGraceEnd("2026-12-01", "2026-12-05T10:00:00Z", "2026-12-10"),
     ).toBeNull();
-    expect(leaverGraceDaysLeft("2026-12-20", null, "2026-12-10")).toBeNull();
   });
 
-  it("crosses a DST change by calendar days", () => {
-    expect(leaverGraceDaysLeft("2026-10-20", null, "2026-11-19")).toBe(1);
-    expect(leaverGraceDaysLeft("2026-10-20", null, "2026-11-20")).toBeNull();
+  it("counts calendar days across a DST change", () => {
+    expect(leaverGraceEnd("2026-10-20", null, "2026-11-19")).toBe("2026-11-19");
+    expect(leaverGraceEnd("2026-10-20", null, "2026-11-20")).toBeNull();
   });
 });
