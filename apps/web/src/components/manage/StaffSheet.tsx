@@ -206,6 +206,9 @@ export function StaffSheet({ sites, addAction, pinAction }: StaffSheetProps) {
               value={statute}
               onChange={setStatute}
               hint={t("manageTeam.statuteHint")}
+              {...(fieldErrors["statute"]
+                ? { error: t("manageTeam.errorStatuteInvalid") }
+                : {})}
             />
 
             <SitePicker

@@ -41,10 +41,12 @@ export function EmployeeStatute({
   const [statute, setStatute] = useState(current);
   const [submitting, setSubmitting] = useState(false);
   const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
+  const [statuteError, setStatuteError] = useState(false);
 
   function openSheet() {
     setStatute(current);
     setErrorKey(null);
+    setStatuteError(false);
     setOpen(true);
   }
 
@@ -52,6 +54,7 @@ export function EmployeeStatute({
     event.preventDefault();
     setSubmitting(true);
     setErrorKey(null);
+    setStatuteError(false);
     const call = await callAction(
       () => action({ statute: statute as StatuteFormInput["statute"] }),
       "manageTeam.errorGeneric",
@@ -62,6 +65,10 @@ export function EmployeeStatute({
       return;
     }
     if (!call.value.ok) {
+      if (call.value.fieldErrors?.["statute"]) {
+        setStatuteError(true);
+        return;
+      }
       setErrorKey(call.value.errorKey ?? "manageTeam.errorGeneric");
       return;
     }
@@ -97,7 +104,12 @@ export function EmployeeStatute({
             {errorKey ? (
               <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
             ) : null}
-            <StatuteSelect id="edit-statute" value={statute} onChange={setStatute} />
+            <StatuteSelect
+              id="edit-statute"
+              value={statute}
+              onChange={setStatute}
+              {...(statuteError ? { error: t("manageTeam.errorStatuteInvalid") } : {})}
+            />
             <Notice tone="info" autoFocus={false}>
               {t("manageEmployee.statuteWarning")} {t("manageEmployee.statuteKept")}
             </Notice>

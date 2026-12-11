@@ -92,7 +92,9 @@ export default async function ManageEmployeeDetailPage({
 
   const { data: employee, error: employeeError } = await supabase
     .from("employees")
-    .select("id, display_name, employee_code, statute, user_id, left_at, anonymised_at")
+    .select(
+      "id, display_name, employee_code, statute, active, user_id, left_at, anonymised_at",
+    )
     .eq("organization_id", context.membership.organizationId)
     .eq("id", id)
     .maybeSingle();
@@ -452,7 +454,7 @@ export default async function ManageEmployeeDetailPage({
             />
           )}
 
-          {employee.anonymised_at || leftDate ? null : (
+          {employee.anonymised_at || leftDate || !employee.active ? null : (
             <EmployeeStatute
               employeeName={employee.display_name}
               current={employee.statute}

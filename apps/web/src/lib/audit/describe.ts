@@ -20,6 +20,7 @@ export const ACTION_DESCRIPTIONS: Readonly<Record<string, CatalogKey>> = {
   "employee.reinstated": "audit.action.employeeReinstated",
   "employee.self_data_exported": "audit.action.employeeSelfDataExported",
   "employee.staff_created": "audit.action.employeeStaffCreated",
+  "employee.statute_changed": "audit.action.employeeStatuteChanged",
   "employee.subject_exported": "audit.action.employeeSubjectExported",
   "employee.updated": "audit.action.employeeUpdated",
   "export.created": "audit.action.exportCreated",
