@@ -926,7 +926,7 @@ export function employeeNoticeDocument(options: EmployeeNoticeOptions): LegalDoc
           { kind: "p", text: RETENTION_RECORDS },
           {
             kind: "p",
-            text: `Ga je uit dienst, dan kun je je gegevens tot ze anoniem worden gemaakt nog downloaden. Als een werkgever stopt met Cloxa, kan hij de gegevens nog ${GRACE_DAYS} dagen bekijken en exporteren. Daarna maakt Cloxa ze anoniem.`,
+            text: `Ga je uit dienst, dan kun je je gegevens tot ze anoniem worden gemaakt nog downloaden. Als een werkgever stopt met Cloxa, kan die werkgever de gegevens nog ${GRACE_DAYS} dagen bekijken en exporteren. Daarna maakt Cloxa ze anoniem.`,
           },
         ],
       },
@@ -937,7 +937,7 @@ export function employeeNoticeDocument(options: EmployeeNoticeOptions): LegalDoc
           {
             kind: "list",
             items: [
-              "Je ziet je eigen uren altijd in de app onder Uren.",
+              "Zolang je in dienst bent, zie je je eigen uren in de app onder Uren.",
               "Onder Instellingen, bij “Download al mijn gegevens”, haal je alles op wat je werkgever via Cloxa over jou bewaart.",
               "Klopt een registratie niet? Vraag een correctie in de app. Je leidinggevende beoordeelt ze.",
               "Verandert een leidinggevende iets aan je registraties, dan zie je dat in de app.",
