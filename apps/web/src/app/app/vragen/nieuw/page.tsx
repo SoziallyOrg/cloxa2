@@ -23,6 +23,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import { submitCorrectionAction } from "../actions";
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const first = (value: string | string[] | undefined) =>
@@ -43,6 +44,10 @@ export default async function NewCorrectionPage({
   const dienstRaw = first(params.dienst);
   const parsedDienst = dienstRaw ? Date.parse(dienstRaw) : Number.NaN;
   const shiftStart = Number.isFinite(parsedDienst) ? parsedDienst : null;
+  // From "Stop nu en geef eindtijd door": the clock-out that was just recorded.
+  const targetRaw = first(params.target);
+  const forgottenTarget =
+    targetRaw && UUID_PATTERN.test(targetRaw) ? targetRaw.toLowerCase() : null;
 
   // Back to where the question started: a day in Uren, or the Vragen list.
   const back =
@@ -131,9 +136,39 @@ export default async function NewCorrectionPage({
     windowDays,
   });
 
+  // Forgotten clock-out: start at "adjust" on that event, and only accept a time
+  // after the shift's other registrations (when it is really one of this shift's).
+  const forgottenDay =
+    forgottenTarget !== null && preselected !== null && shiftStart !== null
+      ? days.find((day) => day.key === preselected)
+      : undefined;
+  const forgotten = forgottenDay?.targets.find(
+    (target) => target.id === forgottenTarget && target.type === "clock_out",
+  );
+  const lastOther = forgotten
+    ? Math.max(
+        ...forgottenDay!.targets
+          .filter((target) => target.id !== forgotten.id)
+          .map((target) => Date.parse(target.occurredAtIso)),
+      )
+    : null;
+
   return (
     <CorrectionForm
       siteId={siteId}
+      {...(forgotten
+        ? {
+            initial: {
+              kind: "adjust" as const,
+              step: 2 as const,
+              date: preselected!,
+              targetEventId: forgotten.id,
+            },
+            ...(lastOther !== null && Number.isFinite(lastOther)
+              ? { notBefore: new Date(lastOther).toISOString() }
+              : {}),
+          }
+        : {})}
       days={days}
       preselectedDate={preselected}
       back={back}

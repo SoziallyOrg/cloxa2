@@ -30,6 +30,7 @@ async function ensureOff(page: Page): Promise<void> {
   }
   if (await stop.isVisible()) {
     await stop.click();
+    await button(page, "Ja, stop werk").click();
     await expect(start).toBeVisible(SETTLED);
   }
 }
@@ -86,6 +87,7 @@ test("employee clocks a shift with a break, sees it in Mijn uren and asks for a 
   await button(page, "Verder werken").click();
   await expect(button(page, "Stop werk")).toBeVisible(SETTLED);
   await button(page, "Stop werk").click();
+  await button(page, "Ja, stop werk").click();
   const stopped = page.getByRole("status").filter({ hasText: "Gestopt om" });
   await expect(stopped).toBeVisible(SETTLED);
   const stoppedAt = TIME.exec(await stopped.innerText())![0];
@@ -169,6 +171,64 @@ test("employee clocks a shift with a break, sees it in Mijn uren and asks for a 
   expect(consoleErrors).toEqual([]);
 });
 
+test("employee forgot to clock out: stops now, then sends the real end time", async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const reason = `${REASON_PREFIX} vergeten ${Date.now()}`;
+
+  await loginWithEmailCode(page, EMPLOYEE);
+  await expect(page).toHaveURL(/\/app$/);
+  await withdrawLeftovers(page);
+  await page.goto("/app");
+  await ensureOff(page);
+
+  await button(page, "Start werk").click();
+  await expect(page.getByText("Je werkt", { exact: true })).toBeVisible(SETTLED);
+  // The adjusted time must be after the clock-in: wait for the next minute.
+  await page.waitForTimeout(65_000);
+
+  // The browser clock runs 17 hours ahead: the open shift looks forgotten.
+  await page.clock.install({ time: new Date(Date.now() + 17 * 3600 * 1000) });
+  await page.goto("/app");
+  await expect(page.getByText("Vergeten af te stempelen?")).toBeVisible(SETTLED);
+  // One obvious action: no Stop werk or Pauze next to it.
+  await expect(button(page, "Stop werk")).toHaveCount(0);
+  await button(page, "Stop nu en geef eindtijd door").click();
+
+  await expect(page).toHaveURL(
+    /\/app\/vragen\/nieuw\?datum=\d{4}-\d{2}-\d{2}&dienst=.+&target=[0-9a-f-]{36}$/,
+    SETTLED,
+  );
+  await expect(page.getByText("Stap 2 van 3")).toBeVisible();
+  const now = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Brussels",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date());
+  await page.getByLabel("Juiste tijd").fill(now);
+  await button(page, "Volgende").click();
+  await page.getByLabel(/^Reden/).fill(reason);
+  await button(page, "Versturen").click();
+  await expect(page.getByRole("status")).toHaveText("Je vraag is verstuurd.");
+
+  // The stop is live: the state is off, and the request waits in Vragen.
+  await page.goto("/app");
+  await expect(button(page, "Start werk")).toBeVisible(SETTLED);
+  await page.goto("/app/vragen");
+  const request = page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ hasText: reason });
+  await expect(request).toContainText("In behandeling");
+  await request.getByRole("button").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Intrekken", exact: true })
+    .click();
+  await expect(request).toContainText("Ingetrokken");
+});
+
 test("employee downloads their own month as CSV: named for the shift's month, only their rows", async ({
   page,
 }) => {
@@ -186,6 +246,7 @@ test("employee downloads their own month as CSV: named for the shift's month, on
     /[:.]/,
   );
   await button(page, "Stop werk").click();
+  await button(page, "Ja, stop werk").click();
   await expect(button(page, "Start werk")).toBeVisible(SETTLED);
 
   // The month the shift belongs to, in Brussels time (as the export names it).

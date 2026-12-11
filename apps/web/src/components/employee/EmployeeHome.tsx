@@ -12,6 +12,7 @@ import { ClockActions, type ClockActionCallback } from "../clock/ClockActions";
 import { type PendingClockAction, type PlannedDay } from "../clock/clock-face";
 import { formatBarTime } from "../clock/clock-bar";
 import { klokHero, type HeroRow } from "../clock/klok-hero";
+import { ForgottenClockOut } from "./ForgottenClockOut";
 import { StatusHero } from "./StatusHero";
 
 /** One registration in "Laatste registraties", formatted on the server. */
@@ -48,6 +49,8 @@ export interface EmployeeHomeProps {
   onStopWork: ClockActionCallback;
   onStartBreak: ClockActionCallback;
   onStopBreak: ClockActionCallback;
+  /** Long open shift: stop now, then send the real end time. */
+  onForgottenStop?: ClockActionCallback;
   /** Under the hero: the offline banner and sync messages, if any. */
   notice?: ReactNode;
   /** Right above the buttons: what went wrong with the last press. */
@@ -130,6 +133,7 @@ export function EmployeeHome({
   onStopWork,
   onStartBreak,
   onStopBreak,
+  onForgottenStop,
   notice,
   error,
   actionsDisabled = false,
@@ -153,15 +157,24 @@ export function EmployeeHome({
       <div className="flex flex-col gap-4">
         <StatusHero hero={hero}>
           {error}
-          <ClockActions
-            state={shiftState}
-            surface={hero.surface}
-            onStartWork={onStartWork}
-            onStopWork={onStopWork}
-            onStartBreak={onStartBreak}
-            onStopBreak={onStopBreak}
-            disabled={actionsDisabled}
-          />
+          {hero.forgotten && onForgottenStop ? (
+            <ForgottenClockOut
+              {...hero.forgotten}
+              onPress={onForgottenStop}
+              disabled={actionsDisabled}
+              surface={hero.surface}
+            />
+          ) : (
+            <ClockActions
+              state={shiftState}
+              surface={hero.surface}
+              onStartWork={onStartWork}
+              onStopWork={onStopWork}
+              onStartBreak={onStartBreak}
+              onStopBreak={onStopBreak}
+              disabled={actionsDisabled}
+            />
+          )}
         </StatusHero>
         {notice ? (
           <div className="flex flex-col gap-3 px-gutter lg:px-0">{notice}</div>

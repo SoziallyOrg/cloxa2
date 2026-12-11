@@ -51,6 +51,11 @@ export interface CorrectionFormProps {
   manager?: ManagerFormConfig;
   /** A starting point, e.g. a forgotten clock-out (kind, type, day and time filled in). */
   initial?: Partial<CorrectionFormState>;
+  /**
+   * Forgotten clock-out: the new time must be after this instant (the shift's
+   * last other registration), ISO.
+   */
+  notBefore?: string;
   /** The last 14 days, newest first, each with its events. */
   days: readonly CorrectionDay[];
   /** Set when started from a day or shift ("Klopt er iets niet?"): no day list then. */
@@ -144,6 +149,7 @@ export function CorrectionForm({
   siteId: defaultSiteId,
   manager,
   initial,
+  notBefore,
   days,
   preselectedDate,
   notice,
@@ -171,6 +177,14 @@ export function CorrectionForm({
     () => buildCorrectionPayload(state, siteId, { reasonRequired }, targets),
     [state, siteId, reasonRequired, targets],
   );
+
+  // Forgotten clock-out: "after the shift's last registration" is the only
+  // thing the time may not be.
+  const notBeforeMs = notBefore ? Date.parse(notBefore) : null;
+  const tooEarly =
+    notBeforeMs !== null &&
+    payload?.kind === "adjust" &&
+    Date.parse(payload.events[0]!.occurredAt) <= notBeforeMs;
 
   const view: View = done
     ? "done"
@@ -362,6 +376,12 @@ export function CorrectionForm({
                 sites={manager?.sites ?? []}
                 siteId={siteId}
                 setSiteId={setSiteId}
+                noClockOutAdd={day?.hasOpenShift ?? false}
+                after={
+                  notBeforeMs !== null
+                    ? { time: formatBrusselsTime(new Date(notBeforeMs)), tooEarly }
+                    : null
+                }
               />
             ) : null}
 
@@ -394,7 +414,10 @@ export function CorrectionForm({
               ) : (
                 <Button
                   wide
-                  disabled={!canAdvance(state, targets, { reasonRequired })}
+                  disabled={
+                    !canAdvance(state, targets, { reasonRequired }) ||
+                    (view === "moment" && tooEarly)
+                  }
                   onClick={() =>
                     move("forward", () =>
                       setState((current) =>
@@ -428,10 +451,16 @@ function MomentStep({
   sites,
   siteId,
   setSiteId,
+  noClockOutAdd,
+  after,
 }: StepProps & {
   sites: readonly { id: string; name: string }[];
   siteId: string;
   setSiteId: (id: string) => void;
+  /** The shift is still open: a clock-out is not "forgotten", it is not there yet. */
+  noClockOutAdd: boolean;
+  /** Forgotten clock-out: the time must be after this one. */
+  after: { time: string; tooEarly: boolean } | null;
 }) {
   const needsTime =
     state.kind === "add" || (state.kind === "adjust" && targets.length > 0);
@@ -441,7 +470,9 @@ function MomentStep({
     <>
       {state.kind === "add" ? (
         <Section header={t("correctionForm.eventTypeLabel")}>
-          {EVENT_TYPE_OPTIONS.map((option) => (
+          {EVENT_TYPE_OPTIONS.filter(
+            (option) => !(noClockOutAdd && option.type === "clock_out"),
+          ).map((option) => (
             <Row
               key={option.type}
               aria-pressed={state.eventType === option.type}
@@ -510,6 +541,24 @@ function MomentStep({
             value={state.time}
             onChange={(time) => setState((current) => ({ ...current, time }))}
           />
+          {after ? (
+            <p
+              role={after.tooEarly ? "alert" : undefined}
+              className={cx(
+                "px-4 text-body",
+                after.tooEarly ? "font-bold" : "text-ink-2",
+              )}
+            >
+              {t(
+                after.tooEarly
+                  ? "correctionForm.mustBeAfter"
+                  : "correctionForm.afterHint",
+                {
+                  time: after.time,
+                },
+              )}
+            </p>
+          ) : null}
           {/* Past midnight: a night shift's break or clock-out is on the next day. */}
           {state.kind === "adjust" || state.eventType !== "shift_pair" ? (
             <DayChoice
