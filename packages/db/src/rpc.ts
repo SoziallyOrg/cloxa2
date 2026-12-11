@@ -86,6 +86,18 @@ const onlyWithClockInMessage = {
   path: ["workLocation"],
 };
 const shortText = (max: number) => z.string().trim().min(1).max(max);
+
+/** The allowed employee statutes: the database's `private.is_valid_statute` list. */
+export const statuteValues = [
+  "bediende",
+  "arbeider",
+  "student",
+  "flexi",
+  "interim",
+  "other",
+] as const;
+export type Statute = (typeof statuteValues)[number];
+const statute = z.enum(statuteValues);
 const uniqueIds = (ids: readonly string[]) => new Set(ids).size === ids.length;
 
 // Live clocking ----------------------------------------------------------------------------
@@ -136,11 +148,20 @@ export const clockOfflineInput = z
 export type ClockOfflineInput = z.input<typeof clockOfflineInput>;
 
 export type ClockOfflineResult =
-  | { outcome: "recorded"; eventId: string }
+  | {
+      outcome: "recorded";
+      eventId: string;
+      /**
+       * Synced later than the org's offline_max_skew_minutes: recorded at the
+       * server time, with a pending adjust request to the captured time
+       * (null when the pending cap left none). Absent for an on-time event.
+       */
+      late?: { correctionId: string | null };
+    }
   | {
       outcome: "correction_requested";
       correctionId: string;
-      /** outside_window, later_event_exists, invalid_transition or site_not_assigned. */
+      /** outside_window, offline_skew, later_event_exists, invalid_transition or site_not_assigned. */
       reason: string | null;
     }
   | {
@@ -178,7 +199,13 @@ export async function clockOffline(
   );
   const row = first("rpc_clock_offline", rows);
   if (row.outcome === "recorded" && row.event_id) {
-    return { outcome: "recorded", eventId: row.event_id };
+    return row.reason === "offline_skew"
+      ? {
+          outcome: "recorded",
+          eventId: row.event_id,
+          late: { correctionId: row.correction_id },
+        }
+      : { outcome: "recorded", eventId: row.event_id };
   }
   if (row.outcome === "correction_requested" && row.correction_id) {
     return {
@@ -480,6 +507,39 @@ export async function withdrawCorrection(
   );
 }
 
+export const managerCorrectionAuthorsInput = z.strictObject({
+  ids: z.array(uuid).max(20),
+});
+export type ManagerCorrectionAuthorsInput = z.input<
+  typeof managerCorrectionAuthorsInput
+>;
+
+export interface ManagerCorrectionAuthor {
+  correctionId: string;
+  /** Null when the manager is anonymised or has no employee row. */
+  authorName: string | null;
+}
+
+/**
+ * Who changed the caller's hours (P47): the author's name for the caller's own
+ * approved manager corrections, nothing for anyone else's. A change the caller
+ * made to their own record gives no row.
+ */
+export async function managerCorrectionAuthors(
+  client: CloxaClient,
+  input: ManagerCorrectionAuthorsInput,
+): Promise<ManagerCorrectionAuthor[]> {
+  const parsed = managerCorrectionAuthorsInput.parse(input);
+  const rows = unwrap(
+    "rpc_manager_correction_authors",
+    await client.rpc("rpc_manager_correction_authors", { p_ids: parsed.ids }),
+  );
+  return rows.map((row) => ({
+    correctionId: row.correction_id,
+    authorName: row.author_name ?? null,
+  }));
+}
+
 export const decideCorrectionInput = z.strictObject({
   id: uuid,
   decision: z.enum(["approved", "rejected"]),
@@ -683,14 +743,14 @@ export const submitPilotRequestInput = z.strictObject({
 export type SubmitPilotRequestInput = z.input<typeof submitPilotRequestInput>;
 
 /**
- * service_role only, after Turnstile and the honeypot. Returns whether the
- * request was stored: false means rate limited, and callers must answer the
- * same as for a stored one.
+ * service_role only, after Turnstile and the honeypot. Returns the id of the
+ * stored request, or null when rate limited: callers must answer the same for
+ * both.
  */
 export async function submitPilotRequest(
   client: CloxaClient,
   input: SubmitPilotRequestInput,
-): Promise<boolean> {
+): Promise<string | null> {
   const parsed = submitPilotRequestInput.parse(input);
   const args = {
     p_company_name: parsed.companyName,
@@ -705,14 +765,14 @@ export async function submitPilotRequest(
     p_email_hash: bytea(parsed.emailHash),
     p_ip_hash: parsed.ipHash === null ? null : bytea(parsed.ipHash),
   };
-  return unwrap(
+  // The generated types don't model SQL nulls for these arguments.
+  const response = await client.rpc(
     "rpc_submit_pilot_request",
-    // The generated types don't model SQL nulls for these arguments.
-    await client.rpc(
-      "rpc_submit_pilot_request",
-      args as Functions["rpc_submit_pilot_request"]["Args"],
-    ),
+    args as Functions["rpc_submit_pilot_request"]["Args"],
   );
+  // A null result is the rate-limited answer, not a failure: no unwrap.
+  if (response.error) throw new RpcError("rpc_submit_pilot_request", response.error);
+  return response.data;
 }
 
 export const inviteMemberInput = z.strictObject({
@@ -723,9 +783,7 @@ export const inviteMemberInput = z.strictObject({
   displayName: shortText(200),
   siteIds: z.array(uuid).max(50).refine(uniqueIds, { error: "sites must be unique" }),
   employeeCode: shortText(64).optional(),
-  statute: z
-    .enum(["bediende", "arbeider", "student", "flexi", "interim", "other"])
-    .optional(),
+  statute: statute.optional(),
   language: z
     .string()
     .regex(/^[a-z]{2}(-[A-Z]{2})?$/)
@@ -750,6 +808,35 @@ export async function inviteMember(
       ...optional("p_employee_code", parsed.employeeCode),
       ...optional("p_statute", parsed.statute),
       ...optional("p_language", parsed.language),
+    }),
+  );
+}
+
+// Name, code, statute and sites are the record's own: none of them is input here.
+export const inviteExistingEmployeeInput = z.strictObject({
+  employeeId: uuid,
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+  // Managers may only invite employees; the database enforces it.
+  role: z.enum(["admin", "manager", "employee"]).optional(),
+});
+export type InviteExistingEmployeeInput = z.input<typeof inviteExistingEmployeeInput>;
+
+/**
+ * Privileged, fresh MFA: invite an e-mail address to log in on an existing employee
+ * row (a person without a login and without an open invitation). Returns the
+ * invitation id.
+ */
+export async function inviteExistingEmployee(
+  client: CloxaClient,
+  input: InviteExistingEmployeeInput,
+): Promise<string> {
+  const parsed = inviteExistingEmployeeInput.parse(input);
+  return unwrap(
+    "rpc_invite_existing_employee",
+    await client.rpc("rpc_invite_existing_employee", {
+      p_employee_id: parsed.employeeId,
+      p_email: parsed.email,
+      ...optional("p_role", parsed.role),
     }),
   );
 }
@@ -810,6 +897,8 @@ export const createStaffInput = z.strictObject({
     .min(1)
     .max(50)
     .refine(uniqueIds, { error: "sites must be unique" }),
+  /** Omitted: the database default ('other'). */
+  statute: statute.optional(),
 });
 export type CreateStaffInput = z.input<typeof createStaffInput>;
 
@@ -829,6 +918,7 @@ export async function createStaff(
       p_display_name: parsed.displayName,
       p_site_ids: parsed.siteIds,
       ...optional("p_employee_code", parsed.employeeCode),
+      ...optional("p_statute", parsed.statute),
     }),
   );
 }
@@ -845,7 +935,8 @@ export type UpdateEmployeeInput = z.input<typeof updateEmployeeInput>;
 
 /**
  * Privileged, fresh MFA, scoped like `setEmployeePin`: name, code and sites.
- * Refused once the person left. Role and statute are not changed here.
+ * Refused once the person left. Role and statute are not changed here
+ * (see `setEmployeeStatute`).
  */
 export async function updateEmployee(
   client: CloxaClient,
@@ -860,6 +951,84 @@ export async function updateEmployee(
     p_site_ids: parsed.siteIds,
   });
   if (error) throw new RpcError("rpc_update_employee", error);
+}
+
+export const setEmployeeStatuteInput = z.strictObject({
+  employeeId: uuid,
+  statute,
+});
+export type SetEmployeeStatuteInput = z.input<typeof setEmployeeStatuteInput>;
+
+/**
+ * Privileged, fresh MFA, scoped like `updateEmployee`: changes the statute of
+ * the whole record (no history; counters are indicative) and audits it. Module
+ * data is kept. Refused once the person left. A no-op when unchanged.
+ */
+export async function setEmployeeStatute(
+  client: CloxaClient,
+  input: SetEmployeeStatuteInput,
+): Promise<void> {
+  const parsed = setEmployeeStatuteInput.parse(input);
+  const { error } = await client.rpc("rpc_set_employee_statute", {
+    p_employee_id: parsed.employeeId,
+    p_statute: parsed.statute,
+  });
+  if (error) throw new RpcError("rpc_set_employee_statute", error);
+}
+
+/** The roles an owner/admin can give: never `owner` (ownership moves by operator). */
+export const assignableRoles = ["admin", "manager", "employee"] as const;
+export type AssignableRole = (typeof assignableRoles)[number];
+
+export const changeMemberRoleInput = z.strictObject({
+  employeeId: uuid,
+  role: z.enum(assignableRoles),
+});
+export type ChangeMemberRoleInput = z.input<typeof changeMemberRoleInput>;
+
+/**
+ * Owner or admin, fresh MFA: changes the role of an active member. The owner
+ * sets admin, manager or employee; an admin only switches employee and manager;
+ * nobody changes their own role or an owner. Promotion to manager seeds the
+ * managed sites from the person's own sites; any role change deletes the old
+ * managed sites. Audited; a no-op when unchanged.
+ */
+export async function changeMemberRole(
+  client: CloxaClient,
+  input: ChangeMemberRoleInput,
+): Promise<void> {
+  const parsed = changeMemberRoleInput.parse(input);
+  const { error } = await client.rpc("rpc_change_member_role", {
+    p_employee_id: parsed.employeeId,
+    p_role: parsed.role,
+  });
+  if (error) throw new RpcError("rpc_change_member_role", error);
+}
+
+export const setManagerSitesInput = z.strictObject({
+  employeeId: uuid,
+  siteIds: z
+    .array(uuid)
+    .min(1)
+    .max(50)
+    .refine(uniqueIds, { error: "sites must be unique" }),
+});
+export type SetManagerSitesInput = z.input<typeof setManagerSitesInput>;
+
+/**
+ * Owner or admin, fresh MFA: replaces the active sites an active manager
+ * manages (at least one). Audited with site ids only; a no-op when unchanged.
+ */
+export async function setManagerSites(
+  client: CloxaClient,
+  input: SetManagerSitesInput,
+): Promise<void> {
+  const parsed = setManagerSitesInput.parse(input);
+  const { error } = await client.rpc("rpc_set_manager_sites", {
+    p_employee_id: parsed.employeeId,
+    p_site_ids: parsed.siteIds,
+  });
+  if (error) throw new RpcError("rpc_set_manager_sites", error);
 }
 
 export const createSiteInput = z.strictObject({
@@ -1126,12 +1295,71 @@ export async function myDataExport(client: CloxaClient): Promise<Json> {
   return unwrap("rpc_my_data_export", await client.rpc("rpc_my_data_export"));
 }
 
+/**
+ * Self: whether the caller left an organization whose records they can still
+ * download with `myDataExport` (suspended, last day set, not anonymised).
+ */
+export async function hasLeaverRecords(client: CloxaClient): Promise<boolean> {
+  return unwrap("rpc_has_leaver_records", await client.rpc("rpc_has_leaver_records"));
+}
+
+export const amPrivilegedInput = z.strictObject({ organizationId: uuid });
+export type AmPrivilegedInput = z.input<typeof amPrivilegedInput>;
+
+/**
+ * Whether the caller is still privileged in the organization: fresh MFA, a live
+ * session and an active owner/admin/manager membership. False is an answer, not an
+ * error (for example after sign-out everywhere).
+ */
+export async function amPrivileged(
+  client: CloxaClient,
+  input: AmPrivilegedInput,
+): Promise<boolean> {
+  const parsed = amPrivilegedInput.parse(input);
+  return unwrap(
+    "rpc_am_privileged",
+    await client.rpc("rpc_am_privileged", { p_organization_id: parsed.organizationId }),
+  );
+}
+
+/**
+ * Days after closing during which an owner or admin can still read and export
+ * (ADR 018). Mirrored from `private.closed_grace_ends_at`.
+ */
+export const CLOSED_ORGANIZATION_GRACE_DAYS = 30;
+
+/** When the grace period after `closedAt` (ISO instant) ends, counted like the database does. */
+export function closedGraceEndsAt(closedAt: string): Date {
+  return new Date(
+    new Date(closedAt).getTime() + CLOSED_ORGANIZATION_GRACE_DAYS * 24 * 60 * 60 * 1000,
+  );
+}
+
+/**
+ * Self: organizations that closed and suspended the caller (name and dates only),
+ * newest first. Empty when there are none.
+ */
+export async function myClosedOrganizations(
+  client: CloxaClient,
+): Promise<Returns<"rpc_my_closed_organizations">> {
+  return unwrap(
+    "rpc_my_closed_organizations",
+    await client.rpc("rpc_my_closed_organizations"),
+  );
+}
+
 /** Org setting bounds, mirrored from `private.update_org_settings`. */
 export const ORG_SETTING_BOUNDS = {
   retentionYears: { min: 5, max: 10 },
   offlineMaxSkewMinutes: { min: 1, max: 4320 },
   correctionMaxAgeDays: { min: 1, max: 365 },
 } as const;
+
+/**
+ * Correction window (days) when `correction_max_age_days` was never set,
+ * mirrored from `private.correction_max_age_days`.
+ */
+export const DEFAULT_CORRECTION_MAX_AGE_DAYS = 60;
 
 const boundedInt = (bounds: { min: number; max: number }) =>
   z.number().int().min(bounds.min).max(bounds.max);
@@ -1528,6 +1756,21 @@ export async function kioskRevoke(
     p_device_id: parsed.deviceId,
   });
   if (error) throw new RpcError("rpc_kiosk_revoke", error);
+}
+
+/**
+ * Owner or admin, fresh MFA, audited. Lifts a pause after too many wrong PINs
+ * and clears the kiosk's recent failures, so the tablet works at once.
+ */
+export async function kioskUnpause(
+  client: CloxaClient,
+  input: KioskDeviceInput,
+): Promise<void> {
+  const parsed = kioskDeviceInput.parse(input);
+  const { error } = await client.rpc("rpc_kiosk_unpause", {
+    p_device_id: parsed.deviceId,
+  });
+  if (error) throw new RpcError("rpc_kiosk_unpause", error);
 }
 
 export const setEmployeePinInput = z.strictObject({ employeeId: uuid, pin: pinDigits });

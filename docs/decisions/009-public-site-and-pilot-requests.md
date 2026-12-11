@@ -18,8 +18,9 @@ yet (a free pilot), everything on cloxa.app.
   anyone skip both with the public key. It limits 3 per email and 10 per IP per 24 h
   (hashes in `auth_attempts`, own hash purposes) and answers the same when limited.
 - **Operator mail** (Hostinger SMTP, `nodemailer`) in `after()`, only if all six env
-  vars are set. The submitter is never mailed. Requests are deleted after 12 months by
-  `run_retention`.
+  vars are set. The submitter is never mailed. The mail holds no personal data (company,
+  size, sector, request id). Requests are deleted after 12 months by `run_retention`, or
+  at once on request with `pnpm ops forget-request` (service_role RPC, no audit row).
 - **Activation is a CLI** (`pnpm ops`), not a web super-admin: a smaller attack surface.
   It invites the contact (Supabase admin invite, Dutch template) and calls
   `rpc_admin_activate_pilot_request`, which wraps `private.create_organization` and
@@ -27,6 +28,9 @@ yet (a free pilot), everything on cloxa.app.
   loopback.
 - **Owner:** `create_organization` makes the owner membership active, so the invite only
   creates the login; the invitation-link RPC is not needed.
+
+**Verwerkersovereenkomst.** The operator signs it with the customer outside the app,
+before running `pnpm ops activate`. The app does not record acceptance.
 
 **Accepted risk.** A stranger can use up an address's 3 requests per day (the same trade
 as ADR 003). Requests are unverified: the operator checks them by hand before

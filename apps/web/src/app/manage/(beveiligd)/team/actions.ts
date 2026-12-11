@@ -14,7 +14,7 @@ import {
 } from "@/lib/manage/errors";
 import { resendInviteMail, sendInvite } from "@/lib/manage/invite";
 import { validateInviteForm, type InviteFormInput } from "@/lib/manage/invite-form";
-import { validatePersonForm, type PersonFormInput } from "@/lib/manage/people-form";
+import { validateStaffForm, type StaffFormInput } from "@/lib/manage/people-form";
 import { createClient } from "@/lib/supabase/server";
 
 export interface InviteActionResult {
@@ -29,7 +29,11 @@ export async function inviteMemberAction(
   const context = await requireManager();
   const canInvitePrivilegedRoles =
     context.membership.role === "owner" || context.membership.role === "admin";
-  const validated = validateInviteForm(input, canInvitePrivilegedRoles);
+  const validated = validateInviteForm(
+    input,
+    canInvitePrivilegedRoles,
+    context.membership.role === "owner",
+  );
   if (!validated.ok || !validated.values) {
     return { ok: false, fieldErrors: validated.fieldErrors };
   }
@@ -48,7 +52,10 @@ export async function inviteMemberAction(
         : {}),
     });
   } catch (error) {
-    return { ok: false, errorKey: mapInviteError(error) };
+    const errorKey = mapInviteError(error, context.membership.role);
+    // The mail limit leaves the invitation open: show it in the list for a resend.
+    if (errorKey === "manageTeam.errorMailLimit") revalidatePath("/manage/team");
+    return { ok: false, errorKey };
   }
 
   revalidatePath("/manage/team");
@@ -68,10 +75,10 @@ export interface StaffActionResult {
  * from the caller membership; the database decides who may (scope, MFA).
  */
 export async function addStaffAction(
-  input: PersonFormInput,
+  input: StaffFormInput,
 ): Promise<StaffActionResult> {
   const context = await requireManager();
-  const validated = validatePersonForm(input);
+  const validated = validateStaffForm(input);
   if (!validated.ok || !validated.values) {
     return { ok: false, fieldErrors: validated.fieldErrors };
   }
@@ -82,6 +89,7 @@ export async function addStaffAction(
       organizationId: context.membership.organizationId,
       displayName: validated.values.displayName,
       siteIds: validated.values.siteIds,
+      statute: validated.values.statute,
       ...(validated.values.employeeCode
         ? { employeeCode: validated.values.employeeCode }
         : {}),

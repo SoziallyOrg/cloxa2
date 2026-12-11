@@ -1,8 +1,8 @@
 import "server-only";
 
-import type { CloxaClient } from "@cloxa/db";
+import { DEFAULT_CORRECTION_MAX_AGE_DAYS, type CloxaClient } from "@cloxa/db";
 
-import { CORRECTION_DAYS, correctionWindowDays } from "./days";
+import { correctionWindowDays } from "./days";
 
 /**
  * Days the correction picker lists: the organisation's `correction_max_age_days`
@@ -18,6 +18,6 @@ export async function loadCorrectionWindowDays(
     .select("settings")
     .eq("id", organizationId)
     .maybeSingle();
-  if (error || !data) return CORRECTION_DAYS;
+  if (error || !data) return DEFAULT_CORRECTION_MAX_AGE_DAYS;
   return correctionWindowDays(data.settings);
 }

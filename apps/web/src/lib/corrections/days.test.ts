@@ -33,13 +33,13 @@ const EVENTS: ClockEvent[] = [
 const NOW = at(28, 11, 0);
 
 describe("correction window", () => {
-  it("uses the organisation setting, clamped, else 14", () => {
+  it("uses the organisation setting, clamped, else the database default of 60", () => {
     expect(correctionWindowDays({ correction_max_age_days: 30 })).toBe(30);
     expect(correctionWindowDays({ correction_max_age_days: 365 })).toBe(60);
-    expect(correctionWindowDays({})).toBe(14);
-    expect(correctionWindowDays(null)).toBe(14);
-    expect(correctionWindowDays({ correction_max_age_days: "7" })).toBe(14);
-    expect(correctionWindowDays({ correction_max_age_days: 0 })).toBe(14);
+    expect(correctionWindowDays({})).toBe(60);
+    expect(correctionWindowDays(null)).toBe(60);
+    expect(correctionWindowDays({ correction_max_age_days: "7" })).toBe(60);
+    expect(correctionWindowDays({ correction_max_age_days: 0 })).toBe(60);
   });
 
   it("lists as many days as the window", () => {
@@ -55,9 +55,9 @@ describe("addDays", () => {
 });
 
 describe("correctionDays", () => {
-  it("lists the last 14 days, newest first, with plain labels", () => {
+  it("lists the last 60 days by default, newest first, with plain labels", () => {
     const days = correctionDays({ events: EVENTS, now: NOW });
-    expect(days).toHaveLength(14);
+    expect(days).toHaveLength(60);
     expect(days.map((day) => day.key).slice(0, 4)).toEqual([
       "2026-09-28",
       "2026-09-27",
@@ -75,6 +75,16 @@ describe("correctionDays", () => {
     expect(days[0]!.summary).toBe("08:00–nog bezig · 3 u");
     expect(days[1]!.summary).toBe("Geen uren");
     expect(days[3]!.summary).toBe("08:02–16:31, 18:00–19:00 · 8 u 59 min");
+  });
+
+  it("marks only the day of a still open shift", () => {
+    const days = correctionDays({ events: EVENTS, now: NOW });
+    expect(days.map((day) => day.hasOpenShift).slice(0, 4)).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 
   it("offers the day's events, or only the asked shift's", () => {
@@ -142,8 +152,13 @@ describe("correctionDays", () => {
     expect(days.find((day) => day.key === "2026-10-25")!.targets).toEqual([]);
   });
 
-  it("adds a preselected day older than 14 days", () => {
-    const days = correctionDays({ events: [], now: NOW, preselected: "2026-09-01" });
+  it("adds a preselected day older than the window", () => {
+    const days = correctionDays({
+      events: [],
+      now: NOW,
+      preselected: "2026-09-01",
+      windowDays: 14,
+    });
     expect(days).toHaveLength(15);
     expect(days[14]!.key).toBe("2026-09-01");
   });

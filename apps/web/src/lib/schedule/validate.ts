@@ -10,7 +10,12 @@
 import { MAX_BLOCKS_PER_DAY, SCHEDULE_DAY_KEYS, type ScheduleFormState } from "./types";
 
 export type ScheduleBlockErrorCode =
-  "tooManyBlocks" | "invalidTime" | "zeroLength" | "overlap" | "afterOvernight";
+  | "tooManyBlocks"
+  | "invalidTime"
+  | "zeroLength"
+  | "overlap"
+  | "afterOvernight"
+  | "overlapNextDay";
 
 const START_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const END_PATTERN = /^(([01]\d|2[0-3]):[0-5]\d|24:00)$/;
@@ -50,6 +55,22 @@ export type ScheduleFormErrors = Partial<
   Record<(typeof SCHEDULE_DAY_KEYS)[number], ScheduleBlockErrorCode>
 >;
 
+/**
+ * Where the previous day's last block ends on the next day, in minutes, or
+ * `null` when it doesn't cross midnight. `24:00` ends exactly at midnight, so
+ * it never reaches into the next day.
+ */
+function overnightEnd(
+  blocks: readonly { start: string; end: string }[],
+): number | null {
+  const last = blocks[blocks.length - 1];
+  if (!last) return null;
+  const start = toMinutes(last.start, false);
+  const end = toMinutes(last.end, true);
+  if (start === null || end === null || end === 1440) return null;
+  return end < start ? end : null;
+}
+
 /** Validates every day. An empty result means the whole form is valid. */
 export function validateScheduleForm(form: ScheduleFormState): ScheduleFormErrors {
   const errors: ScheduleFormErrors = {};
@@ -57,5 +78,17 @@ export function validateScheduleForm(form: ScheduleFormState): ScheduleFormError
     const error = validateDayBlocks(form[day]);
     if (error) errors[day] = error;
   }
+  // A block that runs past midnight occupies the start of the next day (sunday
+  // wraps to monday): that day's first block may not begin before it ends.
+  SCHEDULE_DAY_KEYS.forEach((day, index) => {
+    if (errors[day]) return;
+    const previous = SCHEDULE_DAY_KEYS[(index + 6) % 7]!;
+    if (errors[previous]) return;
+    const carried = overnightEnd(form[previous]);
+    const first = form[day][0];
+    if (carried === null || !first) return;
+    const start = toMinutes(first.start, false);
+    if (start !== null && start < carried) errors[day] = "overlapNextDay";
+  });
   return errors;
 }

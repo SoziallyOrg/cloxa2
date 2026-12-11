@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 
 import { t, type CatalogKey } from "@cloxa/i18n";
 
+import { callAction } from "@/lib/actions/call";
+
+import { ReloadIfUpdated } from "../ui/ActionError";
 import { Row, Section } from "../ui/List";
 import { Switch } from "../ui/Switch";
 
@@ -56,7 +59,8 @@ export function ModuleSwitchSection({
     setErrorKey(null);
     setSaved(false);
     startTransition(async () => {
-      const result = await action(next);
+      const call = await callAction(() => action(next), "modules.errorGeneric");
+      const result = call.ok ? call.value : call;
       if (!result.ok) {
         setOn(!next);
         setErrorKey(result.errorKey ?? "modules.errorGeneric");
@@ -72,8 +76,11 @@ export function ModuleSwitchSection({
       data-testid={`module-switch-${moduleId}`}
       footer={
         errorKey ? (
-          <span role="alert" className="font-semibold text-danger">
-            {t(errorKey)}
+          <span className="flex flex-col items-start gap-2">
+            <span role="alert" className="font-semibold text-danger">
+              {t(errorKey)}
+            </span>
+            <ReloadIfUpdated errorKey={errorKey} />
           </span>
         ) : pending ? (
           <span role="status">{t("modules.saving")}</span>

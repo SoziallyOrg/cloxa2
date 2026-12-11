@@ -6,7 +6,9 @@ import { useRouter } from "next/navigation";
 import { t, type CatalogKey } from "@cloxa/i18n";
 
 import type { PairingCodeResult } from "@/app/manage/(beveiligd)/meer/kiosks/actions";
+import { APP_UPDATED_KEY, callAction } from "@/lib/actions/call";
 
+import { ErrorNotice, ReloadButton, ReloadIfUpdated } from "../ui/ActionError";
 import { ActionSheet } from "../ui/ActionSheet";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
@@ -14,7 +16,6 @@ import { Badge, Td, Tr } from "../ui/DataTable";
 import { Field } from "../ui/Field";
 import { Row } from "../ui/List";
 import { NavBarButton } from "../ui/NavBar";
-import { Notice } from "../ui/Notice";
 import { Sheet } from "../ui/Sheet";
 import { inputClassName, TextInput } from "../ui/TextInput";
 import { PairingCodeCard } from "./PairingCodeCard";
@@ -48,7 +49,11 @@ export function NewKiosk({ sites, pairUrl, action }: NewKioskProps) {
     event.preventDefault();
     setErrorKey(null);
     startTransition(async () => {
-      const result = await action({ siteId, name });
+      const call = await callAction(
+        () => action({ siteId, name }),
+        "manageKiosks.errorGeneric",
+      );
+      const result = call.ok ? call.value : call;
       if (!result.ok || !result.code || !result.expiresAt) {
         setErrorKey(result.errorKey ?? "manageKiosks.errorGeneric");
         return;
@@ -87,7 +92,7 @@ export function NewKiosk({ sites, pairUrl, action }: NewKioskProps) {
           />
         ) : (
           <form onSubmit={submit} className="flex flex-col gap-6">
-            {errorKey ? <Notice tone="error">{t(errorKey)}</Notice> : null}
+            {errorKey ? <ErrorNotice errorKey={errorKey} /> : null}
             <Field id="kiosk-site" label={t("manageKiosks.siteLabel")}>
               <select
                 value={siteId}
@@ -131,21 +136,31 @@ export interface KioskRowProps {
   statusLabel: string;
   /** Revoked kiosks are a plain row: nothing left to do. */
   active: boolean;
+  /** A deactivated site gets no new pairing codes. */
+  siteActive: boolean;
+  /** Locked after too many wrong PINs: offers "Pauze opheffen". */
+  paused: boolean;
   pairUrl: string;
   newCodeAction: (deviceId: string) => Promise<PairingCodeResult>;
+  unpauseAction: (
+    formData: FormData,
+  ) => Promise<{ ok: boolean; errorKey?: CatalogKey }>;
   revokeAction: (formData: FormData) => Promise<void>;
 }
 
 /**
  * The choices for one tablet, shared by the phone row and the desktop table
- * row: a new pairing code (for a replacement tablet) or revoking it, which
- * asks once more in an alert.
+ * row: lifting a pause, a new pairing code (for a replacement tablet) or
+ * revoking it, which asks once more in an alert.
  */
 function useKioskDevice({
   deviceId,
   deviceName,
+  siteActive,
+  paused,
   pairUrl,
   newCodeAction,
+  unpauseAction,
   revokeAction,
 }: KioskRowProps) {
   const [choosing, setChoosing] = useState(false);
@@ -157,7 +172,11 @@ function useKioskDevice({
   function newCode() {
     setErrorKey(null);
     startTransition(async () => {
-      const result = await newCodeAction(deviceId);
+      const call = await callAction(
+        () => newCodeAction(deviceId),
+        "manageKiosks.errorGeneric",
+      );
+      const result = call.ok ? call.value : call;
       if (!result.ok || !result.code || !result.expiresAt) {
         setErrorKey(result.errorKey ?? "manageKiosks.errorGeneric");
         return;
@@ -166,11 +185,30 @@ function useKioskDevice({
     });
   }
 
-  function revoke() {
+  function unpause() {
+    setErrorKey(null);
     startTransition(async () => {
       const formData = new FormData();
       formData.set("deviceId", deviceId);
-      await revokeAction(formData);
+      const call = await callAction(
+        () => unpauseAction(formData),
+        "manageKiosks.errorGeneric",
+      );
+      const result = call.ok ? call.value : call;
+      if (!result.ok) setErrorKey(result.errorKey ?? "manageKiosks.errorGeneric");
+    });
+  }
+
+  function revoke() {
+    setErrorKey(null);
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.set("deviceId", deviceId);
+      const call = await callAction(
+        () => revokeAction(formData),
+        "manageKiosks.errorGeneric",
+      );
+      if (!call.ok) setErrorKey(call.errorKey);
     });
   }
 
@@ -181,7 +219,19 @@ function useKioskDevice({
         onClose={() => setChoosing(false)}
         title={deviceName}
         actions={[
-          { key: "code", label: t("manageKiosks.newCode"), onSelect: newCode },
+          ...(paused
+            ? [
+                {
+                  key: "unpause",
+                  label: t("manageKiosks.unpause"),
+                  preferred: true,
+                  onSelect: unpause,
+                },
+              ]
+            : []),
+          ...(siteActive
+            ? [{ key: "code", label: t("manageKiosks.newCode"), onSelect: newCode }]
+            : []),
           {
             key: "revoke",
             label: t("manageKiosks.revoke"),
@@ -211,6 +261,7 @@ function useKioskDevice({
             code={code.code}
             expiresAt={code.expiresAt}
             pairUrl={pairUrl}
+            replacesTablet
           />
         ) : null}
       </Sheet>
@@ -245,13 +296,19 @@ export function KioskRow(props: KioskRowProps) {
       <li role="presentation" className="contents">
         {dialogs}
       </li>
+      {errorKey === APP_UPDATED_KEY ? (
+        <li className="px-4 py-3">
+          <ReloadButton />
+        </li>
+      ) : null}
     </>
   );
 }
 
 /** One tablet on desktop: a table row, with "Beheren" for the same choices. */
 export function KioskTableRow(props: KioskRowProps & { siteName: string }) {
-  const { deviceName, subtitle, statusLabel, active, siteName } = props;
+  const { deviceName, subtitle, statusLabel, active, siteActive, paused, siteName } =
+    props;
   const { setChoosing, pending, errorKey, dialogs } = useKioskDevice(props);
 
   return (
@@ -259,9 +316,20 @@ export function KioskTableRow(props: KioskRowProps & { siteName: string }) {
       <Td className="font-bold">{deviceName}</Td>
       <Td>{siteName}</Td>
       <Td>
-        <Badge tone={active ? "forest" : "neutral"}>{statusLabel}</Badge>
+        <Badge tone={!active || !siteActive ? "neutral" : paused ? "break" : "forest"}>
+          {statusLabel}
+        </Badge>
       </Td>
-      <Td className="text-ink-2">{errorKey ? t(errorKey) : subtitle}</Td>
+      <Td className="text-ink-2">
+        {errorKey ? (
+          <span className="flex flex-col items-start gap-2">
+            <span role="alert">{t(errorKey)}</span>
+            <ReloadIfUpdated errorKey={errorKey} />
+          </span>
+        ) : (
+          subtitle
+        )}
+      </Td>
       <Td align="right">
         {active ? (
           <>

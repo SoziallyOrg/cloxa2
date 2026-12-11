@@ -23,7 +23,7 @@ export async function requestIsSecure(): Promise<boolean> {
  * Passes the real client IP on to Supabase Auth, so its own per-IP rate
  * limits see the user rather than our server. Self-hosted/local GoTrue honours
  * `X-Forwarded-For`; hosted Supabase may ignore a caller-supplied value, so
- * our attempt limiter (and Turnstile in hosted environments) stays the backstop.
+ * our attempt limiter stays the backstop.
  */
 export function clientIpHeaders(ip: string | null): Record<string, string> {
   return ip ? { "X-Forwarded-For": ip } : {};

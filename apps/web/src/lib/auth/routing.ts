@@ -45,6 +45,20 @@ export function chooseMembership(
     : { kind: "choose", memberships: active };
 }
 
+/**
+ * The organization name for the app frame: only for someone who works for 2+
+ * organizations (a single one needs no label, and the name is never shown to
+ * anyone else). Comes from the memberships already loaded, no extra query.
+ */
+export function organizationToShow(
+  memberships: readonly unknown[],
+  current: Pick<ActiveMembership, "organizationName">,
+): string | null {
+  return memberships.length > 1 && current.organizationName
+    ? current.organizationName
+    : null;
+}
+
 export type Destination =
   "/login" | "/app" | "/manage" | "/kies-organisatie" | "/geen-toegang";
 

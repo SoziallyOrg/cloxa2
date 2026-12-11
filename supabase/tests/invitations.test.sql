@@ -4,6 +4,29 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public, pg_catalog;
 set local "request.jwt.claim.sub" = '';
 
+-- P45: has_fresh_mfa also needs the JWT's session to exist in auth.sessions. Returns
+-- the session id for p_sub (the login's existing fixture session, else a new one with a
+-- fixed id); login() puts it in the session_id claim. Same block in every pgTAP file.
+create function pg_temp.session_for(p_sub text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+begin
+  select s.id into v_id from auth.sessions as s where s.user_id = p_sub::uuid order by s.created_at, s.id limit 1;
+  if v_id is null then
+    v_id := md5('p45-session:' || p_sub)::uuid;
+    insert into auth.sessions (id, user_id)
+    select v_id, u.id from auth.users as u where u.id = p_sub::uuid
+    on conflict (id) do nothing;
+  end if;
+  return v_id::text;
+end;
+$$;
+
 -- Sign in as p_sub for the rest of the transaction. Without p_mfa_age: aal1
 -- (email code only). With p_mfa_age: aal2 with a TOTP verified that long ago.
 create function pg_temp.login(p_sub text, p_mfa_age interval default null, p_extra jsonb default '{}')
@@ -16,6 +39,7 @@ begin
   perform set_config('request.jwt.claims', jsonb_strip_nulls(
     jsonb_build_object(
       'sub', p_sub,
+      'session_id', pg_temp.session_for(p_sub),
       'role', 'authenticated',
       'aal', case when p_mfa_age is null then 'aal1' else 'aal2' end,
       'amr', case
@@ -94,7 +118,7 @@ select columns_are(
   'public', 'invitations',
   array[
     'id', 'organization_id', 'email', 'role', 'employee_id', 'site_ids', 'invited_by', 'status', 'user_id',
-    'membership_id', 'created_at', 'updated_at', 'expires_at', 'last_sent_at'
+    'membership_id', 'created_at', 'updated_at', 'expires_at', 'last_sent_at', 'for_existing_employee'
   ],
   'invitations keeps role, sites, link state and expiry; no token'
 );
@@ -502,6 +526,10 @@ select is(
 
 -- rpc_sign_out_everywhere ------------------------------------------------------------------------
 
+-- Drop the sessions that pg_temp.login made for these users so the counts below are exact.
+delete from auth.sessions
+where user_id in ('00000000-0000-4000-8000-000000000701', '00000000-0000-4000-8000-000000000702',
+                  '00000000-0000-4000-8000-000000000704');
 insert into auth.sessions (id, user_id) values
   ('50000000-0000-4000-8000-000000000741', '00000000-0000-4000-8000-000000000704'),
   ('50000000-0000-4000-8000-000000000742', '00000000-0000-4000-8000-000000000704'),

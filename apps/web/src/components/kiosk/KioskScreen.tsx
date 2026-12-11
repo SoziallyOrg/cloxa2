@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 
@@ -11,6 +18,7 @@ import {
   kioskStatusAction,
   type KioskActionResult,
 } from "@/app/kiosk/actions";
+import { classifyActionError, withActionTimeout } from "@/lib/kiosk/action-error";
 import { kioskErrorView, type KioskErrorView } from "@/lib/kiosk/error-view";
 import {
   firstName,
@@ -73,6 +81,51 @@ function errorText(view: KioskErrorView): string {
   return t(view.key, view.values);
 }
 
+type KioskFailure = Extract<KioskActionResult, { ok: false }>;
+
+function refusal(error: string): KioskFailure {
+  return { ok: false, error, triesLeft: null, retryAfterSeconds: null };
+}
+
+function sessionStore(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A thrown action call as a refusal, or null when the page reloads instead:
+ * after a deploy the tablet's old build calls actions the server no longer
+ * knows, and only a full page load fixes that.
+ */
+function thrownAsRefusal(error: unknown): KioskFailure | null {
+  const failure = classifyActionError(error, {
+    now: Date.now(),
+    online: navigator.onLine,
+    storage: sessionStore(),
+  });
+  if (failure === "reload") {
+    window.location.reload();
+    return null;
+  }
+  return refusal(failure === "network" ? "network" : "generic");
+}
+
+// `online`/`offline` are hints only: `onLine === true` does not prove the
+// server is reachable, so the notice also follows the last failed call.
+function subscribeOnline(onChange: () => void): () => void {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+}
+const browserOnline = () => navigator.onLine;
+const serverOnline = () => true;
+
 /**
  * The shared tablet: name tiles, PIN pad, the right big action, then a short
  * confirmation. Returns to the tiles 5 seconds after a confirmation and 30
@@ -82,13 +135,26 @@ export function KioskScreen({ employees }: KioskScreenProps) {
   const router = useRouter();
   const [phase, dispatch] = useReducer(kioskReducer, IDLE_PHASE);
   const [touches, setTouches] = useState(0);
-  // One idempotency key per (employee, action) until it succeeds, so a retry
-  // after a network error never records the event twice.
+  // One idempotency key per (employee, action) within one PIN visit, kept until
+  // it succeeds, so a retry after a network error never records the event twice.
   const pendingKey = useRef<{
     employeeId: string;
     type: KioskClockType;
     key: string;
   } | null>(null);
+  // Only the newest call may change the screen or the key; an older answer
+  // (after "Terug" and someone else's PIN) is dropped.
+  const latestRequest = useRef(0);
+
+  const online = useSyncExternalStore(subscribeOnline, browserOnline, serverOnline);
+  // The last call failed for lack of connection. Cleared by the next answer
+  // or a fresh roster from the server (a refresh that got through).
+  const [networkFailed, setNetworkFailed] = useState(false);
+  const [roster, setRoster] = useState(employees);
+  if (roster !== employees) {
+    setRoster(employees);
+    setNetworkFailed(false);
+  }
 
   useEffect(() => {
     const touched = () => setTouches((count) => count + 1);
@@ -100,8 +166,10 @@ export function KioskScreen({ employees }: KioskScreenProps) {
     };
   }, []);
 
-  // A touch restarts the inactivity timer, but never extends the confirmation.
-  const timerReset = phase.kind === "done" ? 0 : touches;
+  // A touch restarts the inactivity timer, but never extends the confirmation
+  // or the wait for an answer.
+  const busy = (phase.kind === "pin" || phase.kind === "action") && phase.busy;
+  const timerReset = phase.kind === "done" || busy ? 0 : touches;
   useEffect(() => {
     const delay = returnDelayMs(phase);
     if (delay === null) return;
@@ -120,10 +188,23 @@ export function KioskScreen({ employees }: KioskScreenProps) {
     return () => window.clearInterval(id);
   }, [phase.kind, router]);
 
+  // Back online: check with the server. A roster that arrives clears the notice.
+  useEffect(() => {
+    const check = () => router.refresh();
+    window.addEventListener("online", check);
+    return () => window.removeEventListener("online", check);
+  }, [router]);
+
   const fail = useCallback(
-    (result: Extract<KioskActionResult, { ok: false }>) => {
+    (employeeId: string, result: KioskFailure) => {
       const view = kioskErrorView(result.error, result.triesLeft);
-      dispatch({ type: "failed", error: view });
+      dispatch({ type: "failed", employeeId, error: view });
+      if (result.error === "network") {
+        setNetworkFailed(true);
+        // A deploy or a server restart may be the cause: a refresh picks up the
+        // new build. Offline it would only wait, so skip it then.
+        if (navigator.onLine) router.refresh();
+      }
       // The action already forgot the secret; the page shows the pairing screen.
       if (view.unpaired) router.refresh();
     },
@@ -131,20 +212,25 @@ export function KioskScreen({ employees }: KioskScreenProps) {
   );
 
   async function submitPin(employeeId: string, pin: string) {
+    const request = ++latestRequest.current;
     dispatch({ type: "submitPin" });
-    let result: KioskActionResult;
+    let result: KioskActionResult | null;
     try {
-      result = await kioskStatusAction({ employeeId, pin });
-    } catch {
-      result = {
-        ok: false,
-        error: "network",
-        triesLeft: null,
-        retryAfterSeconds: null,
-      };
+      result = await withActionTimeout(kioskStatusAction({ employeeId, pin }));
+    } catch (error) {
+      result = thrownAsRefusal(error);
     }
-    if (result.ok) dispatch({ type: "statusOk", pin, state: result.state });
-    else fail(result);
+    if (result === null || request !== latestRequest.current) return;
+    if (!result.ok) {
+      fail(employeeId, result);
+      return;
+    }
+    // Each PIN check starts a fresh key. A key left from an earlier visit whose
+    // answer got lost would make this visit replay that old event instead of
+    // recording a new one. Retries on this action screen keep their key.
+    pendingKey.current = null;
+    setNetworkFailed(false);
+    dispatch({ type: "statusOk", employeeId, pin, state: result.state });
   }
 
   async function clock(type: KioskClockType): Promise<boolean> {
@@ -157,30 +243,37 @@ export function KioskScreen({ employees }: KioskScreenProps) {
         : crypto.randomUUID();
     pendingKey.current = { employeeId, type, key };
 
+    const request = ++latestRequest.current;
     dispatch({ type: "submitAction" });
-    let result: KioskActionResult;
+    let result: KioskActionResult | null;
     try {
-      result = await kioskClockAction({
-        employeeId,
-        pin: phase.pin,
-        type,
-        idempotencyKey: key,
-      });
-    } catch {
-      result = {
-        ok: false,
-        error: "network",
-        triesLeft: null,
-        retryAfterSeconds: null,
-      };
+      // On a timeout the key stays: the retry returns the event if the slow
+      // call recorded it after all, instead of recording it twice.
+      result = await withActionTimeout(
+        kioskClockAction({
+          employeeId,
+          pin: phase.pin,
+          type,
+          idempotencyKey: key,
+        }),
+      );
+    } catch (error) {
+      result = thrownAsRefusal(error);
     }
+    if (result === null || request !== latestRequest.current) return false;
     if (!result.ok) {
-      fail(result);
+      fail(employeeId, result);
       return false;
     }
     pendingKey.current = null;
+    setNetworkFailed(false);
     const at = result.occurredAt === null ? new Date() : new Date(result.occurredAt);
-    dispatch({ type: "clockOk", clockType: type, time: formatBrusselsTime(at) });
+    dispatch({
+      type: "clockOk",
+      employeeId,
+      clockType: type,
+      time: formatBrusselsTime(at),
+    });
     return true;
   }
 
@@ -279,27 +372,43 @@ export function KioskScreen({ employees }: KioskScreenProps) {
     );
   }
 
-  const selected: KioskPerson | null = phase.kind === "pin" ? phase.person : null;
+  // `hasPin` follows the roster, so a PIN set a moment ago opens the pad as
+  // soon as the refresh below lands.
+  let selected: KioskPerson | null = null;
+  if (phase.kind === "pin") {
+    const current = employees.find((employee) => employee.id === phase.person.id);
+    selected =
+      current === undefined
+        ? phase.person
+        : { ...phase.person, hasPin: current.hasPin };
+  }
+
+  function select(employee: KioskEmployee | null) {
+    if (employee === null) {
+      dispatch({ type: "back" });
+      return;
+    }
+    // "No PIN yet" may be stale: ask the server again.
+    if (employee.hasPin === false && navigator.onLine) router.refresh();
+    dispatch({
+      type: "select",
+      person: {
+        id: employee.id,
+        name: employee.name,
+        hasPin: employee.hasPin !== false,
+      },
+    });
+  }
 
   return (
     <KioskHome
       employees={employees}
       selected={selected}
-      onSelect={(employee) =>
-        employee === null
-          ? dispatch({ type: "back" })
-          : dispatch({
-              type: "select",
-              person: {
-                id: employee.id,
-                name: employee.name,
-                hasPin: employee.hasPin !== false,
-              },
-            })
-      }
+      onSelect={select}
       onSubmitPin={submitPin}
       busy={phase.kind === "pin" && phase.busy}
       error={phase.kind === "pin" && phase.error ? errorText(phase.error) : null}
+      notice={networkFailed || !online ? t("kiosk.offlineNotice") : null}
     />
   );
 }

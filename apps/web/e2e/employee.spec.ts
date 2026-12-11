@@ -30,6 +30,7 @@ async function ensureOff(page: Page): Promise<void> {
   }
   if (await stop.isVisible()) {
     await stop.click();
+    await button(page, "Ja, stop werk").click();
     await expect(start).toBeVisible(SETTLED);
   }
 }
@@ -86,6 +87,7 @@ test("employee clocks a shift with a break, sees it in Mijn uren and asks for a 
   await button(page, "Verder werken").click();
   await expect(button(page, "Stop werk")).toBeVisible(SETTLED);
   await button(page, "Stop werk").click();
+  await button(page, "Ja, stop werk").click();
   const stopped = page.getByRole("status").filter({ hasText: "Gestopt om" });
   await expect(stopped).toBeVisible(SETTLED);
   const stoppedAt = TIME.exec(await stopped.innerText())![0];
@@ -148,10 +150,10 @@ test("employee clocks a shift with a break, sees it in Mijn uren and asks for a 
   await page.getByLabel(/^Reden/).fill(reason);
   await expect(page.getByText(`Reden: ${reason}`)).toBeVisible();
   await button(page, "Versturen").click();
-  await expect(page.getByRole("status")).toHaveText("Je melding is verstuurd.");
+  await expect(page.getByRole("status")).toHaveText("Je vraag is verstuurd.");
 
   // Vragen: the request is pending; withdrawing it keeps the next run clean.
-  await page.getByRole("link", { name: "Vragen", exact: true }).click();
+  await page.getByRole("link", { name: /^Vragen/ }).click();
   await expect(page).toHaveURL(/\/app\/vragen$/);
   const request = page
     .getByRole("main")
@@ -167,4 +169,118 @@ test("employee clocks a shift with a break, sees it in Mijn uren and asks for a 
   await expect(request).toContainText("Ingetrokken");
 
   expect(consoleErrors).toEqual([]);
+});
+
+test("employee forgot to clock out: stops now, then sends the real end time", async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const reason = `${REASON_PREFIX} vergeten ${Date.now()}`;
+
+  await loginWithEmailCode(page, EMPLOYEE);
+  await expect(page).toHaveURL(/\/app$/);
+  await withdrawLeftovers(page);
+  await page.goto("/app");
+  await ensureOff(page);
+
+  await button(page, "Start werk").click();
+  await expect(page.getByText("Je werkt", { exact: true })).toBeVisible(SETTLED);
+  // The adjusted time must be after the clock-in: wait for the next minute.
+  await page.waitForTimeout(65_000);
+
+  // The browser clock runs 17 hours ahead: the open shift looks forgotten.
+  await page.clock.install({ time: new Date(Date.now() + 17 * 3600 * 1000) });
+  await page.goto("/app");
+  await expect(page.getByText("Vergeten af te stempelen?")).toBeVisible(SETTLED);
+  // One obvious action: no Stop werk or Pauze next to it.
+  await expect(button(page, "Stop werk")).toHaveCount(0);
+  await button(page, "Stop nu en geef eindtijd door").click();
+
+  await expect(page).toHaveURL(
+    /\/app\/vragen\/nieuw\?datum=\d{4}-\d{2}-\d{2}&dienst=.+&target=[0-9a-f-]{36}$/,
+    SETTLED,
+  );
+  await expect(page.getByText("Stap 2 van 3")).toBeVisible();
+  const now = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Brussels",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date());
+  await page.getByLabel("Juiste tijd").fill(now);
+  await button(page, "Volgende").click();
+  await page.getByLabel(/^Reden/).fill(reason);
+  await button(page, "Versturen").click();
+  await expect(page.getByRole("status")).toHaveText("Je vraag is verstuurd.");
+
+  // The stop is live: the state is off, and the request waits in Vragen.
+  await page.goto("/app");
+  await expect(button(page, "Start werk")).toBeVisible(SETTLED);
+  await page.goto("/app/vragen");
+  const request = page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ hasText: reason });
+  await expect(request).toContainText("In behandeling");
+  await request.getByRole("button").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Intrekken", exact: true })
+    .click();
+  await expect(request).toContainText("Ingetrokken");
+});
+
+test("employee downloads their own month as CSV: named for the shift's month, only their rows", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+
+  await loginWithEmailCode(page, EMPLOYEE);
+  await expect(page).toHaveURL(/\/app$/);
+  await ensureOff(page);
+
+  // A fresh shift, so the file must contain a row we just made.
+  await button(page, "Start werk").click();
+  const since = page.getByText(/^sinds \d{1,2}[:.]\d{2}$/);
+  await expect(since).toBeVisible(SETTLED);
+  const [hours = "", minutes = ""] = TIME.exec(await since.innerText())![0].split(
+    /[:.]/,
+  );
+  await button(page, "Stop werk").click();
+  await button(page, "Ja, stop werk").click();
+  await expect(button(page, "Start werk")).toBeVisible(SETTLED);
+
+  // The month the shift belongs to, in Brussels time (as the export names it).
+  const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Brussels" }).format(
+    new Date(),
+  );
+  const month = day.slice(0, 7);
+
+  await page.goto("/app/uren");
+  const downloading = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Download mijn uren (voor Excel)", exact: true })
+    .click();
+  const download = await downloading;
+
+  expect(download.suggestedFilename()).toMatch(
+    new RegExp(`^mijn-uren_[a-z0-9-]+_${month}\\.csv$`),
+  );
+
+  const stream = await download.createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk as Uint8Array));
+  const csv = Buffer.concat(chunks).toString("utf8");
+  const [, ...dataLines] = csv
+    .replace(/^\uFEFF/, "")
+    .trim()
+    .split(/\r?\n/);
+
+  // The just-clocked shift: its day and local start time.
+  expect(csv).toContain(`${day};`);
+  expect(csv).toContain(`${day} ${hours.padStart(2, "0")}:${minutes}`);
+
+  // Every row has the same employee (code + name columns): nobody else's hours.
+  const people = new Set(dataLines.map((l) => l.split(";").slice(1, 3).join(";")));
+  expect(dataLines.length).toBeGreaterThan(0);
+  expect(people.size).toBe(1);
 });

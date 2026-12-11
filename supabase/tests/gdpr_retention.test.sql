@@ -4,6 +4,29 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public, pg_catalog;
 set local "request.jwt.claim.sub" = '';
 
+-- P45: has_fresh_mfa also needs the JWT's session to exist in auth.sessions. Returns
+-- the session id for p_sub (the login's existing fixture session, else a new one with a
+-- fixed id); login() puts it in the session_id claim. Same block in every pgTAP file.
+create function pg_temp.session_for(p_sub text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+begin
+  select s.id into v_id from auth.sessions as s where s.user_id = p_sub::uuid order by s.created_at, s.id limit 1;
+  if v_id is null then
+    v_id := md5('p45-session:' || p_sub)::uuid;
+    insert into auth.sessions (id, user_id)
+    select v_id, u.id from auth.users as u where u.id = p_sub::uuid
+    on conflict (id) do nothing;
+  end if;
+  return v_id::text;
+end;
+$$;
+
 -- Sign in as p_sub for the rest of the transaction. Without p_mfa_age: aal1
 -- (email code only). With p_mfa_age: aal2 with a TOTP verified that long ago.
 create function pg_temp.login(p_sub text, p_mfa_age interval default null, p_extra jsonb default '{}')
@@ -16,6 +39,7 @@ begin
   perform set_config('request.jwt.claims', jsonb_strip_nulls(
     jsonb_build_object(
       'sub', p_sub,
+      'session_id', pg_temp.session_for(p_sub),
       'role', 'authenticated',
       'aal', case when p_mfa_age is null then 'aal1' else 'aal2' end,
       'amr', case
@@ -354,15 +378,15 @@ select results_eq(
     where entity_id = '40000000-0000-4000-8000-000000000c08'
       and actor_user_id = '00000000-0000-4000-8000-000000000c03'
     order by created_at$$,
-  $$values ('employee.offboarded'::text), ('member.signed_out_everywhere'::text)$$,
-  'offboarding and the sign-out are audited'
+  $$values ('employee.offboarded'::text)$$,
+  'offboarding is audited (one row; the session count is in its metadata)'
 );
 
 set local role authenticated;
 select pg_temp.login('00000000-0000-4000-8000-000000000c08');
-select throws_ok(
+select lives_ok(
   $$select public.rpc_my_data_export()$$,
-  '42501', 'not_authorized', 'an offboarded person has no access'
+  'an offboarded person keeps the self-export (ADR 016)'
 );
 select is(
   (select count(*)::integer from public.employees),
@@ -475,8 +499,8 @@ reset role;
 select is(
   (select count(*)::integer from public.audit_log
    where action = 'employee.self_data_exported' and entity_id = '40000000-0000-4000-8000-000000000c08'),
-  1,
-  'the self export is audited'
+  2,
+  'the self exports (as leaver, then reinstated) are audited'
 );
 set local role authenticated;
 

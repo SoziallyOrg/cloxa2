@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { kioskErrorView } from "./errors";
+import { ACTION_TIMEOUT_MS } from "./action-error";
 import {
+  BUSY_RETURN_MS,
   DONE_RETURN_MS,
   firstName,
   IDLE_PHASE,
@@ -29,6 +31,7 @@ describe("kiosk state machine", () => {
 
     const action = kioskReducer(checking, {
       type: "statusOk",
+      employeeId: JAN.id,
       pin: "2580",
       state: "off",
     });
@@ -45,7 +48,7 @@ describe("kiosk state machine", () => {
     const done = run(
       [
         { type: "submitAction" },
-        { type: "clockOk", clockType: "clock_in", time: "08:02" },
+        { type: "clockOk", employeeId: JAN.id, clockType: "clock_in", time: "08:02" },
       ],
       action,
     );
@@ -66,7 +69,7 @@ describe("kiosk state machine", () => {
     const action = run([
       { type: "select", person: JAN },
       { type: "submitPin" },
-      { type: "statusOk", pin: "2580", state: "working" },
+      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "working" },
       { type: "timeout" },
     ]);
     expect(action).toEqual(IDLE_PHASE);
@@ -77,7 +80,7 @@ describe("kiosk state machine", () => {
     const phase = run([
       { type: "select", person: JAN },
       { type: "submitPin" },
-      { type: "failed", error },
+      { type: "failed", employeeId: JAN.id, error },
     ]);
     expect(phase).toEqual({ kind: "pin", person: JAN, busy: false, error });
     expect(kioskReducer(phase, { type: "submitPin" })).toMatchObject({ error: null });
@@ -88,9 +91,9 @@ describe("kiosk state machine", () => {
     const phase = run([
       { type: "select", person: JAN },
       { type: "submitPin" },
-      { type: "statusOk", pin: "2580", state: "off" },
+      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off" },
       { type: "submitAction" },
-      { type: "failed", error: locked },
+      { type: "failed", employeeId: JAN.id, error: locked },
     ]);
     expect(phase).toEqual({ kind: "pin", person: JAN, busy: false, error: locked });
   });
@@ -100,9 +103,9 @@ describe("kiosk state machine", () => {
     const phase = run([
       { type: "select", person: JAN },
       { type: "submitPin" },
-      { type: "statusOk", pin: "2580", state: "off" },
+      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off" },
       { type: "submitAction" },
-      { type: "failed", error },
+      { type: "failed", employeeId: JAN.id, error },
     ]);
     expect(phase).toMatchObject({ kind: "action", busy: false, error });
   });
@@ -111,7 +114,7 @@ describe("kiosk state machine", () => {
     const phase = run([
       { type: "select", person: JAN },
       { type: "submitPin" },
-      { type: "failed", error: kioskErrorView("device_unknown") },
+      { type: "failed", employeeId: JAN.id, error: kioskErrorView("device_unknown") },
     ]);
     expect(phase).toEqual(IDLE_PHASE);
   });
@@ -121,6 +124,7 @@ describe("kiosk state machine", () => {
     expect(
       kioskReducer(IDLE_PHASE, {
         type: "clockOk",
+        employeeId: JAN.id,
         clockType: "clock_in",
         time: "08:00",
       }),
@@ -129,6 +133,99 @@ describe("kiosk state machine", () => {
     expect(kioskReducer(pin, { type: "select", person: { ...JAN, id: "e2" } })).toBe(
       pin,
     );
+  });
+
+  it("waits for the answer while busy, but only up to the cap", () => {
+    const checking = run([{ type: "select", person: JAN }, { type: "submitPin" }]);
+    expect(returnDelayMs(checking)).toBe(BUSY_RETURN_MS);
+    // The call gives up first and shows "no connection"; the cap is a safety net.
+    expect(BUSY_RETURN_MS).toBeGreaterThan(ACTION_TIMEOUT_MS);
+
+    const clocking = run(
+      [
+        { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off" },
+        { type: "submitAction" },
+      ],
+      checking,
+    );
+    expect(returnDelayMs(clocking)).toBe(BUSY_RETURN_MS);
+    // Timeout while busy: back to the tiles, the PIN is gone.
+    expect(kioskReducer(clocking, { type: "timeout" })).toEqual(IDLE_PHASE);
+  });
+
+  it("keeps the action screen with a network error after a timed-out clock call", () => {
+    const network = kioskErrorView("network");
+    const phase = run([
+      { type: "select", person: JAN },
+      { type: "submitPin" },
+      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off" },
+      { type: "submitAction" },
+      { type: "failed", employeeId: JAN.id, error: network },
+    ]);
+    expect(phase).toMatchObject({ kind: "action", busy: false, error: network });
+    expect(returnDelayMs(phase)).toBe(INACTIVITY_RETURN_MS);
+  });
+
+  it("ignores a late clockOk after the screen timed out", () => {
+    // The event may be recorded server-side; the tablet just does not confirm
+    // it. The next PIN check shows the real status.
+    const timedOut = run([
+      { type: "select", person: JAN },
+      { type: "submitPin" },
+      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off" },
+      { type: "submitAction" },
+      { type: "timeout" },
+    ]);
+    expect(
+      kioskReducer(timedOut, {
+        type: "clockOk",
+        employeeId: JAN.id,
+        clockType: "clock_in",
+        time: "08:02",
+      }),
+    ).toBe(timedOut);
+  });
+
+  it("never shows one person's late answer on the next person's screen", () => {
+    const els = { id: "e2", name: "Els Peeters", hasPin: true };
+    const elsChecking = run([
+      { type: "select", person: JAN },
+      { type: "submitPin" },
+      { type: "back" },
+      { type: "select", person: els },
+      { type: "submitPin" },
+    ]);
+    expect(
+      kioskReducer(elsChecking, {
+        type: "statusOk",
+        employeeId: JAN.id,
+        pin: "2580",
+        state: "working",
+      }),
+    ).toBe(elsChecking);
+    expect(
+      kioskReducer(elsChecking, {
+        type: "failed",
+        employeeId: JAN.id,
+        error: kioskErrorView("pin_invalid"),
+      }),
+    ).toBe(elsChecking);
+  });
+
+  it("ignores an answer when nothing is pending", () => {
+    const action = run([
+      { type: "select", person: JAN },
+      { type: "submitPin" },
+      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off" },
+    ]);
+    expect(
+      kioskReducer(action, {
+        type: "clockOk",
+        employeeId: JAN.id,
+        clockType: "clock_in",
+        time: "08:02",
+      }),
+    ).toBe(action);
   });
 
   it("greets by first name", () => {

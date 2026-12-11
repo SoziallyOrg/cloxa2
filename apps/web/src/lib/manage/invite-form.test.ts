@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { validateInviteForm, type InviteFormInput } from "./invite-form";
+import {
+  validateInviteExistingForm,
+  validateInviteForm,
+  type InviteFormInput,
+} from "./invite-form";
 
 const VALID: InviteFormInput = {
   displayName: "Jan Jansen",
@@ -52,8 +56,55 @@ describe("validateInviteForm", () => {
     expect(result.values?.role).toBe("manager");
   });
 
+  it("lets only the owner invite an admin", () => {
+    const asAdmin = validateInviteForm({ ...VALID, role: "admin" }, true);
+    expect(asAdmin.ok).toBe(false);
+    expect(asAdmin.fieldErrors["role"]).toBe("role_not_allowed");
+    expect(validateInviteForm({ ...VALID, role: "admin" }, true, true).ok).toBe(true);
+  });
+
   it("treats a blank employee code as absent", () => {
     const result = validateInviteForm({ ...VALID, employeeCode: "  " }, false);
     expect(result.values?.employeeCode).toBeUndefined();
+  });
+});
+
+describe("validateInviteExistingForm", () => {
+  it("takes only an e-mail address, lowercased, and defaults to employee", () => {
+    const result = validateInviteExistingForm({ email: " JAN@Demo.Test " }, false);
+    expect(result.ok).toBe(true);
+    expect(result.values).toEqual({ email: "jan@demo.test", role: "employee" });
+  });
+
+  it("refuses an invalid address and any field of the record itself", () => {
+    expect(
+      validateInviteExistingForm({ email: "nope" }, false).fieldErrors["email"],
+    ).toBeDefined();
+    const withName = validateInviteExistingForm(
+      { email: "jan@demo.test", displayName: "Andere" } as never,
+      false,
+    );
+    expect(withName.ok).toBe(false);
+  });
+
+  it("lets only owners and admins pick another role", () => {
+    expect(
+      validateInviteExistingForm({ email: "jan@demo.test", role: "manager" }, false)
+        .fieldErrors["role"],
+    ).toBe("role_not_allowed");
+    expect(
+      validateInviteExistingForm({ email: "jan@demo.test", role: "manager" }, true).ok,
+    ).toBe(true);
+  });
+
+  it("lets only the owner pick admin", () => {
+    expect(
+      validateInviteExistingForm({ email: "jan@demo.test", role: "admin" }, true)
+        .fieldErrors["role"],
+    ).toBe("role_not_allowed");
+    expect(
+      validateInviteExistingForm({ email: "jan@demo.test", role: "admin" }, true, true)
+        .ok,
+    ).toBe(true);
   });
 });

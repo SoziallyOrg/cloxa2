@@ -36,6 +36,8 @@ export function kioskErrorView(
       return { key: "kiosk.errorLocked", unpaired: false, pinAgain: true };
     case "device_paused":
       return { key: "kiosk.errorPaused", unpaired: false, pinAgain: true };
+    case "site_inactive":
+      return { key: "kiosk.siteInactive", unpaired: false, pinAgain: false };
     case "device_unknown":
       return { key: "kiosk.errorUnpaired", unpaired: true, pinAgain: false };
     case "invalid_transition":

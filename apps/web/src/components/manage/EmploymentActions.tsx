@@ -1,18 +1,22 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { KeyRound, MonitorSmartphone, UserCheck, UserX } from "lucide-react";
 
 import { t, type CatalogKey } from "@cloxa/i18n";
 
+import { callAction } from "@/lib/actions/call";
 import type { PinActionResult } from "@/lib/kiosk/pin";
 import type { ManageActionResult } from "@/lib/manage/errors";
 import type { CopyLine } from "@/lib/manage/offboarding";
 
 import { PinForm } from "../kiosk/PinForm";
+import { ErrorNotice } from "../ui/ActionError";
 import { Alert } from "../ui/Alert";
-import { Button } from "../ui/Button";
+import { Button, buttonClassName } from "../ui/Button";
 import { Row, Section } from "../ui/List";
 import { Notice } from "../ui/Notice";
 import { Sheet } from "../ui/Sheet";
@@ -90,12 +94,11 @@ export function SignOutSection({
     startTransition(async () => {
       const formData = new FormData();
       formData.set("employeeId", employeeId);
-      let result: ManageActionResult;
-      try {
-        result = await action(formData);
-      } catch {
-        result = { ok: false, errorKey: "manageEmployee.signOutError" };
-      }
+      const call = await callAction(
+        () => action(formData),
+        "manageEmployee.signOutError",
+      );
+      const result = call.ok ? call.value : call;
       if (result.ok) setDone(true);
       else setErrorKey(result.errorKey);
     });
@@ -104,9 +107,7 @@ export function SignOutSection({
   return (
     <>
       {errorKey ? (
-        <Notice tone="error" onDismiss={() => setErrorKey(null)}>
-          {t(errorKey)}
-        </Notice>
+        <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
       ) : null}
       {done ? (
         <Notice tone="success" onDismiss={() => setDone(false)}>
@@ -147,6 +148,12 @@ export interface OffboardSectionProps {
   lines: readonly CopyLine[];
   /** `false` for the owner and oneself: the row is left out. */
   canOffboard: boolean;
+  /**
+   * Where the manager closes a forgotten shift (`correctionHref`), shown when the
+   * database refuses because the person is still working. `null` when this
+   * manager may not correct.
+   */
+  openShiftHref: string | null;
   action: () => Promise<ActionResult>;
 }
 
@@ -159,6 +166,7 @@ export function OffboardSection({
   footer,
   lines,
   canOffboard,
+  openShiftHref,
   action,
 }: OffboardSectionProps) {
   const router = useRouter();
@@ -169,7 +177,8 @@ export function OffboardSection({
   function confirm() {
     setErrorKey(null);
     startTransition(async () => {
-      const result = await action();
+      const call = await callAction(action, "manageEmployee.errorGeneric");
+      const result = call.ok ? call.value : call;
       if (!result.ok) {
         setErrorKey(result.errorKey ?? "manageEmployee.errorGeneric");
         return;
@@ -210,7 +219,15 @@ export function OffboardSection({
             ))}
           </ul>
         </div>
-        {errorKey ? <Notice tone="error">{t(errorKey)}</Notice> : null}
+        {errorKey ? <ErrorNotice errorKey={errorKey} /> : null}
+        {errorKey === "manageEmployee.errorOpenShift" && openShiftHref ? (
+          <Link
+            href={openShiftHref as Route}
+            className={buttonClassName("secondary", "md", true)}
+          >
+            {t("manageEmployee.openShiftLink")}
+          </Link>
+        ) : null}
         <Button variant="danger" wide loading={pending} onClick={confirm}>
           {t("manageEmployee.offboardConfirm")}
         </Button>
@@ -240,7 +257,8 @@ export function ReinstateSection({
   function reinstate() {
     setErrorKey(null);
     startTransition(async () => {
-      const result = await action();
+      const call = await callAction(action, "manageEmployee.errorGeneric");
+      const result = call.ok ? call.value : call;
       if (!result.ok) {
         setErrorKey(result.errorKey ?? "manageEmployee.errorGeneric");
         return;
@@ -252,9 +270,7 @@ export function ReinstateSection({
   return (
     <>
       {errorKey ? (
-        <Notice tone="error" onDismiss={() => setErrorKey(null)}>
-          {t(errorKey)}
-        </Notice>
+        <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
       ) : null}
       <Section footer={footer}>
         <Row

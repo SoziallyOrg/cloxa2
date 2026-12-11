@@ -27,6 +27,20 @@ describe("outcomeFromResult", () => {
     });
     expect(
       outcomeFromResult({
+        outcome: "recorded",
+        eventId: "e",
+        late: { correctionId: "c" },
+      }),
+    ).toEqual({ outcome: "recorded", late: { adjustRequested: true } });
+    expect(
+      outcomeFromResult({
+        outcome: "recorded",
+        eventId: "e",
+        late: { correctionId: null },
+      }),
+    ).toEqual({ outcome: "recorded", late: { adjustRequested: false } });
+    expect(
+      outcomeFromResult({
         outcome: "correction_requested",
         correctionId: "c",
         reason: "later_event_exists",
@@ -61,12 +75,30 @@ describe("outcomeFromError", () => {
     });
   });
 
+  it("drops an entry for an organization that was closed", () => {
+    const closed = new RpcError("rpc_clock_offline", {
+      message: "organization_closed",
+      code: "55000",
+    });
+    expect(outcomeFromError(closed)).toEqual({
+      outcome: "rejected",
+      reason: "organization_closed",
+    });
+  });
+
   it("drops an entry that fails input validation", () => {
     const zod = Object.assign(new Error("bad"), { name: "ZodError" });
     expect(outcomeFromError(zod)).toEqual({
       outcome: "rejected",
       reason: "invalid_input",
     });
+  });
+
+  it("keeps the entry when the server's hourly cap is reached", () => {
+    for (const message of ["clock_rate_limited", "correction_rate_limited"]) {
+      const limited = new RpcError("rpc_clock_offline", { message, code: "54000" });
+      expect(outcomeFromError(limited)).toEqual({ outcome: "retry" });
+    }
   });
 
   it("keeps the entry on anything transient", () => {
@@ -84,6 +116,15 @@ describe("outcomeFromError", () => {
 describe("messageFor", () => {
   it("says nothing for a recorded entry", () => {
     expect(messageFor(ENTRY, { outcome: "recorded" })).toBeNull();
+  });
+
+  it("explains a late entry stored at the time it came in", () => {
+    expect(
+      messageFor(ENTRY, { outcome: "recorded", late: { adjustRequested: true } }),
+    ).toEqual({ tone: "info", key: "offline.recordedLate", values: { time: "08:02" } });
+    expect(
+      messageFor(ENTRY, { outcome: "recorded", late: { adjustRequested: false } })?.key,
+    ).toBe("offline.recordedLateNoRequest");
   });
 
   it("tells the employee a request went to the manager, with the captured time", () => {

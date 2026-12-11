@@ -2,25 +2,32 @@ import { describe, expect, it } from "vitest";
 
 import {
   acceptInvitation,
+  amPrivileged,
   adminMfaResetInfo,
   adminResetMfa,
   authAttempt,
   authLinkFailure,
   clock,
   clockOffline,
+  CLOSED_ORGANIZATION_GRACE_DAYS,
+  closedGraceEndsAt,
   confirmInvitationResent,
   createSite,
   createStaff,
   exportCorrections,
   exportCorrectionsInput,
   declineInvitation,
+  hasLeaverRecords,
   invitedAuthUserId,
+  inviteExistingEmployee,
   inviteMember,
   kioskClock,
   kioskPair,
   kioskStatus,
   managerCorrect,
   managerCorrectInput,
+  managerCorrectionAuthors,
+  myClosedOrganizations,
   myPendingInvitations,
   offboardEmployee,
   requestCorrection,
@@ -30,6 +37,9 @@ import {
   schedulePatternSchema,
   setEmployeeModuleData,
   setEmployeePin,
+  setEmployeeStatute,
+  setManagerSites,
+  changeMemberRole,
   setOrgModule,
   updateEmployee,
   updateOrgSettings,
@@ -567,6 +577,43 @@ describe("service and member RPCs", () => {
     });
   });
 
+  it("invites an existing employee with only the record id, the email and an optional role", async () => {
+    const { client, calls } = fakeClient({ data: ID_B, error: null });
+
+    await expect(
+      inviteExistingEmployee(client, { employeeId: ID_A, email: " Jan@Example.TEST " }),
+    ).resolves.toBe(ID_B);
+    expect(calls[0]).toEqual({
+      fn: "rpc_invite_existing_employee",
+      args: { p_employee_id: ID_A, p_email: "jan@example.test" },
+    });
+    await expect(
+      inviteExistingEmployee(client, {
+        employeeId: ID_A,
+        email: "jan@example.test",
+        role: "manager",
+      }),
+    ).resolves.toBe(ID_B);
+    expect(calls[1]?.args).toEqual({
+      p_employee_id: ID_A,
+      p_email: "jan@example.test",
+      p_role: "manager",
+    });
+  });
+
+  it("refuses name, code or sites for an existing employee", async () => {
+    const { client, calls } = fakeClient({ data: ID_B, error: null });
+
+    await expect(
+      inviteExistingEmployee(client, {
+        employeeId: ID_A,
+        email: "jan@example.test",
+        displayName: "Andere naam",
+      } as never),
+    ).rejects.toThrow();
+    expect(calls).toHaveLength(0);
+  });
+
   it("returns zero revoked sessions as a number, not an error", async () => {
     const { client } = fakeClient({ data: 0, error: null });
     await expect(signOutEverywhere(client, { employeeId: ID_A })).resolves.toBe(0);
@@ -762,6 +809,42 @@ describe("clockOffline", () => {
     ]);
   });
 
+  it("maps a late event recorded at sync time with its adjust request", async () => {
+    const late = fakeClient({
+      data: [
+        {
+          outcome: "recorded",
+          event_id: ID_B,
+          correction_id: ID_A,
+          reason: "offline_skew",
+        },
+      ],
+      error: null,
+    });
+    await expect(clockOffline(late.client, input)).resolves.toEqual({
+      outcome: "recorded",
+      eventId: ID_B,
+      late: { correctionId: ID_A },
+    });
+
+    const capped = fakeClient({
+      data: [
+        {
+          outcome: "recorded",
+          event_id: ID_B,
+          correction_id: null,
+          reason: "offline_skew",
+        },
+      ],
+      error: null,
+    });
+    await expect(clockOffline(capped.client, input)).resolves.toEqual({
+      outcome: "recorded",
+      eventId: ID_B,
+      late: { correctionId: null },
+    });
+  });
+
   it("returns a correction request and a refusal as values", async () => {
     const requested = fakeClient({
       data: [
@@ -820,6 +903,42 @@ describe("offboarding and org settings", () => {
         args: { p_employee_id: ID_A, p_left_at: "2026-09-27" },
       },
     ]);
+  });
+
+  it("asks whether a leaver has records, and treats false as an answer", async () => {
+    const { client, calls } = fakeClient({ data: false, error: null });
+    await expect(hasLeaverRecords(client)).resolves.toBe(false);
+    expect(calls).toEqual([{ fn: "rpc_has_leaver_records", args: undefined }]);
+  });
+
+  it("asks whether the caller is still privileged, and treats false as an answer", async () => {
+    const organizationId = "10000000-0000-4000-8000-000000000001";
+    const { client, calls } = fakeClient({ data: false, error: null });
+    await expect(amPrivileged(client, { organizationId })).resolves.toBe(false);
+    expect(calls).toEqual([
+      { fn: "rpc_am_privileged", args: { p_organization_id: organizationId } },
+    ]);
+    await expect(amPrivileged(client, { organizationId: "nope" })).rejects.toThrow();
+  });
+
+  it("lists the organizations that closed and suspended the caller", async () => {
+    const rows = [
+      {
+        organization_name: "Bakkerij",
+        closed_at: "2026-12-11T10:00:00+00:00",
+        grace_ends_at: "2027-01-10T10:00:00+00:00",
+      },
+    ];
+    const { client, calls } = fakeClient({ data: rows, error: null });
+    await expect(myClosedOrganizations(client)).resolves.toEqual(rows);
+    expect(calls).toEqual([{ fn: "rpc_my_closed_organizations", args: undefined }]);
+  });
+
+  it("ends the grace period 30 days after closing, like the database", () => {
+    expect(CLOSED_ORGANIZATION_GRACE_DAYS).toBe(30);
+    expect(closedGraceEndsAt("2026-12-11T10:00:00+00:00").toISOString()).toBe(
+      "2027-01-10T10:00:00.000Z",
+    );
   });
 
   it("maps the settings and refuses out-of-range values before calling", async () => {
@@ -972,9 +1091,9 @@ describe("submitPilotRequest", () => {
   } as const;
 
   it("sends hashes as bytea and unset optional fields as null", async () => {
-    const { client, calls } = fakeClient({ data: true, error: null });
+    const { client, calls } = fakeClient({ data: ID_A, error: null });
     await expect(submitPilotRequest(client, { ...base, phone: "  " })).resolves.toBe(
-      true,
+      ID_A,
     );
     expect(calls).toEqual([
       {
@@ -996,13 +1115,13 @@ describe("submitPilotRequest", () => {
     ]);
   });
 
-  it("reports a rate-limited request as not stored", async () => {
-    const { client } = fakeClient({ data: false, error: null });
-    await expect(submitPilotRequest(client, base)).resolves.toBe(false);
+  it("reports a rate-limited request as null instead of failing", async () => {
+    const { client } = fakeClient({ data: null, error: null });
+    await expect(submitPilotRequest(client, base)).resolves.toBeNull();
   });
 
   it("refuses missing consent, an odd VAT format and an unknown sector", async () => {
-    const { client, calls } = fakeClient({ data: true, error: null });
+    const { client, calls } = fakeClient({ data: ID_A, error: null });
     await expect(
       submitPilotRequest(client, { ...base, consent: false as unknown as true }),
     ).rejects.toThrow();
@@ -1038,6 +1157,102 @@ describe("staff, employees, sites and invitations (ADR 012)", () => {
         },
       },
     ]);
+  });
+
+  it("createStaff passes a statute only when one is chosen", async () => {
+    const { client, calls } = fakeClient({ data: ID_B, error: null });
+    await createStaff(client, {
+      organizationId: ID_A,
+      displayName: "Sofie",
+      siteIds: [ID_B],
+      statute: "interim",
+    });
+    expect(calls[0]?.args).toMatchObject({ p_statute: "interim" });
+    await expect(
+      createStaff(client, {
+        organizationId: ID_A,
+        displayName: "Sofie",
+        siteIds: [ID_B],
+        statute: "wizard" as never,
+      }),
+    ).rejects.toThrow();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("setEmployeeStatute maps the arguments and refuses an unknown statute", async () => {
+    const { client, calls } = fakeClient({ data: null, error: null });
+    await setEmployeeStatute(client, { employeeId: ID_A, statute: "student" });
+    expect(calls).toEqual([
+      {
+        fn: "rpc_set_employee_statute",
+        args: { p_employee_id: ID_A, p_statute: "student" },
+      },
+    ]);
+    await expect(
+      setEmployeeStatute(client, { employeeId: ID_A, statute: "wizard" as never }),
+    ).rejects.toThrow();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("setEmployeeStatute turns a refusal into an RpcError with the database code", async () => {
+    const { client } = fakeClient({
+      data: null,
+      error: { message: "employee_left", code: "55000" },
+    });
+    await expect(
+      setEmployeeStatute(client, { employeeId: ID_A, statute: "flexi" }),
+    ).rejects.toMatchObject({
+      name: "RpcError",
+      message: "employee_left",
+      code: "55000",
+    });
+  });
+
+  it("changeMemberRole maps the arguments and never accepts owner", async () => {
+    const { client, calls } = fakeClient({ data: null, error: null });
+    await changeMemberRole(client, { employeeId: ID_A, role: "manager" });
+    expect(calls).toEqual([
+      {
+        fn: "rpc_change_member_role",
+        args: { p_employee_id: ID_A, p_role: "manager" },
+      },
+    ]);
+    await expect(
+      changeMemberRole(client, { employeeId: ID_A, role: "owner" as never }),
+    ).rejects.toThrow();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("changeMemberRole turns a refusal into an RpcError with the database code", async () => {
+    const { client } = fakeClient({
+      data: null,
+      error: { message: "self_change_not_allowed", code: "42501" },
+    });
+    await expect(
+      changeMemberRole(client, { employeeId: ID_A, role: "employee" }),
+    ).rejects.toMatchObject({
+      name: "RpcError",
+      message: "self_change_not_allowed",
+      code: "42501",
+    });
+  });
+
+  it("setManagerSites needs at least one distinct site", async () => {
+    const { client, calls } = fakeClient({ data: null, error: null });
+    await setManagerSites(client, { employeeId: ID_A, siteIds: [ID_B] });
+    expect(calls).toEqual([
+      {
+        fn: "rpc_set_manager_sites",
+        args: { p_employee_id: ID_A, p_site_ids: [ID_B] },
+      },
+    ]);
+    await expect(
+      setManagerSites(client, { employeeId: ID_A, siteIds: [] }),
+    ).rejects.toThrow();
+    await expect(
+      setManagerSites(client, { employeeId: ID_A, siteIds: [ID_B, ID_B] }),
+    ).rejects.toThrow();
+    expect(calls).toHaveLength(1);
   });
 
   it("createStaff needs a name and at least one distinct site", async () => {
@@ -1162,6 +1377,29 @@ describe("staff, employees, sites and invitations (ADR 012)", () => {
     ).rejects.toMatchObject({
       message: "invitation_not_open",
     });
+  });
+
+  it("managerCorrectionAuthors maps the rows and refuses more than 20 ids", async () => {
+    const { client, calls } = fakeClient({
+      data: [
+        { correction_id: ID_A, author_name: "Mia Manager" },
+        { correction_id: ID_B, author_name: null },
+      ],
+      error: null,
+    });
+    await expect(
+      managerCorrectionAuthors(client, { ids: [ID_A, ID_B] }),
+    ).resolves.toEqual([
+      { correctionId: ID_A, authorName: "Mia Manager" },
+      { correctionId: ID_B, authorName: null },
+    ]);
+    expect(calls[0]).toEqual({
+      fn: "rpc_manager_correction_authors",
+      args: { p_ids: [ID_A, ID_B] },
+    });
+    await expect(
+      managerCorrectionAuthors(client, { ids: Array.from({ length: 21 }, () => ID_A) }),
+    ).rejects.toThrow();
   });
 
   it("myPendingInvitations returns the rows", async () => {

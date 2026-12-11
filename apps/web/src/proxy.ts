@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 
-import { turnstileEnabled } from "./lib/auth/turnstile-config";
+import { turnstileAllowedOn, turnstileEnabled } from "./lib/auth/turnstile-config";
 import { buildSecurityHeaders } from "./lib/security/headers";
 import {
   applyNoStore,
@@ -20,10 +20,13 @@ export async function proxy(request: NextRequest) {
   const isDev = process.env["NODE_ENV"] !== "production";
   const supabaseUrl = process.env["NEXT_PUBLIC_SUPABASE_URL"] ?? "";
 
-  const turnstile = turnstileEnabled({
-    siteKey: process.env["TURNSTILE_SITE_KEY"],
-    secretKey: process.env["TURNSTILE_SECRET_KEY"],
-  });
+  // Cloudflare is allowed only on the pilot form, never on staff pages.
+  const turnstile =
+    turnstileAllowedOn(request.nextUrl.pathname) &&
+    turnstileEnabled({
+      siteKey: process.env["TURNSTILE_SITE_KEY"],
+      secretKey: process.env["TURNSTILE_SECRET_KEY"],
+    });
 
   const securityHeaders = buildSecurityHeaders({
     nonce,

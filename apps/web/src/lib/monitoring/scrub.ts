@@ -130,3 +130,48 @@ export function buildReportData(
     Object.entries(fields).filter(([, value]) => value !== ""),
   ) as ReportData;
 }
+
+/**
+ * Handled operational failures that HQ hears about (`reportOpsFailure`). A
+ * fixed list, so the route never carries anything but a known word.
+ */
+export const OPS_FAILURE_KINDS = [
+  "otp_request",
+  "invite_delivery",
+  "export_integrity",
+  "pilot_mail",
+  "turnstile",
+  "chain_integrity",
+] as const;
+
+export type OpsFailureKind = (typeof OPS_FAILURE_KINDS)[number];
+
+/**
+ * An error code (`over_email_send_rate_limit`, `EAUTH`, `http_503`) or
+ * `unknown`. Letters, digits and underscores only, so an address, uuid or IP
+ * can never pass (no `@`, `-`, `.` or `:`), and no run of 4+ digits (ids,
+ * phone numbers); status codes have 3.
+ */
+export function scrubOpsCode(code: unknown): string {
+  if (typeof code === "number" && Number.isInteger(code)) code = String(code);
+  return typeof code === "string" && /^\w{1,64}$/.test(code) && !/\d{4,}/.test(code)
+    ? code
+    : "unknown";
+}
+
+/** The `job_failed` payload for an ops failure: route `/ops/<kind>`, the code as errorName. */
+export function buildOpsReportData(
+  kind: OpsFailureKind,
+  code: unknown,
+  meta: { release?: unknown; environments?: readonly unknown[] },
+): ReportData {
+  const fields: Pick<ReportData, "route" | "errorName" | "release" | "environment"> = {
+    route: OPS_FAILURE_KINDS.includes(kind) ? `/ops/${kind}` : "/ops/unknown",
+    errorName: scrubOpsCode(code),
+    release: scrubRelease(meta.release),
+    environment: scrubEnvironment(meta.environments ?? []),
+  };
+  return Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== ""),
+  ) as ReportData;
+}

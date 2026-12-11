@@ -103,13 +103,26 @@ export function SessionRows({ queuedCount }: SessionRowsProps) {
   function press(scope: Scope) {
     startTransition(async () => {
       const count = await queuedCount();
-      if (signOutDecision(count, false) === "warn") {
+      // "Overal afmelden" always asks first: it ends every session, also for
+      // other employers (the session belongs to the login, not to one organization).
+      if (scope === "global" || signOutDecision(count, false) === "warn") {
         setWarning({ scope, count });
         return;
       }
       await signOutNow(scope);
     });
   }
+
+  const message = warning
+    ? [
+        warning.scope === "global" ? t("session.logoutEverywhereMessage") : null,
+        warning.count > 0
+          ? t("offline.signOutWarning", { count: warning.count })
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : "";
 
   return (
     <>
@@ -131,9 +144,17 @@ export function SessionRows({ queuedCount }: SessionRowsProps) {
       <Alert
         open={warning !== null}
         onClose={() => setWarning(null)}
-        title={t("session.logout")}
-        message={warning ? t("offline.signOutWarning", { count: warning.count }) : ""}
-        confirmLabel={t("offline.signOutAnyway")}
+        title={
+          warning?.scope === "global"
+            ? t("session.logoutEverywhere")
+            : t("session.logout")
+        }
+        message={message}
+        confirmLabel={
+          warning?.scope === "global"
+            ? t("session.logoutEverywhere")
+            : t("offline.signOutAnyway")
+        }
         cancelLabel={t("offline.signOutCancel")}
         destructive
         onConfirm={() => {

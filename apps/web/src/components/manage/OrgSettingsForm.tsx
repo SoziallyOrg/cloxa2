@@ -7,8 +7,10 @@ import { Minus, Plus } from "lucide-react";
 import { ORG_SETTING_BOUNDS } from "@cloxa/db";
 import { t, type CatalogKey } from "@cloxa/i18n";
 
+import { callAction } from "@/lib/actions/call";
 import type { SettingsField, SettingsFormValues } from "@/lib/manage/settings-form";
 
+import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { ListItem, Row, Section } from "../ui/List";
@@ -92,8 +94,16 @@ export function OrgSettingsForm({ initial, action }: OrgSettingsFormProps) {
     setErrorKey(null);
     setInvalid([]);
     setSaved(false);
-    const result = await action({ ...values, offlineClocking });
+    const call = await callAction(
+      () => action({ ...values, offlineClocking }),
+      "orgSettings.errorGeneric",
+    );
     setSubmitting(false);
+    if (!call.ok) {
+      setErrorKey(call.errorKey);
+      return;
+    }
+    const result = call.value;
     if (!result.ok) {
       setInvalid(result.invalidFields ?? []);
       if (result.errorKey) setErrorKey(result.errorKey);
@@ -211,9 +221,7 @@ export function OrgSettingsForm({ initial, action }: OrgSettingsFormProps) {
           </Notice>
         ) : null}
         {errorKey ? (
-          <Notice tone="error" onDismiss={() => setErrorKey(null)}>
-            {t(errorKey)}
-          </Notice>
+          <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
         ) : null}
         <div className="md:max-w-xs">
           <Button type="submit" wide loading={submitting}>

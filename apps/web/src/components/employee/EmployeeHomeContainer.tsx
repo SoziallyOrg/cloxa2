@@ -2,7 +2,9 @@
 
 import { useCallback, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
+import { brusselsDayKey } from "@cloxa/domain";
 import type { Shift, ShiftState, WorkLocation } from "@cloxa/domain";
 import { t } from "@cloxa/i18n";
 
@@ -15,6 +17,7 @@ import { OfflineBanner } from "../clock/OfflineBanner";
 import type { ClockActionResult } from "../clock/ClockActions";
 import { useClockRunner } from "../clock/use-clock-runner";
 import type { PlannedDay } from "../clock/clock-face";
+import { isLongOpenShift } from "../clock/klok-hero";
 import { EmployeeHome, type LatestEvent, type WeekFacts } from "./EmployeeHome";
 
 export interface EmployeeHomeContainerProps {
@@ -82,8 +85,18 @@ export function EmployeeHomeContainer({
   askWorkLocation = false,
   earlierOpenShiftSince = null,
 }: EmployeeHomeContainerProps) {
-  const { now, online, queue, error, setError, messages, setMessages, run } =
-    useClockRunner({ employeeId, siteId, initialNow });
+  const router = useRouter();
+  const {
+    now,
+    online,
+    queue,
+    error,
+    setError,
+    messages,
+    setMessages,
+    run,
+    lastEventIdRef,
+  } = useClockRunner({ employeeId, siteId, initialNow });
   const [asking, setAsking] = useState(false);
   const [preferred, setPreferred] = useState<WorkLocation>("site");
   // Who is waiting for the answer: the pending "Start werk" press.
@@ -131,13 +144,40 @@ export function EmployeeHomeContainer({
     queue.pending,
   );
 
+  const shownNow = Math.max(now, initialNow);
+  const forgotten = isLongOpenShift(displayed.state, displayed.since, shownNow);
+  // The wizard opens on the shift's day and start, as "Klopt er iets niet?" does.
+  const shiftQuery =
+    displayed.since !== null
+      ? `datum=${brusselsDayKey(displayed.since)}&dienst=${encodeURIComponent(new Date(displayed.since).toISOString())}`
+      : null;
+
+  /** Stop now (live), then ask for the real end time on exactly that event. */
+  const stopForgotten = useCallback(async (): Promise<ClockActionResult> => {
+    const result = await run("clock_out");
+    // Queued (offline): there is no event to adjust yet; say what comes next.
+    if (result === "queued") {
+      setMessages((current) => [
+        ...current,
+        { tone: "info", key: "offline.forgottenQueued", values: {} },
+      ]);
+    }
+    if (result === true && shiftQuery !== null) {
+      const target = lastEventIdRef.current;
+      router.push(
+        `/app/vragen/nieuw?${shiftQuery}${target ? `&target=${encodeURIComponent(target)}` : ""}`,
+      );
+    }
+    return result;
+  }, [run, shiftQuery, lastEventIdRef, router, setMessages]);
+
   return (
     <>
       <EmployeeHome
         shiftState={displayed.state}
         since={displayed.since}
         // A refresh brings a newer server "now"; never show time before it.
-        now={Math.max(now, initialNow)}
+        now={shownNow}
         todayShifts={todayShifts}
         pending={queue.pending}
         planned={planned}
@@ -147,23 +187,32 @@ export function EmployeeHomeContainer({
         actionsDisabled={!online && !queue.supported}
         onStartWork={startWork}
         onStopWork={() => run("clock_out")}
+        onForgottenStop={stopForgotten}
         onStartBreak={() => run("break_start")}
         onStopBreak={() => run("break_end")}
         notice={
           !online ||
           queue.pending.length > 0 ||
           messages.length > 0 ||
-          earlierOpenShiftSince !== null ? (
+          (earlierOpenShiftSince !== null && !forgotten) ? (
             <>
-              {earlierOpenShiftSince !== null ? (
+              {earlierOpenShiftSince !== null && !forgotten ? (
                 <Notice tone="info" autoFocus={false}>
                   {t("offline.oldOpenShift", { since: earlierOpenShiftSince })}{" "}
-                  <Link
-                    href="/app/vragen/nieuw"
-                    className="focus-ring inline-flex min-h-touch-target items-center font-semibold underline"
-                  >
-                    {t("offline.oldOpenShiftLink")}
-                  </Link>
+                  {displayed.state === "on_break" ? (
+                    t("offline.oldOpenShiftBreak")
+                  ) : (
+                    <Link
+                      href={
+                        shiftQuery
+                          ? `/app/vragen/nieuw?${shiftQuery}`
+                          : "/app/vragen/nieuw"
+                      }
+                      className="focus-ring inline-flex min-h-touch-target items-center font-semibold underline"
+                    >
+                      {t("offline.oldOpenShiftLink")}
+                    </Link>
+                  )}
                 </Notice>
               ) : null}
               {!online ? <OfflineBanner queueing={queue.supported} /> : null}

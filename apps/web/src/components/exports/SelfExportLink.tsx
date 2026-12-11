@@ -21,7 +21,7 @@ function monthLabel(month: string): string {
 }
 
 /**
- * "Download mijn uren (CSV)" for a chosen month, as a settings-style group:
+ * "Download mijn uren (voor Excel)" for a chosen month, as a settings-style group:
  * the month as a native picker in a row, then the download row. A plain GET
  * form, so it works without JavaScript; the route checks the session and
  * audits.

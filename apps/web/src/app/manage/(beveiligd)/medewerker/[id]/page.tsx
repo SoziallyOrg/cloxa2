@@ -1,11 +1,12 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Route } from "next";
-import { CalendarDays, Download, PencilLine } from "lucide-react";
+import { CalendarDays, Download, Mail, PencilLine, UserRoundCog } from "lucide-react";
 
 import { scheduleFor } from "@cloxa/db";
 import { brusselsDayKey, deriveShifts, effectiveEvents } from "@cloxa/domain";
 import {
+  brusselsLocalToInstant,
   formatBrusselsDate,
   formatBrusselsShortDate,
   formatBrusselsTime,
@@ -21,7 +22,12 @@ import { ShiftTags } from "@/components/clock/ShiftTags";
 import { workedMs } from "@/components/clock/week-total";
 import { ModuleFieldsSheet } from "@/components/modules/ModuleFieldsSheet";
 import { ModuleSection } from "@/components/modules/ModuleSection";
+import { DayOverrideSheet } from "@/components/manage/DayOverrideSheet";
 import { EmployeeEdit } from "@/components/manage/EmployeeEdit";
+import { EmployeeStatute } from "@/components/manage/EmployeeStatute";
+import { InviteExisting } from "@/components/manage/InviteExisting";
+import { ManagedSitesSheet } from "@/components/manage/ManagedSitesSheet";
+import { RoleSheet } from "@/components/manage/RoleSheet";
 import {
   OffboardSection,
   PinSection,
@@ -37,9 +43,11 @@ import { StatusLine } from "@/components/ui/StatusLine";
 import { requireManager } from "@/lib/auth/context";
 import { isRole } from "@/lib/auth/routing";
 import { nowMs } from "@/lib/clock/now";
-import { mayCorrect } from "@/lib/manage/correct-access";
+import { addDays, correctionWindowDays } from "@/lib/corrections/days";
+import { leaverGraceEnd, mayCorrect } from "@/lib/manage/correct-access";
 import { correctedEmployeeId, correctionHref } from "@/lib/manage/correction-link";
 import { STATUTE_LABEL_KEY } from "@/lib/manage/labels";
+import { assignableRolesFor, ROLE_LABEL_KEY } from "@/lib/manage/member-role";
 import { CLOCK_EVENT_COLUMNS, clockEventFromRow } from "@/lib/modules/events";
 import { loadEnabledModules, loadModuleData, loadYearFacts } from "@/lib/modules/load";
 import { renderValue, viewModule } from "@/lib/modules/message";
@@ -47,22 +55,33 @@ import {
   effectiveRetentionYears,
   offboardConfirmLines,
 } from "@/lib/manage/offboarding";
+import { actorLine, resolveActorName } from "@/lib/manage/requests";
+import {
+  adjacentPages,
+  isCorrectableDay,
+  pageRange,
+  resolvePageEnd,
+} from "@/lib/manage/week";
 import { previewHold } from "@/lib/preview";
 import { formatWeeklyHours } from "@/lib/schedule/hours";
 import { createClient } from "@/lib/supabase/server";
 
 import { signOutEverywhereAction } from "../../team/actions";
 import {
+  changeMemberRoleAction,
+  inviteExistingEmployeeAction,
   offboardEmployeeAction,
   reinstateEmployeeAction,
   setEmployeePinAction,
+  setManagerSitesAction,
   setModuleFieldsAction,
+  setStatuteAction,
   updateEmployeeAction,
 } from "./actions";
 
 const DAY_MS = 24 * 3600 * 1000;
-const WINDOW_DAYS = 14;
-const WINDOW_MS = WINDOW_DAYS * DAY_MS;
+// The person page lists 14 Brussels days; `?tot=` pages back and forth.
+const WINDOW_MS = 14 * DAY_MS;
 const FETCH_BUFFER_MS = DAY_MS;
 const SCHEDULE_DAYS_AHEAD = 6;
 
@@ -90,7 +109,9 @@ export default async function ManageEmployeeDetailPage({
 
   const { data: employee, error: employeeError } = await supabase
     .from("employees")
-    .select("id, display_name, employee_code, statute, user_id, left_at, anonymised_at")
+    .select(
+      "id, display_name, employee_code, statute, active, user_id, left_at, anonymised_at",
+    )
     .eq("organization_id", context.membership.organizationId)
     .eq("id", id)
     .maybeSingle();
@@ -116,12 +137,19 @@ export default async function ManageEmployeeDetailPage({
     isOrgAdmin && employee.user_id
       ? await supabase
           .from("memberships")
-          .select("role")
+          .select("id, role, status")
           .eq("organization_id", context.membership.organizationId)
           .eq("user_id", employee.user_id)
           .maybeSingle()
       : { data: null };
   const canOffboard = !isSelf && targetMembership?.role !== "owner";
+  // Someone who left: hours up to the last working day stay correctable for
+  // 30 days (the database enforces the window and the date).
+  const graceEnd = leaverGraceEnd(
+    employee.left_at,
+    employee.anonymised_at,
+    brusselsDayKey(nowMs()),
+  );
   // Only a button: the database enforces who may correct whom.
   const canCorrect = mayCorrect(
     { role: context.membership.role, employeeId: context.employeeId },
@@ -129,31 +157,75 @@ export default async function ManageEmployeeDetailPage({
       employeeId: employee.id,
       userId: employee.user_id,
       role: isRole(targetMembership?.role) ? targetMembership.role : undefined,
-      inactive: employee.left_at !== null || employee.anonymised_at !== null,
+      inactive:
+        employee.anonymised_at !== null ||
+        (employee.left_at !== null && graceEnd === null),
     },
   );
-  const justCorrected =
-    correctedEmployeeId((await searchParams).gecorrigeerd) === employee.id;
+  const query = await searchParams;
+  const justCorrected = correctedEmployeeId(query.gecorrigeerd) === employee.id;
+  const justInvited = query.uitgenodigd === "1";
 
   const now = nowMs();
-  const windowStart = now - WINDOW_MS;
+  const todayKey = brusselsDayKey(now);
+  const retentionYears = effectiveRetentionYears(organization?.settings);
+  // The oldest day a manager's correction is still accepted (the picker's days).
+  const oldestCorrectableDay = addDays(
+    todayKey,
+    -(correctionWindowDays(organization?.settings) - 1),
+  );
+  // The 14 days shown: ending today, or on `?tot=` further back (never past retention).
+  const endKey = resolvePageEnd(query.tot, todayKey, retentionYears);
+  const range14 = pageRange(endKey);
+  const pages = adjacentPages(endKey, todayKey, retentionYears);
+  const onLatestPage = endKey === todayKey;
+  const windowStart = brusselsLocalToInstant(range14.from, "00:00").getTime();
+  const windowEnd = brusselsLocalToInstant(addDays(endKey, 1), "00:00").getTime();
 
-  const { data: eventRows, error: eventsError } = await supabase
+  // Brussels day keys bound the window (gte/lt on their midnights); a day on
+  // either side catches a night shift's other half.
+  const windowQuery = supabase
     .from("clock_events")
     .select(CLOCK_EVENT_COLUMNS)
     .eq("organization_id", context.membership.organizationId)
     .eq("employee_id", employee.id)
-    .gte("occurred_at", new Date(windowStart - FETCH_BUFFER_MS).toISOString())
-    .order("occurred_at");
+    .gte("occurred_at", new Date(windowStart - FETCH_BUFFER_MS).toISOString());
+  const { data: eventRows, error: eventsError } = await (
+    onLatestPage
+      ? windowQuery
+      : windowQuery.lt(
+          "occurred_at",
+          new Date(windowEnd + FETCH_BUFFER_MS).toISOString(),
+        )
+  ).order("occurred_at");
   if (eventsError) throw new Error(`clock_events_unavailable:${eventsError.code}`);
 
   const shifts = deriveShifts(effectiveEvents(eventRows.map(clockEventFromRow)))
-    .filter((shift) => shift.start >= windowStart)
+    .filter((shift) => shift.start >= windowStart && shift.start < windowEnd)
     .sort((a, b) => b.start - a.start);
+
+  // A shift still open in the last 14 days: where "Uit dienst" sends the
+  // manager to close it, whichever page is shown.
+  let openShift = shifts.find((shift) => shift.open);
+  if (!onLatestPage) {
+    const { data: recentRows, error: recentError } = await supabase
+      .from("clock_events")
+      .select(CLOCK_EVENT_COLUMNS)
+      .eq("organization_id", context.membership.organizationId)
+      .eq("employee_id", employee.id)
+      .gte("occurred_at", new Date(now - WINDOW_MS - FETCH_BUFFER_MS).toISOString())
+      .order("occurred_at");
+    if (recentError) throw new Error(`clock_events_unavailable:${recentError.code}`);
+    openShift = deriveShifts(effectiveEvents(recentRows.map(clockEventFromRow))).find(
+      (shift) => shift.open && shift.start >= now - WINDOW_MS,
+    );
+  }
 
   const { data: correctionRows, error: correctionsError } = await supabase
     .from("correction_requests")
-    .select("id, kind, status, reason, decision_note, created_at")
+    .select(
+      "id, kind, status, origin, requested_by, decided_by, reason, decision_note, created_at",
+    )
     .eq("organization_id", context.membership.organizationId)
     .eq("employee_id", employee.id)
     .order("created_at", { ascending: false })
@@ -161,6 +233,30 @@ export default async function ManageEmployeeDetailPage({
   if (correctionsError) {
     throw new Error(`correction_requests_unavailable:${correctionsError.code}`);
   }
+
+  // Who asked and who decided: user ids, shown by name when that user is also
+  // an employee here (one query for all rows).
+  const actorIds = [
+    ...new Set(
+      correctionRows.flatMap((row) =>
+        row.decided_by ? [row.requested_by, row.decided_by] : [row.requested_by],
+      ),
+    ),
+  ];
+  const { data: actorRows, error: actorsError } =
+    actorIds.length === 0
+      ? { data: [], error: null }
+      : await supabase
+          .from("employees")
+          .select("user_id, display_name")
+          .eq("organization_id", context.membership.organizationId)
+          .in("user_id", actorIds);
+  if (actorsError) throw new Error(`employees_unavailable:${actorsError.code}`);
+  const actorNames = new Map(
+    (actorRows ?? []).flatMap((row) =>
+      row.user_id === null ? [] : [[row.user_id, row.display_name] as const],
+    ),
+  );
 
   const { data: pinRow, error: pinError } = await supabase
     .from("employee_pins")
@@ -170,7 +266,54 @@ export default async function ManageEmployeeDetailPage({
     .maybeSingle();
   if (pinError) throw new Error(`employee_pins_unavailable:${pinError.code}`);
 
-  const todayKey = brusselsDayKey(now);
+  // An open invitation (RLS shows the caller the ones in their scope). Someone
+  // without a login and without one can be invited for the app; with one, the row
+  // says it is waiting.
+  const { data: openInvitation, error: invitationError } = await supabase
+    .from("invitations")
+    .select("id")
+    .eq("organization_id", context.membership.organizationId)
+    .eq("employee_id", employee.id)
+    .in("status", ["pending", "linked"])
+    .limit(1)
+    .maybeSingle();
+  if (invitationError)
+    throw new Error(`invitations_unavailable:${invitationError.code}`);
+  // Owner/admin: who gave this record an app login, and when, so a login that
+  // should not be there can be spotted (and removed). Read through RLS.
+  let appAccess: { by: string | null; date: string } | null = null;
+  if (isOrgAdmin) {
+    const { data: given, error: givenError } = await supabase
+      .from("invitations")
+      .select("invited_by, created_at")
+      .eq("organization_id", context.membership.organizationId)
+      .eq("employee_id", employee.id)
+      .eq("for_existing_employee", true)
+      .in("status", ["pending", "linked", "accepted"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (givenError) throw new Error(`invitations_unavailable:${givenError.code}`);
+    if (given) {
+      const { data: inviter } = await supabase
+        .from("employees")
+        .select("display_name")
+        .eq("organization_id", context.membership.organizationId)
+        .eq("user_id", given.invited_by)
+        .maybeSingle();
+      appAccess = {
+        by: inviter?.display_name ?? null,
+        date: formatBrusselsDate(new Date(given.created_at)),
+      };
+    }
+  }
+  const canInviteToApp =
+    employee.user_id === null &&
+    openInvitation === null &&
+    employee.active &&
+    !employee.left_at &&
+    !employee.anonymised_at;
+
   const toKey = brusselsDayKey(now + SCHEDULE_DAYS_AHEAD * DAY_MS);
   const [scheduleRows, assignmentsResult, sitesResult] = await Promise.all([
     scheduleFor(supabase, { employeeId: employee.id, from: todayKey, to: toKey }),
@@ -206,6 +349,38 @@ export default async function ManageEmployeeDetailPage({
     editableSites = activeSites.filter((site) => managed.has(site.id));
   }
 
+  // "Rol" and "Beheert locaties": owner/admin only, for someone with an active
+  // login who has not left. Only buttons: the database enforces the hierarchy.
+  const roleChoices =
+    isOrgAdmin &&
+    targetMembership?.status === "active" &&
+    employee.active &&
+    !employee.left_at &&
+    !employee.anonymised_at
+      ? assignableRolesFor(context.membership.role, targetMembership.role, isSelf)
+      : [];
+  const isManagerTarget =
+    isOrgAdmin &&
+    !isSelf &&
+    targetMembership?.status === "active" &&
+    targetMembership.role === "manager" &&
+    employee.active &&
+    !employee.left_at &&
+    !employee.anonymised_at;
+  let managedSiteIds: string[] = [];
+  if (isManagerTarget && targetMembership) {
+    const { data: managedRows, error: managedError } = await supabase
+      .from("site_assignments")
+      .select("site_id")
+      .eq("organization_id", context.membership.organizationId)
+      .eq("membership_id", targetMembership.id);
+    if (managedError) throw new Error(`managed_sites_unavailable:${managedError.code}`);
+    managedSiteIds = managedRows.map((row) => row.site_id);
+  }
+  const managedSiteNames = (sitesResult.data ?? [])
+    .filter((site) => managedSiteIds.includes(site.id))
+    .map((site) => site.name);
+
   const header = [
     employee.employee_code ?? t("manageEmployee.noCode"),
     t(STATUTE_LABEL_KEY[employee.statute] ?? "manageTeam.statuteOther"),
@@ -224,6 +399,10 @@ export default async function ManageEmployeeDetailPage({
     return {
       key,
       label: formatBrusselsShortDate(new Date(at)),
+      blocks: blocks.map((row) => ({
+        start: formatBrusselsTime(new Date(row.start_at)),
+        end: formatBrusselsTime(new Date(row.end_at)),
+      })),
       value:
         blocks.length === 0
           ? t("manageEmployee.dayOff")
@@ -286,6 +465,11 @@ export default async function ManageEmployeeDetailPage({
       />
       {/* Two columns from 1280px: hours and plan right, facts and actions left.
           On a phone the hours come first. */}
+      {justInvited ? (
+        <div className="px-gutter pb-5 md:px-gutter-desktop">
+          <Notice tone="success">{t("manageTeam.invited")}</Notice>
+        </div>
+      ) : null}
       {justCorrected ? (
         <div className="px-gutter pb-5 md:px-gutter-desktop">
           <Notice tone="success">
@@ -295,7 +479,20 @@ export default async function ManageEmployeeDetailPage({
       ) : null}
       <div className="grid gap-7 px-gutter pb-10 md:px-gutter-desktop xl:grid-cols-2 xl:items-start">
         <div className="order-1 flex flex-col gap-7 xl:order-2">
-          <Section header={t("manageEmployee.shiftsHeading")}>
+          <Section
+            header={
+              onLatestPage
+                ? t("manageEmployee.shiftsHeading")
+                : t("manageWeek.pageHeading", {
+                    from: formatBrusselsShortDate(
+                      brusselsLocalToInstant(range14.from, "12:00"),
+                    ),
+                    to: formatBrusselsShortDate(
+                      brusselsLocalToInstant(range14.to, "12:00"),
+                    ),
+                  })
+            }
+          >
             {shifts.length === 0 ? (
               <ListItem className="text-body text-ink-2">
                 {t("manageEmployee.noShifts")}
@@ -303,6 +500,22 @@ export default async function ManageEmployeeDetailPage({
             ) : (
               shifts.map((shift) => {
                 const row = formatShiftRow(shift);
+                const dayKey = brusselsDayKey(shift.start);
+                // Days the correction window no longer reaches stay visible, marked.
+                const adjustable =
+                  canCorrect &&
+                  isCorrectableDay(
+                    dayKey,
+                    todayKey,
+                    oldestCorrectableDay,
+                    employee.left_at,
+                  );
+                const notes = [
+                  row.offlineSkew
+                    ? t("offline.skewLabel", { value: row.offlineSkew })
+                    : null,
+                  canCorrect && !adjustable ? t("manageWeek.pageLocked") : null,
+                ].filter((note): note is string => note !== null);
                 return (
                   <Row
                     key={shift.start}
@@ -313,11 +526,7 @@ export default async function ManageEmployeeDetailPage({
                         edited={row.edited}
                         offline={row.offline}
                         home={shift.workLocation === "home"}
-                        extra={
-                          row.offlineSkew
-                            ? t("offline.skewLabel", { value: row.offlineSkew })
-                            : null
-                        }
+                        extra={notes.length > 0 ? notes.join(" · ") : null}
                       />
                     }
                     value={
@@ -329,11 +538,11 @@ export default async function ManageEmployeeDetailPage({
                             t("common.none")
                     }
                     accessory={
-                      canCorrect ? (
+                      adjustable ? (
                         <Link
                           href={
                             correctionHref(employee.id, {
-                              date: brusselsDayKey(shift.start),
+                              date: dayKey,
                               returnTo: "medewerker",
                             }) as Route
                           }
@@ -350,34 +559,81 @@ export default async function ManageEmployeeDetailPage({
                 );
               })
             )}
+            {pages.older ? (
+              <Row
+                href={`/manage/medewerker/${employee.id}?tot=${pages.older}`}
+                title={t("manageWeek.pagePrevious")}
+              />
+            ) : null}
+            {pages.newer ? (
+              <Row
+                href={
+                  pages.newer === todayKey
+                    ? `/manage/medewerker/${employee.id}`
+                    : `/manage/medewerker/${employee.id}?tot=${pages.newer}`
+                }
+                title={t("manageWeek.pageNext")}
+              />
+            ) : null}
             {canCorrect ? (
               <Row
                 href={correctionHref(employee.id, { returnTo: "medewerker" })}
                 icon={PencilLine}
                 title={t("manageEmployee.addCorrection")}
+                subtitle={
+                  graceEnd !== null
+                    ? t("manageEmployee.graceUntil", {
+                        endDate: formatBrusselsDate(new Date(`${graceEnd}T12:00:00Z`)),
+                      })
+                    : undefined
+                }
               />
             ) : null}
           </Section>
 
           {correctionRows.length > 0 ? (
             <Section header={t("manageEmployee.correctionsHeading")}>
-              {correctionRows.map((row) => (
-                <Row
-                  key={row.id}
-                  title={formatBrusselsDate(new Date(row.created_at))}
-                  subtitle={
-                    [
-                      row.reason,
-                      row.decision_note
-                        ? t("questions.managerNote", { note: row.decision_note })
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || undefined
-                  }
-                  value={t(STATUS_LABEL_KEY[row.status] ?? "questions.statusPending")}
-                />
-              ))}
+              {correctionRows.map((row) => {
+                const byManager = row.origin === "manager";
+                const decided =
+                  row.status === "approved" || row.status === "rejected"
+                    ? row.status
+                    : "pending";
+                // Who changed it or decided: a manager's own correction is
+                // "Aangepast door ...", not an approved request.
+                const who = actorLine({
+                  origin: byManager ? "manager" : "employee",
+                  status: decided,
+                  employeeName: employee.display_name,
+                  requestedByName: resolveActorName(actorNames, row.requested_by),
+                  decidedByName:
+                    row.decided_by && decided !== "pending"
+                      ? resolveActorName(actorNames, row.decided_by)
+                      : null,
+                });
+                return (
+                  <Row
+                    key={row.id}
+                    title={formatBrusselsDate(new Date(row.created_at))}
+                    subtitle={
+                      [
+                        who,
+                        row.reason,
+                        row.decision_note
+                          ? t("questions.managerNote", { note: row.decision_note })
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || undefined
+                    }
+                    value={
+                      byManager
+                        ? t("manageWeek.changedValue")
+                        : t(STATUS_LABEL_KEY[row.status] ?? "questions.statusPending")
+                    }
+                  />
+                );
+              })}
             </Section>
           ) : null}
 
@@ -392,7 +648,15 @@ export default async function ManageEmployeeDetailPage({
             }
           >
             {upcoming.map((day) => (
-              <Row key={day.key} title={day.label} value={day.value} />
+              <DayOverrideSheet
+                key={day.key}
+                employeeId={employee.id}
+                employeeName={employee.display_name}
+                date={day.key}
+                label={day.label}
+                value={day.value}
+                blocks={day.blocks}
+              />
             ))}
             <Row
               href={`/manage/medewerker/${employee.id}/rooster`}
@@ -435,6 +699,52 @@ export default async function ManageEmployeeDetailPage({
             </ModuleSection>
           ))}
 
+          {roleChoices.length === 0 && targetMembership && !employee.anonymised_at ? (
+            // Owners, yourself and (for an admin) other admins: shown, not editable.
+            <Section>
+              <Row
+                icon={UserRoundCog}
+                title={t("manageEmployee.roleRow")}
+                subtitle={t("manageEmployee.roleReadOnlyHint")}
+                value={t(
+                  ROLE_LABEL_KEY[targetMembership.role] ?? "manageTeam.roleEmployee",
+                )}
+              />
+            </Section>
+          ) : null}
+
+          {roleChoices.length > 0 && targetMembership ? (
+            <Section>
+              <RoleSheet
+                employeeName={employee.display_name}
+                current={targetMembership.role}
+                currentLabel={t(
+                  ROLE_LABEL_KEY[targetMembership.role] ?? "manageTeam.roleEmployee",
+                )}
+                choices={roleChoices.map((role) => ({
+                  value: role,
+                  label: t(ROLE_LABEL_KEY[role]!),
+                }))}
+                action={changeMemberRoleAction.bind(null, employee.id)}
+              />
+              {isManagerTarget ? (
+                <ManagedSitesSheet
+                  employeeName={employee.display_name}
+                  sites={activeSites.map((site) => ({ id: site.id, name: site.name }))}
+                  initialSiteIds={managedSiteIds.filter((id) =>
+                    activeSites.some((site) => site.id === id),
+                  )}
+                  currentLabel={
+                    managedSiteNames.length > 0
+                      ? managedSiteNames.join(", ")
+                      : t("manageEmployee.managedSitesNone")
+                  }
+                  action={setManagerSitesAction.bind(null, employee.id)}
+                />
+              ) : null}
+            </Section>
+          ) : null}
+
           {employee.anonymised_at || leftDate ? null : (
             <EmployeeEdit
               employeeName={employee.display_name}
@@ -449,6 +759,52 @@ export default async function ManageEmployeeDetailPage({
               action={updateEmployeeAction.bind(null, employee.id)}
             />
           )}
+
+          {employee.anonymised_at || leftDate || !employee.active ? null : (
+            <EmployeeStatute
+              employeeName={employee.display_name}
+              current={employee.statute}
+              currentLabel={t(
+                STATUTE_LABEL_KEY[employee.statute] ?? "manageTeam.statuteOther",
+              )}
+              action={setStatuteAction.bind(null, employee.id)}
+            />
+          )}
+
+          {canInviteToApp ? (
+            <InviteExisting
+              employeeName={employee.display_name}
+              canInvitePrivilegedRoles={isOrgAdmin}
+              canInviteAdmins={context.membership.role === "owner"}
+              action={inviteExistingEmployeeAction.bind(null, employee.id)}
+            />
+          ) : openInvitation && employee.active && !leftDate ? (
+            <Section footer={t("manageEmployee.inviteOpenHint")}>
+              <Row
+                href="/manage/team?toon=uitgenodigd"
+                icon={Mail}
+                title={t("manageEmployee.inviteOpenRow")}
+                value={t("manageEmployee.inviteOpenValue")}
+              />
+            </Section>
+          ) : null}
+
+          {appAccess ? (
+            <Section>
+              <Row
+                icon={Mail}
+                title={t("manageEmployee.appAccessRow")}
+                subtitle={
+                  appAccess.by
+                    ? t("manageEmployee.appAccessBy", {
+                        name: appAccess.by,
+                        date: appAccess.date,
+                      })
+                    : t("manageEmployee.appAccessOn", { date: appAccess.date })
+                }
+              />
+            </Section>
+          ) : null}
 
           {employee.anonymised_at ? null : (
             <PinSection
@@ -505,8 +861,26 @@ export default async function ManageEmployeeDetailPage({
               employeeName={employee.display_name}
               footer={t("manageEmployee.inService", { name: employee.display_name })}
               canOffboard={canOffboard}
+              openShiftHref={
+                canCorrect
+                  ? correctionHref(
+                      employee.id,
+                      openShift
+                        ? {
+                            date: brusselsDayKey(openShift.start),
+                            forgotClockOut: true,
+                            returnTo: "medewerker",
+                          }
+                        : { returnTo: "medewerker" },
+                    )
+                  : null
+              }
               lines={offboardConfirmLines({
                 name: employee.display_name,
+                organizationName: context.membership.organizationName,
+                pendingRequests: correctionRows.filter(
+                  (row) => row.status === "pending",
+                ).length,
                 hasLogin: employee.user_id !== null,
                 hasPin: pinRow !== null,
                 retentionYears: effectiveRetentionYears(organization?.settings),

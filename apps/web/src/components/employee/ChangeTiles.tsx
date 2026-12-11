@@ -20,13 +20,11 @@ export function ChangeTiles({ label, was, willBe }: ChangeTilesProps) {
       {label ? <p className="text-subhead text-ink-2">{label}</p> : null}
       <div className="grid grid-cols-2 gap-2">
         <div className="min-w-0 rounded-control border border-line bg-card px-3 py-2">
-          <p className="text-caption-2 font-semibold text-ink-2">
-            {t("questions.was")}
-          </p>
+          <p className="text-subhead font-semibold text-ink-2">{t("questions.was")}</p>
           <p className="text-title-3 break-words tabular-nums">{was}</p>
         </div>
         <div className="on-forest min-w-0 rounded-control bg-forest px-3 py-2 text-white">
-          <p className="text-caption-2 font-semibold text-on-forest-2">
+          <p className="text-subhead font-semibold text-on-forest-2">
             {t("questions.willBe")}
           </p>
           <p className={cx("text-title-3 break-words tabular-nums")}>{willBe}</p>

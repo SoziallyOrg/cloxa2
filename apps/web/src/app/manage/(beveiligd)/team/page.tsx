@@ -44,6 +44,7 @@ const STATUS_LABEL_KEY: Record<string, CatalogKey> = {
   invited: "manageTeam.statusInvited",
   suspended: "manageTeam.statusSuspended",
   left: "manageTeam.statusLeft",
+  noPin: "manageTeam.statusNoPin",
 };
 
 /** `?toon=`: the segment. In service (the default), open invitations, or left. */
@@ -188,11 +189,23 @@ export default async function ManageTeamPage({
     invitationRows.map((invitation) => [invitation.employee_id, invitation]),
   );
 
+  // Who has a kiosk PIN (never the hash). RLS limits this to people the caller sees.
+  const pinRows = await allPages<{ employee_id: string }>("employee_pins", (from, to) =>
+    supabase
+      .from("employee_pins")
+      .select("employee_id")
+      .eq("organization_id", organizationId)
+      .order("employee_id")
+      .range(from, to),
+  );
+  const employeesWithPin = new Set(pinRows.map((row) => row.employee_id));
+
   function statusOf(employee: {
     user_id: string | null;
     id: string;
     left_at: string | null;
-  }): "active" | "invited" | "suspended" | "left" {
+    active: boolean;
+  }): "active" | "invited" | "suspended" | "left" | "noPin" {
     if (employee.left_at !== null) return "left";
     if (employee.user_id) {
       const status = membershipStatusByUser.get(employee.user_id);
@@ -200,7 +213,9 @@ export default async function ManageTeamPage({
       if (status === "invited") return "invited";
       return "active";
     }
-    return invitationByEmployee.has(employee.id) ? "invited" : "active";
+    if (invitationByEmployee.has(employee.id)) return "invited";
+    // No login, no open invitation and no PIN: this person cannot clock in anywhere.
+    return employee.active && !employeesWithPin.has(employee.id) ? "noPin" : "active";
   }
 
   function subtitleOf(employee: { id: string; statute: string }): string {
@@ -304,6 +319,7 @@ export default async function ManageTeamPage({
             <InviteSheet
               sites={siteRows}
               canInvitePrivilegedRoles={canInvitePrivilegedRoles}
+              canInviteAdmins={context.membership.role === "owner"}
               action={inviteMemberAction}
             />
           }

@@ -80,6 +80,10 @@ Rules:
   `docs/decisions/`.
 - Tests prove behaviour. Don't write tests about tests or fixture-cleanup harnesses.
   Local DB state is disposable (`supabase db reset`).
+- Migrations are expand/contract: a release must run on the schema of the previous one.
+  New function parameters get a default; old signatures are dropped one release later,
+  after the offline queue max age has passed. Rollback swaps only the image, never
+  migrations (forward-fix).
 - Stop and ask before anything hosted, paid, destructive, or involving real personal
   data.
 

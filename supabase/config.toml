@@ -194,9 +194,10 @@ password_requirements = ""
 # rp_origins = ["http://127.0.0.1:3000"]
 
 [auth.rate_limit]
-# Number of emails that can be sent per hour. Local only: 30 so sign-in flows can be exercised.
-# Hosted environments use custom SMTP plus captcha (Turnstile) and set their own limit.
-email_sent = 30
+# Number of emails that can be sent per hour. Local only: 120 so the full e2e + screens
+# round (dozens of e-mail-code logins) fits in one hour.
+# Hosted: set the limit by hand in the dashboard (200-300/h), see docs/deploy.md section 3.
+email_sent = 120
 # Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
 sms_sent = 30
 # Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -210,7 +211,8 @@ token_verifications = 30
 # Number of Web3 logins that can be made in a 5 minute interval per IP address.
 web3 = 30
 
-# Captcha on auth endpoints. Hosted only (Cloudflare Turnstile); kept off locally.
+# Do NOT enable Supabase Auth captcha, here or on the hosted project: the app checks
+# Turnstile itself (pilot request form only) and Auth captcha would break sign-in.
 # [auth.captcha]
 # enabled = true
 # provider = "turnstile"

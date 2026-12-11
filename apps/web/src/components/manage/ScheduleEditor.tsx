@@ -4,9 +4,15 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 
-import { t, type CatalogKey } from "@cloxa/i18n";
+import {
+  formatBrusselsDate,
+  formatBrusselsShortDate,
+  t,
+  type CatalogKey,
+} from "@cloxa/i18n";
 import type { SchedulePattern } from "@cloxa/db";
 
+import { callAction } from "@/lib/actions/call";
 import { formStateToPattern } from "@/lib/schedule/form-state";
 import { formatWeeklyHours, weeklyMinutes } from "@/lib/schedule/hours";
 import { isLeadTimeShort } from "@/lib/schedule/lead-time";
@@ -28,6 +34,7 @@ import {
   type ScheduleBlockErrorCode,
 } from "@/lib/schedule/validate";
 
+import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { ListItem, Row, Section } from "../ui/List";
@@ -38,6 +45,12 @@ export interface ScheduleEditorProps {
   initialForm: ScheduleFormState;
   todayKey: string;
   defaultValidFrom: string;
+  /** Start date of a planned future version the form was prefilled from. */
+  plannedFrom?: string | null;
+  /** A first version may start in the past without confirmation. */
+  hasVersions?: boolean;
+  /** Exceptions of the base version, carried over when saving. */
+  baseExceptions?: SchedulePattern["exceptions"];
   action: (input: {
     validFrom: string;
     pattern: SchedulePattern;
@@ -50,6 +63,7 @@ const DAY_ERROR_KEY: Record<ScheduleBlockErrorCode, CatalogKey> = {
   zeroLength: "schedule.errorZeroLength",
   overlap: "schedule.errorOverlap",
   afterOvernight: "schedule.errorAfterOvernight",
+  overlapNextDay: "schedule.errorOverlapNextDay",
 };
 
 // Large, calm, filled: "08:00" in big tabular figures, the native picker behind it.
@@ -62,6 +76,17 @@ function emptyBlock(): ScheduleFormBlock {
   return { start: "09:00", end: "17:00" };
 }
 
+/** "Let op" line: a manager sees why those days differ from the week (max 3 named). */
+function keptDaysNote(dates: readonly string[]): string {
+  const named = dates
+    .slice(0, 3)
+    .map((date) => formatBrusselsShortDate(new Date(`${date}T12:00:00Z`)))
+    .join(", ");
+  return dates.length > 3
+    ? t("schedule.exceptionNoticeMore", { days: named, count: dates.length - 3 })
+    : t("schedule.exceptionNotice", { days: named });
+}
+
 /**
  * Weekly editor for `/manage/medewerker/[id]/rooster`: a soft group per
  * weekday with its blocks (0–3), each two large time fields. Validates with
@@ -72,6 +97,9 @@ export function ScheduleEditor({
   initialForm,
   todayKey,
   defaultValidFrom,
+  plannedFrom = null,
+  hasVersions = false,
+  baseExceptions,
   action,
 }: ScheduleEditorProps) {
   const router = useRouter();
@@ -80,6 +108,9 @@ export function ScheduleEditor({
   const [submitting, setSubmitting] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // Days with their own day arrangement that the saved version carries over.
+  const [keptDays, setKeptDays] = useState<readonly string[]>([]);
+  const [confirmingPast, setConfirmingPast] = useState(false);
 
   const dayErrors = useMemo(() => validateScheduleForm(form), [form]);
   const totalMinutes = useMemo(() => weeklyMinutes(form), [form]);
@@ -87,6 +118,9 @@ export function ScheduleEditor({
     () => isLeadTimeShort(todayKey, validFrom),
     [todayKey, validFrom],
   );
+  const isPastDate = hasVersions && validFrom !== "" && validFrom < todayKey;
+  const beforePlanned =
+    plannedFrom !== null && validFrom !== "" && validFrom < plannedFrom;
   const hasErrors = Object.keys(dayErrors).length > 0;
 
   function updateDay(day: ScheduleDayKey, blocks: readonly ScheduleFormBlock[]) {
@@ -113,28 +147,50 @@ export function ScheduleEditor({
     setSaved(false);
   }
 
-  async function handleSubmit(event: React.FormEvent) {
+  function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (hasErrors) return;
+    // Backdating changes days that are already over: ask first, every time.
+    if (isPastDate) {
+      setConfirmingPast(true);
+      return;
+    }
+    void save();
+  }
 
+  async function save() {
+    setConfirmingPast(false);
+    if (hasErrors) return;
     setSubmitting(true);
     setErrorKey(null);
-    const result = await action({ validFrom, pattern: formStateToPattern(form) });
+    const pattern = formStateToPattern(form, { baseExceptions, validFrom });
+    const call = await callAction(
+      () => action({ validFrom, pattern }),
+      "schedule.errorGeneric",
+    );
     setSubmitting(false);
 
+    const result = call.ok ? call.value : call;
     if (!result.ok) {
       setErrorKey(result.errorKey ?? "schedule.errorGeneric");
       return;
     }
+    setKeptDays((pattern.exceptions ?? []).map((item) => item.date));
     setSaved(true);
     router.refresh();
   }
 
   return (
-    <form
-      onSubmit={(event) => void handleSubmit(event)}
-      className="flex flex-col gap-8"
-    >
+    <form onSubmit={handleSubmit} className="flex flex-col gap-8">
+      {plannedFrom ? (
+        <Notice tone="info" autoFocus={false}>
+          {t("schedule.plannedNotice", {
+            date: formatBrusselsDate(new Date(`${plannedFrom}T12:00:00Z`)),
+          })}{" "}
+          {t("schedule.plannedNoticeDetail")}
+        </Notice>
+      ) : null}
+
       <section aria-live="polite" className="flex flex-col gap-0.5 px-4">
         <p className="text-subhead text-ink-2">{t("schedule.weekLabel")}</p>
         <p className="text-number">{formatWeeklyHours(totalMinutes)}</p>
@@ -275,6 +331,18 @@ export function ScheduleEditor({
       <Section
         footer={
           <span className="flex flex-col gap-1">
+            {beforePlanned && plannedFrom ? (
+              <span role="alert" className="font-medium text-attention">
+                {t("schedule.beforePlannedWarning", {
+                  date: formatBrusselsDate(new Date(`${plannedFrom}T12:00:00Z`)),
+                })}
+              </span>
+            ) : null}
+            {isPastDate ? (
+              <span role="alert" className="font-medium text-attention">
+                {t("schedule.pastDateWarning")}
+              </span>
+            ) : null}
             {leadTimeShort ? (
               <span className="font-medium text-attention">
                 {t("schedule.leadTimeShort")}
@@ -294,7 +362,10 @@ export function ScheduleEditor({
               type="date"
               value={validFrom}
               required
-              onChange={(event) => setValidFrom(event.target.value)}
+              onChange={(event) => {
+                setValidFrom(event.target.value);
+                setConfirmingPast(false);
+              }}
               className={TIME_INPUT}
             />
           </label>
@@ -307,10 +378,36 @@ export function ScheduleEditor({
             {t("schedule.saved")}
           </Notice>
         ) : null}
-        {errorKey ? (
-          <Notice tone="error" onDismiss={() => setErrorKey(null)}>
-            {t(errorKey as CatalogKey)}
+        {saved && keptDays.length > 0 ? (
+          <Notice tone="info" autoFocus={false}>
+            {keptDaysNote(keptDays)}
           </Notice>
+        ) : null}
+        {confirmingPast ? (
+          <Notice tone="info">
+            <span className="flex flex-col gap-3">
+              <span className="font-semibold">{t("schedule.pastConfirmTitle")}</span>
+              <span>{t("schedule.pastConfirmBody")}</span>
+              <span className="flex flex-wrap gap-2">
+                <Button type="button" onClick={() => void save()}>
+                  {t("schedule.pastConfirmYes")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setConfirmingPast(false)}
+                >
+                  {t("schedule.pastConfirmNo")}
+                </Button>
+              </span>
+            </span>
+          </Notice>
+        ) : null}
+        {errorKey ? (
+          <ErrorNotice
+            errorKey={errorKey as CatalogKey}
+            onDismiss={() => setErrorKey(null)}
+          />
         ) : null}
         <div className="md:max-w-xs">
           <Button type="submit" wide loading={submitting} disabled={hasErrors}>

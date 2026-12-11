@@ -4,6 +4,7 @@
  * Forms, settings and the schedule editor keep the readable 720px column.
  */
 const WIDE_PREFIXES = [
+  "/manage/week",
   "/manage/team",
   "/manage/vragen",
   "/manage/meer/exports",

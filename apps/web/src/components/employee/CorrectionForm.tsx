@@ -9,6 +9,7 @@ import { Check } from "lucide-react";
 import { formatBrusselsTime, t } from "@cloxa/i18n";
 import type { RequestCorrectionInput } from "@cloxa/db";
 
+import { callAction } from "@/lib/actions/call";
 import type { CorrectionDay } from "@/lib/corrections/days";
 import {
   addInstants,
@@ -27,12 +28,12 @@ import {
   type CorrectionTargetOption,
 } from "@/lib/corrections/form";
 
+import { ErrorNotice } from "../ui/ActionError";
 import { Button, buttonClassName } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { error as errorHaptic, tap } from "../ui/haptics";
 import { List, ListItem, Row, Section } from "../ui/List";
 import { NavBar } from "../ui/NavBar";
-import { Notice } from "../ui/Notice";
 import { PageTransition } from "../ui/PageTransition";
 import { POP, PUSH } from "../ui/transitions";
 import { ChangeTiles } from "./ChangeTiles";
@@ -50,10 +51,17 @@ export interface CorrectionFormProps {
   manager?: ManagerFormConfig;
   /** A starting point, e.g. a forgotten clock-out (kind, type, day and time filled in). */
   initial?: Partial<CorrectionFormState>;
+  /**
+   * Forgotten clock-out: the new time must be after this instant (the shift's
+   * last other registration), ISO.
+   */
+  notBefore?: { targetEventId: string; iso: string };
   /** The last 14 days, newest first, each with its events. */
   days: readonly CorrectionDay[];
   /** Set when started from a day or shift ("Klopt er iets niet?"): no day list then. */
   preselectedDate: string | null;
+  /** A note under the title on every step (the manager wizard: "already asked"). */
+  notice?: React.ReactNode;
   /** Where the first step's back button goes: the page this was opened from. */
   back: { href: string; label: string };
   /** `undefined` when the action redirected (the router is already navigating). */
@@ -141,8 +149,10 @@ export function CorrectionForm({
   siteId: defaultSiteId,
   manager,
   initial,
+  notBefore,
   days,
   preselectedDate,
+  notice,
   back,
   submitAction,
 }: CorrectionFormProps) {
@@ -158,7 +168,7 @@ export function CorrectionForm({
   // Step 2 starts with "Welke dag?" unless the day came with the link.
   const [dayChosen, setDayChosen] = useState(preselectedDate !== null);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Key | null>(null);
   const [done, setDone] = useState(false);
 
   const day = days.find((candidate) => candidate.key === state.date);
@@ -167,6 +177,20 @@ export function CorrectionForm({
     () => buildCorrectionPayload(state, siteId, { reasonRequired }, targets),
     [state, siteId, reasonRequired, targets],
   );
+
+  // Forgotten clock-out: "after the shift's last registration" is the only
+  // thing the time may not be.
+  // Only for the adjusted clock-out itself, not for another row picked later.
+  const notBeforeMs =
+    notBefore &&
+    state.kind === "adjust" &&
+    state.targetEventId === notBefore.targetEventId
+      ? Date.parse(notBefore.iso)
+      : null;
+  const tooEarly =
+    notBeforeMs !== null &&
+    payload?.kind === "adjust" &&
+    Date.parse(payload.events[0]!.occurredAt) <= notBeforeMs;
 
   const view: View = done
     ? "done"
@@ -227,13 +251,18 @@ export function CorrectionForm({
     const toSubmit = payload;
     setSubmitting(true);
     setError(null);
-    const result = await submitAction(toSubmit);
+    // A redirect thrown by the action is passed on to the router by callAction.
+    const call = await callAction(
+      () => submitAction(toSubmit),
+      "correctionForm.genericError",
+    );
+    const result = call.ok ? call.value : call;
     // A redirect from the action: the router is on its way, keep the button busy.
     if (result === undefined) return;
     setSubmitting(false);
     if (!result.ok) {
       errorHaptic();
-      setError(t((result.errorKey as Key) ?? "correctionForm.genericError"));
+      setError((result.errorKey as Key | undefined) ?? "correctionForm.genericError");
       return;
     }
     tap();
@@ -263,6 +292,12 @@ export function CorrectionForm({
             ? { subtitle: t("manageCorrection.title", { name: manager.employeeName }) }
             : {})}
       />
+
+      {notice && view !== "done" ? (
+        <div className="px-gutter pb-3 md:px-gutter-desktop lg:max-w-readable">
+          {notice}
+        </div>
+      ) : null}
 
       {view === "done" ? (
         <>
@@ -330,6 +365,13 @@ export function CorrectionForm({
                           ...current,
                           date: candidate.key,
                           targetEventId: null,
+                          // An open shift has no "forgotten clock-out" to add.
+                          eventType:
+                            !manager &&
+                            candidate.hasOpenShift &&
+                            current.eventType === "clock_out"
+                              ? null
+                              : current.eventType,
                         }));
                         setDayChosen(true);
                       })
@@ -347,6 +389,12 @@ export function CorrectionForm({
                 sites={manager?.sites ?? []}
                 siteId={siteId}
                 setSiteId={setSiteId}
+                noClockOutAdd={!manager && (day?.hasOpenShift ?? false)}
+                after={
+                  notBeforeMs !== null
+                    ? { time: formatBrusselsTime(new Date(notBeforeMs)), tooEarly }
+                    : null
+                }
               />
             ) : null}
 
@@ -365,9 +413,7 @@ export function CorrectionForm({
           {view === "day" ? null : (
             <BottomAction>
               {error ? (
-                <Notice tone="error" onDismiss={() => setError(null)}>
-                  {error}
-                </Notice>
+                <ErrorNotice errorKey={error} onDismiss={() => setError(null)} />
               ) : null}
               {view === "reason" ? (
                 <Button
@@ -381,7 +427,10 @@ export function CorrectionForm({
               ) : (
                 <Button
                   wide
-                  disabled={!canAdvance(state, targets, { reasonRequired })}
+                  disabled={
+                    !canAdvance(state, targets, { reasonRequired }) ||
+                    (view === "moment" && tooEarly)
+                  }
                   onClick={() =>
                     move("forward", () =>
                       setState((current) =>
@@ -415,10 +464,16 @@ function MomentStep({
   sites,
   siteId,
   setSiteId,
+  noClockOutAdd,
+  after,
 }: StepProps & {
   sites: readonly { id: string; name: string }[];
   siteId: string;
   setSiteId: (id: string) => void;
+  /** The shift is still open: a clock-out is not "forgotten", it is not there yet. */
+  noClockOutAdd: boolean;
+  /** Forgotten clock-out: the time must be after this one. */
+  after: { time: string; tooEarly: boolean } | null;
 }) {
   const needsTime =
     state.kind === "add" || (state.kind === "adjust" && targets.length > 0);
@@ -428,7 +483,9 @@ function MomentStep({
     <>
       {state.kind === "add" ? (
         <Section header={t("correctionForm.eventTypeLabel")}>
-          {EVENT_TYPE_OPTIONS.map((option) => (
+          {EVENT_TYPE_OPTIONS.filter(
+            (option) => !(noClockOutAdd && option.type === "clock_out"),
+          ).map((option) => (
             <Row
               key={option.type}
               aria-pressed={state.eventType === option.type}
@@ -497,6 +554,24 @@ function MomentStep({
             value={state.time}
             onChange={(time) => setState((current) => ({ ...current, time }))}
           />
+          {after ? (
+            <p
+              role={after.tooEarly ? "alert" : undefined}
+              className={cx(
+                "px-4 text-body",
+                after.tooEarly ? "font-bold" : "text-ink-2",
+              )}
+            >
+              {t(
+                after.tooEarly
+                  ? "correctionForm.mustBeAfter"
+                  : "correctionForm.afterHint",
+                {
+                  time: after.time,
+                },
+              )}
+            </p>
+          ) : null}
           {/* Past midnight: a night shift's break or clock-out is on the next day. */}
           {state.kind === "adjust" || state.eventType !== "shift_pair" ? (
             <DayChoice

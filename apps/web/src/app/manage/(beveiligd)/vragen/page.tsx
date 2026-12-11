@@ -1,4 +1,5 @@
 import { CircleCheck, Inbox } from "lucide-react";
+import { z } from "zod";
 
 import { t } from "@cloxa/i18n";
 
@@ -33,6 +34,13 @@ export default async function ManageVragenPage({
   const requests = await loadRequests(supabase, context.membership.organizationId, tab);
 
   const errorKey = decideErrorKey(errorRaw);
+  const vraagRaw = Array.isArray(params.vraag) ? params.vraag[0] : params.vraag;
+  const vraagId = z.uuid().safeParse(vraagRaw).success ? (vraagRaw as string) : null;
+  const staleId =
+    errorKey === "manageVragen.errorStale" ||
+    errorKey === "manageVragen.errorInvalidSequence"
+      ? vraagId
+      : null;
 
   const tabs = [
     { value: "pending", label: t("manageVragen.tabOpen"), href: "/manage/vragen" },
@@ -77,6 +85,8 @@ export default async function ManageVragenPage({
           ) : (
             <RequestsBoard
               requests={requests}
+              focusId={vraagId}
+              staleId={staleId}
               approveAction={approveCorrectionAction}
               rejectAction={rejectCorrectionAction}
             />

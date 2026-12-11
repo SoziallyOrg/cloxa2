@@ -44,7 +44,7 @@ const serverSchema = z
         }
         return mode;
       }),
-    /** Cloudflare Turnstile on the login forms; on only when both keys are set. */
+    /** Cloudflare Turnstile on the pilot form only (never staff login); on only when both keys are set. */
     TURNSTILE_SITE_KEY: z.string().min(1).optional(),
     TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
     /**

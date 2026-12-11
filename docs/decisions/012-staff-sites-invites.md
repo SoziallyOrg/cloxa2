@@ -14,7 +14,9 @@ someone clocked in. Per actor per hour: 60 invitations, resends, staff, edits.
 Supabase login mail; one neutral success text, so the UI never says whether a login
 exists. A login that already works somewhere is never joined silently: no auto-accept,
 the invitee accepts or declines in the chooser, and sign-out everywhere refuses people
-who have not accepted (sessions belong to the login). `pnpm ops reset-mfa`: factors,
-sessions and audit rows in one transaction.
+who have not accepted (sessions belong to the login). A waiting invitation never blocks
+the current organization (P22): /start ignores it, /app and /manage show one notice that
+links to the chooser. Sign-out everywhere asks first and says it ends every session.
+`pnpm ops reset-mfa`: factors, sessions and audit rows in one transaction.
 
-**Open.** Generic mail for existing logins; no role edits; tokens live 1 hour.
+**Open.** Generic mail for existing logins; tokens live 1 hour. (Role edits: ADR 014.)

@@ -144,6 +144,11 @@ export interface ExportDayInput {
   readonly day: string;
   /** Shifts that started on this day. */
   readonly shifts: readonly Shift[];
+  /**
+   * The day's plan. Empty when there is none, and in a site-filtered export
+   * on a day the person also worked at a site outside it (the plan has no
+   * site, so it can't be compared with part of the day).
+   */
   readonly planned: readonly PlannedBlock[];
   readonly config: unknown;
   readonly data: unknown;

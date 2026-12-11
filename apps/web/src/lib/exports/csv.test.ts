@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ExportContent, ExportShift } from "./content";
+import type { ExportContentV1, ExportShift } from "./content";
 import {
   hoursOf,
   minutesOf,
@@ -29,7 +29,7 @@ function shift(overrides: Partial<ExportShift> = {}): ExportShift {
   };
 }
 
-function content(rows: ExportContent["rows"]): ExportContent {
+function content(rows: ExportContentV1["rows"]): ExportContentV1 {
   return {
     format_version: "cloxa.export.v1",
     organization_id: "10000000-0000-4000-8000-000000000001",
@@ -204,7 +204,7 @@ describe("serializeExportCsv", () => {
 
   it("gives the same bytes for the same JSON", () => {
     const source = content([{ ...ROW, shifts: [shift(), shift({ open: true })] }]);
-    const again = JSON.parse(JSON.stringify(source)) as ExportContent;
+    const again = JSON.parse(JSON.stringify(source)) as ExportContentV1;
     expect(serializeExportCsv(again)).toBe(serializeExportCsv(source));
   });
 });

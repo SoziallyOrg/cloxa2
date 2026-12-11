@@ -5,7 +5,12 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"],
+      // turbo runs in strict env mode: anything not listed here is stripped
+      // before `next build`. NEXT_SERVER_ACTIONS_ENCRYPTION_KEY must reach
+      // Next or every build gets a random key and new Server Action IDs. It
+      // is in `env` (not passThroughEnv) so a key change also busts the cache.
       "env": [
+        "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY",
         "SUPABASE_SECRET_KEY",
         "CLOXA_SITE_URL",
         "AUTH_HASH_PEPPER",

@@ -4,7 +4,7 @@ import { useActionState } from "react";
 
 import { t } from "@cloxa/i18n";
 
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClassName } from "@/components/ui/Button";
 import { Stack } from "@/components/ui/Stack";
 import { confirmEnrolment, startEnrolment } from "@/lib/auth/actions/mfa";
 import { groupSecret, INITIAL_ENROL_STATE } from "@/lib/auth/form-state";
@@ -13,8 +13,9 @@ import { CodeForm } from "./CodeForm";
 
 /**
  * Two steps on one screen: create the factor on request (never on page
- * load, so a GET changes nothing), then scan or type the secret and confirm
- * with a first code.
+ * load, so a GET changes nothing), then add it to the app (scan the QR code
+ * from a computer, open the app link when the app is on this device, or type
+ * the key) and confirm with a first code.
  */
 export function MfaEnrolment() {
   const [state, start, pending] = useActionState(startEnrolment, INITIAL_ENROL_STATE);
@@ -36,7 +37,7 @@ export function MfaEnrolment() {
     );
   }
 
-  const { factorId, qrCode, secret } = state.enrolment;
+  const { factorId, qrCode, secret, uri } = state.enrolment;
 
   return (
     <Stack gap="lg">
@@ -46,6 +47,15 @@ export function MfaEnrolment() {
         {/* A data: URI from Supabase; next/image would add a CSP-blocked inline style. */}
         <img src={qrCode} alt={t("mfa.qrAlt")} width={200} height={200} />
       </div>
+      {uri ? (
+        <Stack gap="sm">
+          <p className="text-subhead text-ink-2">{t("mfa.openInAppHint")}</p>
+          {/* A plain link: the OS hands otpauth:// to the installed app. */}
+          <a href={uri} className={buttonClassName("secondary", "md", true)}>
+            {t("mfa.openInApp")}
+          </a>
+        </Stack>
+      ) : null}
       <Stack gap="sm">
         <p className="text-subhead text-ink-2">{t("mfa.secretLabel")}</p>
         <p

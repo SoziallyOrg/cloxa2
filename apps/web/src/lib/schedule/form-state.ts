@@ -46,17 +46,49 @@ export function patternToFormState(
   return state;
 }
 
+const MAX_EXCEPTIONS = 100;
+const MAX_PATTERN_BYTES = 16_384;
+
+function patternBytes(pattern: unknown): number {
+  return new TextEncoder().encode(JSON.stringify(pattern)).length;
+}
+
+export interface FormStateToPatternOptions {
+  /** Exceptions (one-day changes) of the version the editor started from. */
+  readonly baseExceptions?: SchedulePattern["exceptions"];
+  /** The new version's start date: older exceptions can no longer apply. */
+  readonly validFrom?: string;
+}
+
 /**
  * Builds the RPC input from the editor's state. Days without blocks are
  * omitted (an empty array is valid too, but omitting keeps the stored
- * pattern minimal). Exceptions aren't edited here, so the result never has
- * any.
+ * pattern minimal). The editor doesn't edit exceptions, but it must not drop
+ * them: those dated on or after `validFrom` are carried over, older ones are
+ * pruned (and, if the caps would still be exceeded, the oldest go first).
  */
-export function formStateToPattern(form: ScheduleFormState): SchedulePattern {
-  const pattern: Record<string, ScheduleFormBlock[]> = {};
+export function formStateToPattern(
+  form: ScheduleFormState,
+  options: FormStateToPatternOptions = {},
+): SchedulePattern {
+  const pattern: Record<string, unknown> = {};
   for (const day of SCHEDULE_DAY_KEYS) {
     const blocks = form[day];
     if (blocks.length > 0) pattern[day] = blocks.map((block) => ({ ...block }));
   }
+
+  const { baseExceptions, validFrom } = options;
+  const kept = (baseExceptions ?? [])
+    .filter((item) => validFrom === undefined || item.date >= validFrom)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+    .map((item) => ({ date: item.date, blocks: item.blocks.map((b) => ({ ...b })) }));
+  while (kept.length > MAX_EXCEPTIONS) kept.shift();
+  while (
+    kept.length > 0 &&
+    patternBytes({ ...pattern, exceptions: kept }) > MAX_PATTERN_BYTES
+  ) {
+    kept.shift();
+  }
+  if (kept.length > 0) pattern.exceptions = kept;
   return pattern as SchedulePattern;
 }

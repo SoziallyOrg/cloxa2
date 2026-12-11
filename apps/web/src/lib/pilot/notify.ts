@@ -3,6 +3,7 @@ import "server-only";
 import nodemailer from "nodemailer";
 
 import { env } from "@/lib/env.server";
+import { reportOpsFailure } from "@/lib/monitoring/report";
 
 import type { ParsedPilotRequest } from "./form";
 import { formatPilotMail } from "./mail";
@@ -37,11 +38,15 @@ function mailConfig() {
  * change what the visitor sees, so errors are logged (code only, no address or
  * text from the form) and swallowed.
  */
-export async function notifyOperator(request: ParsedPilotRequest): Promise<void> {
+export async function notifyOperator(
+  request: ParsedPilotRequest,
+  requestId: string,
+): Promise<void> {
   const config = mailConfig();
   if (!config) return;
 
-  const mail = formatPilotMail(request);
+  // Company, size and sector only: the contact details stay in the database.
+  const mail = formatPilotMail(request, requestId);
   try {
     const transport = nodemailer.createTransport({
       host: config.host,
@@ -57,13 +62,12 @@ export async function notifyOperator(request: ParsedPilotRequest): Promise<void>
     await transport.sendMail({
       from: config.from,
       to: config.to,
-      // So "reply" goes to the company; the address was validated as an email.
-      replyTo: request.email,
       subject: mail.subject,
       text: mail.text,
     });
   } catch (error) {
     const code = (error as { code?: string }).code ?? (error as Error).name;
     console.error("pilot_mail_failed", code);
+    await reportOpsFailure("pilot_mail", code);
   }
 }

@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
-import { acceptMembership, type CloxaClient } from "@cloxa/db";
+import { acceptMembership, amPrivileged, type CloxaClient } from "@cloxa/db";
 
 import { env } from "@/lib/env.server";
 import { createClient } from "@/lib/supabase/server";
@@ -20,6 +20,7 @@ import {
   type RoutingState,
 } from "./routing";
 import { readActivity, readOrgChoice } from "./session-cookies";
+import { decideSessionCheck, SIGNED_OUT_PATH } from "./session-check";
 
 export interface VerifiedClaims {
   userId: string;
@@ -159,7 +160,9 @@ export const getAuthContext = cache(async (): Promise<AuthContext> => {
     throw new Error(`employee_unavailable:${employeeResult.error.code}`);
   }
 
-  const names = new Map(organizationsResult.data.map((org) => [org.id, org.name]));
+  const names = new Map(
+    organizationsResult.data.map((org) => [org.id, org.name ?? ""]),
+  );
   const memberships = toActiveMemberships(active, names);
   const choice = chooseMembership(memberships, selected);
 
@@ -243,11 +246,57 @@ export async function manageGate(context: MemberContext): Promise<ManageGate> {
   return decideManageAccess({ ...input, hasVerifiedFactor });
 }
 
-/** `/manage/**`: a privileged role with fresh MFA and recent activity. */
-export async function requireManager(): Promise<MemberContext> {
+/**
+ * Does the database still treat the caller as privileged here (fresh MFA, a live
+ * session, an active membership)? One round trip per request: cache() shares it
+ * between the layout and the page, which render at the same time. Null when it
+ * could not be asked.
+ */
+export const loadPrivilegedCheck = cache(
+  async (organizationId: string): Promise<boolean | null> => {
+    try {
+      return await amPrivileged(await createClient(), { organizationId });
+    } catch (error) {
+      // No PII: the error code is enough to investigate.
+      console.error("am_privileged_failed", (error as { code?: string }).code);
+      return null;
+    }
+  },
+);
+
+/**
+ * A manager whose sessions were ended elsewhere keeps a valid JWT for a while, but the
+ * database no longer lets them read anything privileged. Send them to sign out with a
+ * notice instead of showing an empty team. Cookies cannot be changed while rendering,
+ * so the sign-out itself happens in the `/auth/afgemeld` route.
+ */
+export function enforceLivePrivilegedSession(
+  context: MemberContext,
+  privileged: boolean | null,
+): void {
+  if (decideSessionCheck({ aal: context.claims.aal, privileged }) === "sign_out") {
+    redirect(SIGNED_OUT_PATH);
+  }
+}
+
+/**
+ * `/manage/**` without the live-session check: a privileged role with fresh MFA and
+ * recent activity. The layout uses this so it can run the check next to its own reads.
+ */
+export async function requireManagerGate(): Promise<MemberContext> {
   const context = await requirePrivilegedRole();
   const gate = await manageGate(context);
   if (gate.kind === "enroll") redirect("/manage/beveiliging/instellen");
   if (gate.kind === "verify") redirect("/manage/beveiliging/controle");
+  return context;
+}
+
+/** `/manage/**`: a privileged role with fresh MFA, recent activity and a live session. */
+export async function requireManager(): Promise<MemberContext> {
+  const context = await requireManagerGate();
+  enforceLivePrivilegedSession(
+    context,
+    await loadPrivilegedCheck(context.membership.organizationId),
+  );
   return context;
 }

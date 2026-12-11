@@ -2,8 +2,12 @@ import type { ParsedPilotRequest } from "./form";
 
 /**
  * The plain-text notification the operator gets for a new pilot request. Pure,
- * so it can be tested. Free text from the form is kept out of the header: a
- * line break in a company name must never become a mail header.
+ * so it can be tested. It holds no personal data (owner decision, 2026-12-10):
+ * only company, size, sector and the request id; the operator reads the contact
+ * details with `pnpm ops requests`, so no copy of them sits in a mailbox beyond
+ * the 12-month purge. The input type is narrowed so a contact field cannot slip
+ * in. Free text from the form is kept out of the header: a line break in a
+ * company name must never become a mail header.
  */
 
 const RANGE_LABELS: Record<ParsedPilotRequest["employees"], string> = {
@@ -30,22 +34,24 @@ export interface PilotMail {
   text: string;
 }
 
-export function formatPilotMail(request: ParsedPilotRequest): PilotMail {
+export type PilotMailRequest = Pick<
+  ParsedPilotRequest,
+  "company" | "employees" | "sector"
+>;
+
+export function formatPilotMail(
+  request: PilotMailRequest,
+  requestId: string,
+): PilotMail {
   const lines = [
     "Nieuwe pilotaanvraag voor Cloxa.",
     "",
-    `Bedrijf: ${request.company}`,
-    `Ondernemingsnummer: ${request.vat}`,
-    `Contactpersoon: ${request.name}`,
-    `E-mail: ${request.email}`,
-    `Telefoon: ${request.phone === "" ? "-" : request.phone}`,
+    `Bedrijf: ${singleLine(request.company, 200)}`,
     `Medewerkers: ${RANGE_LABELS[request.employees]}`,
     `Sector: ${request.sector}`,
+    `Aanvraag-id: ${requestId}`,
     "",
-    "Bericht:",
-    request.message === "" ? "-" : request.message,
-    "",
-    "Bekijk de open aanvragen met: pnpm ops requests",
+    "De contactgegevens staan niet in deze mail. Bekijk ze met: pnpm ops requests",
   ];
   return {
     subject: `Nieuwe pilotaanvraag: ${singleLine(request.company)}`,

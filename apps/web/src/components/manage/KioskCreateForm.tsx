@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { t, type CatalogKey } from "@cloxa/i18n";
 
 import type { PairingCodeResult } from "@/app/manage/(beveiligd)/meer/kiosks/actions";
+import { callAction } from "@/lib/actions/call";
 
-import { Notice } from "../ui/Notice";
+import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { Heading } from "../ui/Heading";
@@ -41,8 +42,16 @@ export function KioskCreateForm({ sites, pairUrl, action }: KioskCreateFormProps
     setSubmitting(true);
     setErrorKey(null);
     setCreated(null);
-    const result = await action({ siteId, name });
+    const call = await callAction(
+      () => action({ siteId, name }),
+      "manageKiosks.errorGeneric",
+    );
     setSubmitting(false);
+    if (!call.ok) {
+      setErrorKey(call.errorKey);
+      return;
+    }
+    const result = call.value;
     if (!result.ok || !result.code || !result.expiresAt) {
       setErrorKey(result.errorKey ?? "manageKiosks.errorGeneric");
       return;
@@ -59,9 +68,7 @@ export function KioskCreateForm({ sites, pairUrl, action }: KioskCreateFormProps
     >
       <Heading level={2}>{t("manageKiosks.newHeading")}</Heading>
       {errorKey ? (
-        <Notice tone="error" onDismiss={() => setErrorKey(null)}>
-          {t(errorKey)}
-        </Notice>
+        <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
       ) : null}
       {created ? (
         <PairingCodeCard

@@ -98,7 +98,7 @@ describe("serveExport", () => {
 
   describe("the manifest", () => {
     it("is signed only for content whose stored signature is valid", () => {
-      for (const signature of ["unverifiable", "invalid"] as const) {
+      for (const signature of ["unverifiable", "invalid", "unknown_key"] as const) {
         const signManifest = sign();
         expect(
           serveExport({

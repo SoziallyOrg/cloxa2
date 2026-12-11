@@ -283,6 +283,25 @@ describe("deriveShifts", () => {
     expect(noServerTime?.offlineSkewMs).toBeNull();
   });
 
+  it("measures a late offline event, stored at the server time, from its device time", () => {
+    const start = Date.UTC(2026, 5, 1, 9, 0);
+
+    const [shift] = deriveShifts([
+      makeEvent({ id: "1", type: "clock_in", occurredAt: start }),
+      makeEvent({
+        id: "2",
+        type: "clock_out",
+        occurredAt: start + 13 * HOUR,
+        offline: true,
+        serverAt: start + 13 * HOUR,
+        capturedAt: start + 8 * HOUR,
+      }),
+    ]);
+
+    expect(shift?.end).toBe(start + 13 * HOUR);
+    expect(shift?.offlineSkewMs).toBe(5 * HOUR);
+  });
+
   it("takes the work location from the clock-in, and leaves it out when not asked", () => {
     const start = Date.UTC(2026, 5, 1, 9, 0);
 

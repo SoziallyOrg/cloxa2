@@ -8,6 +8,7 @@ import {
   kioskCreate,
   kioskNewPairingCode,
   kioskRevoke,
+  kioskUnpause,
   type KioskPairingCode,
 } from "@cloxa/db";
 import { formatBrusselsTime, type CatalogKey } from "@cloxa/i18n";
@@ -86,6 +87,25 @@ export async function newPairingCodeAction(id: string): Promise<PairingCodeResul
   } catch (error) {
     return { ok: false, errorKey: manageKioskErrorKey(error) };
   }
+}
+
+/** Lifts a pause after too many wrong PINs. Owner/admin with fresh MFA, audited. */
+export async function unpauseKioskAction(
+  formData: FormData,
+): Promise<{ ok: boolean; errorKey?: CatalogKey }> {
+  await requireKioskAdmin();
+  const parsed = deviceId.safeParse(formData.get("deviceId"));
+  if (!parsed.success) return { ok: false, errorKey: "manageKiosks.errorGeneric" };
+  const supabase = await createClient();
+  try {
+    await kioskUnpause(supabase, { deviceId: parsed.data });
+  } catch (error) {
+    // Already unpaused (not_paused) too: the list shows the real state.
+    revalidatePath("/manage/meer/kiosks");
+    return { ok: false, errorKey: manageKioskErrorKey(error) };
+  }
+  revalidatePath("/manage/meer/kiosks");
+  return { ok: true };
 }
 
 export async function revokeKioskAction(formData: FormData): Promise<void> {

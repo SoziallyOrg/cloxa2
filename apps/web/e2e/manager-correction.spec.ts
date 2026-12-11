@@ -41,6 +41,7 @@ async function ensureOff(page: Page): Promise<void> {
   }
   if (await stop.isVisible()) {
     await stop.click();
+    await button(page, "Ja, stop werk").click();
     await expect(start).toBeVisible({ timeout: 15_000 });
   }
 }
@@ -148,7 +149,13 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
   await expect(manager.getByText("De export is klaar.")).toBeVisible({
     timeout: 20_000,
   });
-  await expect(manager.getByText(/Formaat cloxa\.export\.v2/).first()).toBeVisible();
+  // The list exists twice (cards below lg, a table from lg): check the one shown.
+  await expect(
+    manager
+      .getByText(/Formaat cloxa\.export\.v2/)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
   const download = async (name: RegExp): Promise<string> => {
     const href = await manager.getByRole("link", { name }).first().getAttribute("href");
     expect(href).toMatch(/^\/manage\/meer\/exports\/[0-9a-f-]{36}\/[a-z]+$/);
@@ -156,6 +163,14 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
     expect(response.status()).toBe(200);
     return response.text();
   };
+  // The main download is the Excel file; the check files sit behind a disclosure.
+  await expect(
+    manager.getByRole("link", { name: /^Download uren \(Excel\)/ }).first(),
+  ).toBeVisible();
+  await manager
+    .locator("summary:visible", { hasText: "Bestanden voor een controle" })
+    .first()
+    .click();
   const json = JSON.parse(await download(/^Download JSON/)) as {
     content: {
       format_version: string;

@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 
-import { t } from "@cloxa/i18n";
+import { t, type CatalogKey } from "@cloxa/i18n";
 
+import { callAction } from "@/lib/actions/call";
 import type { InviteFormInput } from "@/lib/manage/invite-form";
 
-import { Notice } from "../ui/Notice";
+import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
-import { ListItem, Section } from "../ui/List";
 import { inputClassName, TextInput } from "../ui/TextInput";
+import { SitePicker } from "./SitePicker";
 
 export interface InviteFormSite {
   readonly id: string;
@@ -26,6 +27,8 @@ export interface InviteFormResult {
 export interface InviteFormProps {
   sites: readonly InviteFormSite[];
   canInvitePrivilegedRoles: boolean;
+  /** Only the owner may also pick admin (ADR 014). */
+  canInviteAdmins: boolean;
   action: (input: InviteFormInput) => Promise<InviteFormResult>;
   /** After a sent invitation (the sheet closes and the list shows it). */
   onSent: () => void;
@@ -43,6 +46,7 @@ const STATUTE_OPTIONS: readonly { value: string; labelKey: string }[] = [
 export function InviteForm({
   sites,
   canInvitePrivilegedRoles,
+  canInviteAdmins,
   action,
   onSent,
 }: InviteFormProps) {
@@ -51,7 +55,9 @@ export function InviteForm({
   const [employeeCode, setEmployeeCode] = useState("");
   const [statute, setStatute] = useState("bediende");
   const [role, setRole] = useState("employee");
-  const [siteIds, setSiteIds] = useState<string[]>([]);
+  // One site: nothing to choose, so it is ticked from the start.
+  const initialSiteIds = () => (sites.length === 1 ? [sites[0]!.id] : []);
+  const [siteIds, setSiteIds] = useState<string[]>(initialSiteIds);
   const [submitting, setSubmitting] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
@@ -75,8 +81,13 @@ export function InviteForm({
       siteIds,
       ...(employeeCode ? { employeeCode } : {}),
     };
-    const result = await action(input);
+    const call = await callAction(() => action(input), "manageTeam.errorGeneric");
     setSubmitting(false);
+    if (!call.ok) {
+      setErrorKey(call.errorKey);
+      return;
+    }
+    const result = call.value;
     if (!result.ok) {
       setFieldErrors(result.fieldErrors ?? {});
       setErrorKey(
@@ -87,7 +98,7 @@ export function InviteForm({
     setDisplayName("");
     setEmail("");
     setEmployeeCode("");
-    setSiteIds([]);
+    setSiteIds(initialSiteIds());
     onSent();
   }
 
@@ -97,9 +108,10 @@ export function InviteForm({
       className="flex flex-col gap-6"
     >
       {errorKey ? (
-        <Notice tone="error" onDismiss={() => setErrorKey(null)}>
-          {t(errorKey as Parameters<typeof t>[0])}
-        </Notice>
+        <ErrorNotice
+          errorKey={errorKey as CatalogKey}
+          onDismiss={() => setErrorKey(null)}
+        />
       ) : null}
 
       <Field
@@ -120,7 +132,13 @@ export function InviteForm({
       <Field
         id="invite-email"
         label={t("manageTeam.emailLabel")}
-        {...(fieldErrors["email"] ? { error: t("manageTeam.fieldRequired") } : {})}
+        {...(fieldErrors["email"]
+          ? {
+              error: t(
+                email.trim() ? "login.emailInvalid" : "manageTeam.fieldRequired",
+              ),
+            }
+          : {})}
       >
         <TextInput
           id="invite-email"
@@ -155,7 +173,11 @@ export function InviteForm({
       </Field>
 
       {canInvitePrivilegedRoles ? (
-        <Field id="invite-role" label={t("manageTeam.roleLabel")}>
+        <Field
+          id="invite-role"
+          label={t("manageTeam.roleLabel")}
+          hint={t("manageTeam.roleHint")}
+        >
           <select
             id="invite-role"
             className={inputClassName}
@@ -164,31 +186,22 @@ export function InviteForm({
           >
             <option value="employee">{t("manageTeam.roleEmployee")}</option>
             <option value="manager">{t("manageTeam.roleManager")}</option>
-            <option value="admin">{t("manageTeam.roleAdmin")}</option>
+            {canInviteAdmins ? (
+              <option value="admin">{t("manageTeam.roleAdmin")}</option>
+            ) : null}
           </select>
         </Field>
       ) : null}
 
-      <fieldset className="flex flex-col">
-        <legend className="pb-2 text-body font-semibold">
-          {t("manageTeam.sitesLabel")}
-        </legend>
-        <Section>
-          {sites.map((site) => (
-            <ListItem key={site.id} className="py-0">
-              <label className="flex min-h-row cursor-pointer items-center gap-3 text-body">
-                <input
-                  type="checkbox"
-                  className="size-5 shrink-0 accent-ink"
-                  checked={siteIds.includes(site.id)}
-                  onChange={() => toggleSite(site.id)}
-                />
-                <span className="min-w-0 truncate">{site.name}</span>
-              </label>
-            </ListItem>
-          ))}
-        </Section>
-      </fieldset>
+      <SitePicker
+        id="invite-site"
+        sites={sites}
+        selected={siteIds}
+        onToggle={toggleSite}
+        {...(fieldErrors["siteIds"]
+          ? { error: t("manageTeam.errorSiteRequired") }
+          : {})}
+      />
 
       <Button type="submit" wide loading={submitting}>
         {t("manageTeam.submit")}

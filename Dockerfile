@@ -1,4 +1,7 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1.10
+#
+# 1.10 or later is required: the build step below mounts a BuildKit secret
+# straight into an environment variable (`--mount=type=secret,...,env=`).
 #
 # Builds apps/web (Next.js, App Router) for the Hostinger VPS. Multi-stage so
 # the runtime image only ever contains the standalone server output — no
@@ -73,7 +76,18 @@ ENV CLOXA_STANDALONE=1
 # A throwaway Ed25519 key: only its *shape* matters for the build-time zod
 # check (see apps/web/src/lib/exports/signing.ts). It is not published
 # anywhere and never signs a real export.
-RUN EXPORT_SIGNING_KEY="$(node -e 'const {generateKeyPairSync}=require("node:crypto");const {privateKey}=generateKeyPairSync("ed25519");process.stdout.write(Buffer.from(privateKey.export({format:"pem",type:"pkcs8"})).toString("base64"))')" \
+#
+# NEXT_SERVER_ACTIONS_ENCRYPTION_KEY comes in as a BuildKit secret (id
+# next_actions_key, passed by .github/workflows/deploy.yml). Next salts every
+# Server Action ID with this key, so a fixed key keeps the IDs stable across
+# deploys and rollbacks: a page loaded before a deploy can still clock in.
+# Without it Next picks a random key per build and every open page breaks
+# with "Failed to find Server Action". A secret mount, not an ARG, keeps the
+# value out of the image history and layer metadata. Next does embed it
+# in the server output, so the image itself stays private (GHCR).
+# Local builds without the secret still work, with a random key.
+RUN --mount=type=secret,id=next_actions_key,env=NEXT_SERVER_ACTIONS_ENCRYPTION_KEY \
+    EXPORT_SIGNING_KEY="$(node -e 'const {generateKeyPairSync}=require("node:crypto");const {privateKey}=generateKeyPairSync("ed25519");process.stdout.write(Buffer.from(privateKey.export({format:"pem",type:"pkcs8"})).toString("base64"))')" \
     pnpm turbo run build --filter=@cloxa/web
 
 # --- runner -----------------------------------------------------------------

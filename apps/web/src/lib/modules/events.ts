@@ -10,7 +10,7 @@ import type {
 } from "@cloxa/domain";
 
 export const CLOCK_EVENT_COLUMNS =
-  "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline, server_at, work_location";
+  "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline, server_at, client_captured_at, work_location";
 
 export interface ClockEventRow {
   id: string;
@@ -23,6 +23,7 @@ export interface ClockEventRow {
   correction_id: string | null;
   offline?: boolean | null;
   server_at?: string | null;
+  client_captured_at?: string | null;
   work_location?: string | null;
 }
 
@@ -45,6 +46,11 @@ export function clockEventFromRow(row: ClockEventRow): ClockEvent {
       ? {
           offline: true,
           ...(row.server_at ? { serverAt: Date.parse(row.server_at) } : {}),
+          // A late offline event stands at the server time; the delay is from
+          // the device time (ADR 006).
+          ...(row.client_captured_at
+            ? { capturedAt: Date.parse(row.client_captured_at) }
+            : {}),
         }
       : {}),
     ...(location ? { workLocation: location } : {}),

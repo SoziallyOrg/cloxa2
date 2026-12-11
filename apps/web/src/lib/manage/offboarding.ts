@@ -16,6 +16,10 @@ export interface CopyLine {
 
 export interface OffboardCopyInput {
   readonly name: string;
+  /** The organization the person leaves: the login ends here only. */
+  readonly organizationName: string;
+  /** Open correction requests of this person; deciding them is impossible after leaving. */
+  readonly pendingRequests: number;
   /** False for kiosk-only workers: there is no login to end. */
   readonly hasLogin: boolean;
   /** Offboarding deletes the kiosk PIN; say so only when there is one. */
@@ -36,8 +40,22 @@ export function effectiveRetentionYears(settings: unknown): number {
 export function offboardConfirmLines(input: OffboardCopyInput): CopyLine[] {
   const name = { name: input.name };
   return [
+    ...(input.pendingRequests > 0
+      ? [
+          {
+            key: "manageEmployee.offboardPendingRequests" as const,
+            values: { count: input.pendingRequests },
+          },
+        ]
+      : []),
     ...(input.hasLogin
-      ? [{ key: "manageEmployee.offboardConsequenceLogin" as const, values: name }]
+      ? [
+          {
+            key: "manageEmployee.offboardConsequenceLogin" as const,
+            values: { name: input.name, organization: input.organizationName },
+          },
+          { key: "manageEmployee.offboardConsequenceExport" as const, values: name },
+        ]
       : []),
     { key: "manageEmployee.offboardConsequenceClock", values: name },
     ...(input.hasPin
@@ -61,6 +79,7 @@ export type OffboardErrorKey =
   | "manageEmployee.errorAnonymised"
   | "manageEmployee.errorMembershipSuspended"
   | "manageEmployee.errorLeftAtBeforeLastEvent"
+  | "manageEmployee.errorOpenShift"
   | "manageEmployee.errorGeneric";
 
 export function mapOffboardError(error: unknown): OffboardErrorKey {
@@ -80,6 +99,8 @@ export function mapOffboardError(error: unknown): OffboardErrorKey {
       return "manageEmployee.errorMembershipSuspended";
     case "left_at_before_last_event":
       return "manageEmployee.errorLeftAtBeforeLastEvent";
+    case "open_shift":
+      return "manageEmployee.errorOpenShift";
     case "employee_anonymised":
       return "manageEmployee.errorAnonymised";
     default:

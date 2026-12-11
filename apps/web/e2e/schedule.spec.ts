@@ -46,6 +46,23 @@ async function newActorPage(browser: Browser): Promise<Page> {
   return context.newPage();
 }
 
+/** Sets today's hours through "Deze dag aanpassen" on the person page (first row = today). */
+async function setTodayHours(page: Page, start: string, end: string): Promise<void> {
+  await page
+    .getByRole("button", { name: /^Deze dag aanpassen/ })
+    .first()
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Deze dag aanpassen" });
+  // A day that is off has no block yet; otherwise the existing block is edited.
+  if ((await sheet.locator('input[type="time"]').count()) === 0) {
+    await sheet.getByRole("button", { name: "Uren toevoegen" }).click();
+  }
+  await sheet.getByLabel("Begintijd 1").fill(start);
+  await sheet.getByLabel("Eindtijd 1").fill(end);
+  await sheet.getByRole("button", { name: "Deze uren opslaan" }).click();
+  await expect(sheet).toBeHidden({ timeout: 15_000 });
+}
+
 async function enrolManagerTotp(page: Page): Promise<void> {
   await resetFactors(MANAGER);
   await loginWithEmailCode(page, MANAGER);
@@ -90,6 +107,13 @@ test("manager sets today's schedule block, employee sees it", async ({ browser }
   await expect(managerPage.getByText("Het rooster is opgeslagen.")).toBeVisible({
     timeout: 15_000,
   });
+  // A day arrangement for today (left by another test or run) survives a new weekly
+  // version, and the editor says so. Then today's hours are set through that day
+  // arrangement, so this test gives the same result on a shared database.
+  if (await managerPage.getByText(/^Let op: voor .* aparte dagregeling\.$/).count()) {
+    await managerPage.goBack();
+    await setTodayHours(managerPage, "08:00", "16:00");
+  }
 
   // The employee sees today's block on the clock screen and in "Mijn uren".
   const employeePage = await newActorPage(browser);
@@ -108,6 +132,63 @@ test("manager sets today's schedule block, employee sees it", async ({ browser }
   await expect(
     employeePage.getByTestId("schedule-this-week").getByText("08:00–16:00").first(),
   ).toBeVisible();
+
+  expect(managerErrors).toEqual([]);
+  expect(employeeErrors).toEqual([]);
+});
+
+test("manager makes today a day off, the employee sees no plan and Vandaag has no 'Nog niet gestart'", async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const managerPage = await newActorPage(browser);
+  const managerErrors = collectConsoleErrors(managerPage);
+  const day = todayDayKey();
+  const today = todayDateKey();
+
+  await enrolManagerTotp(managerPage);
+  await managerPage.goto("/manage/team");
+  await managerPage.getByRole("link", { name: EMPLOYEE_NAME }).click();
+  await expect(managerPage).toHaveURL(/\/manage\/medewerker\/.+/);
+  const personUrl = managerPage.url();
+
+  // A plan from 00:01 today makes the person "planned" for the whole day
+  // regardless of the time the test runs; then today is made free.
+  await managerPage.getByRole("link", { name: "Rooster aanpassen" }).click();
+  const dayRow = managerPage.getByTestId(`schedule-day-${day}`);
+  await expect(dayRow).toBeVisible();
+  if ((await dayRow.locator('input[type="time"]').count()) === 0) {
+    await dayRow.getByRole("button", { name: "Blok toevoegen" }).click();
+  }
+  await dayRow.locator(`#schedule-${day}-0-start`).fill("00:01");
+  await dayRow.locator(`#schedule-${day}-0-end`).fill("00:30");
+  await managerPage.getByLabel("Geldig vanaf").fill(today);
+  await button(managerPage, "Rooster opslaan").click();
+  await expect(managerPage.getByText("Het rooster is opgeslagen.")).toBeVisible({
+    timeout: 15_000,
+  });
+
+  await managerPage.goBack();
+  await managerPage
+    .getByRole("button", { name: /^Deze dag aanpassen/ })
+    .first()
+    .click();
+  await button(managerPage, "Maak deze dag vrij").click();
+
+  // Vandaag: no 'Nog niet gestart' for this person any more.
+  await managerPage.goto("/manage");
+  await expect(managerPage.getByText(/Nog niet gestart/)).toHaveCount(0);
+
+  // The employee sees no plan today.
+  const employeePage = await newActorPage(browser);
+  const employeeErrors = collectConsoleErrors(employeePage);
+  await loginWithEmailCode(employeePage, EMPLOYEE);
+  await expect(employeePage).toHaveURL(/\/app$/);
+  await expect(employeePage.getByText(/Gepland \d/)).toHaveCount(0);
+
+  // Leave the shared database as the other schedule test expects it: today planned again.
+  await managerPage.goto(personUrl);
+  await setTodayHours(managerPage, "08:00", "16:00");
 
   expect(managerErrors).toEqual([]);
   expect(employeeErrors).toEqual([]);

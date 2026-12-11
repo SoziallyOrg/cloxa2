@@ -1,15 +1,18 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, ChevronRight, MapPin } from "lucide-react";
 
 import type { Shift, ShiftState } from "@cloxa/domain";
 import { t } from "@cloxa/i18n";
 
+import { cx } from "../ui/cx";
 import { EmptyState } from "../ui/EmptyState";
 import { ClockActions, type ClockActionCallback } from "../clock/ClockActions";
 import { type PendingClockAction, type PlannedDay } from "../clock/clock-face";
 import { formatBarTime } from "../clock/clock-bar";
 import { klokHero, type HeroRow } from "../clock/klok-hero";
+import { ForgottenClockOut } from "./ForgottenClockOut";
 import { StatusHero } from "./StatusHero";
 
 /** One registration in "Laatste registraties", formatted on the server. */
@@ -46,6 +49,8 @@ export interface EmployeeHomeProps {
   onStopWork: ClockActionCallback;
   onStartBreak: ClockActionCallback;
   onStopBreak: ClockActionCallback;
+  /** Long open shift: stop now, then send the real end time. */
+  onForgottenStop?: ClockActionCallback;
   /** Under the hero: the offline banner and sync messages, if any. */
   notice?: ReactNode;
   /** Right above the buttons: what went wrong with the last press. */
@@ -75,6 +80,40 @@ function FactRows({ rows }: { rows: readonly HeroRow[] }) {
 }
 
 /**
+ * "Andere locatie" for people with more than one site: a link to the picker
+ * while off, and why it's not there while working (never a switch mid-shift;
+ * `chooseSiteAction` refuses it too).
+ */
+function SiteSwitch({ shiftState }: { shiftState: ShiftState }) {
+  if (shiftState !== "off") {
+    return (
+      <p className="px-1 pt-2 text-subhead text-ink-2">
+        {t("sitePicker.changeBlocked")}
+      </p>
+    );
+  }
+  return (
+    <Link
+      href="/app?locatie=kiezen"
+      className={cx(
+        WHITE_ROW,
+        "focus-ring mt-2 font-semibold text-forest transition-colors active:bg-pressed",
+      )}
+    >
+      <span className="flex items-center gap-3">
+        <MapPin aria-hidden="true" className="size-5 shrink-0" strokeWidth={2} />
+        <span className="text-body">{t("sitePicker.change")}</span>
+      </span>
+      <ChevronRight
+        aria-hidden="true"
+        className="size-5 shrink-0 text-ink-3"
+        strokeWidth={2.5}
+      />
+    </Link>
+  );
+}
+
+/**
  * Klok: the status hero (colour = status, the ring is the timer, the clock
  * buttons under it) and "Vandaag" as white rows. On desktop the hero is a
  * card in a ~420px column and the other column holds today's facts, this
@@ -94,6 +133,7 @@ export function EmployeeHome({
   onStopWork,
   onStartBreak,
   onStopBreak,
+  onForgottenStop,
   notice,
   error,
   actionsDisabled = false,
@@ -117,15 +157,25 @@ export function EmployeeHome({
       <div className="flex flex-col gap-4">
         <StatusHero hero={hero}>
           {error}
-          <ClockActions
-            state={shiftState}
-            surface={hero.surface}
-            onStartWork={onStartWork}
-            onStopWork={onStopWork}
-            onStartBreak={onStartBreak}
-            onStopBreak={onStopBreak}
-            disabled={actionsDisabled}
-          />
+          {hero.forgotten && onForgottenStop ? (
+            <ForgottenClockOut
+              {...hero.forgotten}
+              onPress={onForgottenStop}
+              disabled={actionsDisabled}
+              surface={hero.surface}
+            />
+          ) : (
+            <ClockActions
+              state={shiftState}
+              surface={hero.surface}
+              onStartWork={onStartWork}
+              onStopWork={onStopWork}
+              onStartBreak={onStartBreak}
+              onStopBreak={onStopBreak}
+              disabled={actionsDisabled}
+              confirmStop
+            />
+          )}
         </StatusHero>
         {notice ? (
           <div className="flex flex-col gap-3 px-gutter lg:px-0">{notice}</div>
@@ -146,6 +196,7 @@ export function EmployeeHome({
               />
             </div>
           )}
+          {siteName ? <SiteSwitch shiftState={shiftState} /> : null}
         </section>
 
         {week && weekWorked !== null ? (

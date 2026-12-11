@@ -23,3 +23,6 @@ though, can see personal data for the whole team.
   and must be covered by tests.
 - A lost employee phone keeps working for up to 30 days unless it is revoked. The
   manager gets a "sign out everywhere" action for that employee.
+- Privileged access also needs the token's session to still exist
+  (`private.has_fresh_mfa`, P45), so sign-out everywhere ends it at once; `/manage` asks
+  `rpc_am_privileged` and sends a signed-out manager to `/auth/afgemeld`.

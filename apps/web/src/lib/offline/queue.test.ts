@@ -128,6 +128,10 @@ describe("pendingFor", () => {
   });
 });
 
+class UnrecognizedActionError extends Error {
+  override name = "UnrecognizedActionError";
+}
+
 describe("syncQueue", () => {
   it("sends oldest first and removes every settled entry", async () => {
     const storage = memoryQueueStorage([IN, BREAK, OUT]);
@@ -170,6 +174,15 @@ describe("syncQueue", () => {
       Promise.reject(new TypeError("Failed to fetch")),
     );
     expect(report).toEqual({ settled: [], dropped: [], stopped: true });
+    expect(await storage.list()).toEqual([{ ...IN, attempts: 1 }]);
+  });
+
+  it("keeps the entry when the action no longer exists after a deploy", async () => {
+    const storage = memoryQueueStorage([IN]);
+    const report = await syncQueue(storage, "emp-1", () =>
+      Promise.reject(new UnrecognizedActionError("Server Action was not found")),
+    );
+    expect(report.stopped).toBe(true);
     expect(await storage.list()).toEqual([{ ...IN, attempts: 1 }]);
   });
 

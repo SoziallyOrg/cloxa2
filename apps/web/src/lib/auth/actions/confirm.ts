@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "../form-state";
 import { checkLinkVerify, recordLinkFailure, retryMinutes } from "../limiter";
 import { parseConfirmType, parseTokenHash, safeNextPath } from "../redirects";
-import { verifyTurnstile } from "../turnstile";
+import { authErrorCode, isAuthRateLimited } from "../supabase-errors";
 
 /**
  * POST half of `/auth/confirm`: exchanges an email link's `token_hash` for
@@ -29,10 +29,6 @@ export async function confirmEmailLink(
   const next = safeNextPath(formData.get("next")) ?? "/start";
   if (!tokenHash || !type) redirect("/login?fout=link");
 
-  const human = await verifyTurnstile(formData, "confirm");
-  if (human === "unavailable") return { error: t("login.unavailable") };
-  if (human === "failed") return { error: t("auth.turnstile.failed") };
-
   const attempt = await checkLinkVerify();
   if (attempt.kind === "unavailable") return { error: t("login.unavailable") };
   if (attempt.kind === "paused") return { error: t("auth.confirm.paused") };
@@ -47,6 +43,11 @@ export async function confirmEmailLink(
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
   if (error) {
+    // Supabase's own limit says nothing about the link: no failure recorded.
+    if (isAuthRateLimited(error)) {
+      console.error("link_verify_rate_limited", authErrorCode(error));
+      return { error: t("login.unavailable") };
+    }
     await recordLinkFailure();
     redirect("/login?fout=link");
   }

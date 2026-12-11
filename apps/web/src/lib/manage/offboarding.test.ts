@@ -14,40 +14,69 @@ function render(lines: ReturnType<typeof offboardConfirmLines>): string[] {
 }
 
 describe("offboardConfirmLines", () => {
-  it("tells a person with a login they are signed out, and what stays", () => {
+  it("tells a person with a login that they lose access here only, and what stays", () => {
     const text = render(
       offboardConfirmLines({
         name: "Jan",
+        organizationName: "Bakkerij Peeters",
+        pendingRequests: 0,
         hasLogin: true,
         hasPin: true,
         retentionYears: 7,
       }),
     );
     expect(text).toEqual([
-      "Jan kan niet meer inloggen en wordt op alle toestellen afgemeld.",
+      "Jan kan niet meer inloggen bij Bakkerij Peeters.",
+      "Jan kan nog wel een bestand met de eigen gegevens downloaden.",
       "Jan kan niet meer klokken, ook niet op de kiosk.",
       "De kiosk-pincode van Jan wordt gewist.",
       "Alle geregistreerde uren blijven bewaard.",
-      "Na 7 jaar maakt Cloxa de gegevens automatisch anoniem: de naam verdwijnt, de uren blijven.",
+      "Na 7 jaar haalt Cloxa de naam automatisch weg: de uren blijven zonder naam bewaard.",
       'Vergist? Met de knop "Terug in dienst" draai je dit terug.',
     ]);
   });
 
-  it("skips the sign-out line for a kiosk-only worker", () => {
+  it("skips the login and export lines for a kiosk-only worker", () => {
     const keys = offboardConfirmLines({
       name: "Els",
+      organizationName: "Bakkerij Peeters",
+      pendingRequests: 0,
       hasLogin: false,
       hasPin: false,
       retentionYears: 5,
     }).map((line) => line.key);
     expect(keys).not.toContain("manageEmployee.offboardConsequenceLogin");
+    expect(keys).not.toContain("manageEmployee.offboardConsequenceExport");
     expect(keys).not.toContain("manageEmployee.offboardConsequencePin");
     expect(keys[0]).toBe("manageEmployee.offboardConsequenceClock");
+  });
+
+  it("asks to decide open requests first, in the singular and the plural", () => {
+    const first = (pendingRequests: number) =>
+      render(
+        offboardConfirmLines({
+          name: "Els",
+          organizationName: "Bakkerij Peeters",
+          pendingRequests,
+          hasLogin: false,
+          hasPin: false,
+          retentionYears: 5,
+        }),
+      )[0];
+    expect(first(1)).toBe(
+      "Beslis eerst over 1 openstaande vraag: tot 30 dagen na de laatste werkdag kan dat nog, daarna niet meer.",
+    );
+    expect(first(2)).toBe(
+      "Beslis eerst over 2 openstaande vragen: tot 30 dagen na de laatste werkdag kan dat nog, daarna niet meer.",
+    );
+    expect(first(0)).toBe("Els kan niet meer klokken, ook niet op de kiosk.");
   });
 
   it("never promises less than the 5-year minimum", () => {
     const retention = offboardConfirmLines({
       name: "Els",
+      organizationName: "Bakkerij Peeters",
+      pendingRequests: 0,
       hasLogin: false,
       hasPin: false,
       retentionYears: 2,
@@ -89,6 +118,7 @@ describe("mapOffboardError", () => {
     expect(mapOffboardError(rpc("left_at_before_last_event"))).toBe(
       "manageEmployee.errorLeftAtBeforeLastEvent",
     );
+    expect(mapOffboardError(rpc("open_shift"))).toBe("manageEmployee.errorOpenShift");
     expect(mapOffboardError(new Error("boom"))).toBe("manageEmployee.errorGeneric");
   });
 });

@@ -60,6 +60,7 @@ const confirmation = (page: Page) =>
 
 async function press(page: Page, action: string): Promise<void> {
   await button(page, action).click();
+  if (action === "Stop werk") await button(page, "Ja, stop werk").click();
   await expect(confirmation(page)).toBeVisible(SETTLED);
   await expect(confirmation(page)).toHaveCount(0, SETTLED);
 }
@@ -136,7 +137,7 @@ test("login, and the employee app while working", async ({ page, context }) => {
   await page
     .getByRole("main")
     .getByRole("listitem")
-    .filter({ hasText: "Afgewezen" })
+    .filter({ hasText: "Geweigerd" })
     .first()
     .getByRole("button")
     .click();
@@ -308,10 +309,7 @@ test("the confirmation after clocking", async ({ page }) => {
   await button(page, "Volgende").click();
   await page.getByLabel(/^Reden/).fill(REASON);
   await button(page, "Versturen").click();
-  await expect(page.getByRole("status")).toHaveText(
-    "Je melding is verstuurd.",
-    SETTLED,
-  );
+  await expect(page.getByRole("status")).toHaveText("Je vraag is verstuurd.", SETTLED);
   await capture(page, "vraag-verstuurd");
   await page.getByRole("link", { name: "Naar mijn vragen" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Vragen");

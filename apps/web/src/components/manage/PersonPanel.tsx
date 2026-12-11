@@ -6,6 +6,7 @@ import { t } from "@cloxa/i18n";
 import { buttonClassName } from "../ui/Button";
 import { CRing } from "../ui/CRing";
 import { cx } from "../ui/cx";
+import { DayOffButton } from "./DayOverrideSheet";
 import type { TodayPerson } from "./today-types";
 
 const BLOCK_TONE = {
@@ -62,7 +63,11 @@ export function PersonPanel({ person }: { person: TodayPerson }) {
               <p className="text-subhead font-semibold">{item.label}</p>
               <Link
                 href={item.href as Route}
-                aria-label={t("manage.fixFor", { name: person.name })}
+                aria-label={t("manage.actionFor", {
+                  action: item.action,
+                  name: person.name,
+                  label: item.label,
+                })}
                 className={buttonClassName(
                   item.fix ? "danger" : "secondary",
                   "sm",
@@ -71,6 +76,13 @@ export function PersonPanel({ person }: { person: TodayPerson }) {
               >
                 {item.action}
               </Link>
+              {item.dayOff ? (
+                <DayOffButton
+                  employeeId={item.dayOff.employeeId}
+                  employeeName={person.name}
+                  date={item.dayOff.date}
+                />
+              ) : null}
             </li>
           ))}
         </ul>

@@ -5,15 +5,20 @@
  */
 import { brusselsDayKey } from "@cloxa/domain";
 
+import { addDays } from "@/lib/corrections/days";
+
 const FORGOT_CLOCK_OUT_MS = 12 * 3600 * 1000;
 const PLANNED_END_GRACE_MS = 2 * 3600 * 1000;
 const LONG_BREAK_MS = 60 * 60 * 1000;
 const NOT_STARTED_GRACE_MS = 15 * 60 * 1000;
 const OFFLINE_DELAY_MS = 5 * 60 * 1000;
 const OFFLINE_WEEKLY_MIN = 3;
+/** Closed shifts are looked at for today and the 6 Brussels days before. */
+export const REVIEW_DAYS = 7;
 
 export type AttentionReason =
   | "forgotClockOut"
+  | "reviewShift"
   | "longBreak"
   | "notStarted"
   | "offlineDelayed"
@@ -27,10 +32,16 @@ export interface AttentionItem {
   readonly reason: AttentionReason;
   /** `pendingQuestions`: how many are pending; `offlineWeekly`: how many events. */
   readonly count?: number;
-  /** `forgotClockOut`, no schedule involved: how long the shift has been open. */
+  /**
+   * `forgotClockOut`, no schedule involved: how long the shift has been open.
+   * `reviewShift`: the shift's net worked time.
+   */
   readonly durationMs?: number;
-  /** `forgotClockOut`, past the schedule: the planned end (epoch ms). */
+  /** `forgotClockOut` / `reviewShift`, past the schedule: the planned end (epoch ms). */
   readonly plannedEnd?: number;
+  /** `reviewShift`: start and end of the closed shift (epoch ms). */
+  readonly shiftStart?: number;
+  readonly shiftEnd?: number;
 }
 
 export interface OpenShiftStatus {
@@ -75,6 +86,70 @@ export function forgottenClockOuts(
       ...(pastPlannedEnd && shift.plannedEnd !== null
         ? { plannedEnd: shift.plannedEnd }
         : { durationMs: now - shift.startedAt }),
+    });
+  }
+  return items;
+}
+
+export interface ClosedShiftStatus {
+  readonly employeeId: string;
+  readonly employeeName: string;
+  /** Epoch ms. */
+  readonly start: number;
+  readonly end: number;
+  /** Worked time without breaks. */
+  readonly netMs: number;
+  /** Epoch ms this shift was planned to end (its schedule block), or `null`. */
+  readonly plannedEnd: number | null;
+  /** A correction already touched this shift: someone looked at it. */
+  readonly edited: boolean;
+}
+
+/**
+ * The "second look" rule for one closed shift: more than 12h net, or ended
+ * more than 2h after the planned end (when there is a schedule).
+ */
+export function isLongShift(
+  netMs: number,
+  end: number,
+  plannedEnd: number | null,
+): boolean {
+  return (
+    netMs > FORGOT_CLOCK_OUT_MS ||
+    (plannedEnd !== null && end > plannedEnd + PLANNED_END_GRACE_MS)
+  );
+}
+
+/**
+ * Closed shift worth a second look, started in the last 7 Brussels days:
+ * more than 12h net, or (with a schedule) ended more than 2h after the
+ * planned end. The same limits as a forgotten clock-out, because that is
+ * usually what it was: Stop pressed the next morning. A corrected shift
+ * (`edited`) no longer shows. Not a judgement: the hours may be right.
+ */
+export function reviewShifts(
+  shifts: readonly ClosedShiftStatus[],
+  now: number,
+): AttentionItem[] {
+  const oldestDay = addDays(brusselsDayKey(now), -(REVIEW_DAYS - 1));
+  const items: AttentionItem[] = [];
+  for (const shift of shifts) {
+    if (shift.edited || brusselsDayKey(shift.start) < oldestDay) continue;
+    const pastPlannedEnd =
+      shift.plannedEnd !== null && shift.end > shift.plannedEnd + PLANNED_END_GRACE_MS;
+    const tooLong = shift.netMs > FORGOT_CLOCK_OUT_MS;
+    if (!pastPlannedEnd && !tooLong) continue;
+    items.push({
+      id: `review-${shift.employeeId}-${shift.start}`,
+      employeeId: shift.employeeId,
+      employeeName: shift.employeeName,
+      reason: "reviewShift",
+      shiftStart: shift.start,
+      shiftEnd: shift.end,
+      durationMs: shift.netMs,
+      ...(pastPlannedEnd && shift.plannedEnd !== null
+        ? { plannedEnd: shift.plannedEnd }
+        : {}),
     });
   }
   return items;
@@ -201,6 +276,8 @@ export function pendingQuestionsAttention(count: number): AttentionItem[] {
 
 export interface BuildAttentionInput {
   readonly openShifts: readonly OpenShiftStatus[];
+  /** Closed shifts of the last days; see `reviewShifts`. */
+  readonly closedShifts?: readonly ClosedShiftStatus[];
   readonly scheduledStarts: readonly ScheduledStart[];
   readonly clockedInEmployeeIds: ReadonlySet<string>;
   /** This Brussels week's offline events, by sync time (`server_at`). */
@@ -213,6 +290,7 @@ export interface BuildAttentionInput {
 export function buildAttention(input: BuildAttentionInput): AttentionItem[] {
   return [
     ...forgottenClockOuts(input.openShifts, input.now),
+    ...reviewShifts(input.closedShifts ?? [], input.now),
     ...longBreaks(input.openShifts, input.now),
     ...notStartedAttention(
       input.scheduledStarts,
@@ -228,6 +306,7 @@ export function buildAttention(input: BuildAttentionInput): AttentionItem[] {
 /** Most important first: what the one orange line on Vandaag shows. */
 const PRIORITY: readonly AttentionReason[] = [
   "forgotClockOut",
+  "reviewShift",
   "longBreak",
   "notStarted",
   "offlineDelayed",

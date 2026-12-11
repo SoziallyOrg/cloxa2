@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { plannedEndForOpenShift } from "@/lib/schedule/open-shift";
+
 import {
   attentionByEmployee,
   buildAttention,
@@ -9,8 +11,10 @@ import {
   offlineDelayedAttention,
   offlineWeeklyAttention,
   pendingQuestionsAttention,
+  reviewShifts,
   type AttentionItem,
   type AttentionReason,
+  type ClosedShiftStatus,
   type OpenShiftStatus,
   type ScheduledStart,
 } from "./attention";
@@ -112,6 +116,29 @@ describe("forgottenClockOuts", () => {
     ).toHaveLength(0);
   });
 
+  it("does not flag a continuous worker on the split template at 14:30", () => {
+    // 08:00–12:00 + 12:30–16:30 worked in one go: the plan ends at 16:30.
+    const blocks = [
+      {
+        start: Date.parse("2026-09-28T08:00:00+02:00"),
+        end: Date.parse("2026-09-28T12:00:00+02:00"),
+      },
+      {
+        start: Date.parse("2026-09-28T12:30:00+02:00"),
+        end: Date.parse("2026-09-28T16:30:00+02:00"),
+      },
+    ];
+    const startedAt = Date.parse("2026-09-28T07:55:00+02:00");
+    const plannedEnd = plannedEndForOpenShift(startedAt, blocks);
+    expect(plannedEnd).toBe(Date.parse("2026-09-28T16:30:00+02:00"));
+    expect(
+      forgottenClockOuts(
+        [shift({ startedAt, plannedEnd })],
+        Date.parse("2026-09-28T14:30:00+02:00"),
+      ),
+    ).toHaveLength(0);
+  });
+
   it("is DST-safe across the October fallback boundary", () => {
     // 2026-10-25 is the Brussels DST fallback (CEST -> CET); the local day
     // is 25h long. A shift started at 08:00 the day before is still open at
@@ -119,6 +146,110 @@ describe("forgottenClockOuts", () => {
     const startedAt = Date.parse("2026-10-24T08:00:00+02:00");
     const now = Date.parse("2026-10-24T19:00:00+02:00");
     expect(forgottenClockOuts([shift({ startedAt })], now)).toHaveLength(0);
+  });
+});
+
+describe("reviewShifts", () => {
+  const HOUR = 3600 * 1000;
+  // Thursday 10 December 2026, 09:00 Brussels.
+  const now = Date.parse("2026-12-10T09:00:00+01:00");
+
+  function closed(overrides: Partial<ClosedShiftStatus>): ClosedShiftStatus {
+    const start = Date.parse("2026-12-08T08:00:00+01:00");
+    return {
+      employeeId: "emp-1",
+      employeeName: "Jan Jansen",
+      start,
+      end: start + 8.5 * HOUR,
+      netMs: 8 * HOUR,
+      plannedEnd: null,
+      edited: false,
+      ...overrides,
+    };
+  }
+
+  it("flags a closed shift over 12h net, with a stable id", () => {
+    const start = Date.parse("2026-12-08T08:00:00+01:00");
+    // Stop pressed the next morning: 08:00 to 08:05 the day after.
+    const end = Date.parse("2026-12-09T08:05:00+01:00");
+    const result = reviewShifts([closed({ start, end, netMs: end - start })], now);
+    expect(result).toEqual([
+      {
+        id: `review-emp-1-${start}`,
+        employeeId: "emp-1",
+        employeeName: "Jan Jansen",
+        reason: "reviewShift",
+        shiftStart: start,
+        shiftEnd: end,
+        durationMs: end - start,
+      },
+    ]);
+  });
+
+  it("does not flag exactly 12h net", () => {
+    expect(reviewShifts([closed({ netMs: 12 * HOUR })], now)).toEqual([]);
+  });
+
+  it("flags a shift that ended more than 2h past the planned end", () => {
+    const plannedEnd = Date.parse("2026-12-08T16:00:00+01:00");
+    const result = reviewShifts(
+      [closed({ end: plannedEnd + 2 * HOUR + 60_000, netMs: 9 * HOUR, plannedEnd })],
+      now,
+    );
+    expect(result).toHaveLength(1);
+    expect(result[0]!.plannedEnd).toBe(plannedEnd);
+  });
+
+  it("does not flag a shift ending within 2h of the planned end", () => {
+    const plannedEnd = Date.parse("2026-12-08T16:00:00+01:00");
+    expect(
+      reviewShifts([closed({ end: plannedEnd + 2 * HOUR, plannedEnd })], now),
+    ).toEqual([]);
+  });
+
+  it("skips a shift that was already corrected", () => {
+    expect(reviewShifts([closed({ netMs: 14 * HOUR, edited: true })], now)).toEqual([]);
+  });
+
+  it("only looks at the last 7 Brussels days, today included", () => {
+    const long = { netMs: 14 * HOUR };
+    const result = reviewShifts(
+      [
+        // Friday 4 December: 6 days back, still in.
+        closed({ ...long, start: Date.parse("2026-12-04T00:30:00+01:00") }),
+        // Thursday 3 December, 23:30: 7 days back, out.
+        closed({ ...long, start: Date.parse("2026-12-03T23:30:00+01:00") }),
+        closed({ ...long, start: Date.parse("2026-12-10T00:10:00+01:00") }),
+      ],
+      now,
+    );
+    expect(result.map((item) => item.shiftStart)).toEqual([
+      Date.parse("2026-12-04T00:30:00+01:00"),
+      Date.parse("2026-12-10T00:10:00+01:00"),
+    ]);
+  });
+
+  it("comes right after a forgotten clock-out for the same person", () => {
+    const byPerson = attentionByEmployee([
+      {
+        id: "offline-week-emp-1",
+        employeeId: "emp-1",
+        employeeName: "Jan Jansen",
+        reason: "offlineWeekly",
+      },
+      ...reviewShifts([closed({ netMs: 14 * HOUR })], now),
+      {
+        id: "forgot-emp-1",
+        employeeId: "emp-1",
+        employeeName: "Jan Jansen",
+        reason: "forgotClockOut",
+      },
+    ]).get("emp-1");
+    expect(byPerson?.items.map((item) => item.reason)).toEqual([
+      "forgotClockOut",
+      "reviewShift",
+      "offlineWeekly",
+    ]);
   });
 });
 
@@ -140,6 +271,37 @@ describe("longBreaks", () => {
   it("ignores shifts without an open break", () => {
     const now = Date.parse("2026-09-28T12:05:00+02:00");
     expect(longBreaks([shift({ openBreakStartedAt: null })], now)).toHaveLength(0);
+  });
+});
+
+describe("a day off", () => {
+  it("raises no notStarted once the day's blocks are empty (no scheduled start)", () => {
+    const now = Date.parse("2026-09-28T10:00:00+02:00");
+    const planned = buildAttention({
+      openShifts: [],
+      scheduledStarts: [
+        {
+          employeeId: "emp-1",
+          employeeName: "Jan Jansen",
+          startAt: Date.parse("2026-09-28T08:00:00+02:00"),
+        },
+      ],
+      clockedInEmployeeIds: new Set(),
+      offlineEvents: [],
+      pendingCorrectionsCount: 0,
+      now,
+    });
+    expect(planned.map((item) => item.reason)).toEqual(["notStarted"]);
+    // schedule_for returns no block for a day off, so the page adds no start.
+    const dayOff = buildAttention({
+      openShifts: [],
+      scheduledStarts: [],
+      clockedInEmployeeIds: new Set(),
+      offlineEvents: [],
+      pendingCorrectionsCount: 0,
+      now,
+    });
+    expect(dayOff).toEqual([]);
   });
 });
 
@@ -281,6 +443,34 @@ describe("buildAttention", () => {
       "forgotClockOut",
       "offlineDelayed",
       "pendingQuestions",
+    ]);
+  });
+
+  it("includes long closed shifts after forgotten clock-outs", () => {
+    const now = Date.parse("2026-09-28T20:01:00+02:00");
+    const start = Date.parse("2026-09-26T08:00:00+02:00");
+    const result = buildAttention({
+      openShifts: [shift({ startedAt: Date.parse("2026-09-28T08:00:00+02:00") })],
+      closedShifts: [
+        {
+          employeeId: "emp-2",
+          employeeName: "Els Maes",
+          start,
+          end: start + 13 * 3600 * 1000,
+          netMs: 13 * 3600 * 1000,
+          plannedEnd: null,
+          edited: false,
+        },
+      ],
+      scheduledStarts: [],
+      clockedInEmployeeIds: new Set(),
+      offlineEvents: [],
+      pendingCorrectionsCount: 0,
+      now,
+    });
+    expect(result.map((item) => item.reason)).toEqual([
+      "forgotClockOut",
+      "reviewShift",
     ]);
   });
 });

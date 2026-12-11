@@ -18,6 +18,18 @@ import { formatDurationMs } from "./format";
 /** The block colour follows the status: forest working, amber pause, white otherwise. */
 export type HeroSurface = "forest" | "amber" | "light";
 
+/** An open shift older than this is probably a forgotten clock-out (not a night shift). */
+export const LONG_OPEN_SHIFT_MS = 16 * 3600 * 1000;
+
+/** Working (not on a break: stopping is refused then) for longer than a shift can be. */
+export function isLongOpenShift(
+  state: ShiftState,
+  since: number | null,
+  now: number,
+): boolean {
+  return state === "working" && since !== null && now - since > LONG_OPEN_SHIFT_MS;
+}
+
 export interface HeroRow {
   readonly key: string;
   readonly label: string;
@@ -53,6 +65,11 @@ export interface KlokHero {
   /** Worked time of the open shift (0 when none is open): the live part of a week total. */
   liveWorkedMs: number;
   rows: readonly HeroRow[];
+  /**
+   * A long open shift: the one main action becomes "stop now, then send the
+   * real end time" (clock_out, then the correction wizard on that event).
+   */
+  forgotten: { title: string; body: string; action: string } | null;
 }
 
 const time = (ms: number) => formatBrusselsTime(new Date(ms));
@@ -114,6 +131,13 @@ export function klokHero(input: KlokHeroInput): KlokHero {
       running: !onBreak,
       liveWorkedMs: face.workedMs ?? 0,
       rows,
+      forgotten: isLongOpenShift(state, since, now)
+        ? {
+            title: t("clock.forgottenTitle"),
+            body: t("clock.forgottenBody"),
+            action: t("clock.forgottenAction"),
+          }
+        : null,
     };
   }
 
@@ -146,6 +170,7 @@ export function klokHero(input: KlokHeroInput): KlokHero {
       running: false,
       liveWorkedMs: 0,
       rows,
+      forgotten: null,
     };
   }
 
@@ -162,5 +187,6 @@ export function klokHero(input: KlokHeroInput): KlokHero {
     running: false,
     liveWorkedMs: 0,
     rows,
+    forgotten: null,
   };
 }

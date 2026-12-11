@@ -6,6 +6,7 @@ import { Check } from "lucide-react";
 import { formatBrusselsTime, t } from "@cloxa/i18n";
 import type { ShiftState } from "@cloxa/domain";
 
+import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { error as errorHaptic, tap } from "../ui/haptics";
@@ -61,6 +62,8 @@ export interface ClockActionsProps {
   onStopBreak: ClockActionCallback;
   /** Disables every button, e.g. while offline. */
   disabled?: boolean;
+  /** "Stop werk" first asks "Stop je werk?" (the employee app; the kiosk does not). */
+  confirmStop?: boolean;
   /**
    * Renders the success confirmation immediately, as if `action` had just
    * completed at `time`. For the design preview only — real usage always
@@ -89,8 +92,12 @@ export function ClockActions({
   onStartBreak,
   onStopBreak,
   disabled = false,
+  confirmStop = false,
   previewSuccess,
 }: ClockActionsProps) {
+  // Asked before any press is pending, so the Stop button stays enabled and
+  // focus returns to it when the dialog is cancelled.
+  const [asking, setAsking] = useState(false);
   const mainVariant = surface === "forest" ? "action" : "primary";
   const sideVariant = surface === "forest" ? "ghost-on-forest" : "secondary";
   const [pending, setPending] = useState<ActionKind | null>(null);
@@ -176,10 +183,20 @@ export function ClockActions({
           variant={mainVariant}
           loading={pending === "stopWork"}
           disabled={busy}
-          onClick={() => void run("stopWork", onStopWork)}
+          onClick={() =>
+            confirmStop ? setAsking(true) : void run("stopWork", onStopWork)
+          }
         >
           {t("actions.stopWork")}
         </Button>
+        <Alert
+          open={asking}
+          onClose={() => setAsking(false)}
+          title={t("shell.clockBarStopTitle")}
+          message={t("shell.clockBarStopMessage")}
+          confirmLabel={t("shell.clockBarStopConfirm")}
+          onConfirm={() => void run("stopWork", onStopWork)}
+        />
         <Button
           variant={sideVariant}
           wide

@@ -1,7 +1,7 @@
 import { RpcError } from "@cloxa/db";
 import { describe, expect, it } from "vitest";
 
-import { mapVerifyChainsError, toVerifyChainsResult } from "./verify";
+import { brokenChains, mapVerifyChainsError, toVerifyChainsResult } from "./verify";
 
 describe("toVerifyChainsResult", () => {
   it("is ok when both broken ids are null", () => {
@@ -40,5 +40,25 @@ describe("mapVerifyChainsError", () => {
 
   it("maps anything else to the generic error key", () => {
     expect(mapVerifyChainsError(new Error("boom"))).toBe("audit.verifyError");
+  });
+});
+
+describe("brokenChains", () => {
+  it("names the broken chains without their ids", () => {
+    expect(brokenChains({ ok: true })).toEqual([]);
+    expect(
+      brokenChains({
+        ok: false,
+        clockBrokenEventId: "event-1",
+        auditBrokenRowId: null,
+      }),
+    ).toEqual(["chain_clock"]);
+    expect(
+      brokenChains({
+        ok: false,
+        clockBrokenEventId: "event-1",
+        auditBrokenRowId: "row-1",
+      }),
+    ).toEqual(["chain_clock", "chain_audit"]);
   });
 });

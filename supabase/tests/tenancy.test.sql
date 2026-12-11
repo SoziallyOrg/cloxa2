@@ -5,6 +5,29 @@ set local search_path = extensions, public, pg_catalog;
 -- auth.uid() prefers this legacy setting; blank it so request.jwt.claims wins.
 set local "request.jwt.claim.sub" = '';
 
+-- P45: has_fresh_mfa also needs the JWT's session to exist in auth.sessions. Returns
+-- the session id for p_sub (the login's existing fixture session, else a new one with a
+-- fixed id); login() puts it in the session_id claim. Same block in every pgTAP file.
+create function pg_temp.session_for(p_sub text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+begin
+  select s.id into v_id from auth.sessions as s where s.user_id = p_sub::uuid order by s.created_at, s.id limit 1;
+  if v_id is null then
+    v_id := md5('p45-session:' || p_sub)::uuid;
+    insert into auth.sessions (id, user_id)
+    select v_id, u.id from auth.users as u where u.id = p_sub::uuid
+    on conflict (id) do nothing;
+  end if;
+  return v_id::text;
+end;
+$$;
+
 -- Sign in as p_sub for the rest of the transaction. Without p_mfa_age: aal1
 -- (email code only). With p_mfa_age: aal2 with a TOTP verified that long ago.
 create function pg_temp.login(p_sub text, p_mfa_age interval default null, p_extra jsonb default '{}')
@@ -17,6 +40,7 @@ begin
   perform set_config('request.jwt.claims', jsonb_strip_nulls(
     jsonb_build_object(
       'sub', p_sub,
+      'session_id', pg_temp.session_for(p_sub),
       'role', 'authenticated',
       'aal', case when p_mfa_age is null then 'aal1' else 'aal2' end,
       'amr', case
@@ -159,15 +183,19 @@ select is(
     'private.is_privileged(uuid)',
     'rpc_accept_invitation(uuid)',
     'rpc_accept_membership()',
+    'rpc_am_privileged(uuid)',
+    'rpc_change_member_role(uuid,text)',
     'rpc_clock_offline(text,uuid,uuid,timestamp with time zone,text)',
     'rpc_clock(text,uuid,uuid,timestamp with time zone,text)',
     'rpc_confirm_invitation_resent(uuid)',
     'rpc_create_export(uuid,date,date,uuid[],integer,text,bytea,text,text)',
     'rpc_create_site(uuid,text)',
-    'rpc_create_staff(uuid,text,text,uuid[])',
+    'rpc_create_staff(uuid,text,text,uuid[],text)',
     'rpc_decide_correction(uuid,text,text)',
     'rpc_decline_invitation(uuid)',
     'rpc_export_corrections(uuid,timestamp with time zone,timestamp with time zone,uuid[],integer,timestamp with time zone)',
+    'rpc_has_leaver_records()',
+    'rpc_invite_existing_employee(uuid,text,text)',
     'rpc_invite_member(uuid,text,text,text,uuid[],text,text,text)',
     'rpc_kiosk_clock(text,uuid,text,text,uuid,text)',
     'rpc_kiosk_create(uuid,text)',
@@ -176,7 +204,10 @@ select is(
     'rpc_kiosk_revoke(uuid)',
     'rpc_kiosk_roster(text)',
     'rpc_kiosk_status(text,uuid,text)',
+    'rpc_kiosk_unpause(uuid)',
     'rpc_manager_correct(uuid,text,uuid[],jsonb,text)',
+    'rpc_manager_correction_authors(uuid[])',
+    'rpc_my_closed_organizations()',
     'rpc_my_data_export()',
     'rpc_my_pending_invitations()',
     'rpc_my_status()',
@@ -191,6 +222,8 @@ select is(
     'rpc_schedule_for(uuid,date,date)',
     'rpc_set_employee_module_data(uuid,text,jsonb)',
     'rpc_set_employee_pin(uuid,text)',
+    'rpc_set_employee_statute(uuid,text)',
+    'rpc_set_manager_sites(uuid,uuid[])',
     'rpc_set_my_pin(text)',
     'rpc_set_org_module(uuid,text,boolean,jsonb)',
     'rpc_set_schedule(uuid,date,jsonb)',

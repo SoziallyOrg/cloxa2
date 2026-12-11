@@ -32,6 +32,23 @@ correction request (`offline_skew`), within the 72 h cap. "Aandacht nodig" keys 
 delay item on the sync day (threshold 5 minutes) and lists employees with 3 or more
 offline events in the week; managers see the delay on each offline shift.
 
+**Amendment (2026-12-11): late events are recorded at sync time.** A late but otherwise
+valid event (`offline_skew`: assigned site, nothing later than its captured time, valid
+transition) used to become an `add` request only, so a clock-out synced hours late left
+the shift open until a manager acted. Now `rpc_clock_offline` records it at the server
+time (`offline = true`, `occurred_at = server_at`, the device time kept in
+`client_captured_at`) and adds a pending `adjust` request of that event to the captured
+time (`offline_reason = 'offline_skew'`). The answer stays `recorded` (old clients keep
+working); `correction_id` and `reason` name the request, and a replay returns both. The
+phone clock still never decides a recorded time without a manager, and nothing chained
+is rewritten: approval appends a superseding correction. Invalid transitions, a later
+event, an unassigned site and the 72 h window keep the `add` path. Beyond 20 pending
+requests the event is recorded without the request. The queue syncs a whole offline
+period oldest first, so entries queued behind a late one are recorded the same way, each
+with its own adjust, even within the skew setting; "later" is judged by the device time
+of late rows. A manager approves such a period oldest first (approval re-checks the
+sequence).
+
 **Consequences.** A determined employee could set their phone clock back while offline.
 Every such event is marked and shows its sync delay, and the manager can correct it. For
 orgs that want none of this, offline clocking can be switched off per organisation

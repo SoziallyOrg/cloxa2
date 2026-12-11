@@ -77,7 +77,7 @@ test("the manager area of a bakery with a team", async ({ page }) => {
   // 1100px: the timeline has the full width, the panel is a sheet.
   await captureMid(page, "beheer-vandaag");
   await page.setViewportSize(MID_VIEWPORT);
-  await page.getByRole("button", { name: /^Aanvragen/ }).click();
+  await page.getByRole("button", { name: /^Vragen/ }).click();
   await expect(dialog(page)).toBeVisible();
   await captureMid(page, "beheer-vandaag-aanvragen", false);
   await closeSheet(page);
@@ -108,13 +108,13 @@ test("the manager area of a bakery with a team", async ({ page }) => {
   await page.setViewportSize(VIEWPORTS.phone);
 
   // Aanvragen: open, the reject sheet, decided.
-  await open(page, "/manage/vragen", "Aanvragen");
+  await open(page, "/manage/vragen", "Vragen");
   await capture(page, "beheer-aanvragen");
   await page.getByRole("button", { name: "Weigeren", exact: true }).first().click();
   await expect(dialog(page)).toBeVisible();
   await capture(page, "beheer-aanvragen-afwijzen", false);
   await closeSheet(page);
-  await open(page, "/manage/vragen?tab=decided", "Aanvragen");
+  await open(page, "/manage/vragen?tab=decided", "Vragen");
   await capture(page, "beheer-aanvragen-behandeld");
 
   // Team: the segments, search, the invite sheet.
@@ -201,7 +201,7 @@ test("the manager area of a bakery with a team", async ({ page }) => {
   await open(page, "/manage/meer/audit", "Activiteitenlog");
   await capture(page, "beheer-audit");
   await page.getByRole("button", { name: /^Controleer integriteit/ }).click();
-  await expect(page.getByText("Alles klopt")).toBeVisible(SETTLED);
+  await expect(page.getByText("Geen breuk gevonden")).toBeVisible(SETTLED);
   await capture(page, "beheer-audit-controle");
   await button(page, "Filteren").click();
   await expect(dialog(page)).toBeVisible();
@@ -249,7 +249,7 @@ test("a new organization with nothing in it yet", async ({ page }) => {
   await enrol(page, EMPTY_OWNER, false);
   await expect(heading(page)).toHaveText("Vandaag");
   await capture(page, "beheer-leeg-vandaag");
-  await open(page, "/manage/vragen", "Aanvragen");
+  await open(page, "/manage/vragen", "Vragen");
   await expect(page.getByText("Alles is behandeld")).toBeVisible();
   await capture(page, "beheer-leeg-aanvragen");
   await open(page, "/manage/team?toon=uitgenodigd", "Team");

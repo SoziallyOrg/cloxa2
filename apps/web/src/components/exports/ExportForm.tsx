@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 
 import { formatBrusselsDate, t, type CatalogKey } from "@cloxa/i18n";
 
+import { callAction } from "@/lib/actions/call";
 import type { ExportFormInput } from "@/lib/exports/form";
 
+import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { ListItem, Row, Section } from "../ui/List";
 import { Notice } from "../ui/Notice";
@@ -81,13 +83,18 @@ export function ExportForm({
     setSubmitting(true);
     setErrorKey(null);
     setDone(false);
-    const result = await action({
-      from,
-      to,
-      siteIds,
-      ...(agency ? { interimAgency: agency } : {}),
-    });
+    const call = await callAction(
+      () =>
+        action({
+          from,
+          to,
+          siteIds,
+          ...(agency ? { interimAgency: agency } : {}),
+        }),
+      "exports.errorGeneric",
+    );
     setSubmitting(false);
+    const result = call.ok ? call.value : call;
     if (!result.ok) {
       setErrorKey(result.errorKey ?? "exports.errorGeneric");
       return;
@@ -157,7 +164,7 @@ export function ExportForm({
           <legend className="px-4 pb-2 text-subhead text-ink-2">
             {t("exports.sitesLabel")}
           </legend>
-          <Section>
+          <Section footer={sites.length > 1 ? t("exports.sitesFooter") : undefined}>
             {sites.map((site) => (
               <ListItem key={site.id} className="py-0">
                 <label className="flex min-h-row cursor-pointer items-center gap-3 text-body">
@@ -210,9 +217,7 @@ export function ExportForm({
           </Notice>
         ) : null}
         {errorKey ? (
-          <Notice tone="error" onDismiss={() => setErrorKey(null)}>
-            {t(errorKey)}
-          </Notice>
+          <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
         ) : null}
         <div className="md:max-w-xs">
           <Button type="submit" wide loading={submitting}>

@@ -3,9 +3,11 @@
  * super-admin; this runs on the operator's machine with the service key.
  *
  *   pnpm ops requests
- *   pnpm ops activate <request-id> [--site "Naam"] --confirm
+ *   pnpm ops activate <request-id> [--name "Naam"] [--site "Naam"] --confirm
  *   pnpm ops reject <request-id> --confirm
+ *   pnpm ops forget-request <request-id> --confirm
  *   pnpm ops reset-mfa <email> --confirm
+ *   pnpm ops close-org <organization-id> --name "Exact name" [--by "Name"] --confirm
  *
  * Target: the Supabase URL and secret key from the environment
  * (NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY): from `--env-file <path>`
@@ -28,6 +30,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@cloxa/db";
 
 import {
+  closeOrgNameRefusal,
   confirmRefusal,
   hostConfirmationMatches,
   needsHostConfirmation,
@@ -171,12 +174,14 @@ async function activate(
   client: Client,
   request: PilotRequest,
   site: string | null,
+  name: string | null,
 ): Promise<void> {
   const userId = await inviteContact(client, request.email);
   const { data, error } = await client.rpc("rpc_admin_activate_pilot_request", {
     p_request_id: request.id,
     p_owner_user_id: userId,
     ...(site === null ? {} : { p_site_name: site }),
+    ...(name === null ? {} : { p_org_name: name }),
   });
   if (error || !data[0]) {
     die(describeError("Organisatie aanmaken", error));
@@ -197,6 +202,47 @@ async function reject(client: Client, request: PilotRequest): Promise<void> {
   if (error) die(describeError("Afwijzen", error));
   console.log(
     data ? "Aanvraag afgewezen." : "Niets gewijzigd: de aanvraag is niet meer open.",
+  );
+}
+
+/**
+ * Erasure on request: deletes the pilot request record, whatever its status. Prints
+ * only the company name and status, never the contact details. An organization the
+ * request created stays. Backups keep the row until Supabase rotates them out.
+ */
+async function forgetRequest(
+  client: Client,
+  url: string,
+  command: Extract<OpsCommand, { kind: "forget-request" }>,
+): Promise<void> {
+  const [request] = await fetchRequests(client, command.id);
+  if (!request) die("Geen aanvraag met dit id.");
+
+  console.log("Aanvraag:");
+  console.log(`  id:         ${request.id}`);
+  console.log(`  bedrijf:    ${request.company_name}`);
+  console.log(`  status:     ${request.status}`);
+  console.log("\nDit gaat er gebeuren:");
+  console.log(
+    "  de aanvraag met alle contactgegevens definitief wissen (niet terug te draaien)",
+  );
+  if (request.status === "activated") {
+    console.log("  de organisatie die ervan gemaakt is, blijft bestaan");
+  }
+
+  const refusal = confirmRefusal(command);
+  if (refusal) die(`\n${refusal}`);
+  await confirmHost(url);
+
+  console.log("");
+  const { data, error } = await client.rpc("rpc_admin_forget_pilot_request", {
+    p_request_id: request.id,
+  });
+  if (error) die(describeError("Wissen", error));
+  console.log(
+    data
+      ? "Aanvraag gewist. Kopieën in Supabase-back-ups verdwijnen met de bewaartermijn van de back-ups."
+      : "Niets gewist: de aanvraag bestond niet meer.",
   );
 }
 
@@ -270,6 +316,125 @@ async function resetMfa(
   );
 }
 
+/**
+ * End of a customer's service (ADR 018, docs/runbooks/close-organization.md). The
+ * dry run shows what would be touched; with --confirm the exact organization name
+ * must be typed back (--name) and, off-machine, the host. Nothing is deleted: the
+ * owner and admins keep read + export for 30 days, then the anonymise job runs.
+ */
+async function closeOrg(
+  client: Client,
+  url: string,
+  command: Extract<OpsCommand, { kind: "close-org" }>,
+): Promise<void> {
+  const { data: found, error: lookupError } = await client.rpc(
+    "rpc_admin_close_organization_info",
+    { p_org: command.id },
+  );
+  if (lookupError) die(describeError("Organisatie opzoeken", lookupError));
+  const info = found[0];
+  if (!info) die("Geen organisatie met dit id.");
+  if (info.closed_at !== null) {
+    die(
+      `Deze organisatie is al gesloten op ${info.closed_at}. Niets te doen (zie: pnpm ops org-status ${info.organization_id}).`,
+    );
+  }
+
+  console.log("Organisatie:");
+  console.log(`  id:                        ${info.organization_id}`);
+  console.log(`  naam:                      ${info.name}`);
+  console.log(`  medewerkers (dossiers):    ${info.employees}`);
+  console.log("\nDit gaat er gebeuren:");
+  console.log(
+    `  1. ${info.memberships_to_suspend} lid/leden schorsen (iedereen behalve eigenaars en beheerders)`,
+  );
+  console.log(
+    `  2. ${info.logins_to_sign_out} login(s) afmelden die nergens anders actief zijn`,
+  );
+  console.log(
+    `  3. ${info.devices_to_revoke} kiosk(en) intrekken en ${info.pairing_codes} koppelcode(s) wissen`,
+  );
+  console.log(`  4. ${info.invitations_open} openstaande uitnodiging(en) sluiten`);
+  console.log(
+    `  5. ${info.owners_admins_kept} eigenaar(s)/beheerder(s) blijven 30 dagen kunnen lezen en exporteren (geen wijzigingen meer)`,
+  );
+  console.log("  6. een regel in het activiteitenlog zetten");
+  if (info.open_shifts > 0) {
+    console.log(
+      `\nLET OP: ${info.open_shifts} medewerker(s) hebben nog een open dienst. Na het sluiten kan die niet meer afgesloten worden. Laat de klant dat eerst corrigeren.`,
+    );
+  }
+  console.log(
+    "\nTip: vraag de klant eerst een export te maken en medewerkers te laten synchroniseren (offline registraties gaan anders verloren).",
+  );
+
+  const refusal =
+    confirmRefusal(command) ?? closeOrgNameRefusal(command.name, info.name);
+  if (refusal) die(`\n${refusal}`);
+  await confirmHost(url);
+
+  console.log("");
+  const { data, error } = await client.rpc("rpc_admin_close_organization", {
+    p_org: info.organization_id,
+    p_expected_name: command.name ?? "",
+    p_closed_by: command.by ?? "operator",
+  });
+  if (error) die(describeError("Organisatie sluiten", error));
+  const result = data[0];
+  if (!result) die("Geen antwoord van de database. Controleer of het gelukt is.");
+
+  console.log("Klaar. De organisatie is gesloten.");
+  console.log(`  gesloten op:      ${result.closed_at}`);
+  console.log(`  lezen en export:  tot ${result.grace_ends_at} (daarna anonimiseren)`);
+  console.log(
+    `  geschorst: ${result.memberships_suspended}, kiosken ingetrokken: ${result.devices_revoked}, uitnodigingen gesloten: ${result.invitations_closed}, sessies beëindigd: ${result.sessions_revoked}`,
+  );
+  console.log(
+    "Volgende stap: zet de datum van het anonimiseren in je agenda (runbook close-organization).",
+  );
+}
+
+/**
+ * Read-only: open, closed (30 days to read and export), names removed, or deleted a year
+ * after closing (ADR 018). Dates come from the database; the nightly jobs do the work.
+ */
+async function orgStatus(
+  client: Client,
+  command: Extract<OpsCommand, { kind: "org-status" }>,
+): Promise<void> {
+  const { data, error } = await client.rpc("rpc_admin_organization_status", {
+    p_org: command.id,
+  });
+  if (error) die(describeError("Organisatie opzoeken", error));
+  const info = data[0];
+  if (!info) die("Geen organisatie met dit id.");
+
+  const labels: Record<string, string> = {
+    open: "open",
+    closed: "gesloten",
+    anonymised: "namen verwijderd",
+    purged: "alles gewist",
+  };
+  console.log(`  id:               ${info.organization_id}`);
+  console.log(`  naam:             ${info.name ?? "(gewist)"}`);
+  console.log(`  status:           ${labels[info.state] ?? info.state}`);
+  if (info.closed_at !== null) console.log(`  gesloten op:      ${info.closed_at}`);
+  if (info.state === "closed") {
+    console.log(
+      `  namen weg na:     ${info.grace_ends_at} (de nachtelijke taak doet het vanzelf)`,
+    );
+  }
+  if (info.anonymised_at !== null) {
+    console.log(`  namen weg op:     ${info.anonymised_at}`);
+  }
+  if (info.state === "closed" || info.state === "anonymised") {
+    console.log(
+      `  alles gewist na:  ${info.purge_at} (een jaar na het sluiten, ook vanzelf)`,
+    );
+  }
+  if (info.purged_at !== null) console.log(`  gewist op:        ${info.purged_at}`);
+}
+
 async function run(command: OpsCommand): Promise<void> {
   const { client, url } = connect();
   console.log(`Doel: ${targetHost(url)}\n`);
@@ -284,6 +449,21 @@ async function run(command: OpsCommand): Promise<void> {
     return;
   }
 
+  if (command.kind === "forget-request") {
+    await forgetRequest(client, url, command);
+    return;
+  }
+
+  if (command.kind === "close-org") {
+    await closeOrg(client, url, command);
+    return;
+  }
+
+  if (command.kind === "org-status") {
+    await orgStatus(client, command);
+    return;
+  }
+
   const [request] = await fetchRequests(client, command.id);
   if (!request) die("Geen aanvraag met dit id.");
   if (request.status !== "open")
@@ -294,8 +474,9 @@ async function run(command: OpsCommand): Promise<void> {
   console.log("\nDit gaat er gebeuren:");
   if (command.kind === "activate") {
     console.log(`  1. ${request.email} uitnodigen (of hun bestaande login gebruiken)`);
+    const organization = command.name ?? request.company_name;
     console.log(
-      `  2. organisatie "${request.company_name}" aanmaken met eerste locatie "${command.site ?? request.company_name}", en de contactpersoon als eigenaar`,
+      `  2. organisatie "${organization}" aanmaken met eerste locatie "${command.site ?? organization}", en de contactpersoon als eigenaar`,
     );
     console.log("  3. de aanvraag als geactiveerd markeren");
   } else {
@@ -307,7 +488,8 @@ async function run(command: OpsCommand): Promise<void> {
   await confirmHost(url);
 
   console.log("");
-  if (command.kind === "activate") await activate(client, request, command.site);
+  if (command.kind === "activate")
+    await activate(client, request, command.site, command.name);
   else await reject(client, request);
 }
 

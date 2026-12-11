@@ -28,6 +28,17 @@ export function toVerifyChainsResult(row: {
   };
 }
 
+/** Which chains a check found broken, as codes for the log and HQ (no ids). */
+export function brokenChains(
+  result: VerifyChainsResult,
+): ("chain_clock" | "chain_audit")[] {
+  if (result.ok) return [];
+  return [
+    ...(result.clockBrokenEventId !== null ? (["chain_clock"] as const) : []),
+    ...(result.auditBrokenRowId !== null ? (["chain_audit"] as const) : []),
+  ];
+}
+
 export function mapVerifyChainsError(error: unknown): CatalogKey {
   if (error instanceof RpcError && error.code === "42501") {
     return "audit.verifyOwnerOnly";

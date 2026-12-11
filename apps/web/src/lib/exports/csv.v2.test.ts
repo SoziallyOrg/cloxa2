@@ -245,4 +245,21 @@ describe("serializeExportCsv, v2", () => {
     expect(header?.endsWith(";Nog bezig;Correcties (id)")).toBe(true);
     expect(first?.endsWith(`;nee;${CORRECTION}, ${OTHER}`)).toBe(true);
   });
+
+  it("leaves the planned and deviation cells empty when the plan is not comparable", () => {
+    const base = content([correction()]);
+    const [row] = base.rows;
+    if (row === undefined) throw new Error("fixture row");
+    const csv = serializeExportCsv({
+      ...base,
+      site_ids: [SITE],
+      rows: [{ ...row, planned_ms: null, deviation_ms: null }],
+    });
+    const cells = lines(csv)[1]?.split(";") ?? [];
+    // Net minutes and hours stay; planned and deviation (minutes, hours) are empty.
+    expect(cells.slice(10, 16)).toEqual(["540", "9,00", "", "", "", ""]);
+
+    const compared = lines(serializeExportCsv(base))[1]?.split(";") ?? [];
+    expect(compared.slice(10, 16)).toEqual(["540", "9,00", "0", "0,00", "540", "9,00"]);
+  });
 });

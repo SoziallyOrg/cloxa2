@@ -156,7 +156,8 @@ export function DayTimeline({
                       <span
                         title={person.attentionSummary ?? person.status}
                         className={cx(
-                          "line-clamp-2 w-full text-footnote break-words",
+                          // No clamp: a cut-off note hides the times a manager must check.
+                          "w-full text-footnote break-words",
                           flagged ? "font-semibold text-danger" : "text-ink-2",
                         )}
                       >

@@ -6,7 +6,9 @@ import { CircleCheck, ShieldCheck, TriangleAlert } from "lucide-react";
 import { t, type CatalogKey } from "@cloxa/i18n";
 
 import type { VerifyChainsActionResult } from "@/app/manage/(beveiligd)/meer/audit/actions";
+import { callAction } from "@/lib/actions/call";
 
+import { ReloadIfUpdated } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 
 export interface AuditVerifyButtonProps {
@@ -35,7 +37,12 @@ export function AuditVerifyButton({ isOwner, action }: AuditVerifyButtonProps) {
   function run() {
     setOutcome(null);
     startTransition(async () => {
-      const response = await action();
+      const call = await callAction(action, "audit.verifyError");
+      if (!call.ok) {
+        setOutcome({ kind: "error", errorKey: call.errorKey });
+        return;
+      }
+      const response = call.value;
       if (!response.ok) {
         setOutcome({
           kind: "error",
@@ -123,9 +130,10 @@ export function AuditVerifyButton({ isOwner, action }: AuditVerifyButtonProps) {
           </div>
         ) : null}
         {outcome?.kind === "error" ? (
-          <p className="rounded-card bg-danger-tint p-4 text-body font-semibold text-danger-tint-ink">
-            {t(outcome.errorKey)}
-          </p>
+          <div className="flex flex-col items-start gap-3 rounded-card bg-danger-tint p-4 text-body font-semibold text-danger-tint-ink">
+            <p>{t(outcome.errorKey)}</p>
+            <ReloadIfUpdated errorKey={outcome.errorKey} />
+          </div>
         ) : null}
       </div>
     </div>

@@ -438,6 +438,7 @@ export type Database = {
           email: string;
           employee_id: string;
           expires_at: string;
+          for_existing_employee: boolean;
           id: string;
           invited_by: string;
           last_sent_at: string;
@@ -454,6 +455,7 @@ export type Database = {
           email: string;
           employee_id: string;
           expires_at?: string;
+          for_existing_employee?: boolean;
           id?: string;
           invited_by: string;
           last_sent_at?: string;
@@ -470,6 +472,7 @@ export type Database = {
           email?: string;
           employee_id?: string;
           expires_at?: string;
+          for_existing_employee?: boolean;
           id?: string;
           invited_by?: string;
           last_sent_at?: string;
@@ -634,25 +637,37 @@ export type Database = {
       };
       organizations: {
         Row: {
+          anonymised_at: string | null;
+          closed_at: string | null;
+          closed_by: string | null;
           created_at: string;
           id: string;
-          name: string;
+          name: string | null;
+          purged_at: string | null;
           settings: NonNullable<Json>;
           timezone: string;
           updated_at: string;
         };
         Insert: {
+          anonymised_at?: string | null;
+          closed_at?: string | null;
+          closed_by?: string | null;
           created_at?: string;
           id?: string;
           name: string;
+          purged_at?: string | null;
           settings?: NonNullable<Json>;
           timezone?: string;
           updated_at?: string;
         };
         Update: {
+          anonymised_at?: string | null;
+          closed_at?: string | null;
+          closed_by?: string | null;
           created_at?: string;
           id?: string;
-          name?: string;
+          name?: string | null;
+          purged_at?: string | null;
           settings?: NonNullable<Json>;
           timezone?: string;
           updated_at?: string;
@@ -824,12 +839,47 @@ export type Database = {
         }[];
       };
       rpc_admin_activate_pilot_request: {
-        Args: { p_owner_user_id: string; p_request_id: string; p_site_name?: string };
+        Args: {
+          p_org_name?: string;
+          p_owner_user_id: string;
+          p_request_id: string;
+          p_site_name?: string;
+        };
         Returns: {
           employee_id: string;
           membership_id: string;
           organization_id: string;
           site_id: string;
+        }[];
+      };
+      rpc_admin_close_organization: {
+        Args: { p_closed_by: string; p_expected_name: string; p_org: string };
+        Returns: {
+          closed_at: string;
+          devices_revoked: number;
+          grace_ends_at: string;
+          invitations_closed: number;
+          memberships_suspended: number;
+          open_shifts: number;
+          owners_admins_kept: number;
+          pairing_codes_deleted: number;
+          sessions_revoked: number;
+        }[];
+      };
+      rpc_admin_close_organization_info: {
+        Args: { p_org: string };
+        Returns: {
+          closed_at: string | null;
+          devices_to_revoke: number;
+          employees: number;
+          invitations_open: number;
+          logins_to_sign_out: number;
+          memberships_to_suspend: number;
+          name: string;
+          open_shifts: number;
+          organization_id: string;
+          owners_admins_kept: number;
+          pairing_codes: number;
         }[];
       };
       rpc_admin_create_organization: {
@@ -845,6 +895,19 @@ export type Database = {
           site_id: string;
         }[];
       };
+      rpc_admin_organization_status: {
+        Args: { p_org: string };
+        Returns: {
+          anonymised_at: string | null;
+          closed_at: string | null;
+          grace_ends_at: string | null;
+          name: string | null;
+          organization_id: string;
+          purge_at: string | null;
+          purged_at: string | null;
+          state: string;
+        }[];
+      };
       rpc_admin_mfa_reset_info: {
         Args: { p_email: string };
         Returns: {
@@ -852,6 +915,10 @@ export type Database = {
           roles: string[];
           user_id: string;
         }[];
+      };
+      rpc_admin_forget_pilot_request: {
+        Args: { p_request_id: string };
+        Returns: boolean;
       };
       rpc_admin_list_pilot_requests: {
         Args: { p_id?: string };
@@ -881,6 +948,7 @@ export type Database = {
         Args: { p_request_id: string };
         Returns: boolean;
       };
+      rpc_am_privileged: { Args: { p_organization_id: string }; Returns: boolean };
       rpc_auth_attempt: {
         Args: {
           p_email_hash: string;
@@ -896,6 +964,10 @@ export type Database = {
       };
       rpc_auth_attempt_reset: { Args: { p_email_hash: string }; Returns: undefined };
       rpc_auth_link_failure: { Args: { p_ip_hash: string }; Returns: undefined };
+      rpc_change_member_role: {
+        Args: { p_employee_id: string; p_role: string };
+        Returns: undefined;
+      };
       rpc_clock: {
         Args: {
           p_client_captured_at?: string;
@@ -975,6 +1047,7 @@ export type Database = {
           p_employee_code?: string;
           p_org: string;
           p_site_ids?: string[];
+          p_statute?: string;
         };
         Returns: string;
       };
@@ -1020,6 +1093,11 @@ export type Database = {
           p_window_start: string;
         };
         Returns: Json;
+      };
+      rpc_has_leaver_records: { Args: Record<PropertyKey, never>; Returns: boolean };
+      rpc_invite_existing_employee: {
+        Args: { p_email: string; p_employee_id: string; p_role?: string };
+        Returns: string;
       };
       rpc_invite_member: {
         Args: {
@@ -1108,6 +1186,7 @@ export type Database = {
           tries_left: number;
         }[];
       };
+      rpc_kiosk_unpause: { Args: { p_device_id: string }; Returns: undefined };
       rpc_link_invited_user: {
         Args: { p_invitation_id: string; p_user_id: string };
         Returns: string;
@@ -1145,6 +1224,21 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      rpc_manager_correction_authors: {
+        Args: { p_ids: string[] };
+        Returns: {
+          author_name: string;
+          correction_id: string;
+        }[];
+      };
+      rpc_my_closed_organizations: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          closed_at: string;
+          grace_ends_at: string;
+          organization_name: string;
+        }[];
       };
       rpc_my_data_export: { Args: Record<PropertyKey, never>; Returns: Json };
       rpc_my_pending_invitations: {
@@ -1264,6 +1358,14 @@ export type Database = {
         Args: { p_employee_id: string; p_pin: string };
         Returns: undefined;
       };
+      rpc_set_employee_statute: {
+        Args: { p_employee_id: string; p_statute: string };
+        Returns: undefined;
+      };
+      rpc_set_manager_sites: {
+        Args: { p_employee_id: string; p_site_ids: string[] };
+        Returns: undefined;
+      };
       rpc_set_my_pin: { Args: { p_pin: string }; Returns: number };
       rpc_set_org_module: {
         Args: { p_config?: Json; p_enabled: boolean; p_module: string; p_org: string };
@@ -1318,7 +1420,7 @@ export type Database = {
           p_sector: string;
           p_vat_number: string;
         };
-        Returns: boolean;
+        Returns: string;
       };
       rpc_update_employee: {
         Args: {

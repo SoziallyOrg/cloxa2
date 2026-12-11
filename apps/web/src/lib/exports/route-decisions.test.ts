@@ -2,7 +2,12 @@ import { generateKeyPairSync, type KeyObject } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import { downloadAccess, integrityVerdict, selfExportRequest } from "./route-decisions";
+import {
+  auditIntegrityReason,
+  downloadAccess,
+  integrityVerdict,
+  selfExportRequest,
+} from "./route-decisions";
 import {
   checkSignature,
   DEV_UNSIGNED_KEY_ID,
@@ -66,6 +71,30 @@ describe("integrityVerdict", () => {
     expect(verdictFor(check)).toEqual({ ok: false, status: 409, reason: "signature" });
   });
 
+  it("gives 409 with its own reason when the key id is not in the ring", () => {
+    const check = checkSignature({
+      bytes,
+      signatureHex,
+      keyId: "prod-1",
+      keys,
+      production: true,
+    });
+    expect(check).toBe("unknown_key");
+    expect(verdictFor(check)).toEqual({
+      ok: false,
+      status: 409,
+      reason: "unknown_key",
+    });
+  });
+
+  it("checks the hash before the key", () => {
+    expect(verdictFor("unknown_key", Buffer.from("{}"))).toEqual({
+      ok: false,
+      status: 409,
+      reason: "hash",
+    });
+  });
+
   it("gives 409 for dev-unsigned exports in production", () => {
     const check = checkSignature({
       bytes,
@@ -95,6 +124,14 @@ describe("integrityVerdict", () => {
       status: 409,
       reason: "hash",
     });
+  });
+});
+
+describe("auditIntegrityReason", () => {
+  it("stores an unknown key as a signature failure (the database knows two reasons)", () => {
+    expect(auditIntegrityReason("hash")).toBe("hash");
+    expect(auditIntegrityReason("signature")).toBe("signature");
+    expect(auditIntegrityReason("unknown_key")).toBe("signature");
   });
 });
 

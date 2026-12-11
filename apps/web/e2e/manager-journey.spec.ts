@@ -38,6 +38,7 @@ async function ensureOff(page: Page): Promise<void> {
   }
   if (await stop.isVisible()) {
     await stop.click();
+    await button(page, "Ja, stop werk").click();
     await expect(start).toBeVisible({ timeout: 15_000 });
   }
 }
@@ -131,7 +132,7 @@ test("manager approves a correction and invites a new team member", async ({
   await button(page, "Versturen").click();
   // The correction write (append-only, hash-chained audit row) can take a
   // few seconds against the local Supabase stack.
-  await expect(page.getByRole("status")).toHaveText("Je melding is verstuurd.", {
+  await expect(page.getByRole("status")).toHaveText("Je vraag is verstuurd.", {
     timeout: 15_000,
   });
 
@@ -141,7 +142,7 @@ test("manager approves a correction and invites a new team member", async ({
   const managerErrors = collectConsoleErrors(managerPage);
   await enrolManagerTotp(managerPage);
   await managerPage.goto("/manage/vragen");
-  await expect(managerPage.getByRole("heading", { level: 1 })).toHaveText("Aanvragen");
+  await expect(managerPage.getByRole("heading", { level: 1 })).toHaveText("Vragen");
 
   // Desktop: a table of requests; choosing a row puts its detail in the side panel.
   const row = managerPage.getByRole("row").filter({ hasText: EMPLOYEE_NAME });

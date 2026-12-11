@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
+import { t } from "@cloxa/i18n";
+
 import { KioskShell } from "@/components/kiosk/KioskShell";
 import { ErrorView } from "@/components/ui/ErrorView";
 import { nextFailureCount, retryDelayMs } from "@/lib/kiosk/retry";
@@ -32,7 +34,7 @@ export default function KioskError({ retry }: { error: Error; retry: () => void 
 
   return (
     <KioskShell>
-      <ErrorView onRetry={retry} />
+      <ErrorView onRetry={retry} body={t("errors.genericBodyEmployee")} />
     </KioskShell>
   );
 }

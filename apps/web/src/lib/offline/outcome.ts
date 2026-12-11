@@ -12,7 +12,12 @@ import type { QueueEntry, SettledOutcome, SyncOutcome } from "./queue";
 export function outcomeFromResult(result: ClockOfflineResult): SyncOutcome {
   switch (result.outcome) {
     case "recorded":
-      return { outcome: "recorded" };
+      return result.late
+        ? {
+            outcome: "recorded",
+            late: { adjustRequested: result.late.correctionId !== null },
+          }
+        : { outcome: "recorded" };
     case "correction_requested":
       return { outcome: "correction_requested", reason: result.reason };
     case "rejected":
@@ -33,16 +38,27 @@ export function outcomeFromError(error: unknown): SyncOutcome {
   if (error instanceof RpcError && (error.code === "42501" || error.code === "22023")) {
     return { outcome: "rejected", reason: error.message };
   }
+  // The organization was closed (ADR 018): it never reopens, so the press is dropped.
+  if (error instanceof RpcError && error.message === "organization_closed") {
+    return { outcome: "rejected", reason: error.message };
+  }
+  // 54000: too many offline events or requests in the last hour (a script or a
+  // broken clock, not a three-day queue). Never dropped: the entry stays on the
+  // device and goes through once the hour has room. The run stops at the first
+  // retry and the next one comes on the 60 s tick, so this cannot spin.
   return { outcome: "retry" };
 }
 
 export type OfflineMessageKey =
   | "offline.correctionRequested"
+  | "offline.recordedLate"
+  | "offline.recordedLateNoRequest"
   | "offline.rejectedDisabled"
   | "offline.rejectedDeviceClock"
   | "offline.rejectedTooOld"
   | "offline.rejectedGeneric"
-  | "offline.staleDropped";
+  | "offline.staleDropped"
+  | "offline.forgottenQueued";
 
 export interface OfflineMessage {
   readonly tone: "info" | "error";
@@ -50,7 +66,10 @@ export interface OfflineMessage {
   readonly values: Readonly<Record<string, string>>;
 }
 
-/** What to tell the employee about a settled entry; recorded needs no words. */
+/**
+ * What to tell the employee about a settled entry. Recorded needs no words,
+ * unless it came in too late to keep the device time.
+ */
 export function messageFor(
   entry: QueueEntry,
   result: SettledOutcome,
@@ -58,7 +77,14 @@ export function messageFor(
   const values = { time: formatBrusselsTime(new Date(entry.capturedAt)) };
   switch (result.outcome) {
     case "recorded":
-      return null;
+      if (!result.late) return null;
+      return {
+        tone: "info",
+        key: result.late.adjustRequested
+          ? "offline.recordedLate"
+          : "offline.recordedLateNoRequest",
+        values,
+      };
     case "correction_requested":
       return { tone: "info", key: "offline.correctionRequested", values };
     case "rejected":

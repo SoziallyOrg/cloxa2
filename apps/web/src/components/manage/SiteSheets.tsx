@@ -6,13 +6,14 @@ import { useRouter } from "next/navigation";
 import { t, type CatalogKey } from "@cloxa/i18n";
 
 import type { SiteActionResult } from "@/app/manage/(beveiligd)/meer/locaties/actions";
+import { callAction } from "@/lib/actions/call";
 
+import { ErrorNotice } from "../ui/ActionError";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { Row } from "../ui/List";
 import { NavBarButton } from "../ui/NavBar";
-import { Notice } from "../ui/Notice";
 import { Sheet } from "../ui/Sheet";
 import { TextInput } from "../ui/TextInput";
 
@@ -32,7 +33,8 @@ export function NewSite({ action }: NewSiteProps) {
     event.preventDefault();
     setErrorKey(null);
     startTransition(async () => {
-      const result = await action({ name });
+      const call = await callAction(() => action({ name }), "manageSites.errorGeneric");
+      const result = call.ok ? call.value : call;
       if (!result.ok) {
         setErrorKey(result.errorKey ?? "manageSites.errorGeneric");
         return;
@@ -63,9 +65,7 @@ export function NewSite({ action }: NewSiteProps) {
       >
         <form onSubmit={submit} className="flex flex-col gap-6">
           {errorKey ? (
-            <Notice tone="error" onDismiss={() => setErrorKey(null)}>
-              {t(errorKey)}
-            </Notice>
+            <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
           ) : null}
           <Field id="site-new-name" label={t("manageSites.nameLabel")}>
             <TextInput
@@ -112,7 +112,11 @@ export function SiteRow({ siteId, name, active, action }: SiteRowProps) {
   function run(next: { name: string; active: boolean }, closeAfter: boolean) {
     setErrorKey(null);
     startTransition(async () => {
-      const result = await action({ siteId, ...next });
+      const call = await callAction(
+        () => action({ siteId, ...next }),
+        "manageSites.errorGeneric",
+      );
+      const result = call.ok ? call.value : call;
       if (!result.ok) {
         setErrorKey(result.errorKey ?? "manageSites.errorGeneric");
         return;
@@ -147,9 +151,7 @@ export function SiteRow({ siteId, name, active, action }: SiteRowProps) {
         >
           <div className="flex flex-col gap-6">
             {errorKey ? (
-              <Notice tone="error" onDismiss={() => setErrorKey(null)}>
-                {t(errorKey)}
-              </Notice>
+              <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
             ) : null}
             <form
               onSubmit={(event) => {

@@ -6,6 +6,7 @@ import {
   homeFor,
   isPrivileged,
   isRole,
+  organizationToShow,
   type ActiveMembership,
 } from "./routing";
 
@@ -74,5 +75,41 @@ describe("destinationFor", () => {
     expect(destinationFor({ kind: "member", role: "admin", hasEmployee: false })).toBe(
       "/manage",
     );
+  });
+});
+
+describe("routing after choosing an organization", () => {
+  // /start routes on memberships alone (a waiting invitation is only a notice in
+  // the app frame), so a chosen organization always leads to its own home.
+  const employeeHere = membership("a", "employee");
+  const managerThere = membership("b", "manager");
+  const route = (chosen: string) => {
+    const choice = chooseMembership([employeeHere, managerThere], chosen);
+    if (choice.kind !== "selected") return destinationFor({ kind: "choose" });
+    return destinationFor({
+      kind: "member",
+      role: choice.membership.role,
+      hasEmployee: true,
+    });
+  };
+
+  it("lands in /app or /manage after the cookie choice", () => {
+    expect(route("a")).toBe("/app");
+    expect(route("b")).toBe("/manage");
+  });
+
+  it("goes back to the chooser only while no valid choice exists", () => {
+    expect(route("gone")).toBe("/kies-organisatie");
+  });
+});
+
+describe("organizationToShow", () => {
+  const a = membership("a", "employee");
+  const b = membership("b", "manager");
+
+  it("names the organization only for people who work for several", () => {
+    expect(organizationToShow([a], a)).toBeNull();
+    expect(organizationToShow([a, b], a)).toBe("Org a");
+    expect(organizationToShow([a, b], { organizationName: "" })).toBeNull();
   });
 });

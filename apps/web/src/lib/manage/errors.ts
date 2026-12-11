@@ -15,6 +15,8 @@ export type DecideCorrectionErrorKey =
   | "manageVragen.errorSelfDecision"
   | "manageVragen.errorStale"
   | "manageVragen.errorEmployeeInactive"
+  | "manageVragen.errorAfterLeft"
+  | "manageVragen.errorOpenShift"
   | "manageVragen.errorGeneric";
 
 export function mapDecideCorrectionError(error: unknown): DecideCorrectionErrorKey {
@@ -26,6 +28,10 @@ export function mapDecideCorrectionError(error: unknown): DecideCorrectionErrorK
         return "manageVragen.errorSelfDecision";
       case "employee_inactive":
         return "manageVragen.errorEmployeeInactive";
+      case "event_after_left_at":
+        return "manageVragen.errorAfterLeft";
+      case "open_shift":
+        return "manageVragen.errorOpenShift";
       case "not_pending":
       case "target_not_effective":
       case "stale_target":
@@ -43,6 +49,8 @@ export const DECIDE_ERROR_KEYS = [
   "manageVragen.errorSelfDecision",
   "manageVragen.errorStale",
   "manageVragen.errorEmployeeInactive",
+  "manageVragen.errorAfterLeft",
+  "manageVragen.errorOpenShift",
   "manageVragen.errorGeneric",
   "manageVragen.rejectNoteRequired",
 ] as const;
@@ -64,6 +72,8 @@ export type ManagerCorrectErrorKey =
   | "manageCorrection.errorInvalid"
   | "manageCorrection.errorAnonymised"
   | "manageCorrection.errorInactive"
+  | "manageCorrection.errorAfterLeft"
+  | "manageCorrection.errorOpenShift"
   | "manageCorrection.errorSiteInactive"
   | "manageCorrection.errorTargetStale"
   | "manageCorrection.errorTooOld"
@@ -115,6 +125,10 @@ export function mapManagerCorrectError(error: unknown): ManagerCorrectErrorKey {
       return "manageCorrection.errorAnonymised";
     case "employee_inactive":
       return "manageCorrection.errorInactive";
+    case "event_after_left_at":
+      return "manageCorrection.errorAfterLeft";
+    case "open_shift":
+      return "manageCorrection.errorOpenShift";
     case "site_inactive":
       return "manageCorrection.errorSiteInactive";
     case "target_not_effective":
@@ -166,28 +180,54 @@ export function mapSetScheduleError(error: unknown): SetScheduleErrorKey {
   return "schedule.errorGeneric";
 }
 
-/** The invitation exists, but the e-mail to the person could not be sent or accepted. */
+/**
+ * The invitation exists, but the e-mail to the person could not be sent or
+ * accepted. `mail_rate_limited`: Supabase's hourly mail limit; the invitation
+ * then stays open for "Opnieuw versturen". `code` is the error code for the
+ * log and HQ, never a message or address.
+ */
 export class InviteDeliveryError extends Error {
-  constructor() {
+  readonly reason: "mail_rate_limited" | "failed";
+  readonly code: string;
+
+  constructor(reason: "mail_rate_limited" | "failed" = "failed", code = "unknown") {
     super("invite_delivery_failed");
     this.name = "InviteDeliveryError";
+    this.reason = reason;
+    this.code = code;
   }
 }
 
 export type InviteErrorKey =
   | "manageTeam.errorEmailInUse"
+  | "manageTeam.errorEmailLeft"
+  | "manageTeam.errorEmailLeftManager"
   | "manageTeam.errorSiteNotManaged"
   | "manageTeam.errorRoleNotAllowed"
   | "manageTeam.errorEmailDelivery"
+  | "manageTeam.errorMailLimit"
   | "manageTeam.errorResendTooSoon"
   | "manageTeam.errorRateLimited"
   | "manageTeam.errorInviteClosed"
+  | "manageTeam.errorPersonLeft"
+  | "manageEmployee.inviteErrorHasLogin"
+  | "manageEmployee.inviteErrorOpen"
   | "manageTeam.errorGeneric";
 
-export function mapInviteError(error: unknown): InviteErrorKey {
-  if (error instanceof InviteDeliveryError) return "manageTeam.errorEmailDelivery";
+export function mapInviteError(error: unknown, callerRole?: string): InviteErrorKey {
+  if (error instanceof InviteDeliveryError) {
+    return error.reason === "mail_rate_limited"
+      ? "manageTeam.errorMailLimit"
+      : "manageTeam.errorEmailDelivery";
+  }
   if (error instanceof RpcError) {
     switch (error.message) {
+      // Someone who left is still a member: point to "Terug in dienst".
+      // A manager cannot see leavers outside their sites: ask an admin instead.
+      case "already_member_suspended":
+        return callerRole === "manager"
+          ? "manageTeam.errorEmailLeftManager"
+          : "manageTeam.errorEmailLeft";
       case "already_invited":
       case "already_member":
       case "email_already_invited":
@@ -197,6 +237,16 @@ export function mapInviteError(error: unknown): InviteErrorKey {
         return "manageTeam.errorSiteNotManaged";
       case "role_not_allowed":
         return "manageTeam.errorRoleNotAllowed";
+      // "Uitnodigen voor de app" for an existing person.
+      case "employee_has_login":
+        return "manageEmployee.inviteErrorHasLogin";
+      case "employee_already_invited":
+        return "manageEmployee.inviteErrorOpen";
+      case "employee_left":
+      case "employee_inactive":
+      case "employee_anonymised":
+      case "employee_unavailable":
+        return "manageTeam.errorPersonLeft";
       case "resend_too_soon":
         return "manageTeam.errorResendTooSoon";
       case "resend_rate_limited":
@@ -248,6 +298,48 @@ export function mapPersonError(error: unknown): PersonErrorKey {
       return "manageTeam.errorPersonLeft";
     case "open_shift_at_site":
       return "manageTeam.errorOpenShift";
+    default:
+      return "manageTeam.errorGeneric";
+  }
+}
+
+export type MemberRoleErrorKey =
+  | "manageEmployee.errorRoleSelf"
+  | "manageEmployee.errorRoleNoSites"
+  | "manageEmployee.errorRoleNotActive"
+  | "manageEmployee.errorNotManager"
+  | "manageTeam.errorRoleNotAllowed"
+  | "manageTeam.errorSiteInvalid"
+  | "manageTeam.errorSiteRequired"
+  | "manageTeam.errorRateLimited"
+  | "manageTeam.errorNotAllowed"
+  | "manageTeam.errorPersonLeft"
+  | "manageTeam.errorGeneric";
+
+/** Every refusal of `rpc_change_member_role` and `rpc_set_manager_sites`, as a copy key. */
+export function mapMemberRoleError(error: unknown): MemberRoleErrorKey {
+  if (!(error instanceof RpcError)) return "manageTeam.errorGeneric";
+  switch (error.message) {
+    case "self_change_not_allowed":
+      return "manageEmployee.errorRoleSelf";
+    case "role_not_allowed":
+      return "manageTeam.errorRoleNotAllowed";
+    // The only active sites the person works on are none: they need one first.
+    case "site_required":
+      return "manageEmployee.errorRoleNoSites";
+    case "invalid_site":
+      return "manageTeam.errorSiteInvalid";
+    case "member_not_active":
+      return "manageEmployee.errorRoleNotActive";
+    case "not_a_manager":
+      return "manageEmployee.errorNotManager";
+    case "update_rate_limited":
+      return "manageTeam.errorRateLimited";
+    case "not_authorized":
+      return "manageTeam.errorNotAllowed";
+    case "employee_left":
+    case "employee_anonymised":
+      return "manageTeam.errorPersonLeft";
     default:
       return "manageTeam.errorGeneric";
   }

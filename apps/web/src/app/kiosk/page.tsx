@@ -77,6 +77,14 @@ export default async function KioskPage() {
         </Message>
       );
     }
+    if (code === "site_inactive") {
+      // A manager can reactivate the site at any time: look again every minute.
+      return (
+        <Message title={t("kiosk.siteInactiveTitle")} body={t("kiosk.siteInactive")}>
+          <AutoRefresh intervalMs={PAUSED_REFRESH_MS} />
+        </Message>
+      );
+    }
     if (code === "device_paused") {
       return (
         <Message title={t("kiosk.pausedTitle")} body={t("kiosk.pausedBody")}>

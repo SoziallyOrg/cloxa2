@@ -14,6 +14,10 @@ export interface RequestsBoardProps {
   requests: readonly RequestModel[];
   approveAction: (formData: FormData) => Promise<void>;
   rejectAction: (formData: FormData) => Promise<void>;
+  /** The request to open first (from `?vraag=`). */
+  focusId?: string | null;
+  /** The request whose last decision failed as outdated: its reject note is prefilled. */
+  staleId?: string | null;
 }
 
 /** "08:30 → 08:00", the change in one line for the table. */
@@ -34,8 +38,12 @@ export function RequestsBoard({
   requests,
   approveAction,
   rejectAction,
+  focusId = null,
+  staleId = null,
 }: RequestsBoardProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(focusId);
+  const rejectNoteFor = (id: string) =>
+    id === staleId ? { rejectNote: t("manageVragen.rejectNotePrefill") } : {};
   const selected = requests.find((request) => request.id === selectedId) ?? null;
   const pending = requests.some((request) => request.decision === undefined);
   const actions = pending ? { approveAction, rejectAction } : {};
@@ -44,8 +52,12 @@ export function RequestsBoard({
     <>
       <ul aria-live="polite" className="flex flex-col gap-4 lg:hidden">
         {requests.map((request) => (
-          <li key={request.id}>
-            <RequestCard request={request} {...actions} />
+          <li key={request.id} id={`vraag-${request.id}`} className="scroll-mt-24">
+            <RequestCard
+              request={request}
+              {...actions}
+              {...rejectNoteFor(request.id)}
+            />
           </li>
         ))}
       </ul>
@@ -121,7 +133,12 @@ export function RequestsBoard({
             <h2 className="hidden text-title-2 xl:block">
               {t("manageVragen.detailHeading")}
             </h2>
-            <RequestCard request={selected} surface="soft" {...actions} />
+            <RequestCard
+              request={selected}
+              surface="soft"
+              {...actions}
+              {...rejectNoteFor(selected.id)}
+            />
           </div>
         ) : (
           <p className="text-callout text-ink-2">{t("manageVragen.detailHint")}</p>

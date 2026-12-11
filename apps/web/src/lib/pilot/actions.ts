@@ -26,7 +26,7 @@ const SENT_PATH = "/aanvragen/verstuurd";
  * "thank you" page, whether the request was stored, rate limited (3 per email
  * and 10 per IP per day, in the database) or caught by the honeypot, so a bot
  * learns nothing about which check it hit. Order: honeypot, validation,
- * Turnstile, then the limiter (inside the database call), like the login forms:
+ * Turnstile (only this form has it), then the limiter (inside the database call):
  * bots must not use up a real person's limits.
  *
  * The operator mail goes out in `after()` and only for a stored request.
@@ -52,10 +52,10 @@ export async function submitPilot(
   if (human === "unavailable") return { error: t("pilot.unavailable"), ...keep };
   if (human === "failed") return { error: t("auth.turnstile.failed"), ...keep };
 
-  let stored: boolean;
+  let requestId: string | null;
   try {
     const keys = await pilotRequestKeys(data.email);
-    stored = await submitPilotRequest(createServiceClient(), {
+    requestId = await submitPilotRequest(createServiceClient(), {
       companyName: data.company,
       vatNumber: data.vat,
       contactName: data.name,
@@ -77,6 +77,9 @@ export async function submitPilot(
     return { error: t("pilot.unavailable"), ...keep };
   }
 
-  if (stored) after(() => notifyOperator(data));
+  if (requestId !== null) {
+    const id = requestId;
+    after(() => notifyOperator(data, id));
+  }
   redirect(SENT_PATH);
 }
