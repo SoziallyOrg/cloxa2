@@ -1,5 +1,8 @@
+import Link from "next/link";
+
 import { t } from "@cloxa/i18n";
 
+import { correctionHref } from "@/lib/manage/correction-link";
 import type { RequestModel } from "@/lib/manage/requests";
 
 import { cx } from "../ui/cx";
@@ -15,6 +18,8 @@ export interface RequestCardProps {
   readonly rejectAction?: (formData: FormData) => Promise<void>;
   /** Where the actions send you back to on an error; the action validates it. */
   readonly returnTo?: "vandaag" | "aanvragen";
+  /** Starting text for the reject note. */
+  readonly rejectNote?: string;
 }
 
 /**
@@ -29,6 +34,7 @@ export function RequestCard({
   approveAction,
   rejectAction,
   returnTo = "aanvragen",
+  rejectNote,
 }: RequestCardProps) {
   const { id, employeeName, decision } = request;
   return (
@@ -44,6 +50,9 @@ export function RequestCard({
           <p className="text-subhead text-ink-2">
             {request.dayLabel} · {request.kindLabel}
           </p>
+          {request.actorLine ? (
+            <p className="text-caption text-ink-2">{request.actorLine}</p>
+          ) : null}
         </div>
         {decision ? (
           <StatusLine size="sm" tone={decision.tone} label={decision.statusLabel} />
@@ -56,7 +65,12 @@ export function RequestCard({
 
       {request.reason ? (
         <p className="text-subhead break-words text-ink-2">
-          <span className="sr-only">{t("manageVragen.reasonLabel")}: </span>
+          <span className="sr-only">
+            {request.origin === "manager"
+              ? t("manageVragen.reasonLabelManager")
+              : t("manageVragen.reasonLabel")}
+            :{" "}
+          </span>
           {t("manageVragen.reasonQuote", { reason: request.reason })}
         </p>
       ) : null}
@@ -94,6 +108,17 @@ export function RequestCard({
         </p>
       ) : null}
 
+      <Link
+        href={correctionHref(request.employeeId, { date: request.dayKey })}
+        aria-label={t("manageVragen.viewDayLabel", {
+          name: employeeName,
+          day: request.dayLabel,
+        })}
+        className="focus-ring inline-flex min-h-touch-target items-center self-start rounded-control text-subhead font-semibold text-forest underline"
+      >
+        {t("manageVragen.viewDay")}
+      </Link>
+
       {approveAction && rejectAction ? (
         <div className="grid grid-cols-2 gap-2">
           <form action={approveAction} className="contents">
@@ -108,6 +133,7 @@ export function RequestCard({
             employeeName={employeeName}
             action={rejectAction}
             returnTo={returnTo}
+            {...(rejectNote ? { defaultNote: rejectNote } : {})}
             size={surface === "soft" ? "sm" : "md"}
           />
         </div>

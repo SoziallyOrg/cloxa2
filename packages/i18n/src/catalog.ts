@@ -664,6 +664,8 @@ export const catalog = {
   },
   manageCorrection: {
     title: "Correctie voor {name}",
+    pendingRequestNotice: "{name} vroeg zelf al een aanpassing voor deze dag.",
+    pendingRequestLink: "Bekijk de vraag",
     kindAdd: "Een registratie ontbreekt",
     kindAdjust: "Een tijd klopt niet",
     kindRemove: "Deze registratie hoort er niet bij",
@@ -780,9 +782,19 @@ export const catalog = {
     decisionRejected: "Geweigerd",
     decidedNote: "Notitie: {note}",
     errorInvalidSequence:
-      "Deze aanpassing past niet met de andere registraties van die dag.",
+      "Deze vraag past niet meer bij de registraties van die dag (misschien al aangepast). Weiger ze met een korte reden.",
     errorSelfDecision: "Je kan je eigen vraag niet zelf beoordelen.",
-    errorStale: "Deze vraag is niet meer actueel. Ververs de pagina.",
+    errorStale:
+      "Deze vraag past niet meer bij de registraties van die dag (misschien al aangepast). Weiger ze met een korte reden.",
+    // Prefilled in the reject sheet after one of the two errors above.
+    rejectNotePrefill: "Al aangepast door je leidinggevende",
+    reasonLabelManager: "Reden van de leidinggevende",
+    actorFallback: "een beheerder",
+    changedBy: "Aangepast door {name}",
+    requestedDecidedApproved: "Gevraagd door {employee} · goedgekeurd door {name}",
+    requestedDecidedRejected: "Gevraagd door {employee} · geweigerd door {name}",
+    viewDay: "Bekijk dag",
+    viewDayLabel: "Bekijk de dag van {name}: {day}",
     errorEmployeeInactive:
       "Deze medewerker is uit dienst. Je kan de vraag alleen weigeren.",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",

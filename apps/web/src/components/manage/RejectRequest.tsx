@@ -16,6 +16,8 @@ export interface RejectRequestProps {
   employeeName: string;
   action: (formData: FormData) => Promise<void>;
   returnTo?: "vandaag" | "aanvragen";
+  /** Starting text for the note (only for the request that just failed as outdated). */
+  defaultNote?: string;
 }
 
 const NOTE_MAX = 280;
@@ -30,9 +32,10 @@ export function RejectRequest({
   action,
   returnTo = "aanvragen",
   size = "md",
+  defaultNote = "",
 }: RejectRequestProps) {
   const [open, setOpen] = useState(false);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(defaultNote);
   const [missing, setMissing] = useState(false);
   const fieldId = useId();
 
