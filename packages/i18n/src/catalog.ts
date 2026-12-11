@@ -217,7 +217,7 @@ export const catalog = {
     somethingWrong: "Klopt er iets niet?",
     detailTime: "Tijd",
     detailPause: "Pauze",
-    detailNet: "Netto",
+    detailNet: "Gewerkt",
     detailOfflineSkew: "Offline geregistreerd, {value} later verstuurd.",
     downloadHeading: "Download",
     weekSwitcherLabel: "Kies een week",
@@ -249,9 +249,9 @@ export const catalog = {
     emptyBody: 'Klopt er iets niet aan je uren? Tik op "Nieuwe vraag".',
     statusPending: "In behandeling",
     statusApproved: "Goedgekeurd",
-    statusRejected: "Afgewezen",
+    statusRejected: "Geweigerd",
     statusWithdrawn: "Ingetrokken",
-    managerNote: "Notitie van je manager: {note}",
+    managerNote: "Notitie van je leidinggevende: {note}",
     withdraw: "Intrekken",
     withdrawn: "Ingetrokken",
     withdrawFailed: "Intrekken lukte niet. Probeer het opnieuw.",
@@ -261,12 +261,12 @@ export const catalog = {
     detailStatus: "Status",
     detailAsked: "Gevraagd op",
     detailReason: "Jouw reden",
-    detailNote: "Notitie van je manager",
+    detailNote: "Notitie van je leidinggevende",
     was: "Was",
     willBe: "Wordt",
     wasNone: "geen",
     willBeRemoved: "verwijderd",
-    pendingNote: "Je manager bekijkt dit nog.",
+    pendingNote: "Je leidinggevende bekijkt dit nog.",
     managerOrigin: "Aangepast door je leidinggevende",
     managerOriginOn: "Aangepast op {date}",
     managerReason: "Uitleg van je leidinggevende",
@@ -321,7 +321,7 @@ export const catalog = {
     defaultReason: "Geen reden opgegeven.",
     back: "Terug",
     next: "Volgende",
-    summaryTitle: "Controleer je melding",
+    summaryTitle: "Controleer je vraag",
     summaryKind: "Soort: {value}",
     summaryDay: "Dag: {value}",
     summaryMoment: "Moment: {value}",
@@ -329,17 +329,18 @@ export const catalog = {
     summaryReason: "Reden: {value}",
     summaryNoReason: "Geen reden opgegeven",
     submit: "Versturen",
-    submitted: "Je melding is verstuurd.",
+    submitted: "Je vraag is verstuurd.",
     validationError: "Vul dit veld correct in.",
     genericError: "Versturen lukte niet. Probeer het opnieuw.",
-    tooOld: "Deze tijd ligt te ver in het verleden om te melden.",
+    tooOld:
+      "Deze tijd ligt te ver in het verleden om er nog een vraag over te stellen.",
     inFuture: "Deze tijd ligt in de toekomst.",
     invalidSequence: "Deze wijziging past niet bij je andere uren. Kijk de tijden na.",
-    tooManyPending: "Je hebt al te veel meldingen in behandeling.",
+    tooManyPending: "Je hebt al te veel vragen in behandeling.",
     startOver: "Opnieuw beginnen",
     toQuestions: "Naar mijn vragen",
     doneTitle: "Verstuurd",
-    doneBody: "Je leidinggevende bekijkt je melding. Het antwoord zie je bij Vragen.",
+    doneBody: "Je leidinggevende bekijkt je vraag. Het antwoord zie je bij Vragen.",
   },
   auth: {
     confirm: {
@@ -443,7 +444,7 @@ export const catalog = {
     chooseEmployee: "Kies je naam",
     searchPlaceholder: "Zoek een naam",
     noEmployees:
-      "Er staat nog niemand op deze locatie. Vraag je verantwoordelijke om dit in orde te brengen.",
+      "Er staat nog niemand op deze locatie. Vraag je leidinggevende om dit in orde te brengen.",
     pinTitle: "Voer je pincode in",
     pinHint: "4 tot 6 cijfers",
     pinBack: "Terug",
@@ -453,8 +454,7 @@ export const catalog = {
     clearSearch: "Wis zoeken",
     pinConfirm: "OK",
     pinEntered: "{count, plural, one {# cijfer} other {# cijfers}} ingevuld",
-    noPin:
-      "Je hebt nog geen pincode. Vraag je verantwoordelijke om er een in te stellen.",
+    noPin: "Je hebt nog geen pincode. Vraag je leidinggevende om er een in te stellen.",
     actionTitle: "Hallo {name}",
     doneClockIn: "Gestart om {time}, {name}",
     doneClockOut: "Gestopt om {time}, {name}",
@@ -483,7 +483,7 @@ export const catalog = {
     errorPinTriesLeft:
       "Deze pincode klopt niet. Nog {count, plural, one {# poging} other {# pogingen}}.",
     errorLocked:
-      "Te veel verkeerde pincodes. Probeer het over 15 minuten opnieuw, of klok met je eigen telefoon.",
+      "Te veel verkeerde pincodes. Probeer het over 15 minuten opnieuw of vraag je leidinggevende om hulp.",
     errorPaused:
       "Er werden te veel verkeerde pincodes ingevuld. Probeer het over 15 minuten opnieuw.",
     errorUnpaired: "Deze tablet is niet meer gekoppeld.",
@@ -558,7 +558,7 @@ export const catalog = {
     newSheetTitle: "Nieuwe kiosk",
     errorName: "Geef de tablet een naam van hoogstens 100 tekens.",
     errorSite: "Kies een actieve locatie.",
-    errorNotAllowed: "Alleen een eigenaar of admin beheert kiosks.",
+    errorNotAllowed: "Alleen een eigenaar of beheerder beheert kiosks.",
     errorRevoked: "Deze kiosk is ingetrokken.",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",
   },
@@ -632,10 +632,10 @@ export const catalog = {
     panelTitle: "Details",
     panelTabsLabel: "Wat wil je zien?",
     tabPerson: "Medewerker",
-    tabRequests: "Aanvragen",
+    tabRequests: "Vragen",
     personHint: "Kies een medewerker in de lijst om haar of zijn dag te zien.",
-    allRequests: "Alle aanvragen bekijken",
-    requestsCapped: "Hier staan de {shown} oudste van {total} aanvragen.",
+    allRequests: "Alle vragen bekijken",
+    requestsCapped: "Hier staan de {shown} oudste van {total} vragen.",
     statusBreakSince: "Pauze sinds {time}",
     statusStoppedAt: "Gestopt om {time}",
     statusPlannedFrom: "Gepland vanaf {time}",
@@ -706,11 +706,11 @@ export const catalog = {
     errorConflict:
       "Op dat moment staat al een andere registratie. Kies een andere tijd.",
     errorSequenceClockIn:
-      "Dit begin past niet: op dat moment loopt al een shift. Kijk de tijden na.",
+      "Dit begin past niet: op dat moment loopt al een dienst. Kijk de tijden na.",
     errorSequenceClockOut:
-      "Dit einde past niet: op dat moment loopt geen shift. Kijk de tijden na.",
+      "Dit einde past niet: op dat moment loopt geen dienst. Kijk de tijden na.",
     errorSequenceBreakStart:
-      "Deze pauze past niet: op dat moment loopt geen shift, of er is al een pauze. Kijk de tijden na.",
+      "Deze pauze past niet: op dat moment loopt geen dienst, of er is al een pauze. Kijk de tijden na.",
     errorSequenceBreakEnd:
       "Dit einde van de pauze past niet: op dat moment loopt er geen pauze. Kijk de tijden na.",
     errorSequence: "Deze wijziging past niet bij de andere uren. Kijk de tijden na.",
@@ -719,8 +719,8 @@ export const catalog = {
   },
   manageNav: {
     today: "Vandaag",
-    questions: "Aanvragen",
-    questionsWithCount: "Aanvragen ({count})",
+    questions: "Vragen",
+    questionsWithCount: "Vragen ({count})",
     team: "Team",
     more: "Meer",
     switchToEmployee: "Naar mijn klok",
@@ -729,22 +729,22 @@ export const catalog = {
     sidebarLabel: "Beheer",
   },
   manageVragen: {
-    heading: "Aanvragen",
+    heading: "Vragen",
     tabPending: "In behandeling",
     tabDecided: "Behandeld",
     tabOpen: "Open",
-    tabsLabel: "Welke aanvragen?",
+    tabsLabel: "Welke vragen?",
     emptyOpenTitle: "Alles is behandeld",
     emptyOpenBody: "Nieuwe vragen van je team verschijnen hier.",
     removedValue: "verwijderd",
     timelineLabel: "De dag voor en na goedkeuren",
-    rejectTitle: "Aanvraag van {name} weigeren",
+    rejectTitle: "Vraag van {name} weigeren",
     rejectBody: "{name} ziet je reden in de app. De uren blijven zoals ze zijn.",
     rejectConfirm: "Weigeren",
-    empty: "Geen openstaande aanvragen.",
-    emptyBody: "Zodra een medewerker iets meldt, verschijnt het hier.",
-    emptyDecided: "Nog geen behandelde aanvragen.",
-    emptyDecidedBody: "De laatste 30 beoordeelde aanvragen komen hier te staan.",
+    empty: "Geen openstaande vragen.",
+    emptyBody: "Zodra een medewerker een vraag stelt, verschijnt die hier.",
+    emptyDecided: "Nog geen behandelde vragen.",
+    emptyDecidedBody: "De laatste 30 beoordeelde vragen komen hier te staan.",
     employeeLabel: "Medewerker",
     dateLabel: "Datum",
     kindAdd: "Vergeten te klokken",
@@ -767,8 +767,8 @@ export const catalog = {
     changeColumn: "Wijziging",
     reasonColumn: "Reden",
     decisionColumn: "Besluit",
-    detailHeading: "Aanvraag",
-    detailHint: "Kies een aanvraag in de lijst om te zien wat er verandert.",
+    detailHeading: "Vraag",
+    detailHint: "Kies een vraag in de lijst om te zien wat er verandert.",
     reject: "Weigeren",
     rejectNoteLabel: "Reden van weigering",
     rejectNoteHint: "Verplicht bij weigeren. De medewerker ziet deze tekst.",
@@ -778,8 +778,8 @@ export const catalog = {
     decidedNote: "Notitie: {note}",
     errorInvalidSequence:
       "Deze aanpassing past niet met de andere registraties van die dag.",
-    errorSelfDecision: "Je kan je eigen aanvraag niet zelf beoordelen.",
-    errorStale: "Deze aanvraag is niet meer actueel. Ververs de pagina.",
+    errorSelfDecision: "Je kan je eigen vraag niet zelf beoordelen.",
+    errorStale: "Deze vraag is niet meer actueel. Ververs de pagina.",
     errorEmployeeInactive:
       "Deze medewerker is uit dienst. Je kan de vraag alleen weigeren.",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",
@@ -809,8 +809,8 @@ export const catalog = {
     statuteInterim: "Interim",
     statuteOther: "Ander statuut",
     roleEmployee: "Medewerker",
-    roleManager: "Manager",
-    roleAdmin: "Admin",
+    roleManager: "Leidinggevende",
+    roleAdmin: "Beheerder",
     roleOwner: "Eigenaar",
     siteColumn: "Locatie",
     statusColumn: "Status",
@@ -914,7 +914,7 @@ export const catalog = {
     errorOpenShifts:
       "Er is nu iemand ingeklokt op deze locatie. Laat eerst uitklokken.",
     errorTooMany: "Je kunt hoogstens 50 locaties hebben.",
-    errorNotAllowed: "Alleen een eigenaar of admin beheert locaties.",
+    errorNotAllowed: "Alleen een eigenaar of beheerder beheert locaties.",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",
   },
   manageMore: {
@@ -988,7 +988,7 @@ export const catalog = {
       label: "Flexi-jobs",
       summary: "Begin en einde per dag, en afwijkingen van de planning.",
       description:
-        "Toont per dag het begin, het einde en de netto tijd, en zegt wanneer dat meer dan 15 minuten afwijkt van de planning.",
+        "Toont per dag het begin, het einde en de gewerkte tijd, en zegt wanneer dat meer dan 15 minuten afwijkt van de planning.",
       dayLabel: "{day}",
       dayValue: "{range} · {net}",
       dayValueOpen: "{start}, nog bezig",
@@ -1077,24 +1077,25 @@ export const catalog = {
     entityColumn: "Betreft",
     verifyHeading: "Integriteit controleren",
     verifyIntro:
-      "Controleer of de opgeslagen registraties en logboekregels nog exact overeenkomen met wat er werd opgeslagen.",
+      "Cloxa koppelt elke registratie en logboekregel aan de vorige met een controlecode. Deze controle kijkt of die keten ergens breekt.",
     verifyButton: "Controleer integriteit",
     verifyOwnerOnly: "Alleen de eigenaar kan dit controleren.",
     verifyChecking: "Bezig met controleren...",
     verifySuccess:
-      "Alle registraties en logboekregels zijn onveranderd sinds ze werden opgeslagen (gecontroleerd op {time}).",
-    verifyFailureHeading: "Er is een probleem gevonden",
-    verifyFailureClock: "Eerst aangetaste registratie: {id}.",
-    verifyFailureAudit: "Eerst aangetaste logboekregel: {id}.",
-    verifyFailureContact: "Neem contact op met Cloxa-ondersteuning.",
+      "De controle vond geen breuk in de keten van registraties en logboekregels (gecontroleerd op {time}).",
+    verifyFailureHeading: "Er is een breuk in de keten gevonden",
+    verifyFailureClock: "Eerste registratie die niet meer klopt: {id}.",
+    verifyFailureAudit: "Eerste logboekregel die niet meer klopt: {id}.",
+    verifyFailureContact:
+      "Een breuk kan ook een technische oorzaak hebben, zoals een fout bij een update. Neem contact op met Cloxa-ondersteuning.",
     verifyError: "Controleren lukte niet. Probeer het opnieuw.",
-    verifyOkTitle: "Alles klopt",
+    verifyOkTitle: "Geen breuk gevonden",
     rowDetail: "{time} · {actor}",
     filterAction: "Filteren",
     filterActiveNote: "Je ziet een gefilterde lijst.",
     entity: {
       clock_event: "tijdregistratie",
-      correction_request: "correctieaanvraag",
+      correction_request: "vraag om correctie",
       employee: "medewerker",
       export: "export",
       invitation: "uitnodiging",
@@ -1120,10 +1121,10 @@ export const catalog = {
     action: {
       authMfaReset: "Beveiligingsapp gewist door de beheerder van Cloxa",
       clockEventRecorded: "Tijdregistratie opgeslagen",
-      correctionRequestCreated: "Correctieaanvraag ingediend",
-      correctionRequestWithdrawn: "Correctieaanvraag ingetrokken",
-      correctionRequestApproved: "Correctieaanvraag goedgekeurd",
-      correctionRequestRejected: "Correctieaanvraag afgewezen",
+      correctionRequestCreated: "Vraag om correctie ingediend",
+      correctionRequestWithdrawn: "Vraag om correctie ingetrokken",
+      correctionRequestApproved: "Vraag om correctie goedgekeurd",
+      correctionRequestRejected: "Vraag om correctie geweigerd",
       correctionRequestCreatedByManager: "{actor} corrigeerde de uren van {employee}",
       correctionRequestApprovedByManager:
         "Correctie van de uren van {employee} toegepast",
@@ -1180,6 +1181,8 @@ export const catalog = {
     intro:
       "Een export is een momentopname van de uren. Latere correcties komen er niet in: maak dan een nieuwe export. Elke download wordt bijgehouden.",
     indicative: "Het verschil met het rooster is indicatief.",
+    // LAWYER REVIEW: "niet gewijzigd" must not read as a guarantee; check this
+    // wording together with the other integrity copy before the pilot.
     csvUnsigned:
       "Bij deze oudere export heeft alleen het JSON-bestand een digitale handtekening. Daarmee kan iemand nagaan of de uren achteraf gewijzigd zijn.",
     checkFiles: "Bestanden voor een controle",
@@ -1318,8 +1321,8 @@ export const catalog = {
     addCorrection: "Correctie toevoegen",
     adjustShift: "Aanpassen",
     adjustShiftFor: "Uren van {date} aanpassen",
-    correctionsHeading: "Meldingen",
-    noCorrections: "Nog geen meldingen.",
+    correctionsHeading: "Vragen en correcties",
+    noCorrections: "Nog geen vragen of correcties.",
     scheduleHeading: "Rooster",
     scheduleEditLink: "Rooster aanpassen",
     scheduleRow: "{date}: {range}",
@@ -1344,7 +1347,7 @@ export const catalog = {
     offboardConsequenceUndo:
       'Vergist? Met de knop "Terug in dienst" draai je dit terug.',
     offboardConfirm: "Ja, zet uit dienst",
-    offboardCancel: "Annuleren",
+    offboardCancel: "Annuleer",
     reinstateButton: "Terug in dienst",
     reinstateNote:
       'Klokt deze persoon op de kiosk? Stel na "Terug in dienst" een nieuwe pincode in: de oude is gewist.',
@@ -1394,7 +1397,7 @@ export const catalog = {
       "De app bewaart de klok-actie op het toestel en verstuurt ze zodra er weer verbinding is.",
     skewLabel: "Hoe laat mag een offline klok-actie binnenkomen? (minuten)",
     skewHint:
-      "Komt ze later binnen, dan moet een manager ze goedkeuren. Van 1 tot 4320 minuten.",
+      "Komt ze later binnen, dan moet een leidinggevende ze goedkeuren. Van 1 tot 4320 minuten.",
     correctionLabel: "Hoe ver terug mag iemand een correctie vragen? (dagen)",
     correctionHint: "Van 1 tot 365 dagen.",
     retentionShort: "Bewaren na uit dienst",
@@ -1410,12 +1413,12 @@ export const catalog = {
     submit: "Opslaan",
     saved: "De instellingen zijn opgeslagen.",
     errorGeneric: "Opslaan lukte niet. Probeer het opnieuw.",
-    errorNotAuthorized: "Alleen de eigenaar of een admin kan dit aanpassen.",
+    errorNotAuthorized: "Alleen de eigenaar of een beheerder kan dit aanpassen.",
   },
   myData: {
     heading: "Mijn gegevens",
     intro:
-      "Download alles wat je werkgever via Cloxa over jou bewaart: je uren, je meldingen, je rooster en het logboek.",
+      "Download alles wat je werkgever via Cloxa over jou bewaart: je uren, je vragen, je rooster en het logboek.",
     download: "Download al mijn gegevens",
     format: "Een bestand voor de computer. Je uren zie je altijd onder Uren.",
   },
@@ -1570,7 +1573,7 @@ export const catalog = {
   },
   shifts: {
     pauseValue: "Pauze: {value}",
-    netValue: "Netto: {value}",
+    netValue: "Gewerkt: {value}",
     openEnd: "nog bezig",
     edited: "aangepast",
     emptyTitle: "Nog geen uren",
@@ -1591,9 +1594,9 @@ export const catalog = {
     rejectedDeviceClock:
       "Je registratie van {time} is niet bewaard: de klok van je toestel staat niet juist. Klok opnieuw.",
     rejectedTooOld:
-      "Je registratie van {time} is te oud om nog te versturen. Vraag een correctie aan.",
+      "Je registratie van {time} is te oud om nog te versturen. Stel een vraag bij Vragen.",
     rejectedGeneric:
-      "Je registratie van {time} kon niet bewaard worden. Klok opnieuw of vraag een correctie aan.",
+      "Je registratie van {time} kon niet bewaard worden. Klok opnieuw of stel een vraag bij Vragen.",
     shiftBadge: "offline",
     attentionDelayed: "Offline geregistreerd met vertraging",
     requestLabel: "Offline geregistreerd",
@@ -1603,12 +1606,12 @@ export const catalog = {
     signOutWarning:
       "{count, plural, one {Je hebt nog # registratie die niet verstuurd is. Als je nu afmeldt, blijft ze op dit toestel tot je opnieuw aanmeldt.} other {Je hebt nog # registraties die niet verstuurd zijn. Als je nu afmeldt, blijven ze op dit toestel tot je opnieuw aanmeldt.}}",
     oldOpenShift:
-      "Je bent nog aangemeld sinds {since}. Was je al klaar? Geef dan de echte eindtijd door.",
+      "Volgens Cloxa werk je nog sinds {since}. Was je al klaar? Geef dan de echte eindtijd door.",
     oldOpenShiftLink: "Eindtijd doorgeven",
     signOutAnyway: "Toch afmelden",
-    signOutCancel: "Annuleren",
+    signOutCancel: "Annuleer",
     staleDropped:
-      "Je registratie van {date} om {time} is te oud om nog te versturen en is verwijderd van dit toestel. Vraag een correctie aan.",
+      "Je registratie van {date} om {time} is te oud om nog te versturen en is verwijderd van dit toestel. Stel een vraag bij Vragen.",
   },
   errors: {
     notFoundTitle: "Pagina niet gevonden",
@@ -1617,7 +1620,14 @@ export const catalog = {
     notFoundApp: "Naar mijn klok",
     notFoundManage: "Naar Vandaag",
     genericTitle: "Er ging iets mis",
-    genericBody: "Probeer het opnieuw. Als dit blijft gebeuren, neem contact op.",
+    // Who to contact depends on the area: employees and the kiosk ask their
+    // leidinggevende, managers and admins contact Cloxa.
+    genericBody:
+      "Probeer het opnieuw. Blijft dit gebeuren? Neem dan contact op met Cloxa.",
+    genericBodyEmployee:
+      "Probeer het opnieuw. Blijft dit gebeuren? Vraag dan hulp aan je leidinggevende.",
+    genericBodyManage:
+      "Probeer het opnieuw. Blijft dit gebeuren? Neem dan contact op met Cloxa-ondersteuning.",
     retry: "Opnieuw proberen",
     appUpdated:
       "Cloxa is net bijgewerkt. Je wijziging is nog niet bewaard. Herlaad de pagina en probeer opnieuw.",

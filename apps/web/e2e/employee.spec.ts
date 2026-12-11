@@ -148,7 +148,7 @@ test("employee clocks a shift with a break, sees it in Mijn uren and asks for a 
   await page.getByLabel(/^Reden/).fill(reason);
   await expect(page.getByText(`Reden: ${reason}`)).toBeVisible();
   await button(page, "Versturen").click();
-  await expect(page.getByRole("status")).toHaveText("Je melding is verstuurd.");
+  await expect(page.getByRole("status")).toHaveText("Je vraag is verstuurd.");
 
   // Vragen: the request is pending; withdrawing it keeps the next run clean.
   await page.getByRole("link", { name: "Vragen", exact: true }).click();
