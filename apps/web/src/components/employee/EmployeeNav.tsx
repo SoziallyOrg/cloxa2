@@ -8,7 +8,7 @@ import { t } from "@cloxa/i18n";
 import type { ClockBarData } from "@/lib/clock/bar";
 
 import { ClockBar, ClockBarProvider, ClockBarSpacer } from "../clock/ClockBar";
-import { PhoneTopBar, SidebarHead } from "../shell/FrameParts";
+import { OrganizationName, PhoneTopBar, SidebarHead } from "../shell/FrameParts";
 import { SidebarLayout, SidebarNav } from "../ui/SidebarLayout";
 import { TabBar, type NavItem } from "../ui/TabBar";
 import { AccountButton } from "./Account";
@@ -53,6 +53,8 @@ export interface EmployeeFrameProps {
   pendingQuestions: number;
   /** The person also has a manager, admin or owner role: the role switch shows. */
   canManage: boolean;
+  /** Current organization, only for people with 2+ (`organizationToShow`). */
+  organizationName?: string | null;
   /** Set while they are clocked in: the clock bar (off the Klok screen). */
   clockBar: ClockBarData | null;
   children: React.ReactNode;
@@ -66,23 +68,32 @@ export interface EmployeeFrameProps {
 export function EmployeeFrame({
   pendingQuestions,
   canManage,
+  organizationName = null,
   clockBar,
   children,
 }: EmployeeFrameProps) {
   const pathname = usePathname();
   const items = navItems(pathname, pendingQuestions);
   const label = t("bottomNav.label");
-  const roles = { current: "app", hasEmployee: true, canManage } as const;
+  const roles = {
+    current: "app",
+    hasEmployee: true,
+    canManage,
+    organizationName,
+  } as const;
   // Klok draws its own top row inside the status block; Uren has a wide table.
   const onKlok = pathname === "/app";
   const wide = onKlok || pathname.startsWith("/app/uren");
 
   return (
     <ClockBarProvider data={clockBar}>
-      <CanManageProvider canManage={canManage}>
+      <CanManageProvider canManage={canManage} organizationName={organizationName}>
         <SidebarLayout
           wide={wide}
           {...(onKlok ? {} : { topBar: <PhoneTopBar {...roles} /> })}
+          organization={
+            organizationName ? <OrganizationName name={organizationName} /> : null
+          }
           contentEnd={<ClockBarSpacer placement="content" />}
           sidebar={
             <>

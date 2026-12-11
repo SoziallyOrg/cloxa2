@@ -1,20 +1,13 @@
 import { redirect } from "next/navigation";
 
 import { getAuthContext, routingState } from "@/lib/auth/context";
-import { loadPendingInvitations } from "@/lib/auth/pending-invitations";
 import { destinationFor } from "@/lib/auth/routing";
-import { createClient } from "@/lib/supabase/server";
 
 /**
  * Post-login router: sends each person to the one place that fits their role.
- * Someone who already works somewhere and has an invitation waiting answers it
- * first (the chooser), because a second organization is never joined silently.
+ * A waiting invitation never decides this: it shows as a notice in /app and
+ * /manage, and the person answers it in the chooser whenever they want.
  */
 export default async function StartPage() {
-  const context = await getAuthContext();
-  if (context.kind === "member" || context.kind === "choose") {
-    const pending = await loadPendingInvitations(await createClient());
-    if (pending.length > 0) redirect("/kies-organisatie");
-  }
-  redirect(destinationFor(routingState(context)));
+  redirect(destinationFor(routingState(await getAuthContext())));
 }

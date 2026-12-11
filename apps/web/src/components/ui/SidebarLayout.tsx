@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { Route } from "next";
 import type { ReactNode } from "react";
 
+import { t } from "@cloxa/i18n";
+
 import { cx } from "./cx";
 import { SidePanelHost } from "./SidePanel";
 import type { NavItem } from "./TabBar";
@@ -11,6 +13,8 @@ export interface SidebarLayoutProps {
   sidebar: ReactNode;
   /** Phones: logo left, role switch right, above the content. */
   topBar?: ReactNode;
+  /** The current organization, for tablet widths (768-1023px) where neither the top bar nor the sidebar text shows. */
+  organization?: ReactNode;
   /** Phones: the `TabBar`, fixed at the bottom. */
   tabBar?: ReactNode;
   /** Room for the clock bar above the tab bar / along the bottom. */
@@ -28,6 +32,7 @@ export interface SidebarLayoutProps {
 export function SidebarLayout({
   sidebar,
   topBar,
+  organization,
   tabBar,
   contentEnd,
   wide = false,
@@ -35,7 +40,10 @@ export function SidebarLayout({
 }: SidebarLayoutProps) {
   return (
     <div className="min-h-dvh bg-paper md:flex">
-      <aside className="sticky top-0 z-20 hidden h-dvh w-sidebar-icons shrink-0 flex-col gap-5 overflow-x-hidden overflow-y-auto border-r border-line bg-card px-3 py-5 md:flex lg:w-sidebar lg:px-4">
+      <aside
+        aria-label={t("shell.sidebarAreaLabel")}
+        className="sticky top-0 z-20 hidden h-dvh w-sidebar-icons shrink-0 flex-col gap-5 overflow-x-hidden overflow-y-auto border-r border-line bg-card px-3 py-5 md:flex lg:w-sidebar lg:px-4"
+      >
         {sidebar}
       </aside>
       <SidePanelHost>
@@ -50,6 +58,11 @@ export function SidebarLayout({
           {topBar ? (
             <div className="px-gutter pt-[calc(env(safe-area-inset-top)+0.75rem)] md:hidden">
               {topBar}
+            </div>
+          ) : null}
+          {organization ? (
+            <div className="hidden px-gutter-desktop pt-4 md:block lg:hidden">
+              {organization}
             </div>
           ) : null}
           <main

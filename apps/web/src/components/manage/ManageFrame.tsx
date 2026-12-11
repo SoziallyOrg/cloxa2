@@ -17,7 +17,7 @@ import type { ClockBarData } from "@/lib/clock/bar";
 import { isWideManagePage } from "@/lib/manage/layout";
 
 import { ClockBar, ClockBarProvider, ClockBarSpacer } from "../clock/ClockBar";
-import { PhoneTopBar, SidebarHead } from "../shell/FrameParts";
+import { OrganizationName, PhoneTopBar, SidebarHead } from "../shell/FrameParts";
 import { SidebarLayout, SidebarNav } from "../ui/SidebarLayout";
 import { TabBar, type NavItem } from "../ui/TabBar";
 import {
@@ -107,6 +107,8 @@ export interface ManageFrameProps {
   pendingRequests: number;
   /** Owner or admin: the sidebar also lists Kiosks. */
   canAdmin?: boolean;
+  /** Current organization, only for people with 2+ (`organizationToShow`). */
+  organizationName?: string | null;
   /** Set while the manager (who also has an employee record) is clocked in. */
   clockBar: ClockBarData | null;
   children: ReactNode;
@@ -123,6 +125,7 @@ export function ManageFrame({
   pendingRequests,
   clockBar,
   canAdmin = false,
+  organizationName = null,
   children,
 }: ManageFrameProps) {
   const pathname = usePathname();
@@ -132,6 +135,7 @@ export function ManageFrame({
     current: "manage",
     hasEmployee: account.canClock,
     canManage: true,
+    organizationName,
   } as const;
 
   return (
@@ -140,6 +144,9 @@ export function ManageFrame({
         <SidebarLayout
           wide={isWideManagePage(pathname)}
           topBar={<PhoneTopBar {...roles} />}
+          organization={
+            organizationName ? <OrganizationName name={organizationName} /> : null
+          }
           contentEnd={<ClockBarSpacer placement="content" />}
           sidebar={
             <>
