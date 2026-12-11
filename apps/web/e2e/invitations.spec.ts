@@ -25,7 +25,8 @@ import { collectConsoleErrors, loginWithEmailCode } from "./support";
  *    says whether a login exists.
  * 2. Both invitees log in (a first login joins the bakery on its own).
  * 3. The other organization's owner invites them too. A login that already
- *    works somewhere is never joined silently: it answers on /kies-organisatie.
+ *    works somewhere is never joined silently: a notice in /app links to
+ *    /kies-organisatie, where it answers; the bakery stays usable meanwhile.
  *    One declines and stays where it was; one accepts and then chooses between
  *    the two organizations.
  *
@@ -159,10 +160,14 @@ test("invitations: site picker, resend, same answer for every address, accept an
     await expectSent(modules);
   }
 
-  // Nobody is joined silently: both are asked on /kies-organisatie.
+  // Nobody is joined silently, and nobody is blocked: the bakery stays open with
+  // a notice, and the invitation is answered on /kies-organisatie.
   const invitation = `Uitnodiging van ${MODULES_ORG}`;
   for (const invitee of [decliner, accepter]) {
     await invitee.goto("/start");
+    await expect(invitee).toHaveURL(/\/app$/);
+    await expect(invitee.getByText(`${invitation} wacht op je antwoord`)).toBeVisible();
+    await invitee.getByRole("link", { name: "Bekijk en beantwoord" }).click();
     await expect(invitee).toHaveURL(/\/kies-organisatie$/);
     await expect(
       invitee.getByRole("heading", { name: "Kies je organisatie" }),

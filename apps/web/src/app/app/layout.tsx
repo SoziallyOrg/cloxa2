@@ -5,8 +5,10 @@ import { AccountProvider } from "@/components/employee/Account";
 import { shortDisplayName } from "@/components/employee/account-name";
 import { EmployeeFrame } from "@/components/employee/EmployeeNav";
 import { RegisterShellWorker } from "@/components/offline/ShellWorker";
+import { PendingInvitationNotice } from "@/components/shell/PendingInvitationNotice";
 import { requireEmployeeArea } from "@/lib/auth/context";
-import { isPrivileged } from "@/lib/auth/routing";
+import { loadPendingInvitations } from "@/lib/auth/pending-invitations";
+import { isPrivileged, organizationToShow } from "@/lib/auth/routing";
 import { loadClockBar } from "@/lib/clock/bar";
 import { createClient } from "@/lib/supabase/server";
 
@@ -14,7 +16,7 @@ import { createClient } from "@/lib/supabase/server";
 export default async function EmployeeAppLayout({ children }: { children: ReactNode }) {
   const context = await requireEmployeeArea();
   const supabase = await createClient();
-  const [employeeResult, pendingResult, clockBar] = await Promise.all([
+  const [employeeResult, pendingResult, clockBar, invitations] = await Promise.all([
     supabase
       .from("employees")
       .select("display_name")
@@ -27,6 +29,8 @@ export default async function EmployeeAppLayout({ children }: { children: ReactN
       .eq("status", "pending"),
     // Shown off the Klok screen while clocked in; a failed read just hides it.
     loadClockBar(context.employeeId),
+    // A new employer's invitation never blocks this organization: it is a notice.
+    loadPendingInvitations(supabase),
   ]);
   const { data: employee, error } = employeeResult;
   if (error) throw new Error(`employee_unavailable:${error.code}`);
@@ -44,10 +48,12 @@ export default async function EmployeeAppLayout({ children }: { children: ReactN
       <EmployeeFrame
         pendingQuestions={pendingQuestions}
         canManage={isPrivileged(context.membership.role)}
+        organizationName={organizationToShow(context.memberships, context.membership)}
         clockBar={clockBar}
       >
         <RegisterShellWorker />
         <AppFreshness />
+        <PendingInvitationNotice invitations={invitations} />
         {children}
       </EmployeeFrame>
     </AccountProvider>

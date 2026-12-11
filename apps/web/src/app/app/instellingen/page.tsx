@@ -1,4 +1,4 @@
-import { Download, KeyRound } from "lucide-react";
+import { Building2, Download, KeyRound } from "lucide-react";
 
 import { hasLeaverRecords } from "@cloxa/db";
 import { t } from "@cloxa/i18n";
@@ -35,6 +35,15 @@ export default async function EmployeeSettingsPage() {
       <NavBar title={t("kiosk.settingsTitle")} />
       <List className="pb-10 lg:max-w-readable">
         <AccountCard />
+        {context.memberships.length > 1 ? (
+          <Section>
+            <Row
+              href="/kies-organisatie"
+              icon={Building2}
+              title={t("shell.switchOrganization")}
+            />
+          </Section>
+        ) : null}
         <Section footer={t("kiosk.pinSettingsIntro")}>
           <Row
             href="/app/instellingen/pincode"

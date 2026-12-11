@@ -396,6 +396,8 @@ export const catalog = {
     logoutEverywhere: "Overal afmelden",
     logoutEverywhereHint:
       "Meld je af op al je toestellen. Doe dit als je je telefoon kwijt bent.",
+    logoutEverywhereMessage:
+      "Je wordt overal afgemeld: op al je toestellen en bij alle organisaties waar je werkt. Daarna log je opnieuw in met een code.",
   },
   access: {
     noAccessTitle: "Geen toegang",
@@ -417,7 +419,7 @@ export const catalog = {
     decline: "Weigeren",
     acceptLabel: "Uitnodiging van {organization} aanvaarden",
     declineLabel: "Uitnodiging van {organization} weigeren",
-    organizationsHeading: "Je organisaties",
+    organizationsHeading: "Of ga verder naar je eigen organisatie",
     answerError: "Dat lukte niet. Probeer het opnieuw.",
   },
   mfa: {
@@ -1631,6 +1633,10 @@ export const catalog = {
     clockBarNotSent: "Nog niet verstuurd",
     sidePanelLabel: "Details",
     sidePanelClose: "Sluiten",
+    switchOrganization: "Andere organisatie",
+    invitationNotice: "Uitnodiging van {organization} wacht op je antwoord.",
+    invitationNoticeMany: "{count} uitnodigingen wachten op je antwoord.",
+    invitationNoticeAction: "Bekijk en beantwoord",
   },
   clock: {
     startedAt: "Gestart om {time}",

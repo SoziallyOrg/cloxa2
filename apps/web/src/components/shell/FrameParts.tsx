@@ -1,4 +1,7 @@
+import { Building2 } from "lucide-react";
+
 import { Logo, LogoMark } from "../brand/Logo";
+import { cx } from "../ui/cx";
 import { RoleSwitch } from "../ui/RoleSwitch";
 import { shouldShowRoleSwitch } from "../ui/role-switch";
 
@@ -6,10 +9,24 @@ export interface FrameRoles {
   current: "app" | "manage";
   hasEmployee: boolean;
   canManage: boolean;
+  /** Only passed when the person works for 2+ organizations (`organizationToShow`). */
+  organizationName?: string | null;
 }
 
-/** Sidebar top: the logo (the app tile on tablets) and the role switch. */
-export function SidebarHead(roles: FrameRoles) {
+function OrganizationName({ name, className }: { name: string; className?: string }) {
+  return (
+    <p
+      title={name}
+      className={cx("flex items-start gap-2 text-subhead text-ink-2", className)}
+    >
+      <Building2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <span className="line-clamp-2 break-words">{name}</span>
+    </p>
+  );
+}
+
+/** Sidebar top: the logo (the app tile on tablets), the organization and the role switch. */
+export function SidebarHead({ organizationName, ...roles }: FrameRoles) {
   return (
     <>
       <div className="flex justify-center px-1 lg:justify-start lg:px-2">
@@ -20,6 +37,9 @@ export function SidebarHead(roles: FrameRoles) {
           <LogoMark />
         </span>
       </div>
+      {organizationName ? (
+        <OrganizationName name={organizationName} className="hidden px-2 lg:flex" />
+      ) : null}
       {shouldShowRoleSwitch(roles) ? (
         <>
           <div className="hidden lg:block">
@@ -35,13 +55,16 @@ export function SidebarHead(roles: FrameRoles) {
 }
 
 /** Phone top row: the logo left, the role switch right (only when there is one). */
-export function PhoneTopBar(roles: FrameRoles) {
+export function PhoneTopBar({ organizationName, ...roles }: FrameRoles) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <Logo />
-      {shouldShowRoleSwitch(roles) ? (
-        <RoleSwitch {...roles} className="w-56 max-w-[62%]" />
-      ) : null}
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <Logo />
+        {shouldShowRoleSwitch(roles) ? (
+          <RoleSwitch {...roles} className="w-56 max-w-[62%]" />
+        ) : null}
+      </div>
+      {organizationName ? <OrganizationName name={organizationName} /> : null}
     </div>
   );
 }

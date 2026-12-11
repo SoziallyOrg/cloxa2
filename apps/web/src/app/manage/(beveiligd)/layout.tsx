@@ -4,7 +4,10 @@ import { t } from "@cloxa/i18n";
 
 import { shortDisplayName } from "@/components/employee/account-name";
 import { ManageFrame } from "@/components/manage/ManageFrame";
+import { PendingInvitationNotice } from "@/components/shell/PendingInvitationNotice";
 import { requireManager } from "@/lib/auth/context";
+import { loadPendingInvitations } from "@/lib/auth/pending-invitations";
+import { organizationToShow } from "@/lib/auth/routing";
 import { loadClockBar } from "@/lib/clock/bar";
 import { loadPendingCount } from "@/lib/manage/pending-count";
 import { createClient } from "@/lib/supabase/server";
@@ -18,7 +21,7 @@ export default async function SecuredManageLayout({
   const context = await requireManager();
   const organizationId = context.membership.organizationId;
   const supabase = await createClient();
-  const [employeeResult, pendingResult, clockBar] = await Promise.all([
+  const [employeeResult, pendingResult, clockBar, invitations] = await Promise.all([
     context.employeeId
       ? supabase
           .from("employees")
@@ -31,6 +34,8 @@ export default async function SecuredManageLayout({
     loadPendingCount(organizationId),
     // A manager who also clocks sees the clock bar while clocked in.
     context.employeeId ? loadClockBar(context.employeeId) : Promise.resolve(null),
+    // A new employer's invitation never blocks this organization: it is a notice.
+    loadPendingInvitations(supabase),
   ]);
   // Both are niceties in the frame: a failed read shows less, never an error page.
   const fullName =
@@ -51,8 +56,10 @@ export default async function SecuredManageLayout({
       canAdmin={
         context.membership.role === "owner" || context.membership.role === "admin"
       }
+      organizationName={organizationToShow(context.memberships, context.membership)}
       clockBar={clockBar}
     >
+      <PendingInvitationNotice invitations={invitations} />
       {children}
     </ManageFrame>
   );

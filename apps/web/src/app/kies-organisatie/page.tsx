@@ -4,6 +4,7 @@ import { Building2 } from "lucide-react";
 import { t, type CatalogKey } from "@cloxa/i18n";
 
 import { AuthShell } from "@/components/auth/AuthShell";
+import { ChooseOrgForm } from "@/components/auth/ChooseOrgButton";
 import { SessionActions } from "@/components/auth/SessionActions";
 import { Button } from "@/components/ui/Button";
 import { ListItem, Row, Section } from "@/components/ui/List";
@@ -12,7 +13,6 @@ import {
   acceptInvitationAction,
   declineInvitationAction,
 } from "@/lib/auth/actions/invitations";
-import { chooseOrganization } from "@/lib/auth/actions/session";
 import { requireSignedIn } from "@/lib/auth/context";
 import { loadPendingInvitations } from "@/lib/auth/pending-invitations";
 import { createClient } from "@/lib/supabase/server";
@@ -99,18 +99,11 @@ export default async function ChooseOrganizationPage({
         <>
           {/* One form per organization; the rows submit them via `form=` (a form can't sit in a list). */}
           {memberships.map((membership) => (
-            <form
+            <ChooseOrgForm
               key={membership.id}
               id={`org-${membership.id}`}
-              action={chooseOrganization}
-              hidden
-            >
-              <input
-                type="hidden"
-                name="organizationId"
-                value={membership.organizationId}
-              />
-            </form>
+              organizationId={membership.organizationId}
+            />
           ))}
           <Section
             {...(pending.length > 0
@@ -124,6 +117,9 @@ export default async function ChooseOrganizationPage({
                 form={`org-${membership.id}`}
                 icon={Building2}
                 title={membership.organizationName}
+                subtitle={
+                  ROLE_KEY[membership.role] ? t(ROLE_KEY[membership.role]!) : undefined
+                }
                 chevron
               />
             ))}

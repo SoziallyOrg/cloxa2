@@ -1,4 +1,5 @@
 import {
+  Building2,
   Clock,
   FileDown,
   MapPin,
@@ -72,6 +73,13 @@ export default async function ManageMeerPage() {
           />
           {context.employeeId !== null ? (
             <Row href="/app" icon={Clock} title={t("manageNav.switchToEmployee")} />
+          ) : null}
+          {context.memberships.length > 1 ? (
+            <Row
+              href="/kies-organisatie"
+              icon={Building2}
+              title={t("shell.switchOrganization")}
+            />
           ) : null}
         </Section>
         <ManageSessionRows />
