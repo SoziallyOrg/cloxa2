@@ -262,14 +262,10 @@ De exports zijn ondertekend; de publieke sleutel staat op
 
 ## Minimale toestellen
 
-Web eerst: Cloxa wordt nu getest op actuele desktopbrowsers (Chrome, Edge, Firefox,
-Safari). Telefoons en tablets werken naar best vermogen; de details volgen later.
-Ondergrens:
-
-- iOS/iPadOS 16.4 of nieuwer (Safari)
-- Chrome, Edge en Firefox 111 of nieuwer
-
-Ouder dan dit wordt niet getest.
+Web eerst: het pilootdoel is actuele desktopbrowsers (Chrome, Edge, Firefox, Safari).
+Telefoons en tablets werken naar best vermogen; oudere toestellen volgen later, met een
+vriendelijke melding op toestellen die te oud zijn. Er is geen harde ondergrens voor de
+pilot.
 
 ## Monitoring via Sozially HQ
 
