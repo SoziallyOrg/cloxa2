@@ -53,3 +53,8 @@ gewiste aanvraag staat dus nog tot 7 dagen in oudere back-ups, en verdwijnt daar
 vanzelf. Zeg dat ook zo tegen de aanvrager. Wordt er binnen die 7 dagen een restore
 gedaan (`docs/runbooks/restore.md`), dan komt de aanvraag terug: draai na de restore
 `forget-request` opnieuw voor elk id uit je register van de laatste 7 dagen.
+
+## Einde dienst: organisatie sluiten
+
+Zie [close-organization.md](close-organization.md): eerst exporteren, dan
+`pnpm ops close-org`, dan 30 dagen alleen lezen en exporteren, dan anonimiseren.

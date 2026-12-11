@@ -17,7 +17,18 @@ export type OpsCommand =
     }
   | { kind: "reject"; id: string; confirm: boolean; envFile: string | null }
   | { kind: "forget-request"; id: string; confirm: boolean; envFile: string | null }
-  | { kind: "reset-mfa"; email: string; confirm: boolean; envFile: string | null };
+  | { kind: "reset-mfa"; email: string; confirm: boolean; envFile: string | null }
+  | {
+      kind: "close-org";
+      /** The organization id (not the name: names are not unique). */
+      id: string;
+      /** The exact organization name, typed back as the second safety. */
+      name: string | null;
+      /** Label stored as `closed_by`; null means "operator". */
+      by: string | null;
+      confirm: boolean;
+      envFile: string | null;
+    };
 
 export type ParseResult =
   { ok: true; command: OpsCommand } | { ok: false; message: string };
@@ -32,6 +43,8 @@ export const USAGE = [
   "  reject <id> --confirm                    aanvraag afwijzen",
   "  forget-request <id> --confirm            aanvraag definitief wissen (verzoek tot gegevenswissing)",
   "  reset-mfa <e-mail> --confirm             beveiligingsapp(s) van een gebruiker wissen en overal afmelden",
+  '  close-org <organisatie-id> --name "Exacte naam" [--by "Naam"] --confirm',
+  "                                           einde dienst: organisatie sluiten (alleen lezen en exporteren, 30 dagen)",
   "",
   "  --env-file <pad>   omgevingsbestand laden (bv. voor productie)",
   "  --confirm          voer het echt uit (zonder dit toont het alleen wat er zou gebeuren)",
@@ -56,7 +69,12 @@ export function parseOpsArgs(argv: readonly string[]): ParseResult {
     if (name === "confirm") {
       if (equals !== -1) return { ok: false, message: "--confirm heeft geen waarde." };
       flags.set(name, true);
-    } else if (name === "site" || name === "name" || name === "env-file") {
+    } else if (
+      name === "site" ||
+      name === "name" ||
+      name === "env-file" ||
+      name === "by"
+    ) {
       let value: string | undefined;
       if (equals !== -1) {
         value = arg.slice(equals + 1);
@@ -86,6 +104,42 @@ export function parseOpsArgs(argv: readonly string[]): ParseResult {
   const site = typeof siteFlag === "string" ? siteFlag : null;
   const nameFlag = flags.get("name");
   const orgName = typeof nameFlag === "string" ? nameFlag : null;
+  const byFlag = flags.get("by");
+  const by = typeof byFlag === "string" ? byFlag : null;
+
+  if (by !== null && name !== "close-org") {
+    return { ok: false, message: "--by hoort alleen bij close-org." };
+  }
+
+  if (name === "close-org") {
+    if (id === undefined || !UUID.test(id)) {
+      return { ok: false, message: "close-org heeft een geldig organisatie-id nodig." };
+    }
+    if (site !== null) {
+      return {
+        ok: false,
+        message: "close-org kent alleen --name, --by, --confirm en --env-file.",
+      };
+    }
+    // The database checks the same limits; fail early with a clear message.
+    if (orgName !== null && orgName.length > 200) {
+      return { ok: false, message: "--name mag hoogstens 200 tekens hebben." };
+    }
+    if (by !== null && by.length > 100) {
+      return { ok: false, message: "--by mag hoogstens 100 tekens hebben." };
+    }
+    return {
+      ok: true,
+      command: {
+        kind: "close-org",
+        id: id.toLowerCase(),
+        name: orgName,
+        by,
+        confirm,
+        envFile,
+      },
+    };
+  }
 
   if (name === "requests") {
     if (id !== undefined)
@@ -184,6 +238,24 @@ export function needsHostConfirmation(rawUrl: string): boolean {
 export function hostConfirmationMatches(typed: string, rawUrl: string): boolean {
   const host = targetHost(rawUrl);
   return host !== null && typed.trim().toLowerCase() === host;
+}
+
+/**
+ * Closing an organization needs the exact name typed back on top of `--confirm`
+ * (names are case sensitive; surrounding spaces do not count). Returns the
+ * refusal, or null when the typed name is the organization's name.
+ */
+export function closeOrgNameRefusal(
+  typed: string | null,
+  organizationName: string,
+): string | null {
+  if (typed === null) {
+    return 'Typ de exacte naam van de organisatie terug met --name "Naam" om te bevestigen.';
+  }
+  if (typed.trim() !== organizationName.trim()) {
+    return "De naam komt niet overeen met de organisatie. Let op hoofdletters en leestekens.";
+  }
+  return null;
 }
 
 /** Changing commands refuse without `--confirm`; returns the refusal, or null when fine. */

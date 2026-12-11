@@ -406,6 +406,16 @@ export const catalog = {
     leaverExportLink: "Download mijn gegevens",
     leaverExportFormat: "Een bestand voor de computer (JSON).",
   },
+  closedOrg: {
+    manageBanner:
+      "Deze organisatie is gesloten op {closed}. Je kunt tot {until} je gegevens downloaden. Daarna worden ze anoniem gemaakt. Er kan niets meer worden gewijzigd.",
+    manageBannerExpired:
+      "Deze organisatie is gesloten op {closed}. De periode om je gegevens te downloaden was tot {until}. Er kan niets meer worden gewijzigd.",
+    manageBannerAction: "Naar exports",
+    employeeTitle: "Deze organisatie is gesloten",
+    employeeBody:
+      "{organization} gebruikt Cloxa niet meer sinds {closed}. Je kunt hier niet meer inklokken of je uren bekijken. Heb je een vraag over je uren? Neem dan contact op met je werkgever.",
+  },
   chooseOrg: {
     title: "Kies je organisatie",
     intro: "Je werkt voor meer dan één organisatie. Waar wil je nu verder?",
@@ -1202,6 +1212,8 @@ export const catalog = {
       memberRoleChanged: "Rol van een teamlid gewijzigd",
       memberSitesChanged: "Locaties van een leidinggevende gewijzigd",
       memberSignedOutEverywhere: "Overal uitgelogd",
+      organizationClosed:
+        "Organisatie gesloten door de beheerder van Cloxa (kiosken uit, geen wijzigingen meer)",
       organizationCreated: "Organisatie aangemaakt",
       organizationRetentionFailed:
         "Bewaartermijn toepassen mislukt (wordt opnieuw geprobeerd)",

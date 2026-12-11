@@ -3,9 +3,12 @@ import type { ReactNode } from "react";
 import { t } from "@cloxa/i18n";
 
 import { shortDisplayName } from "@/components/employee/account-name";
+import { ClosedOrganizationBanner } from "@/components/manage/ClosedOrganizationBanner";
 import { ManageFrame } from "@/components/manage/ManageFrame";
 import { requireManager } from "@/lib/auth/context";
 import { loadClockBar } from "@/lib/clock/bar";
+import { loadClosedAt } from "@/lib/manage/closed-at";
+import { closedOrganizationNotice } from "@/lib/manage/closed-organization";
 import { loadPendingCount } from "@/lib/manage/pending-count";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,7 +21,7 @@ export default async function SecuredManageLayout({
   const context = await requireManager();
   const organizationId = context.membership.organizationId;
   const supabase = await createClient();
-  const [employeeResult, pendingResult, clockBar] = await Promise.all([
+  const [employeeResult, pendingResult, clockBar, closedAt] = await Promise.all([
     context.employeeId
       ? supabase
           .from("employees")
@@ -31,11 +34,14 @@ export default async function SecuredManageLayout({
     loadPendingCount(organizationId),
     // A manager who also clocks sees the clock bar while clocked in.
     context.employeeId ? loadClockBar(context.employeeId) : Promise.resolve(null),
+    // Set once the operator closed the organization (ADR 018).
+    loadClosedAt(organizationId),
   ]);
   // Both are niceties in the frame: a failed read shows less, never an error page.
   const fullName =
     employeeResult.data?.display_name ?? context.claims.email ?? t("account.open");
   const pendingRequests = pendingResult.count;
+  const closedNotice = closedOrganizationNotice(closedAt);
 
   return (
     <ManageFrame
@@ -53,6 +59,7 @@ export default async function SecuredManageLayout({
       }
       clockBar={clockBar}
     >
+      {closedNotice ? <ClosedOrganizationBanner notice={closedNotice} /> : null}
       {children}
     </ManageFrame>
   );
