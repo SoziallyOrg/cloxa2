@@ -1133,6 +1133,12 @@ export const ORG_SETTING_BOUNDS = {
   correctionMaxAgeDays: { min: 1, max: 365 },
 } as const;
 
+/**
+ * Correction window (days) when `correction_max_age_days` was never set,
+ * mirrored from `private.correction_max_age_days`.
+ */
+export const DEFAULT_CORRECTION_MAX_AGE_DAYS = 60;
+
 const boundedInt = (bounds: { min: number; max: number }) =>
   z.number().int().min(bounds.min).max(bounds.max);
 

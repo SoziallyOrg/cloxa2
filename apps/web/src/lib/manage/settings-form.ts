@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 
-import { ORG_SETTING_BOUNDS } from "@cloxa/db";
+import { DEFAULT_CORRECTION_MAX_AGE_DAYS, ORG_SETTING_BOUNDS } from "@cloxa/db";
 
 import { MIN_RETENTION_YEARS } from "./offboarding";
 
@@ -59,6 +59,9 @@ export function currentSettings(settings: unknown): SettingsFormValues {
     retentionYears: Math.max(MIN_RETENTION_YEARS, int("retention_years", 5)),
     offlineClocking: raw["offline_clocking"] !== false,
     offlineMaxSkewMinutes: int("offline_max_skew_minutes", 240),
-    correctionMaxAgeDays: int("correction_max_age_days", 60),
+    correctionMaxAgeDays: int(
+      "correction_max_age_days",
+      DEFAULT_CORRECTION_MAX_AGE_DAYS,
+    ),
   };
 }

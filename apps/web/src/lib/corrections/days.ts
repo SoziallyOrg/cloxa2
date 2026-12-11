@@ -1,8 +1,10 @@
 /**
- * The days a "Klopt er iets niet?" question can be about: the correction window (14 days unless set),
+ * The days a "Klopt er iets niet?" question can be about: the correction
+ * window (the organisation's setting, else the database default of 60 days),
  * newest first, each with a short worked summary and its events. Pure, so
  * it's testable without a DOM or a database.
  */
+import { DEFAULT_CORRECTION_MAX_AGE_DAYS } from "@cloxa/db";
 import {
   brusselsDayKey,
   deriveShifts,
@@ -16,8 +18,6 @@ import { workedMs } from "@/components/clock/week-total";
 
 import type { CorrectionTargetOption } from "./form";
 
-/** The picker length when the organisation has not set a correction window. */
-export const CORRECTION_DAYS = 14;
 /** Longest picker: the setting allows 365 days, but a list that long is not usable. */
 export const MAX_CORRECTION_DAYS = 60;
 
@@ -31,7 +31,8 @@ export function correctionWindowDays(settings: unknown): number {
       ? (settings as Record<string, unknown>)["correction_max_age_days"]
       : undefined;
   if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1) {
-    return CORRECTION_DAYS;
+    // Same default as the database, so the list matches what it accepts.
+    return DEFAULT_CORRECTION_MAX_AGE_DAYS;
   }
   return Math.min(raw, MAX_CORRECTION_DAYS);
 }
@@ -93,7 +94,7 @@ export function correctionDays({
   now,
   preselected = null,
   shiftStart = null,
-  windowDays = CORRECTION_DAYS,
+  windowDays = DEFAULT_CORRECTION_MAX_AGE_DAYS,
 }: CorrectionDaysInput): CorrectionDay[] {
   const today = brusselsDayKey(now);
   const keys = Array.from({ length: windowDays }, (_, back) => addDays(today, -back));
