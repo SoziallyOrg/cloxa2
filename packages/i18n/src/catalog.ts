@@ -812,6 +812,8 @@ export const catalog = {
     roleManager: "Leidinggevende",
     roleAdmin: "Beheerder",
     roleOwner: "Eigenaar",
+    roleHint:
+      "Medewerker: klokt en ziet de eigen uren. Leidinggevende: ziet en corrigeert het team. Beheerder: ook instellingen, locaties en kiosks. Leidinggevenden en beheerders loggen in met een extra code uit een app op hun telefoon.",
     siteColumn: "Locatie",
     statusColumn: "Status",
     lastClockColumn: "Laatste klok",
@@ -850,6 +852,7 @@ export const catalog = {
       "{name} wordt op alle toestellen afgemeld en moet opnieuw inloggen. De uren blijven bewaard.",
     signOutHint: "Bijvoorbeeld als een telefoon kwijt is.",
     statusLeft: "Uit dienst",
+    statusNoPin: "Nog geen pincode",
     noActiveEmployees: "Nog geen medewerkers.",
     noLeftEmployees: "Niemand is uit dienst.",
     errorEmailInUse: "Dit e-mailadres heeft al een uitnodiging of account.",

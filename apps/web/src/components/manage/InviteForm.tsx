@@ -10,8 +10,8 @@ import type { InviteFormInput } from "@/lib/manage/invite-form";
 import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
-import { ListItem, Section } from "../ui/List";
 import { inputClassName, TextInput } from "../ui/TextInput";
+import { SitePicker } from "./SitePicker";
 
 export interface InviteFormSite {
   readonly id: string;
@@ -52,7 +52,9 @@ export function InviteForm({
   const [employeeCode, setEmployeeCode] = useState("");
   const [statute, setStatute] = useState("bediende");
   const [role, setRole] = useState("employee");
-  const [siteIds, setSiteIds] = useState<string[]>([]);
+  // One site: nothing to choose, so it is ticked from the start.
+  const initialSiteIds = () => (sites.length === 1 ? [sites[0]!.id] : []);
+  const [siteIds, setSiteIds] = useState<string[]>(initialSiteIds);
   const [submitting, setSubmitting] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
@@ -93,7 +95,7 @@ export function InviteForm({
     setDisplayName("");
     setEmail("");
     setEmployeeCode("");
-    setSiteIds([]);
+    setSiteIds(initialSiteIds());
     onSent();
   }
 
@@ -127,7 +129,13 @@ export function InviteForm({
       <Field
         id="invite-email"
         label={t("manageTeam.emailLabel")}
-        {...(fieldErrors["email"] ? { error: t("manageTeam.fieldRequired") } : {})}
+        {...(fieldErrors["email"]
+          ? {
+              error: t(
+                email.trim() ? "login.emailInvalid" : "manageTeam.fieldRequired",
+              ),
+            }
+          : {})}
       >
         <TextInput
           id="invite-email"
@@ -162,7 +170,11 @@ export function InviteForm({
       </Field>
 
       {canInvitePrivilegedRoles ? (
-        <Field id="invite-role" label={t("manageTeam.roleLabel")}>
+        <Field
+          id="invite-role"
+          label={t("manageTeam.roleLabel")}
+          hint={t("manageTeam.roleHint")}
+        >
           <select
             id="invite-role"
             className={inputClassName}
@@ -176,26 +188,15 @@ export function InviteForm({
         </Field>
       ) : null}
 
-      <fieldset className="flex flex-col">
-        <legend className="pb-2 text-body font-semibold">
-          {t("manageTeam.sitesLabel")}
-        </legend>
-        <Section>
-          {sites.map((site) => (
-            <ListItem key={site.id} className="py-0">
-              <label className="flex min-h-row cursor-pointer items-center gap-3 text-body">
-                <input
-                  type="checkbox"
-                  className="size-5 shrink-0 accent-ink"
-                  checked={siteIds.includes(site.id)}
-                  onChange={() => toggleSite(site.id)}
-                />
-                <span className="min-w-0 truncate">{site.name}</span>
-              </label>
-            </ListItem>
-          ))}
-        </Section>
-      </fieldset>
+      <SitePicker
+        id="invite-site"
+        sites={sites}
+        selected={siteIds}
+        onToggle={toggleSite}
+        {...(fieldErrors["siteIds"]
+          ? { error: t("manageTeam.errorSiteRequired") }
+          : {})}
+      />
 
       <Button type="submit" wide loading={submitting}>
         {t("manageTeam.submit")}
