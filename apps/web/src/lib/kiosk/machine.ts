@@ -6,6 +6,7 @@
  */
 import type { KioskShiftState } from "@cloxa/db";
 
+import { ACTION_TIMEOUT_MS } from "./action-error";
 import type { KioskErrorView } from "./error-view";
 
 export type KioskClockType = "clock_in" | "clock_out" | "break_start" | "break_end";
@@ -45,14 +46,24 @@ export type KioskEvent =
   | { readonly type: "select"; readonly person: KioskPerson }
   | { readonly type: "back" }
   | { readonly type: "submitPin" }
-  | { readonly type: "statusOk"; readonly pin: string; readonly state: KioskShiftState }
+  | {
+      readonly type: "statusOk";
+      readonly employeeId: string;
+      readonly pin: string;
+      readonly state: KioskShiftState;
+    }
   | { readonly type: "submitAction" }
   | {
       readonly type: "clockOk";
+      readonly employeeId: string;
       readonly clockType: KioskClockType;
       readonly time: string;
     }
-  | { readonly type: "failed"; readonly error: KioskErrorView }
+  | {
+      readonly type: "failed";
+      readonly employeeId: string;
+      readonly error: KioskErrorView;
+    }
   | { readonly type: "timeout" };
 
 export const IDLE_PHASE: KioskPhase = { kind: "idle" };
@@ -60,6 +71,12 @@ export const IDLE_PHASE: KioskPhase = { kind: "idle" };
 /** The confirmation stays 5 seconds; any other screen 30 seconds without a touch. */
 export const DONE_RETURN_MS = 5_000;
 export const INACTIVITY_RETURN_MS = 30_000;
+/**
+ * While a call is in flight the screen waits for its answer (the call itself
+ * gives up after {@link ACTION_TIMEOUT_MS}), not for a touch. This cap is only
+ * a safety net, so the PIN never stays on screen if no answer ever arrives.
+ */
+export const BUSY_RETURN_MS = ACTION_TIMEOUT_MS + 5_000;
 
 export function returnDelayMs(phase: KioskPhase): number | null {
   switch (phase.kind) {
@@ -68,10 +85,28 @@ export function returnDelayMs(phase: KioskPhase): number | null {
     case "done":
       return DONE_RETURN_MS;
     default:
-      return INACTIVITY_RETURN_MS;
+      return phase.busy ? BUSY_RETURN_MS : INACTIVITY_RETURN_MS;
   }
 }
 
+/** An answer only counts for the call this screen is still waiting for. */
+function awaits(
+  phase: KioskPhase,
+  employeeId: string,
+): phase is Extract<KioskPhase, { kind: "pin" | "action" }> {
+  return (
+    (phase.kind === "pin" || phase.kind === "action") &&
+    phase.busy &&
+    phase.person.id === employeeId
+  );
+}
+
+/**
+ * Late answers are ignored: after a timeout, "Terug" or a new name, an
+ * answer that still arrives (e.g. a clockOk) finds no busy screen for that
+ * person and changes nothing. The event it may have recorded stays recorded;
+ * the next PIN check shows the person's real status.
+ */
 export function kioskReducer(phase: KioskPhase, event: KioskEvent): KioskPhase {
   switch (event.type) {
     case "timeout":
@@ -87,7 +122,7 @@ export function kioskReducer(phase: KioskPhase, event: KioskEvent): KioskPhase {
       return phase.kind === "pin" ? { ...phase, busy: true, error: null } : phase;
 
     case "statusOk":
-      return phase.kind === "pin"
+      return phase.kind === "pin" && awaits(phase, event.employeeId)
         ? {
             kind: "action",
             person: phase.person,
@@ -102,7 +137,7 @@ export function kioskReducer(phase: KioskPhase, event: KioskEvent): KioskPhase {
       return phase.kind === "action" ? { ...phase, busy: true, error: null } : phase;
 
     case "clockOk":
-      return phase.kind === "action"
+      return phase.kind === "action" && awaits(phase, event.employeeId)
         ? {
             kind: "done",
             person: phase.person,
@@ -113,14 +148,12 @@ export function kioskReducer(phase: KioskPhase, event: KioskEvent): KioskPhase {
 
     case "failed":
       if (event.error.unpaired) return IDLE_PHASE;
+      if (!awaits(phase, event.employeeId)) return phase;
       if (phase.kind === "pin") return { ...phase, busy: false, error: event.error };
-      if (phase.kind === "action") {
-        // A lockout or pause during the action means typing the PIN again.
-        return event.error.pinAgain
-          ? { kind: "pin", person: phase.person, busy: false, error: event.error }
-          : { ...phase, busy: false, error: event.error };
-      }
-      return phase;
+      // A lockout or pause during the action means typing the PIN again.
+      return event.error.pinAgain
+        ? { kind: "pin", person: phase.person, busy: false, error: event.error }
+        : { ...phase, busy: false, error: event.error };
   }
 }
 
