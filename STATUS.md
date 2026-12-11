@@ -1,6 +1,6 @@
 # Cloxa — status
 
-Updated 2026-12-03.
+Updated 2026-12-11.
 
 ## Goal & direction
 
@@ -39,6 +39,12 @@ Updated 2026-12-03.
   e-mail; managers may correct hours from before the leave date for 30 days after
   someone leaves; the employee correction picker stays at 60 days. Owner cares most
   about privacy, security, performance and UI/UX; ask him non-technical questions.
+- Also 2026-12-10: web first (phone-only work after the pilot); end of service = 30
+  days export access then anonymise; pilot terms concept values (3 months, 14 days
+  notice, breach notice 48h, 30 days sub-processor notice, Belgian law); Supabase
+  backups only; older devices supported later.
+- 2026-12-11: closed organization = names removed after 30 days, everything deleted
+  1 year after closing (lawyer to confirm). Continued the pilot build without ultracode.
 
 ## Done (recent)
 
@@ -50,33 +56,28 @@ Updated 2026-12-03.
   draft, 1 Jan 2027 "no longer realistic", no new date.
 - Server error reports to Sozially HQ (`apps/web/src/instrumentation.ts`); HQ side is PR
   SoziallyOrg/sozially-hq#66 (not merged).
-- Manager corrections (DB + UI), reviewed twice by fable-architect, findings fixed.
-- Overnight shifts in the correction wizard.
 - Inspection export v2 with the correction history (ADR 011): `cloxa.export.v2`,
   corrections file, signed manifest; v1 exports still verify. Needs review + the gated
   DB/e2e round.
-- Last full runs (2026-10-03): 777 unit, 1057 pgTAP, 31 e2e, 14 screens.
 
 ## Next steps (before go-live)
 
-1. Land the 2026-12-03 batch: export v2 (main checkout, uncommitted), branch
-   `integrate/review-fixes` (F:/cx-int: security, clock, wizard, kiosk fixes) and
-   `feat/onboarding-gaps` (F:/cx-onb). Each needs its gated checks, then one full DB +
-   e2e + screens round on the merged result, then push. Docker Desktop crashed on a
-   stale `%LOCALAPPDATA%\docker-secrets-engine\engine.sock` (access denied): if it fails
-   again the owner must delete that folder.
-2. Owner: merge + deploy HQ PR #66, set the HQ and Cloxa event secrets (`docs/deploy.md`
-   "Monitoring via Sozially HQ"); add one external uptime pinger.
-3. Owner feedback on test round 2 (https://claude.ai/artifact/WcYEVDxX4dkViwnXfJDAxt),
-   then fixes.
+1. Pilot build (plan: `docs/plans/pilot-build.md`): done 2026-12-11 on `pilot/integration`,
+   merged into `rewrite/foundation`. All 46 packages (3 phone-only dropped) + final
+   cross-package security review fixes. Green: 1266 unit, 2039 pgTAP, integration, 42 e2e,
+   14 screens. Left: owner walkthrough on the web, push.
+2. Owner: merge + deploy HQ PR #66, HQ and Cloxa event secrets; one external pinger.
+3. Owner feedback on test round 2 (https://claude.ai/artifact/WcYEVDxX4dkViwnXfJDAxt).
 4. Lawyer review of privacy, voorwaarden, verwerkersovereenkomst; company details.
-5. Infra per `docs/deploy.md` (owner): VPS, DNS, Supabase Pro, SMTP + SPF/DKIM/DMARC,
-   secrets, first deploy, restore drill, header/SSL checks.
+5. Infra per `docs/deploy.md` (owner): VPS, DNS, Supabase Pro, SMTP, secrets, deploy.
 6. External pentest before real customer data.
-7. Pilot with 1–2 real companies, incl. a senior user test.
+7. Pilot with 1–2 real companies, incl. a senior user test. Phone work after that.
 
 ## Open questions (owner)
 
+- An invited person who never opened the invite link cannot log in with a code (the
+  login stays unconfirmed); the invite mail now says to ask for a new invitation. Real
+  fix after the pilot?
 - Server Supabase client ignores no-cache headers on cookie writes: fix (needs review)?
 - Known edge cases left: repeated 02:xx times on the autumn DST day in the correction
   form; offset paging can skip a row while events arrive; a few lists still cap at 1000.
