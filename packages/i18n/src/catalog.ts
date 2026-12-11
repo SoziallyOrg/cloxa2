@@ -752,7 +752,7 @@ export const catalog = {
     questions: "Vragen",
     questionsWithCount: "Vragen ({count})",
     questionsPendingLabel:
-      "Aanvragen, {count, plural, one {# aanvraag wacht} other {# aanvragen wachten}}",
+      "Vragen, {count, plural, one {# vraag wacht} other {# vragen wachten}}",
     team: "Team",
     more: "Meer",
     switchToEmployee: "Naar mijn klok",
