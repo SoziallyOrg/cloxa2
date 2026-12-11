@@ -142,6 +142,7 @@ export function ScheduleEditor({
 
   async function save() {
     setConfirmingPast(false);
+    if (hasErrors) return;
     setSubmitting(true);
     setErrorKey(null);
     const call = await callAction(
