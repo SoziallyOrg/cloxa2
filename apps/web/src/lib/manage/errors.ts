@@ -186,6 +186,8 @@ export class InviteDeliveryError extends Error {
 
 export type InviteErrorKey =
   | "manageTeam.errorEmailInUse"
+  | "manageTeam.errorEmailLeft"
+  | "manageTeam.errorEmailLeftManager"
   | "manageTeam.errorSiteNotManaged"
   | "manageTeam.errorRoleNotAllowed"
   | "manageTeam.errorEmailDelivery"
@@ -195,7 +197,7 @@ export type InviteErrorKey =
   | "manageTeam.errorInviteClosed"
   | "manageTeam.errorGeneric";
 
-export function mapInviteError(error: unknown): InviteErrorKey {
+export function mapInviteError(error: unknown, callerRole?: string): InviteErrorKey {
   if (error instanceof InviteDeliveryError) {
     return error.reason === "mail_rate_limited"
       ? "manageTeam.errorMailLimit"
@@ -203,6 +205,12 @@ export function mapInviteError(error: unknown): InviteErrorKey {
   }
   if (error instanceof RpcError) {
     switch (error.message) {
+      // Someone who left is still a member: point to "Terug in dienst".
+      // A manager cannot see leavers outside their sites: ask an admin instead.
+      case "already_member_suspended":
+        return callerRole === "manager"
+          ? "manageTeam.errorEmailLeftManager"
+          : "manageTeam.errorEmailLeft";
       case "already_invited":
       case "already_member":
       case "email_already_invited":
@@ -263,6 +271,48 @@ export function mapPersonError(error: unknown): PersonErrorKey {
       return "manageTeam.errorPersonLeft";
     case "open_shift_at_site":
       return "manageTeam.errorOpenShift";
+    default:
+      return "manageTeam.errorGeneric";
+  }
+}
+
+export type MemberRoleErrorKey =
+  | "manageEmployee.errorRoleSelf"
+  | "manageEmployee.errorRoleNoSites"
+  | "manageEmployee.errorRoleNotActive"
+  | "manageEmployee.errorNotManager"
+  | "manageTeam.errorRoleNotAllowed"
+  | "manageTeam.errorSiteInvalid"
+  | "manageTeam.errorSiteRequired"
+  | "manageTeam.errorRateLimited"
+  | "manageTeam.errorNotAllowed"
+  | "manageTeam.errorPersonLeft"
+  | "manageTeam.errorGeneric";
+
+/** Every refusal of `rpc_change_member_role` and `rpc_set_manager_sites`, as a copy key. */
+export function mapMemberRoleError(error: unknown): MemberRoleErrorKey {
+  if (!(error instanceof RpcError)) return "manageTeam.errorGeneric";
+  switch (error.message) {
+    case "self_change_not_allowed":
+      return "manageEmployee.errorRoleSelf";
+    case "role_not_allowed":
+      return "manageTeam.errorRoleNotAllowed";
+    // The only active sites the person works on are none: they need one first.
+    case "site_required":
+      return "manageEmployee.errorRoleNoSites";
+    case "invalid_site":
+      return "manageTeam.errorSiteInvalid";
+    case "member_not_active":
+      return "manageEmployee.errorRoleNotActive";
+    case "not_a_manager":
+      return "manageEmployee.errorNotManager";
+    case "update_rate_limited":
+      return "manageTeam.errorRateLimited";
+    case "not_authorized":
+      return "manageTeam.errorNotAllowed";
+    case "employee_left":
+    case "employee_anonymised":
+      return "manageTeam.errorPersonLeft";
     default:
       return "manageTeam.errorGeneric";
   }

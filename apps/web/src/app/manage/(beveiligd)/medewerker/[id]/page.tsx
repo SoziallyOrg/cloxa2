@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Route } from "next";
-import { CalendarDays, Download, PencilLine } from "lucide-react";
+import { CalendarDays, Download, PencilLine, UserRoundCog } from "lucide-react";
 
 import { scheduleFor } from "@cloxa/db";
 import { brusselsDayKey, deriveShifts, effectiveEvents } from "@cloxa/domain";
@@ -23,6 +23,8 @@ import { ModuleFieldsSheet } from "@/components/modules/ModuleFieldsSheet";
 import { ModuleSection } from "@/components/modules/ModuleSection";
 import { EmployeeEdit } from "@/components/manage/EmployeeEdit";
 import { EmployeeStatute } from "@/components/manage/EmployeeStatute";
+import { ManagedSitesSheet } from "@/components/manage/ManagedSitesSheet";
+import { RoleSheet } from "@/components/manage/RoleSheet";
 import {
   OffboardSection,
   PinSection,
@@ -41,6 +43,7 @@ import { nowMs } from "@/lib/clock/now";
 import { mayCorrect } from "@/lib/manage/correct-access";
 import { correctedEmployeeId, correctionHref } from "@/lib/manage/correction-link";
 import { STATUTE_LABEL_KEY } from "@/lib/manage/labels";
+import { assignableRolesFor, ROLE_LABEL_KEY } from "@/lib/manage/member-role";
 import { CLOCK_EVENT_COLUMNS, clockEventFromRow } from "@/lib/modules/events";
 import { loadEnabledModules, loadModuleData, loadYearFacts } from "@/lib/modules/load";
 import { renderValue, viewModule } from "@/lib/modules/message";
@@ -54,9 +57,11 @@ import { createClient } from "@/lib/supabase/server";
 
 import { signOutEverywhereAction } from "../../team/actions";
 import {
+  changeMemberRoleAction,
   offboardEmployeeAction,
   reinstateEmployeeAction,
   setEmployeePinAction,
+  setManagerSitesAction,
   setModuleFieldsAction,
   setStatuteAction,
   updateEmployeeAction,
@@ -120,7 +125,7 @@ export default async function ManageEmployeeDetailPage({
     isOrgAdmin && employee.user_id
       ? await supabase
           .from("memberships")
-          .select("role")
+          .select("id, role, status")
           .eq("organization_id", context.membership.organizationId)
           .eq("user_id", employee.user_id)
           .maybeSingle()
@@ -209,6 +214,38 @@ export default async function ManageEmployeeDetailPage({
     const managed = new Set(managedRows.map((row) => row.site_id));
     editableSites = activeSites.filter((site) => managed.has(site.id));
   }
+
+  // "Rol" and "Beheert locaties": owner/admin only, for someone with an active
+  // login who has not left. Only buttons: the database enforces the hierarchy.
+  const roleChoices =
+    isOrgAdmin &&
+    targetMembership?.status === "active" &&
+    employee.active &&
+    !employee.left_at &&
+    !employee.anonymised_at
+      ? assignableRolesFor(context.membership.role, targetMembership.role, isSelf)
+      : [];
+  const isManagerTarget =
+    isOrgAdmin &&
+    !isSelf &&
+    targetMembership?.status === "active" &&
+    targetMembership.role === "manager" &&
+    employee.active &&
+    !employee.left_at &&
+    !employee.anonymised_at;
+  let managedSiteIds: string[] = [];
+  if (isManagerTarget && targetMembership) {
+    const { data: managedRows, error: managedError } = await supabase
+      .from("site_assignments")
+      .select("site_id")
+      .eq("organization_id", context.membership.organizationId)
+      .eq("membership_id", targetMembership.id);
+    if (managedError) throw new Error(`managed_sites_unavailable:${managedError.code}`);
+    managedSiteIds = managedRows.map((row) => row.site_id);
+  }
+  const managedSiteNames = (sitesResult.data ?? [])
+    .filter((site) => managedSiteIds.includes(site.id))
+    .map((site) => site.name);
 
   const header = [
     employee.employee_code ?? t("manageEmployee.noCode"),
@@ -438,6 +475,52 @@ export default async function ManageEmployeeDetailPage({
               ) : undefined}
             </ModuleSection>
           ))}
+
+          {roleChoices.length === 0 && targetMembership && !employee.anonymised_at ? (
+            // Owners, yourself and (for an admin) other admins: shown, not editable.
+            <Section>
+              <Row
+                icon={UserRoundCog}
+                title={t("manageEmployee.roleRow")}
+                subtitle={t("manageEmployee.roleReadOnlyHint")}
+                value={t(
+                  ROLE_LABEL_KEY[targetMembership.role] ?? "manageTeam.roleEmployee",
+                )}
+              />
+            </Section>
+          ) : null}
+
+          {roleChoices.length > 0 && targetMembership ? (
+            <Section>
+              <RoleSheet
+                employeeName={employee.display_name}
+                current={targetMembership.role}
+                currentLabel={t(
+                  ROLE_LABEL_KEY[targetMembership.role] ?? "manageTeam.roleEmployee",
+                )}
+                choices={roleChoices.map((role) => ({
+                  value: role,
+                  label: t(ROLE_LABEL_KEY[role]!),
+                }))}
+                action={changeMemberRoleAction.bind(null, employee.id)}
+              />
+              {isManagerTarget ? (
+                <ManagedSitesSheet
+                  employeeName={employee.display_name}
+                  sites={activeSites.map((site) => ({ id: site.id, name: site.name }))}
+                  initialSiteIds={managedSiteIds.filter((id) =>
+                    activeSites.some((site) => site.id === id),
+                  )}
+                  currentLabel={
+                    managedSiteNames.length > 0
+                      ? managedSiteNames.join(", ")
+                      : t("manageEmployee.managedSitesNone")
+                  }
+                  action={setManagerSitesAction.bind(null, employee.id)}
+                />
+              ) : null}
+            </Section>
+          ) : null}
 
           {employee.anonymised_at || leftDate ? null : (
             <EmployeeEdit

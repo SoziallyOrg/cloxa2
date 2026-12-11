@@ -31,6 +31,8 @@ import {
   setEmployeeModuleData,
   setEmployeePin,
   setEmployeeStatute,
+  setManagerSites,
+  changeMemberRole,
   setOrgModule,
   updateEmployee,
   updateOrgSettings,
@@ -1124,6 +1126,53 @@ describe("staff, employees, sites and invitations (ADR 012)", () => {
       message: "employee_left",
       code: "55000",
     });
+  });
+
+  it("changeMemberRole maps the arguments and never accepts owner", async () => {
+    const { client, calls } = fakeClient({ data: null, error: null });
+    await changeMemberRole(client, { employeeId: ID_A, role: "manager" });
+    expect(calls).toEqual([
+      {
+        fn: "rpc_change_member_role",
+        args: { p_employee_id: ID_A, p_role: "manager" },
+      },
+    ]);
+    await expect(
+      changeMemberRole(client, { employeeId: ID_A, role: "owner" as never }),
+    ).rejects.toThrow();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("changeMemberRole turns a refusal into an RpcError with the database code", async () => {
+    const { client } = fakeClient({
+      data: null,
+      error: { message: "self_change_not_allowed", code: "42501" },
+    });
+    await expect(
+      changeMemberRole(client, { employeeId: ID_A, role: "employee" }),
+    ).rejects.toMatchObject({
+      name: "RpcError",
+      message: "self_change_not_allowed",
+      code: "42501",
+    });
+  });
+
+  it("setManagerSites needs at least one distinct site", async () => {
+    const { client, calls } = fakeClient({ data: null, error: null });
+    await setManagerSites(client, { employeeId: ID_A, siteIds: [ID_B] });
+    expect(calls).toEqual([
+      {
+        fn: "rpc_set_manager_sites",
+        args: { p_employee_id: ID_A, p_site_ids: [ID_B] },
+      },
+    ]);
+    await expect(
+      setManagerSites(client, { employeeId: ID_A, siteIds: [] }),
+    ).rejects.toThrow();
+    await expect(
+      setManagerSites(client, { employeeId: ID_A, siteIds: [ID_B, ID_B] }),
+    ).rejects.toThrow();
+    expect(calls).toHaveLength(1);
   });
 
   it("createStaff needs a name and at least one distinct site", async () => {

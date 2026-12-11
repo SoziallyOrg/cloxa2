@@ -878,6 +878,10 @@ export const catalog = {
     errorEmailInUse: "Dit e-mailadres heeft al een uitnodiging of account.",
     errorSiteNotManaged: "Je beheert deze locatie niet.",
     errorRoleNotAllowed: "Je mag deze rol niet toewijzen.",
+    errorEmailLeftManager:
+      "Deze persoon was al in dienst en is weggegaan. Vraag een beheerder om de persoon terug in dienst te nemen.",
+    errorEmailLeft:
+      "Deze persoon was al in dienst en is weggegaan. Zoek de persoon in de lijst ‘Uit dienst’ en zet die terug in dienst.",
     errorEmailDelivery: "De uitnodigingsmail versturen lukte niet. Probeer opnieuw.",
     errorMailLimit:
       "Te veel mails dit uur. De uitnodiging staat in de lijst. Probeer later opnieuw met ‘Opnieuw versturen’.",
@@ -1182,6 +1186,8 @@ export const catalog = {
       memberInvitationResent: "Uitnodiging opnieuw verstuurd",
       memberInvited: "Teamlid uitgenodigd",
       memberLinked: "Uitnodiging gekoppeld aan account",
+      memberRoleChanged: "Rol van een teamlid gewijzigd",
+      memberSitesChanged: "Locaties van een leidinggevende gewijzigd",
       memberSignedOutEverywhere: "Overal uitgelogd",
       organizationCreated: "Organisatie aangemaakt",
       organizationRetentionFailed:
@@ -1413,6 +1419,28 @@ export const catalog = {
     statuteKept:
       "Gegevens die je eerder voor een extra module invulde, blijven bewaard.",
     statuteSubmit: "Ja, wijzig het statuut",
+    roleRow: "Rol",
+    roleTitle: "Rol wijzigen",
+    roleChoiceLabel: "Nieuwe rol",
+    roleSubmit: "Ja, wijzig de rol",
+    roleNoteManager:
+      "Een leidinggevende beheert de locaties waar deze persoon nu werkt. Je kunt die daarna aanpassen bij ‘Beheert locaties’.",
+    roleNoteAdmin:
+      "Een beheerder ziet het hele bedrijf, met alle locaties, kiosks en instellingen.",
+    roleNoteLower: "Met minder rechten verliest deze persoon die rechten meteen.",
+    roleNoteExtra:
+      "Leidinggevenden en beheerders loggen in met een extra code uit een app op hun telefoon.",
+    managedSitesRow: "Beheert locaties",
+    managedSitesTitle: "Beheert locaties",
+    managedSitesHint: "Welke locaties beheert deze leidinggevende?",
+    managedSitesSubmit: "Bewaren",
+    roleReadOnlyHint: "Deze rol kun je hier niet wijzigen.",
+    managedSitesNone: "Geen locatie",
+    errorRoleSelf: "Je kunt je eigen rol niet wijzigen.",
+    errorRoleNoSites:
+      "Deze persoon werkt op geen enkele actieve locatie. Zet de persoon eerst op een locatie bij ‘Gegevens wijzigen’.",
+    errorRoleNotActive: "Deze persoon is niet meer actief. Ververs de pagina.",
+    errorNotManager: "Deze persoon is geen leidinggevende meer. Ververs de pagina.",
     reinstateTitle: "{name} terug in dienst zetten?",
     reinstateBody:
       "{name} kan weer inloggen en klokken. De oude kiosk-pincode is gewist.",

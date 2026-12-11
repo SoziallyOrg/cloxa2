@@ -905,6 +905,10 @@ export type Database = {
       };
       rpc_auth_attempt_reset: { Args: { p_email_hash: string }; Returns: undefined };
       rpc_auth_link_failure: { Args: { p_ip_hash: string }; Returns: undefined };
+      rpc_change_member_role: {
+        Args: { p_employee_id: string; p_role: string };
+        Returns: undefined;
+      };
       rpc_clock: {
         Args: {
           p_client_captured_at?: string;
@@ -1276,6 +1280,10 @@ export type Database = {
       };
       rpc_set_employee_statute: {
         Args: { p_employee_id: string; p_statute: string };
+        Returns: undefined;
+      };
+      rpc_set_manager_sites: {
+        Args: { p_employee_id: string; p_site_ids: string[] };
         Returns: undefined;
       };
       rpc_set_my_pin: { Args: { p_pin: string }; Returns: number };

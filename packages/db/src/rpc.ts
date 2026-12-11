@@ -914,6 +914,61 @@ export async function setEmployeeStatute(
   if (error) throw new RpcError("rpc_set_employee_statute", error);
 }
 
+/** The roles an owner/admin can give: never `owner` (ownership moves by operator). */
+export const assignableRoles = ["admin", "manager", "employee"] as const;
+export type AssignableRole = (typeof assignableRoles)[number];
+
+export const changeMemberRoleInput = z.strictObject({
+  employeeId: uuid,
+  role: z.enum(assignableRoles),
+});
+export type ChangeMemberRoleInput = z.input<typeof changeMemberRoleInput>;
+
+/**
+ * Owner or admin, fresh MFA: changes the role of an active member. The owner
+ * sets admin, manager or employee; an admin only switches employee and manager;
+ * nobody changes their own role or an owner. Promotion to manager seeds the
+ * managed sites from the person's own sites; any role change deletes the old
+ * managed sites. Audited; a no-op when unchanged.
+ */
+export async function changeMemberRole(
+  client: CloxaClient,
+  input: ChangeMemberRoleInput,
+): Promise<void> {
+  const parsed = changeMemberRoleInput.parse(input);
+  const { error } = await client.rpc("rpc_change_member_role", {
+    p_employee_id: parsed.employeeId,
+    p_role: parsed.role,
+  });
+  if (error) throw new RpcError("rpc_change_member_role", error);
+}
+
+export const setManagerSitesInput = z.strictObject({
+  employeeId: uuid,
+  siteIds: z
+    .array(uuid)
+    .min(1)
+    .max(50)
+    .refine(uniqueIds, { error: "sites must be unique" }),
+});
+export type SetManagerSitesInput = z.input<typeof setManagerSitesInput>;
+
+/**
+ * Owner or admin, fresh MFA: replaces the active sites an active manager
+ * manages (at least one). Audited with site ids only; a no-op when unchanged.
+ */
+export async function setManagerSites(
+  client: CloxaClient,
+  input: SetManagerSitesInput,
+): Promise<void> {
+  const parsed = setManagerSitesInput.parse(input);
+  const { error } = await client.rpc("rpc_set_manager_sites", {
+    p_employee_id: parsed.employeeId,
+    p_site_ids: parsed.siteIds,
+  });
+  if (error) throw new RpcError("rpc_set_manager_sites", error);
+}
+
 export const createSiteInput = z.strictObject({
   organizationId: uuid,
   name: shortText(200),
