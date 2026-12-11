@@ -162,6 +162,14 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
     expect(response.status()).toBe(200);
     return response.text();
   };
+  // The main download is the Excel file; the check files sit behind a disclosure.
+  await expect(
+    manager.getByRole("link", { name: /^Download uren \(Excel\)/ }).first(),
+  ).toBeVisible();
+  await manager
+    .locator("summary:visible", { hasText: "Bestanden voor een controle" })
+    .first()
+    .click();
   const json = JSON.parse(await download(/^Download JSON/)) as {
     content: {
       format_version: string;
