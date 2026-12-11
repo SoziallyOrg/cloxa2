@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  closeOrgNameRefusal,
   confirmRefusal,
   hostConfirmationMatches,
   isLoopbackHost,
@@ -133,6 +134,57 @@ describe("parseOpsArgs", () => {
     }
   });
 
+  it("reads close-org with the exact name, in both flag styles, and an optional label", () => {
+    const expected = {
+      ok: true,
+      command: {
+        kind: "close-org",
+        id: ID,
+        name: "Bakkerij Zon BV",
+        by: null,
+        confirm: true,
+        envFile: null,
+      },
+    };
+    expect(
+      parseOpsArgs([
+        "close-org",
+        ID.toUpperCase(),
+        "--name",
+        "Bakkerij Zon BV",
+        "--confirm",
+      ]),
+    ).toEqual(expected);
+    expect(
+      parseOpsArgs(["--confirm", "close-org", ID, "--name=Bakkerij Zon BV"]),
+    ).toEqual(expected);
+    expect(parseOpsArgs(["close-org", ID, "--by", "Samim"])).toEqual({
+      ok: true,
+      command: {
+        kind: "close-org",
+        id: ID,
+        name: null,
+        by: "Samim",
+        confirm: false,
+        envFile: null,
+      },
+    });
+  });
+
+  it("refuses close-org without an organization id, and options of other commands", () => {
+    for (const args of [
+      ["close-org"],
+      ["close-org", "Bakkerij Zon BV"],
+      ["close-org", ID, "--site", "X"],
+      ["close-org", ID, "--name", "x".repeat(201)],
+      ["close-org", ID, "--by", "x".repeat(101)],
+      ["activate", ID, "--by", "Samim"],
+      ["reset-mfa", "a@b.test", "--by", "Samim"],
+    ]) {
+      expect(parseOpsArgs(args).ok, args.join(" ")).toBe(false);
+    }
+  });
+
   it.each([
     [[], "Geen commando"],
     [["frobnicate"], "Onbekend commando"],
@@ -197,6 +249,31 @@ describe("confirmation guards", () => {
         envFile: null,
       }),
     ).toContain("--confirm");
+  });
+
+  it("refuses close-org without --confirm", () => {
+    const base = {
+      kind: "close-org",
+      id: ID,
+      name: "Bakkerij Zon BV",
+      by: null,
+      envFile: null,
+    } as const;
+    expect(confirmRefusal({ ...base, confirm: false })).toContain("--confirm");
+    expect(confirmRefusal({ ...base, confirm: true })).toBeNull();
+  });
+
+  it("wants the organization name typed back exactly", () => {
+    expect(closeOrgNameRefusal(null, "Bakkerij Zon BV")).toContain("--name");
+    expect(closeOrgNameRefusal("Bakkerij Zon BV", "Bakkerij Zon BV")).toBeNull();
+    expect(closeOrgNameRefusal(" Bakkerij Zon BV ", "Bakkerij Zon BV")).toBeNull();
+    // Case and punctuation count: a near miss is not the same organization.
+    expect(closeOrgNameRefusal("bakkerij zon bv", "Bakkerij Zon BV")).toContain(
+      "komt niet overeen",
+    );
+    expect(closeOrgNameRefusal("Bakkerij Zon", "Bakkerij Zon BV")).toContain(
+      "komt niet overeen",
+    );
   });
 
   it("treats only loopback as local", () => {

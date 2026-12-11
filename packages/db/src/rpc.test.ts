@@ -8,6 +8,8 @@ import {
   authLinkFailure,
   clock,
   clockOffline,
+  CLOSED_ORGANIZATION_GRACE_DAYS,
+  closedGraceEndsAt,
   confirmInvitationResent,
   createSite,
   createStaff,
@@ -24,6 +26,7 @@ import {
   managerCorrect,
   managerCorrectInput,
   managerCorrectionAuthors,
+  myClosedOrganizations,
   myPendingInvitations,
   offboardEmployee,
   requestCorrection,
@@ -905,6 +908,26 @@ describe("offboarding and org settings", () => {
     const { client, calls } = fakeClient({ data: false, error: null });
     await expect(hasLeaverRecords(client)).resolves.toBe(false);
     expect(calls).toEqual([{ fn: "rpc_has_leaver_records", args: undefined }]);
+  });
+
+  it("lists the organizations that closed and suspended the caller", async () => {
+    const rows = [
+      {
+        organization_name: "Bakkerij",
+        closed_at: "2026-12-11T10:00:00+00:00",
+        grace_ends_at: "2027-01-10T10:00:00+00:00",
+      },
+    ];
+    const { client, calls } = fakeClient({ data: rows, error: null });
+    await expect(myClosedOrganizations(client)).resolves.toEqual(rows);
+    expect(calls).toEqual([{ fn: "rpc_my_closed_organizations", args: undefined }]);
+  });
+
+  it("ends the grace period 30 days after closing, like the database", () => {
+    expect(CLOSED_ORGANIZATION_GRACE_DAYS).toBe(30);
+    expect(closedGraceEndsAt("2026-12-11T10:00:00+00:00").toISOString()).toBe(
+      "2027-01-10T10:00:00.000Z",
+    );
   });
 
   it("maps the settings and refuses out-of-range values before calling", async () => {

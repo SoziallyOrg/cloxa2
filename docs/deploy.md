@@ -252,6 +252,14 @@ niet meer inloggen. Wis de apps met:
   dit doet omzeilt de tweede stap. De persoon logt daarna in met een e-mailcode en stelt
   meteen een nieuwe beveiligingsapp in.
 
+### Einde dienst (organisatie sluiten)
+
+`pnpm ops close-org <organisatie-id> --name "Exacte naam" --confirm --env-file ../../.env.ops`
+schorst iedereen behalve eigenaars en beheerders, trekt de kiosken in en maakt de
+organisatie alleen-lezen. Eigenaar en beheerders kunnen daarna nog 30 dagen lezen en
+exporteren. Stappen, controles en volledig wissen:
+`docs/runbooks/close-organization.md`.
+
 ## Exportsleutel vervangen
 
 De exports zijn ondertekend; de publieke sleutel staat op

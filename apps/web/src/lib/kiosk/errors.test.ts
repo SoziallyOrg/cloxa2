@@ -95,6 +95,9 @@ describe("form error keys", () => {
     expect(manageKioskErrorKey(rpcError("invalid_name", "22023"))).toBe(
       "manageKiosks.errorName",
     );
+    expect(manageKioskErrorKey(rpcError("organization_closed", "55000"))).toBe(
+      "manageKiosks.errorClosed",
+    );
     expect(manageKioskErrorKey(rpcError("not_paused", "22023"))).toBe(
       "manageKiosks.errorNotPaused",
     );
