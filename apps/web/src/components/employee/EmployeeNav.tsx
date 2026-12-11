@@ -8,7 +8,7 @@ import { t } from "@cloxa/i18n";
 import type { ClockBarData } from "@/lib/clock/bar";
 
 import { ClockBar, ClockBarProvider, ClockBarSpacer } from "../clock/ClockBar";
-import { PhoneTopBar, SidebarHead } from "../shell/FrameParts";
+import { OrganizationName, PhoneTopBar, SidebarHead } from "../shell/FrameParts";
 import { SidebarLayout, SidebarNav } from "../ui/SidebarLayout";
 import { TabBar, type NavItem } from "../ui/TabBar";
 import { AccountButton } from "./Account";
@@ -87,10 +87,13 @@ export function EmployeeFrame({
 
   return (
     <ClockBarProvider data={clockBar}>
-      <CanManageProvider canManage={canManage}>
+      <CanManageProvider canManage={canManage} organizationName={organizationName}>
         <SidebarLayout
           wide={wide}
           {...(onKlok ? {} : { topBar: <PhoneTopBar {...roles} /> })}
+          organization={
+            organizationName ? <OrganizationName name={organizationName} /> : null
+          }
           contentEnd={<ClockBarSpacer placement="content" />}
           sidebar={
             <>

@@ -419,7 +419,8 @@ export const catalog = {
     decline: "Weigeren",
     acceptLabel: "Uitnodiging van {organization} aanvaarden",
     declineLabel: "Uitnodiging van {organization} weigeren",
-    organizationsHeading: "Of ga verder naar je eigen organisatie",
+    currentOrganization: "Nu gekozen",
+    organizationsHeading: "Of ga verder naar een van je organisaties",
     answerError: "Dat lukte niet. Probeer het opnieuw.",
   },
   mfa: {
@@ -1634,6 +1635,7 @@ export const catalog = {
     sidePanelLabel: "Details",
     sidePanelClose: "Sluiten",
     switchOrganization: "Andere organisatie",
+    sidebarAreaLabel: "Zijbalk",
     invitationNotice: "Uitnodiging van {organization} wacht op je antwoord.",
     invitationNoticeMany: "{count} uitnodigingen wachten op je antwoord.",
     invitationNoticeAction: "Bekijk en beantwoord",

@@ -78,9 +78,9 @@ describe("destinationFor", () => {
   });
 });
 
-describe("a waiting invitation never blocks the chosen organization", () => {
-  // /start routes on memberships alone: the invitation is a notice in the app
-  // frame, so the chooser's own-organization rows can never loop back to it.
+describe("routing after choosing an organization", () => {
+  // /start routes on memberships alone (a waiting invitation is only a notice in
+  // the app frame), so a chosen organization always leads to its own home.
   const employeeHere = membership("a", "employee");
   const managerThere = membership("b", "manager");
   const route = (chosen: string) => {

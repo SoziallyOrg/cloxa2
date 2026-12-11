@@ -17,7 +17,7 @@ import type { ClockBarData } from "@/lib/clock/bar";
 import { isWideManagePage } from "@/lib/manage/layout";
 
 import { ClockBar, ClockBarProvider, ClockBarSpacer } from "../clock/ClockBar";
-import { PhoneTopBar, SidebarHead } from "../shell/FrameParts";
+import { OrganizationName, PhoneTopBar, SidebarHead } from "../shell/FrameParts";
 import { SidebarLayout, SidebarNav } from "../ui/SidebarLayout";
 import { TabBar, type NavItem } from "../ui/TabBar";
 import {
@@ -144,6 +144,9 @@ export function ManageFrame({
         <SidebarLayout
           wide={isWideManagePage(pathname)}
           topBar={<PhoneTopBar {...roles} />}
+          organization={
+            organizationName ? <OrganizationName name={organizationName} /> : null
+          }
           contentEnd={<ClockBarSpacer placement="content" />}
           sidebar={
             <>

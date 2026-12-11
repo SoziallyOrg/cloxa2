@@ -13,11 +13,24 @@ export interface FrameRoles {
   organizationName?: string | null;
 }
 
-function OrganizationName({ name, className }: { name: string; className?: string }) {
+/** The current organization, one small line (two at most for a long name). */
+export function OrganizationName({
+  name,
+  tone = "on-light",
+  className,
+}: {
+  name: string;
+  tone?: "on-light" | "on-forest";
+  className?: string;
+}) {
   return (
     <p
       title={name}
-      className={cx("flex items-start gap-2 text-subhead text-ink-2", className)}
+      className={cx(
+        "flex items-start gap-2 text-subhead",
+        tone === "on-forest" ? "text-white/80" : "text-ink-2",
+        className,
+      )}
     >
       <Building2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       <span className="line-clamp-2 break-words">{name}</span>

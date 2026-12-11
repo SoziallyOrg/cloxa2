@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { BAKERY_ORG, button } from "./onboarding-support";
 import {
@@ -17,6 +17,9 @@ import {
 const TWO_ORGS = "screens-twee@demo.test";
 const SECOND_ORG = "Brasserie Het Groene Pleintje aan de Oude Vismarkt (fictief)";
 
+/** The sidebar only: the side panel is a second "aside" that is always in the page. */
+const sidebar = (page: Page) => page.getByRole("complementary", { name: "Zijbalk" });
+
 test("choose an organization, switch from Instellingen, the header follows", async ({
   page,
 }) => {
@@ -32,12 +35,15 @@ test("choose an organization, switch from Instellingen, the header follows", asy
   );
   await page.getByRole("button", { name: BAKERY_ORG }).click();
   await expect(page).toHaveURL(/\/app$/, { timeout: 20_000 });
-  await expect(page.locator("aside")).toContainText(BAKERY_ORG);
+  await expect(sidebar(page)).toContainText(BAKERY_ORG);
 
   // Switch from Instellingen: the session carries over, no new login.
   await page.goto("/app/instellingen");
   await page.getByRole("link", { name: "Andere organisatie" }).click();
   await expect(page).toHaveURL(/\/kies-organisatie$/);
+  await expect(page.getByRole("button", { name: BAKERY_ORG })).toContainText(
+    "Nu gekozen",
+  );
   await page.getByRole("button", { name: SECOND_ORG }).click();
 
   // The second organization is managed: the one-time MFA step comes first.
@@ -49,15 +55,15 @@ test("choose an organization, switch from Instellingen, the header follows", asy
   await page.getByLabel("Code uit je app").fill(totp(secret));
   await button(page, "Bevestig en ga verder").click();
   await expect(page).toHaveURL(/\/manage$/, { timeout: 20_000 });
-  await expect(page.locator("aside")).toContainText(SECOND_ORG);
+  await expect(sidebar(page)).toContainText(SECOND_ORG);
 
   // And back from Meer, with the same session.
   await page.goto("/manage/meer");
   await page.getByRole("link", { name: "Andere organisatie" }).click();
   await page.getByRole("button", { name: BAKERY_ORG }).click();
   await expect(page).toHaveURL(/\/app$/, { timeout: 20_000 });
-  await expect(page.locator("aside")).toContainText(BAKERY_ORG);
-  await expect(page.locator("aside")).not.toContainText(SECOND_ORG);
+  await expect(sidebar(page)).toContainText(BAKERY_ORG);
+  await expect(sidebar(page)).not.toContainText(SECOND_ORG);
 
   expect(consoleErrors).toEqual([]);
 });

@@ -79,6 +79,7 @@ export default async function ManageMeerPage() {
               href="/kies-organisatie"
               icon={Building2}
               title={t("shell.switchOrganization")}
+              subtitle={context.membership.organizationName}
             />
           ) : null}
         </Section>

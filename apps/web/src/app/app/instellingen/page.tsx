@@ -41,6 +41,7 @@ export default async function EmployeeSettingsPage() {
               href="/kies-organisatie"
               icon={Building2}
               title={t("shell.switchOrganization")}
+              subtitle={context.membership.organizationName}
             />
           </Section>
         ) : null}

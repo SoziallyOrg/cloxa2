@@ -1,13 +1,12 @@
 import { redirect } from "next/navigation";
-import { Building2 } from "lucide-react";
 
 import { t, type CatalogKey } from "@cloxa/i18n";
 
 import { AuthShell } from "@/components/auth/AuthShell";
-import { ChooseOrgForm } from "@/components/auth/ChooseOrgButton";
+import { ChooseOrgRows } from "@/components/auth/ChooseOrgButton";
 import { SessionActions } from "@/components/auth/SessionActions";
 import { Button } from "@/components/ui/Button";
-import { ListItem, Row, Section } from "@/components/ui/List";
+import { ListItem, Section } from "@/components/ui/List";
 import { Notice } from "@/components/ui/Notice";
 import {
   acceptInvitationAction,
@@ -96,35 +95,27 @@ export default async function ChooseOrganizationPage({
       ) : null}
 
       {memberships.length > 0 ? (
-        <>
-          {/* One form per organization; the rows submit them via `form=` (a form can't sit in a list). */}
-          {memberships.map((membership) => (
-            <ChooseOrgForm
-              key={membership.id}
-              id={`org-${membership.id}`}
-              organizationId={membership.organizationId}
-            />
-          ))}
-          <Section
-            {...(pending.length > 0
-              ? { header: t("chooseOrg.organizationsHeading") }
-              : {})}
-          >
-            {memberships.map((membership) => (
-              <Row
-                key={membership.id}
-                type="submit"
-                form={`org-${membership.id}`}
-                icon={Building2}
-                title={membership.organizationName}
-                subtitle={
-                  ROLE_KEY[membership.role] ? t(ROLE_KEY[membership.role]!) : undefined
-                }
-                chevron
-              />
-            ))}
-          </Section>
-        </>
+        <ChooseOrgRows
+          {...(pending.length > 0
+            ? { header: t("chooseOrg.organizationsHeading") }
+            : {})}
+          items={memberships.map((membership) => {
+            const role = ROLE_KEY[membership.role]
+              ? t(ROLE_KEY[membership.role]!)
+              : undefined;
+            const current =
+              context.kind === "member" &&
+              context.membership.organizationId === membership.organizationId;
+            return {
+              id: membership.id,
+              organizationId: membership.organizationId,
+              name: membership.organizationName,
+              subtitle: current
+                ? [role, t("chooseOrg.currentOrganization")].filter(Boolean).join(" · ")
+                : role,
+            };
+          })}
+        />
       ) : null}
       <SessionActions />
     </AuthShell>
