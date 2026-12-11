@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   inviteUserByEmail: vi.fn(),
   signInWithOtp: vi.fn(),
   inviteMember: vi.fn(),
+  inviteExistingEmployee: vi.fn(),
   linkInvitedUser: vi.fn(),
   revokeInvitation: vi.fn(),
   resendInvitation: vi.fn(),
@@ -39,6 +40,7 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@cloxa/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@cloxa/db")>()),
   inviteMember: state.inviteMember,
+  inviteExistingEmployee: state.inviteExistingEmployee,
   linkInvitedUser: state.linkInvitedUser,
   revokeInvitation: state.revokeInvitation,
   resendInvitation: state.resendInvitation,
@@ -46,7 +48,7 @@ vi.mock("@cloxa/db", async (importOriginal) => ({
   invitedAuthUserId: state.invitedAuthUserId,
 }));
 
-const { sendInvite, resendInviteMail } = await import("./invite");
+const { sendInvite, sendInviteToExisting, resendInviteMail } = await import("./invite");
 const { InviteDeliveryError, mapInviteError } = await import("./errors");
 
 const CALLER = {} as never;
@@ -72,6 +74,7 @@ beforeEach(() => {
   });
   state.signInWithOtp.mockReset().mockResolvedValue({ error: null });
   state.inviteMember.mockReset().mockResolvedValue(INVITATION);
+  state.inviteExistingEmployee.mockReset().mockResolvedValue(INVITATION);
   state.linkInvitedUser.mockReset().mockResolvedValue("membership");
   state.revokeInvitation.mockReset().mockResolvedValue(undefined);
   state.resendInvitation.mockReset().mockResolvedValue("jan@demo.test");
@@ -83,6 +86,50 @@ const emailExists = {
   data: { user: null },
   error: { code: "email_exists", message: "x" },
 };
+
+describe("sendInviteToExisting", () => {
+  const EXISTING = {
+    employeeId: "7f1c6a52-4c1e-4a7e-9a55-3f7f1b2f0a04",
+    email: " Jan@Demo.test ",
+  };
+
+  it("invites the existing record and runs the same mail steps", async () => {
+    await expect(sendInviteToExisting(CALLER, EXISTING)).resolves.toEqual({
+      invitationId: INVITATION,
+    });
+    expect(state.inviteExistingEmployee).toHaveBeenCalledWith(CALLER, EXISTING);
+    expect(state.inviteMember).not.toHaveBeenCalled();
+    expect(state.inviteUserByEmail).toHaveBeenCalledWith("jan@demo.test");
+    expect(state.linkInvitedUser).toHaveBeenCalledWith(expect.anything(), {
+      invitationId: INVITATION,
+      userId: USER,
+    });
+  });
+
+  it("revokes the invitation after a failed mail, and a refusal of the database stays one", async () => {
+    state.inviteUserByEmail.mockResolvedValue({
+      data: { user: null },
+      error: { code: "unexpected_failure", message: "x" },
+    });
+    await expect(sendInviteToExisting(CALLER, EXISTING)).rejects.toBeInstanceOf(
+      InviteDeliveryError,
+    );
+    expect(state.revokeInvitation).toHaveBeenCalledWith(CALLER, { id: INVITATION });
+
+    state.revokeInvitation.mockClear();
+    state.inviteExistingEmployee.mockRejectedValue(
+      new RpcError("rpc_invite_existing_employee", {
+        message: "employee_has_login",
+        code: "55000",
+      }),
+    );
+    const failure = await sendInviteToExisting(CALLER, EXISTING).catch(
+      (error: unknown) => error,
+    );
+    expect(mapInviteError(failure)).toBe("manageEmployee.inviteErrorHasLogin");
+    expect(state.revokeInvitation).not.toHaveBeenCalled();
+  });
+});
 
 describe("sendInvite", () => {
   it("invites a new person and links the new login", async () => {

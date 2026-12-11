@@ -195,6 +195,9 @@ export type InviteErrorKey =
   | "manageTeam.errorResendTooSoon"
   | "manageTeam.errorRateLimited"
   | "manageTeam.errorInviteClosed"
+  | "manageTeam.errorPersonLeft"
+  | "manageEmployee.inviteErrorHasLogin"
+  | "manageEmployee.inviteErrorOpen"
   | "manageTeam.errorGeneric";
 
 export function mapInviteError(error: unknown, callerRole?: string): InviteErrorKey {
@@ -220,6 +223,16 @@ export function mapInviteError(error: unknown, callerRole?: string): InviteError
         return "manageTeam.errorSiteNotManaged";
       case "role_not_allowed":
         return "manageTeam.errorRoleNotAllowed";
+      // "Uitnodigen voor de app" for an existing person.
+      case "employee_has_login":
+        return "manageEmployee.inviteErrorHasLogin";
+      case "employee_already_invited":
+        return "manageEmployee.inviteErrorOpen";
+      case "employee_left":
+      case "employee_inactive":
+      case "employee_anonymised":
+      case "employee_unavailable":
+        return "manageTeam.errorPersonLeft";
       case "resend_too_soon":
         return "manageTeam.errorResendTooSoon";
       case "resend_rate_limited":

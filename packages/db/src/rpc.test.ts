@@ -15,6 +15,7 @@ import {
   exportCorrectionsInput,
   declineInvitation,
   invitedAuthUserId,
+  inviteExistingEmployee,
   inviteMember,
   kioskClock,
   kioskPair,
@@ -568,6 +569,43 @@ describe("service and member RPCs", () => {
       p_display_name: "Nieuwe Medewerker",
       p_site_ids: [ID_B],
     });
+  });
+
+  it("invites an existing employee with only the record id, the email and an optional role", async () => {
+    const { client, calls } = fakeClient({ data: ID_B, error: null });
+
+    await expect(
+      inviteExistingEmployee(client, { employeeId: ID_A, email: " Jan@Example.TEST " }),
+    ).resolves.toBe(ID_B);
+    expect(calls[0]).toEqual({
+      fn: "rpc_invite_existing_employee",
+      args: { p_employee_id: ID_A, p_email: "jan@example.test" },
+    });
+    await expect(
+      inviteExistingEmployee(client, {
+        employeeId: ID_A,
+        email: "jan@example.test",
+        role: "manager",
+      }),
+    ).resolves.toBe(ID_B);
+    expect(calls[1]?.args).toEqual({
+      p_employee_id: ID_A,
+      p_email: "jan@example.test",
+      p_role: "manager",
+    });
+  });
+
+  it("refuses name, code or sites for an existing employee", async () => {
+    const { client, calls } = fakeClient({ data: ID_B, error: null });
+
+    await expect(
+      inviteExistingEmployee(client, {
+        employeeId: ID_A,
+        email: "jan@example.test",
+        displayName: "Andere naam",
+      } as never),
+    ).rejects.toThrow();
+    expect(calls).toHaveLength(0);
   });
 
   it("returns zero revoked sessions as a number, not an error", async () => {

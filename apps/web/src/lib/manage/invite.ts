@@ -3,12 +3,14 @@ import "server-only";
 import {
   confirmInvitationResent,
   invitedAuthUserId,
+  inviteExistingEmployee,
   inviteMember,
   linkInvitedUser,
   resendInvitation,
   revokeInvitation,
   RpcError,
   type CloxaClient,
+  type InviteExistingEmployeeInput,
   type InviteMemberInput,
 } from "@cloxa/db";
 
@@ -103,9 +105,29 @@ export async function sendInvite(
   input: InviteMemberInput,
 ): Promise<SendInviteResult> {
   const invitationId = await inviteMember(callerClient, input);
+  return mailOrRevoke(callerClient, invitationId, input.email);
+}
 
+/**
+ * The same for a person who already exists (kiosk-only): the invitation binds to
+ * their employee row, and the same mail steps follow. Revoking after a failed mail
+ * only unlinks: the invitation is marked, so the person stays in service.
+ */
+export async function sendInviteToExisting(
+  callerClient: CloxaClient,
+  input: InviteExistingEmployeeInput,
+): Promise<SendInviteResult> {
+  const invitationId = await inviteExistingEmployee(callerClient, input);
+  return mailOrRevoke(callerClient, invitationId, input.email);
+}
+
+async function mailOrRevoke(
+  callerClient: CloxaClient,
+  invitationId: string,
+  email: string,
+): Promise<SendInviteResult> {
   try {
-    await deliverInvite(invitationId, input.email.trim().toLowerCase());
+    await deliverInvite(invitationId, email.trim().toLowerCase());
     return { invitationId };
   } catch (error) {
     if (error instanceof InviteDeliveryError && error.reason === "mail_rate_limited") {

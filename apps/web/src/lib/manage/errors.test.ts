@@ -134,6 +134,23 @@ describe("mapInviteError", () => {
     );
   });
 
+  it("maps the refusals of an invitation for an existing person", () => {
+    expect(mapInviteError(rpcError("employee_has_login"))).toBe(
+      "manageEmployee.inviteErrorHasLogin",
+    );
+    expect(mapInviteError(rpcError("employee_already_invited"))).toBe(
+      "manageEmployee.inviteErrorOpen",
+    );
+    for (const code of [
+      "employee_left",
+      "employee_inactive",
+      "employee_anonymised",
+      "employee_unavailable",
+    ]) {
+      expect(mapInviteError(rpcError(code))).toBe("manageTeam.errorPersonLeft");
+    }
+  });
+
   it("maps the codes the database really raises", () => {
     expect(mapInviteError(rpcError("already_invited"))).toBe(
       "manageTeam.errorEmailInUse",

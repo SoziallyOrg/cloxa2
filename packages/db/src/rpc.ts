@@ -779,6 +779,35 @@ export async function inviteMember(
   );
 }
 
+// Name, code, statute and sites are the record's own: none of them is input here.
+export const inviteExistingEmployeeInput = z.strictObject({
+  employeeId: uuid,
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+  // Managers may only invite employees; the database enforces it.
+  role: z.enum(["admin", "manager", "employee"]).optional(),
+});
+export type InviteExistingEmployeeInput = z.input<typeof inviteExistingEmployeeInput>;
+
+/**
+ * Privileged, fresh MFA: invite an e-mail address to log in on an existing employee
+ * row (a person without a login and without an open invitation). Returns the
+ * invitation id.
+ */
+export async function inviteExistingEmployee(
+  client: CloxaClient,
+  input: InviteExistingEmployeeInput,
+): Promise<string> {
+  const parsed = inviteExistingEmployeeInput.parse(input);
+  return unwrap(
+    "rpc_invite_existing_employee",
+    await client.rpc("rpc_invite_existing_employee", {
+      p_employee_id: parsed.employeeId,
+      p_email: parsed.email,
+      ...optional("p_role", parsed.role),
+    }),
+  );
+}
+
 export const revokeInvitationInput = z.strictObject({ id: uuid });
 export type RevokeInvitationInput = z.input<typeof revokeInvitationInput>;
 

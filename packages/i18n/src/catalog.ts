@@ -1419,6 +1419,22 @@ export const catalog = {
     statuteKept:
       "Gegevens die je eerder voor een extra module invulde, blijven bewaard.",
     statuteSubmit: "Ja, wijzig het statuut",
+    inviteRow: "Uitnodigen voor de app",
+    inviteTitle: "Uitnodigen voor de app",
+    inviteIntro:
+      "{name} klokt nu op de kiosk. Met een e-mailadres kan deze persoon ook zelf inloggen. Het dossier, de uren en de pincode blijven dezelfde.",
+    inviteEmailLabel: "E-mailadres van {name}",
+    inviteRoleLabel: "Rol in de app",
+    inviteSubmit: "Uitnodiging versturen",
+    inviteOpenRow: "Uitnodiging voor de app",
+    inviteOpenValue: "Staat open",
+    inviteOpenHint: "Je vindt de uitnodiging bij ‘Uitgenodigd’ op de teampagina.",
+    appAccessRow: "App-toegang",
+    appAccessBy: "Uitgenodigd door {name} op {date}",
+    appAccessOn: "Uitgenodigd op {date}",
+    inviteErrorHasLogin: "Deze persoon heeft al toegang tot de app.",
+    inviteErrorOpen:
+      "Voor deze persoon staat al een uitnodiging open. Je vindt ze bij ‘Uitgenodigd’ op de teampagina.",
     roleRow: "Rol",
     roleTitle: "Rol wijzigen",
     roleChoiceLabel: "Nieuwe rol",
