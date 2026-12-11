@@ -112,3 +112,55 @@ test("manager sets today's schedule block, employee sees it", async ({ browser }
   expect(managerErrors).toEqual([]);
   expect(employeeErrors).toEqual([]);
 });
+
+test("manager makes today a day off, the employee sees no plan and Vandaag has no 'Nog niet gestart'", async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const managerPage = await newActorPage(browser);
+  const managerErrors = collectConsoleErrors(managerPage);
+  const day = todayDayKey();
+  const today = todayDateKey();
+
+  await enrolManagerTotp(managerPage);
+  await managerPage.goto("/manage/team");
+  await managerPage.getByRole("link", { name: EMPLOYEE_NAME }).click();
+  await expect(managerPage).toHaveURL(/\/manage\/medewerker\/.+/);
+
+  // A plan from 00:01 today makes the person "planned" for the whole day
+  // regardless of the time the test runs; then today is made free.
+  await managerPage.getByRole("link", { name: "Rooster aanpassen" }).click();
+  const dayRow = managerPage.getByTestId(`schedule-day-${day}`);
+  await expect(dayRow).toBeVisible();
+  if ((await dayRow.locator('input[type="time"]').count()) === 0) {
+    await dayRow.getByRole("button", { name: "Blok toevoegen" }).click();
+  }
+  await dayRow.locator(`#schedule-${day}-0-start`).fill("00:01");
+  await dayRow.locator(`#schedule-${day}-0-end`).fill("00:30");
+  await managerPage.getByLabel("Geldig vanaf").fill(today);
+  await button(managerPage, "Rooster opslaan").click();
+  await expect(managerPage.getByText("Het rooster is opgeslagen.")).toBeVisible({
+    timeout: 15_000,
+  });
+
+  await managerPage.goBack();
+  await managerPage
+    .getByRole("button", { name: /^Deze dag aanpassen/ })
+    .first()
+    .click();
+  await button(managerPage, "Maak deze dag vrij").click();
+
+  // Vandaag: no 'Nog niet gestart' for this person any more.
+  await managerPage.goto("/manage");
+  await expect(managerPage.getByText(/Nog niet gestart/)).toHaveCount(0);
+
+  // The employee sees no plan today.
+  const employeePage = await newActorPage(browser);
+  const employeeErrors = collectConsoleErrors(employeePage);
+  await loginWithEmailCode(employeePage, EMPLOYEE);
+  await expect(employeePage).toHaveURL(/\/app$/);
+  await expect(employeePage.getByText(/Gepland \d/)).toHaveCount(0);
+
+  expect(managerErrors).toEqual([]);
+  expect(employeeErrors).toEqual([]);
+});
