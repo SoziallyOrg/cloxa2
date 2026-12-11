@@ -4,12 +4,13 @@ import { t } from "@cloxa/i18n";
 
 import { AuthShell } from "@/components/auth/AuthShell";
 import { CodeForm } from "@/components/auth/CodeForm";
+import { MfaHelp } from "@/components/auth/MfaHelp";
 import { SessionActions } from "@/components/auth/SessionActions";
 import { verifyTotp } from "@/lib/auth/actions/mfa";
 import { hasVerifiedTotp, requirePrivilegedRole } from "@/lib/auth/context";
 
 export default async function MfaVerifyPage() {
-  await requirePrivilegedRole();
+  const context = await requirePrivilegedRole();
   if (!(await hasVerifiedTotp())) redirect("/manage/beveiliging/instellen");
 
   return (
@@ -24,6 +25,7 @@ export default async function MfaVerifyPage() {
         submitLabel={t("mfa.verifySubmit")}
         action={verifyTotp}
       />
+      <MfaHelp role={context.membership.role} />
       <SessionActions />
     </AuthShell>
   );

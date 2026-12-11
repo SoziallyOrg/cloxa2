@@ -10,7 +10,12 @@ import { createClient } from "@/lib/supabase/server";
 
 import { requirePrivilegedRole, type MemberContext } from "../context";
 import { COOKIE } from "../cookies";
-import { parseSixDigitCode, type EnrolState, type FormState } from "../form-state";
+import {
+  otpauthUri,
+  parseSixDigitCode,
+  type EnrolState,
+  type FormState,
+} from "../form-state";
 import { recordTotpVerify, resetUserAttempts, retryMinutes } from "../limiter";
 import { IDLE_TIMEOUT_SECONDS, mustUndoNewTotpFactor } from "../mfa";
 import { setCloxaCookie } from "../server-cookies";
@@ -45,7 +50,7 @@ async function finishVerification(context: MemberContext): Promise<never> {
   redirect("/manage");
 }
 
-/** Creates a fresh TOTP factor and returns its QR code and secret. */
+/** Creates a fresh TOTP factor and returns its QR code, secret and app link. */
 export async function startEnrolment(): Promise<EnrolState> {
   await requirePrivilegedRole();
   const supabase = await createClient();
@@ -79,6 +84,7 @@ export async function startEnrolment(): Promise<EnrolState> {
       factorId: data.id,
       qrCode: data.totp.qr_code,
       secret: data.totp.secret,
+      uri: otpauthUri(data.totp.uri),
     },
   };
 }

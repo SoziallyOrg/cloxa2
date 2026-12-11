@@ -412,9 +412,12 @@ export const catalog = {
     setupIntro:
       "Als beheerder zie je gegevens van je team. Daarom log je ook in met een code uit een app op je telefoon, zoals Google Authenticator of Microsoft Authenticator.",
     setupStart: "Start met instellen",
-    scanStep: "Open de app en scan deze QR-code.",
+    scanStep:
+      "Zit je aan een computer? Open de app op je telefoon en scan deze QR-code.",
     qrAlt: "QR-code om Cloxa toe te voegen aan je app",
-    secretLabel: "Lukt scannen niet? Typ dan deze sleutel over in de app:",
+    openInAppHint: "Staat de app op dit toestel? Gebruik dan deze knop.",
+    openInApp: "Open in je authenticator-app",
+    secretLabel: "Lukt het niet? Typ dan deze sleutel over in de app:",
     codeLabel: "Code uit je app",
     codeHint: "6 cijfers. De code verandert elke 30 seconden.",
     setupSubmit: "Bevestig en ga verder",
@@ -424,6 +427,16 @@ export const catalog = {
       "Open je app en vul de code in. Dit vragen we opnieuw na 30 minuten zonder activiteit en na 12 uur.",
     verifySubmit: "Bevestig",
     invalid: "Deze code klopt niet. Vul de nieuwste code uit je app in.",
+    help: {
+      title: "Telefoon kwijt of nieuwe telefoon?",
+      newPhone:
+        "Nieuwe telefoon? Zet je codes over met de app zelf, voor je de oude telefoon wegdoet. Veel apps kunnen dat.",
+      lostAskOwner:
+        "Telefoon kwijt of de app gewist? Vraag hulp aan de eigenaar van je organisatie. Die neemt contact op met Cloxa. Daarna stel je de app opnieuw in.",
+      lostOwner:
+        "Telefoon kwijt of de app gewist? Neem contact op met Cloxa. We kijken eerst na of jij het echt bent. Daarna stel je de app opnieuw in.",
+      contactLink: "Contactgegevens van Cloxa",
+    },
   },
   kiosk: {
     heading: "Kiosk",
