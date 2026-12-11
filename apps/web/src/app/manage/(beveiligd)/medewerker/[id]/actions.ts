@@ -148,7 +148,7 @@ export async function setStatuteAction(
  * "Rol wijzigen" (ADR 014): the role of an active member, never owner. The
  * employee comes from the route (bound in the page); the database decides who
  * may (owner/admin hierarchy, never yourself, fresh MFA), seeds or deletes the
- * managed sites, signs the person out when rights drop, and audits it.
+ * managed sites and audits it.
  */
 export async function changeMemberRoleAction(
   employeeId: string,

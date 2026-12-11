@@ -29,7 +29,7 @@ begin
 end;
 $$;
 
-select plan(72);
+select plan(74);
 
 -- Fixtures (rolled back). Org A: owner u1, admin u2, manager u3 (manages A1),
 -- employee u4 (A1 and A2), employee u6 (A2 only), manager u7 (manages A2),
@@ -277,7 +277,7 @@ select is(
 select is(
   (select count(*) from public.audit_log
     where action = 'member.signed_out_everywhere' and entity_id = '40000000-0000-4000-8000-000000001903'),
-  1::bigint, 'the demoted manager was signed out everywhere'
+  0::bigint, 'a demotion signs nobody out (access follows the live role, other employers stay untouched)'
 );
 select results_eq(
   $$select metadata from public.audit_log
@@ -455,6 +455,28 @@ select is(
   (select role from public.memberships where id = '30000000-0000-4000-8000-000000001914'),
   'employee', 'refused changes left the role as it was'
 );
+
+-- A manager who left, or is inactive, keeps their managed sites as they were.
+update public.employees set active = false, left_at = current_date - 1
+  where id = '40000000-0000-4000-8000-000000001908';
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000001901', '1 minute');
+select throws_ok(
+  $$select public.rpc_set_manager_sites('40000000-0000-4000-8000-000000001908',
+    array['20000000-0000-4000-8000-0000000019a2']::uuid[])$$,
+  '55000', 'employee_left', 'the managed sites of someone who left cannot change'
+);
+reset role;
+update public.employees set left_at = null where id = '40000000-0000-4000-8000-000000001908';
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000001901', '1 minute');
+select throws_ok(
+  $$select public.rpc_set_manager_sites('40000000-0000-4000-8000-000000001908',
+    array['20000000-0000-4000-8000-0000000019a2']::uuid[])$$,
+  '55000', 'member_not_active', 'the managed sites of an inactive person cannot change'
+);
+reset role;
+update public.employees set active = true where id = '40000000-0000-4000-8000-000000001908';
 
 -- 6. Invitations: a person who left -----------------------------------------------------------------
 

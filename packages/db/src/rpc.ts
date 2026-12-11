@@ -928,8 +928,8 @@ export type ChangeMemberRoleInput = z.input<typeof changeMemberRoleInput>;
  * Owner or admin, fresh MFA: changes the role of an active member. The owner
  * sets admin, manager or employee; an admin only switches employee and manager;
  * nobody changes their own role or an owner. Promotion to manager seeds the
- * managed sites from the person's own sites. A drop in rank deletes the managed
- * sites and signs the person out everywhere. Audited; a no-op when unchanged.
+ * managed sites from the person's own sites; any role change deletes the old
+ * managed sites. Audited; a no-op when unchanged.
  */
 export async function changeMemberRole(
   client: CloxaClient,

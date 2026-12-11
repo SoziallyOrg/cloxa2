@@ -187,6 +187,7 @@ export class InviteDeliveryError extends Error {
 export type InviteErrorKey =
   | "manageTeam.errorEmailInUse"
   | "manageTeam.errorEmailLeft"
+  | "manageTeam.errorEmailLeftManager"
   | "manageTeam.errorSiteNotManaged"
   | "manageTeam.errorRoleNotAllowed"
   | "manageTeam.errorEmailDelivery"
@@ -196,7 +197,7 @@ export type InviteErrorKey =
   | "manageTeam.errorInviteClosed"
   | "manageTeam.errorGeneric";
 
-export function mapInviteError(error: unknown): InviteErrorKey {
+export function mapInviteError(error: unknown, callerRole?: string): InviteErrorKey {
   if (error instanceof InviteDeliveryError) {
     return error.reason === "mail_rate_limited"
       ? "manageTeam.errorMailLimit"
@@ -205,8 +206,11 @@ export function mapInviteError(error: unknown): InviteErrorKey {
   if (error instanceof RpcError) {
     switch (error.message) {
       // Someone who left is still a member: point to "Terug in dienst".
+      // A manager cannot see leavers outside their sites: ask an admin instead.
       case "already_member_suspended":
-        return "manageTeam.errorEmailLeft";
+        return callerRole === "manager"
+          ? "manageTeam.errorEmailLeftManager"
+          : "manageTeam.errorEmailLeft";
       case "already_invited":
       case "already_member":
       case "email_already_invited":

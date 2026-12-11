@@ -873,6 +873,8 @@ export const catalog = {
     errorEmailInUse: "Dit e-mailadres heeft al een uitnodiging of account.",
     errorSiteNotManaged: "Je beheert deze locatie niet.",
     errorRoleNotAllowed: "Je mag deze rol niet toewijzen.",
+    errorEmailLeftManager:
+      "Deze persoon was al in dienst en is weggegaan. Vraag een beheerder om de persoon terug in dienst te nemen.",
     errorEmailLeft:
       "Deze persoon was al in dienst en is weggegaan. Zoek de persoon in de lijst ‘Uit dienst’ en zet die terug in dienst.",
     errorEmailDelivery: "De uitnodigingsmail versturen lukte niet. Probeer opnieuw.",
@@ -1420,14 +1422,14 @@ export const catalog = {
       "Een leidinggevende beheert de locaties waar deze persoon nu werkt. Je kunt die daarna aanpassen bij ‘Beheert locaties’.",
     roleNoteAdmin:
       "Een beheerder ziet het hele bedrijf, met alle locaties, kiosks en instellingen.",
-    roleNoteLower:
-      "Met minder rechten wordt deze persoon op alle toestellen afgemeld en logt opnieuw in.",
+    roleNoteLower: "Met minder rechten verliest deze persoon die rechten meteen.",
     roleNoteExtra:
       "Leidinggevenden en beheerders loggen in met een extra code uit een app op hun telefoon.",
     managedSitesRow: "Beheert locaties",
     managedSitesTitle: "Beheert locaties",
     managedSitesHint: "Welke locaties beheert deze leidinggevende?",
     managedSitesSubmit: "Bewaren",
+    roleReadOnlyHint: "Deze rol kun je hier niet wijzigen.",
     managedSitesNone: "Geen locatie",
     errorRoleSelf: "Je kunt je eigen rol niet wijzigen.",
     errorRoleNoSites:

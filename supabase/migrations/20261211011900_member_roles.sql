@@ -9,10 +9,11 @@
 --    managers never change roles; nobody changes their own role; an owner is
 --    untouchable (ownership transfer is an operator job, not in the app).
 --    Promotion to manager seeds the sites from the person's own site list (at
---    least one active site). A drop in rank (admin/manager down) deletes the
---    manager's membership sites in the same transaction and ends all their
---    sessions, so old AAL2 rights stop at once. Audited as 'member.role_changed'
---    with ids and old/new role only.
+--    least one active site). Any role change deletes the person's membership
+--    sites in the same transaction (a manager's are seeded again), so a demoted
+--    manager keeps no managed sites. No sign-out: every access check reads the
+--    role live from memberships, so a change applies on the next request.
+--    Audited as 'member.role_changed' with ids and old/new role only.
 -- Both: fresh MFA (private.require_privileged), at most 60 per actor per hour,
 -- another organization is "not_authorized". The role itself is always read
 -- from memberships, never from the token, so a change applies immediately.
@@ -84,7 +85,17 @@ begin
     and member.user_id = v_employee.user_id
   for update;
 
-  if not found or v_target.status <> 'active' then
+  if not found then
+    raise exception using errcode = '55000', message = 'member_not_active';
+  end if;
+
+  if v_employee.anonymised_at is not null then
+    raise exception using errcode = '22023', message = 'employee_anonymised';
+  end if;
+  if v_employee.left_at is not null then
+    raise exception using errcode = '55000', message = 'employee_left';
+  end if;
+  if v_target.status <> 'active' or not v_employee.active then
     raise exception using errcode = '55000', message = 'member_not_active';
   end if;
 
@@ -160,8 +171,6 @@ declare
   v_caller public.memberships;
   v_employee public.employees;
   v_target public.memberships;
-  v_rank_old integer;
-  v_rank_new integer;
   v_sites uuid[];
   v_metadata jsonb;
 begin
@@ -256,9 +265,6 @@ begin
     return;
   end if;
 
-  v_rank_old := case v_target.role when 'admin' then 3 when 'manager' then 2 else 1 end;
-  v_rank_new := case p_role when 'admin' then 3 when 'manager' then 2 else 1 end;
-
   -- Managed sites only mean something for a manager: whatever the new role,
   -- start from none and seed a manager's from the person's own sites.
   delete from public.site_assignments as assigned
@@ -306,13 +312,6 @@ begin
     v_target.id,
     v_metadata
   );
-
-  -- A drop in rank ends all sessions of the login as defence in depth: the
-  -- role is read from memberships (no token claim), but a session that was
-  -- opened with a higher role should not outlive it.
-  if v_rank_new < v_rank_old then
-    perform private.sign_out_everywhere(p_employee_id);
-  end if;
 end;
 $$;
 
@@ -327,7 +326,7 @@ as $$
 $$;
 
 comment on function public.rpc_change_member_role(uuid, text) is
-  'Owner/admin (fresh MFA): change the role of an active member. Owner sets admin/manager/employee; admin only employee<->manager; never owner, never yourself. Promotion to manager seeds sites; a drop in rank deletes managed sites and signs the person out everywhere. Audited.';
+  'Owner/admin (fresh MFA): change the role of an active member. Owner sets admin/manager/employee; admin only employee<->manager; never owner, never yourself. Promotion to manager seeds sites; any role change deletes the old managed sites. Audited.';
 
 -- Grants -------------------------------------------------------------------------------------
 

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Route } from "next";
-import { CalendarDays, Download, PencilLine } from "lucide-react";
+import { CalendarDays, Download, PencilLine, UserRoundCog } from "lucide-react";
 
 import { scheduleFor } from "@cloxa/db";
 import { brusselsDayKey, deriveShifts, effectiveEvents } from "@cloxa/domain";
@@ -475,6 +475,20 @@ export default async function ManageEmployeeDetailPage({
               ) : undefined}
             </ModuleSection>
           ))}
+
+          {roleChoices.length === 0 && targetMembership && !employee.anonymised_at ? (
+            // Owners, yourself and (for an admin) other admins: shown, not editable.
+            <Section>
+              <Row
+                icon={UserRoundCog}
+                title={t("manageEmployee.roleRow")}
+                subtitle={t("manageEmployee.roleReadOnlyHint")}
+                value={t(
+                  ROLE_LABEL_KEY[targetMembership.role] ?? "manageTeam.roleEmployee",
+                )}
+              />
+            </Section>
+          ) : null}
 
           {roleChoices.length > 0 && targetMembership ? (
             <Section>

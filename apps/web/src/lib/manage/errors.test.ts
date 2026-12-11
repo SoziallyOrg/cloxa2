@@ -144,6 +144,12 @@ describe("mapInviteError", () => {
     expect(mapInviteError(rpcError("already_member_suspended"))).toBe(
       "manageTeam.errorEmailLeft",
     );
+    expect(mapInviteError(rpcError("already_member_suspended"), "manager")).toBe(
+      "manageTeam.errorEmailLeftManager",
+    );
+    expect(mapInviteError(rpcError("already_member_suspended"), "admin")).toBe(
+      "manageTeam.errorEmailLeft",
+    );
     expect(mapInviteError(rpcError("resend_too_soon"))).toBe(
       "manageTeam.errorResendTooSoon",
     );

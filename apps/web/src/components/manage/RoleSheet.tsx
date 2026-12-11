@@ -32,7 +32,7 @@ export interface RoleSheetProps {
 
 /**
  * "Rol wijzigen": one choice in a sheet. The notes under it say what the
- * chosen role changes (sites, sign-out, extra login code); the button is the
+ * chosen role changes (sites, rights, extra login code); the button is the
  * confirmation. Only owners and admins get this (ADR 014).
  */
 export function RoleSheet({

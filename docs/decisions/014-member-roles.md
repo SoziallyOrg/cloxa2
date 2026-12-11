@@ -12,10 +12,10 @@ never owner; an admin only switches employee and manager; managers never change 
 nobody changes their own role; an owner can never be changed, so the last owner cannot
 be lost. Active memberships only. Ownership transfer stays an operator job (CLI later).
 Promotion to manager seeds the managed sites from the person's own active sites (at
-least one, else `site_required`). A drop in rank deletes the manager's membership sites
-in the same transaction, then calls `sign_out_everywhere` (the role is read from
-`memberships`, there is no token claim, so this is defence in depth; it ends sessions in
-every organization, as that function always does).
+least one, else `site_required`). Any role change deletes the person's membership sites
+in the same transaction. No sign-out: every access check reads the role live from
+`memberships` (no token claim), so a change applies on the next request, and ending
+sessions would also hit the person's other employers.
 `rpc_set_manager_sites(employee, sites)`: replaces the sites of an active manager
 (`checked_site_ids`: active, same organization; at least one). Audit rows
 `member.role_changed {employee_id, from, to[, site_ids]}` and
