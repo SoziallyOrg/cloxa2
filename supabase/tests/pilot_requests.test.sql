@@ -15,7 +15,8 @@ as $$
 $$;
 grant execute on function pg_temp.h(text) to service_role, anon, authenticated;
 
--- One submission (BE0403019261 is a valid number); returns whether it was stored.
+-- One submission (BE0403019261 is a valid number); returns whether it was stored (the RPC
+-- returns the new request id, or null when rate limited).
 create function pg_temp.submit(
   p_email text,
   p_ip text,
@@ -30,7 +31,7 @@ as $$
   select public.rpc_submit_pilot_request(
     'Bakkerij Test', p_vat, 'Jo Test', p_email, '  ', '10-49', p_sector, p_message, p_consent,
     pg_temp.h('e:' || p_email), case when p_ip is null then null else pg_temp.h('ip:' || p_ip) end
-  );
+  ) is not null;
 $$;
 grant execute on function pg_temp.submit(text, text, text, text, boolean, text) to service_role, anon, authenticated;
 

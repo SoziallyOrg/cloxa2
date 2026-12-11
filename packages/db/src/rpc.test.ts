@@ -1009,9 +1009,9 @@ describe("submitPilotRequest", () => {
   } as const;
 
   it("sends hashes as bytea and unset optional fields as null", async () => {
-    const { client, calls } = fakeClient({ data: true, error: null });
+    const { client, calls } = fakeClient({ data: ID_A, error: null });
     await expect(submitPilotRequest(client, { ...base, phone: "  " })).resolves.toBe(
-      true,
+      ID_A,
     );
     expect(calls).toEqual([
       {
@@ -1033,13 +1033,13 @@ describe("submitPilotRequest", () => {
     ]);
   });
 
-  it("reports a rate-limited request as not stored", async () => {
-    const { client } = fakeClient({ data: false, error: null });
-    await expect(submitPilotRequest(client, base)).resolves.toBe(false);
+  it("reports a rate-limited request as null instead of failing", async () => {
+    const { client } = fakeClient({ data: null, error: null });
+    await expect(submitPilotRequest(client, base)).resolves.toBeNull();
   });
 
   it("refuses missing consent, an odd VAT format and an unknown sector", async () => {
-    const { client, calls } = fakeClient({ data: true, error: null });
+    const { client, calls } = fakeClient({ data: ID_A, error: null });
     await expect(
       submitPilotRequest(client, { ...base, consent: false as unknown as true }),
     ).rejects.toThrow();

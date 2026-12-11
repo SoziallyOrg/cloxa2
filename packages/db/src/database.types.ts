@@ -824,7 +824,12 @@ export type Database = {
         }[];
       };
       rpc_admin_activate_pilot_request: {
-        Args: { p_owner_user_id: string; p_request_id: string; p_site_name?: string };
+        Args: {
+          p_org_name?: string;
+          p_owner_user_id: string;
+          p_request_id: string;
+          p_site_name?: string;
+        };
         Returns: {
           employee_id: string;
           membership_id: string;
@@ -852,6 +857,10 @@ export type Database = {
           roles: string[];
           user_id: string;
         }[];
+      };
+      rpc_admin_forget_pilot_request: {
+        Args: { p_request_id: string };
+        Returns: boolean;
       };
       rpc_admin_list_pilot_requests: {
         Args: { p_id?: string };
@@ -1323,7 +1332,7 @@ export type Database = {
           p_sector: string;
           p_vat_number: string;
         };
-        Returns: boolean;
+        Returns: string;
       };
       rpc_update_employee: {
         Args: {

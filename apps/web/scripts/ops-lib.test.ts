@@ -26,6 +26,7 @@ describe("parseOpsArgs", () => {
         kind: "activate",
         id: ID,
         site: "Bakkerij Zon",
+        name: null,
         confirm: true,
         envFile: null,
       },
@@ -41,7 +42,50 @@ describe("parseOpsArgs", () => {
   it("defaults to no site and no confirmation", () => {
     expect(parseOpsArgs(["activate", ID.toUpperCase()])).toEqual({
       ok: true,
-      command: { kind: "activate", id: ID, site: null, confirm: false, envFile: null },
+      command: {
+        kind: "activate",
+        id: ID,
+        site: null,
+        name: null,
+        confirm: false,
+        envFile: null,
+      },
+    });
+  });
+
+  it("reads activate with a corrected organization name, in both flag styles", () => {
+    const expected = {
+      ok: true,
+      command: {
+        kind: "activate",
+        id: ID,
+        site: null,
+        name: "Bakkerij Zon BV",
+        confirm: true,
+        envFile: null,
+      },
+    };
+    expect(
+      parseOpsArgs(["activate", ID, "--name", " Bakkerij Zon BV ", "--confirm"]),
+    ).toEqual(expected);
+    expect(
+      parseOpsArgs(["activate", ID, "--name=Bakkerij Zon BV", "--confirm"]),
+    ).toEqual(expected);
+    expect(
+      parseOpsArgs(["activate", ID, "--name", "Zon BV", "--site", "Winkel"]),
+    ).toMatchObject({ ok: true, command: { name: "Zon BV", site: "Winkel" } });
+  });
+
+  it("reads forget-request, with and without --confirm", () => {
+    expect(parseOpsArgs(["forget-request", ID.toUpperCase()])).toEqual({
+      ok: true,
+      command: { kind: "forget-request", id: ID, confirm: false, envFile: null },
+    });
+    expect(
+      parseOpsArgs(["forget-request", ID, "--confirm", "--env-file", "prod.env"]),
+    ).toEqual({
+      ok: true,
+      command: { kind: "forget-request", id: ID, confirm: true, envFile: "prod.env" },
     });
   });
 
@@ -94,7 +138,18 @@ describe("parseOpsArgs", () => {
     [["frobnicate"], "Onbekend commando"],
     [["activate"], "geldig aanvraag-id"],
     [["activate", "niet-een-uuid"], "geldig aanvraag-id"],
-    [["reject", ID, "--site", "X"], "reject kent geen --site"],
+    [["reject", ID, "--site", "X"], "reject kent alleen --confirm"],
+    [["reject", ID, "--name", "X"], "reject kent alleen --confirm"],
+    [["forget-request"], "geldig aanvraag-id"],
+    [["forget-request", "jo@example.test"], "geldig aanvraag-id"],
+    [["forget-request", ID, "--site", "X"], "forget-request kent alleen --confirm"],
+    [["forget-request", ID, "--name", "X"], "forget-request kent alleen --confirm"],
+    [["requests", "--name", "X"], "alleen --env-file"],
+    [["reset-mfa", "a@b.test", "--name", "X"], "alleen --confirm"],
+    [["activate", ID, "--name"], "--name heeft een waarde nodig"],
+    [["activate", ID, "--name", "--confirm"], "--name heeft een waarde nodig"],
+    [["activate", ID, "--name", "x".repeat(201)], "--name mag hoogstens 200"],
+    [["activate", ID, "--site", "x".repeat(201)], "--site mag hoogstens 200"],
     [["requests", ID], "geen argumenten"],
     [["requests", "--confirm"], "alleen --env-file"],
     [["activate", ID, "--site"], "--site heeft een waarde nodig"],
@@ -120,12 +175,19 @@ describe("confirmation guards", () => {
         kind: "activate",
         id: ID,
         site: null,
+        name: null,
         confirm: false,
         envFile: null,
       }),
     ).toContain("--confirm");
     expect(
       confirmRefusal({ kind: "reject", id: ID, confirm: true, envFile: null }),
+    ).toBeNull();
+    expect(
+      confirmRefusal({ kind: "forget-request", id: ID, confirm: false, envFile: null }),
+    ).toContain("--confirm");
+    expect(
+      confirmRefusal({ kind: "forget-request", id: ID, confirm: true, envFile: null }),
     ).toBeNull();
     expect(
       confirmRefusal({
