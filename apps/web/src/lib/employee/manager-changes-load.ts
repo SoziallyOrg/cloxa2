@@ -8,6 +8,7 @@ import {
   type TargetEvent,
 } from "@/components/employee/request-changes";
 
+import type { ReverseInput, ReverseNewEvent } from "./manager-change-reverse";
 import { MANAGER_CHANGE_WINDOW_DAYS, type ManagerChange } from "./manager-changes";
 
 const DAY_MS = 24 * 3600 * 1000;
@@ -29,6 +30,7 @@ type Row = {
 async function toChanges(
   supabase: CloxaClient,
   rows: readonly Row[],
+  targetsOut?: Map<string, TargetEvent>,
 ): Promise<ManagerChange[]> {
   if (rows.length === 0) return [];
   const targetIds = [...new Set(rows.flatMap((row) => row.target_event_ids))];
@@ -47,6 +49,7 @@ async function toChanges(
     type: row.type,
     occurredAt: row.occurred_at,
   }));
+  for (const target of targetEvents) targetsOut?.set(target.id, target);
   const authorById = new Map(authors.map((author) => [author.correctionId, author]));
 
   const changes: ManagerChange[] = [];
@@ -86,6 +89,7 @@ async function toChanges(
  */
 export async function loadManagerChanges(
   supabase: CloxaClient,
+  organizationId: string,
   employeeId: string,
   nowMs: number,
 ): Promise<ManagerChange[]> {
@@ -94,6 +98,8 @@ export async function loadManagerChanges(
     const { data: rows, error } = await supabase
       .from("correction_requests")
       .select(COLUMNS)
+      // organization_id first: the table's indexes lead with it.
+      .eq("organization_id", organizationId)
       .eq("employee_id", employeeId)
       .eq("origin", "manager")
       .eq("status", "approved")
@@ -108,6 +114,16 @@ export async function loadManagerChanges(
   }
 }
 
+/** The change plus what `reverseOfManagerChange` needs to undo it. */
+export interface ManagerChangeDetail {
+  readonly change: ManagerChange;
+  readonly kind: string;
+  /** The change's targets in request order; null when one could not be read. */
+  readonly oldEvents: ReverseInput["oldEvents"] | null;
+  /** Events the change wrote (no voids). */
+  readonly newEvents: readonly ReverseNewEvent[];
+}
+
 /**
  * One of the employee's own manager changes by id (the "Klopt niet" link), at
  * any age. Null for anything else: another person's, an employee-made request,
@@ -115,20 +131,56 @@ export async function loadManagerChanges(
  */
 export async function loadManagerChange(
   supabase: CloxaClient,
+  organizationId: string,
   employeeId: string,
   id: string,
-): Promise<ManagerChange | null> {
+): Promise<ManagerChangeDetail | null> {
   try {
     const { data: rows, error } = await supabase
       .from("correction_requests")
       .select(COLUMNS)
+      .eq("organization_id", organizationId)
       .eq("id", id)
       .eq("employee_id", employeeId)
       .eq("origin", "manager")
       .eq("status", "approved")
       .limit(1);
     if (error) throw new Error(error.code);
-    return (await toChanges(supabase, rows))[0] ?? null;
+    const row = rows[0];
+    if (!row) return null;
+    const targets = new Map<string, TargetEvent>();
+    const change = (await toChanges(supabase, rows, targets))[0];
+    if (!change) return null;
+
+    const oldEvents = row.target_event_ids.map((targetId) => targets.get(targetId));
+    const { data: written, error: writtenError } = await supabase
+      .from("clock_events")
+      .select("id, type, occurred_at, supersedes_event_id")
+      .eq("organization_id", organizationId)
+      .eq("employee_id", employeeId)
+      .eq("correction_id", id);
+    if (writtenError) throw new Error(writtenError.code);
+    return {
+      change,
+      kind: row.kind,
+      oldEvents: oldEvents.every((event) => event !== undefined)
+        ? oldEvents.map((event) => ({
+            id: event.id,
+            type: event.type,
+            occurredAt: event.occurredAt,
+          }))
+        : null,
+      newEvents: written
+        // A registration changed again since is not selectable: the form's day list
+        // (effective events only) catches that in `reverseOfManagerChange`.
+        .filter((event) => event.type !== "void")
+        .map((event) => ({
+          id: event.id,
+          type: event.type,
+          occurredAt: event.occurred_at,
+          supersedesEventId: event.supersedes_event_id,
+        })),
+    };
   } catch (error) {
     console.error("manager_change_failed", (error as { message?: string }).message);
     return null;

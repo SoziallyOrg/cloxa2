@@ -29,8 +29,8 @@ export interface ManagerChange {
 
 /** Changes older than this are not announced on a device that never saw them. */
 export const MANAGER_CHANGE_WINDOW_DAYS = 14;
-/** At most this many cards on Klok; the rest is counted and left to Vragen. */
-export const MANAGER_CHANGES_SHOWN = 3;
+/** One card on Klok (one obvious action); the rest is counted and left to Vragen. */
+export const MANAGER_CHANGES_SHOWN = 1;
 
 export interface UnseenManagerChanges {
   /** Newest first, at most `MANAGER_CHANGES_SHOWN`. */
@@ -90,21 +90,12 @@ export function parseObjectionId(value: string | string[] | undefined): string |
 
 /**
  * The start of the question's reason, so the manager sees what it is about.
- * The employee may edit it. At most 280 characters (the reason limit).
+ * The employee may edit it. No names: the reason is stored with the request and
+ * outlives the manager's own anonymisation. At most 280 characters.
  */
-export function objectionReason(input: {
-  dayLabel: string | null;
-  authorName: string | null;
-}): string {
-  const author = input.authorName?.trim() || null;
-  const text =
-    input.dayLabel && author
-      ? t("managerChange.objectionReasonDayAuthor", {
-          day: input.dayLabel,
-          name: author,
-        })
-      : input.dayLabel
-        ? t("managerChange.objectionReasonDay", { day: input.dayLabel })
-        : t("managerChange.objectionReason");
+export function objectionReason(input: { dayLabel: string | null }): string {
+  const text = input.dayLabel
+    ? t("managerChange.objectionReasonDay", { day: input.dayLabel })
+    : t("managerChange.objectionReason");
   return text.slice(0, 280);
 }

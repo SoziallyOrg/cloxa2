@@ -16,6 +16,7 @@ import { NavBar } from "@/components/ui/NavBar";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { addDays, correctionDays } from "@/lib/corrections/days";
 import { loadManagerChange } from "@/lib/employee/manager-changes-load";
+import { reverseOfManagerChange } from "@/lib/employee/manager-change-reverse";
 import {
   OBJECTION_PARAM,
   objectionReason,
@@ -51,10 +52,16 @@ export default async function NewCorrectionPage({
   // the employee filter); anything else is ignored. It sets the day and starts
   // the reason, so the manager sees what the question is about.
   const objectionId = parseObjectionId(params[OBJECTION_PARAM]);
-  const objection =
+  const objectionDetail =
     objectionId === null
       ? null
-      : await loadManagerChange(supabase, context.employeeId, objectionId);
+      : await loadManagerChange(
+          supabase,
+          context.membership.organizationId,
+          context.employeeId,
+          objectionId,
+        );
+  const objection = objectionDetail?.change ?? null;
 
   // From "Klopt er iets niet?": the day, and the shift, the question is about.
   const datumRaw = first(params.datum);
@@ -172,6 +179,19 @@ export default async function NewCorrectionPage({
       )
     : null;
 
+  // "Klopt niet" is one tap: the question that undoes the manager's change, on the
+  // summary step with the reason started. When it cannot be built from this
+  // change, the form starts at the first step with only the day and reason.
+  const reverse =
+    objectionDetail !== null && objectionDetail.oldEvents !== null
+      ? reverseOfManagerChange({
+          kind: objectionDetail.kind,
+          oldEvents: objectionDetail.oldEvents,
+          newEvents: objectionDetail.newEvents,
+          days,
+        })
+      : null;
+
   // The forgotten clock-out starts at "adjust"; a "Klopt niet" starts the reason.
   const initial = {
     ...(forgotten
@@ -182,6 +202,7 @@ export default async function NewCorrectionPage({
           targetEventId: forgotten.id,
         }
       : {}),
+    ...(reverse ?? {}),
     ...(objection ? { reason: objectionReason(objection) } : {}),
   };
 

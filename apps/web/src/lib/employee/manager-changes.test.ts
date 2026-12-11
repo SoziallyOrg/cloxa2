@@ -29,7 +29,7 @@ describe("selectUnseenManagerChanges", () => {
   const c = change("c", "2026-12-02T10:00:00Z");
 
   it("shows everything on a device that has seen nothing, newest first", () => {
-    const result = selectUnseenManagerChanges([a, b, c], null);
+    const result = selectUnseenManagerChanges([a, b, c], null, 5);
     expect(result.shown.map((item) => item.id)).toEqual(["b", "c", "a"]);
     expect(result.more).toBe(0);
   });
@@ -44,13 +44,13 @@ describe("selectUnseenManagerChanges", () => {
     expect(result).toEqual({ shown: [], more: 0 });
   });
 
-  it("caps the cards and counts the rest", () => {
+  it("shows only the newest card and counts the rest", () => {
     const many = ["1", "2", "3", "4", "5"].map((id) =>
       change(id, `2026-12-0${id}T10:00:00Z`),
     );
     const result = selectUnseenManagerChanges(many, null);
-    expect(result.shown.map((item) => item.id)).toEqual(["5", "4", "3"]);
-    expect(result.more).toBe(2);
+    expect(result.shown.map((item) => item.id)).toEqual(["5"]);
+    expect(result.more).toBe(4);
   });
 
   it("does not change its input", () => {
@@ -95,24 +95,15 @@ describe("parseObjectionId", () => {
 });
 
 describe("objectionReason", () => {
-  it("names the day and the manager when known", () => {
-    expect(objectionReason({ dayLabel: "di 29 sep", authorName: "Mia Manager" })).toBe(
-      "Klopt niet: de aanpassing van di 29 sep door Mia Manager.",
-    );
-  });
-
-  it("falls back to shorter texts", () => {
-    expect(objectionReason({ dayLabel: "di 29 sep", authorName: null })).toBe(
+  it("names the day, never the manager", () => {
+    expect(objectionReason({ dayLabel: "di 29 sep" })).toBe(
       "Klopt niet: de aanpassing van di 29 sep.",
     );
-    expect(objectionReason({ dayLabel: null, authorName: "  " })).toBe(
-      "Klopt niet: de aanpassing van mijn uren.",
-    );
   });
 
-  it("never exceeds the reason limit", () => {
-    expect(
-      objectionReason({ dayLabel: "di 29 sep", authorName: "x".repeat(400) }).length,
-    ).toBeLessThanOrEqual(280);
+  it("falls back to a text without a day", () => {
+    expect(objectionReason({ dayLabel: null })).toBe(
+      "Klopt niet: de aanpassing van mijn uren.",
+    );
   });
 });

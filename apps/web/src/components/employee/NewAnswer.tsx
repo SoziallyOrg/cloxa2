@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 import { t } from "@cloxa/i18n";
 
@@ -38,6 +44,38 @@ export function useSeenMarker(employeeId: string): string | null | undefined {
     subscribe,
     () => readSeen(employeeId),
     () => undefined,
+  );
+}
+
+interface AnswerMarker {
+  employeeId: string;
+  /** Newest `decided_at` of a request that is no longer pending, or null. */
+  latestDecidedAt: string | null;
+}
+
+const AnswerMarkerContext = createContext<AnswerMarker | null>(null);
+
+/** The frame hands the device marker's inputs to Klok's notice (`KlokNotices`). */
+export function AnswerMarkerProvider({
+  employeeId,
+  latestDecidedAt,
+  children,
+}: AnswerMarker & { children: ReactNode }) {
+  return (
+    <AnswerMarkerContext.Provider value={{ employeeId, latestDecidedAt }}>
+      {children}
+    </AnswerMarkerContext.Provider>
+  );
+}
+
+/** Is a decision unseen on this device? False outside the frame. */
+export function useUnseenAnswerInFrame(): boolean {
+  const marker = useContext(AnswerMarkerContext);
+  const seen = useSeenMarker(marker?.employeeId ?? "");
+  return (
+    marker !== null &&
+    seen !== undefined &&
+    hasUnseenAnswer(marker.latestDecidedAt, seen)
   );
 }
 

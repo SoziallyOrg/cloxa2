@@ -288,14 +288,13 @@ export const catalog = {
     changeLine: "{type}: was {was}, nu {willBe}",
     reasonLabel: "Reden",
     notRight: "Klopt niet",
-    notRightHint: "Dan stel je een vraag aan je leidinggevende.",
+    notRightHint: "Je ziet eerst wat er naar je leidinggevende gaat.",
     seen: "Ik heb het gezien",
-    more: "{count, plural, one {Nog # aanpassing. Bekijk ze bij Vragen.} other {Nog # aanpassingen. Bekijk ze bij Vragen.}}",
+    more: "{count, plural, one {Nog # aanpassing — bekijk ze bij Vragen} other {Nog # aanpassingen — bekijk ze bij Vragen}}",
     objectionReason: "Klopt niet: de aanpassing van mijn uren.",
     objectionReasonDay: "Klopt niet: de aanpassing van {day}.",
-    objectionReasonDayAuthor: "Klopt niet: de aanpassing van {day} door {name}.",
     formNotice:
-      "Je vraag gaat over een aanpassing door je leidinggevende. Dat staat erbij in je reden.",
+      "Je vraag gaat over de aanpassing door je leidinggevende. Kijk na en tik op Versturen.",
   },
   correctionForm: {
     stepOf: "Stap {step} van 3",

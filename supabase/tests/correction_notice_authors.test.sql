@@ -24,14 +24,14 @@ begin
 end;
 $$;
 
-select plan(13);
+select plan(14);
 
 -- Fixtures (rolled back). Org A: owner Olga (u1), manager Mia (u2), employees Emma (u3)
--- and Ellis (u4), admin without an employee row (u5). Org B: owner Bob (u6) and employee
--- Bea (u7).
+-- and Ellis (u4), admin without an employee row (u5), suspended employee Sam (u8). Org B:
+-- owner Bob (u6) and employee Bea (u7).
 insert into auth.users (id, email)
 select ('00000000-0000-4000-8000-00000000470' || n)::uuid, 'correction-notice-u' || n || '@example.test'
-from generate_series(1, 7) as n;
+from generate_series(1, 8) as n;
 
 insert into public.organizations (id, name) values
   ('10000000-0000-4000-8000-000000004701', 'Notice Org A'),
@@ -44,7 +44,8 @@ insert into public.memberships (organization_id, user_id, role, status) values
   ('10000000-0000-4000-8000-000000004701', '00000000-0000-4000-8000-000000004704', 'employee', 'active'),
   ('10000000-0000-4000-8000-000000004701', '00000000-0000-4000-8000-000000004705', 'admin', 'active'),
   ('10000000-0000-4000-8000-000000004702', '00000000-0000-4000-8000-000000004706', 'owner', 'active'),
-  ('10000000-0000-4000-8000-000000004702', '00000000-0000-4000-8000-000000004707', 'employee', 'active');
+  ('10000000-0000-4000-8000-000000004702', '00000000-0000-4000-8000-000000004707', 'employee', 'active'),
+  ('10000000-0000-4000-8000-000000004701', '00000000-0000-4000-8000-000000004708', 'employee', 'suspended');
 
 insert into public.employees (id, organization_id, user_id, display_name) values
   ('40000000-0000-4000-8000-000000004701', '10000000-0000-4000-8000-000000004701', '00000000-0000-4000-8000-000000004701', 'Olga Owner'),
@@ -52,11 +53,12 @@ insert into public.employees (id, organization_id, user_id, display_name) values
   ('40000000-0000-4000-8000-000000004703', '10000000-0000-4000-8000-000000004701', '00000000-0000-4000-8000-000000004703', 'Emma Employee'),
   ('40000000-0000-4000-8000-000000004704', '10000000-0000-4000-8000-000000004701', '00000000-0000-4000-8000-000000004704', 'Ellis Employee'),
   ('40000000-0000-4000-8000-000000004706', '10000000-0000-4000-8000-000000004702', '00000000-0000-4000-8000-000000004706', 'Bob Owner'),
-  ('40000000-0000-4000-8000-000000004707', '10000000-0000-4000-8000-000000004702', '00000000-0000-4000-8000-000000004707', 'Bea Employee');
+  ('40000000-0000-4000-8000-000000004707', '10000000-0000-4000-8000-000000004702', '00000000-0000-4000-8000-000000004707', 'Bea Employee'),
+  ('40000000-0000-4000-8000-000000004708', '10000000-0000-4000-8000-000000004701', '00000000-0000-4000-8000-000000004708', 'Sam Suspended');
 
 -- c1: Mia changed Emma's hours. c2: the admin (no employee row) did. c3: Mia changed
 -- Ellis's. c4: Emma's own request, approved by Mia (origin employee). c5: Olga corrected
--- her own record. c6: Bob changed Bea's (org B).
+-- her own record. c6: Bob changed Bea's (org B). c7: Mia changed Sam's (suspended).
 insert into public.correction_requests (
   id, organization_id, employee_id, requested_by, kind, proposed, reason, status, decided_by, decided_at, origin
 )
@@ -68,7 +70,8 @@ from (values
   ('50000000-0000-4000-8000-000000004703', '10000000-0000-4000-8000-000000004701', '40000000-0000-4000-8000-000000004704', '00000000-0000-4000-8000-000000004702', '00000000-0000-4000-8000-000000004702', 'manager'),
   ('50000000-0000-4000-8000-000000004704', '10000000-0000-4000-8000-000000004701', '40000000-0000-4000-8000-000000004703', '00000000-0000-4000-8000-000000004703', '00000000-0000-4000-8000-000000004702', 'employee'),
   ('50000000-0000-4000-8000-000000004705', '10000000-0000-4000-8000-000000004701', '40000000-0000-4000-8000-000000004701', '00000000-0000-4000-8000-000000004701', '00000000-0000-4000-8000-000000004701', 'manager'),
-  ('50000000-0000-4000-8000-000000004706', '10000000-0000-4000-8000-000000004702', '40000000-0000-4000-8000-000000004707', '00000000-0000-4000-8000-000000004706', '00000000-0000-4000-8000-000000004706', 'manager')
+  ('50000000-0000-4000-8000-000000004706', '10000000-0000-4000-8000-000000004702', '40000000-0000-4000-8000-000000004707', '00000000-0000-4000-8000-000000004706', '00000000-0000-4000-8000-000000004706', 'manager'),
+  ('50000000-0000-4000-8000-000000004707', '10000000-0000-4000-8000-000000004701', '40000000-0000-4000-8000-000000004708', '00000000-0000-4000-8000-000000004702', '00000000-0000-4000-8000-000000004702', 'manager')
 ) as fixture (id, org, employee, requested_by, decider, origin);
 
 set local role authenticated;
@@ -118,6 +121,13 @@ select pg_temp.login('00000000-0000-4000-8000-000000004706');
 select is_empty(
   $$select * from public.rpc_manager_correction_authors(array['50000000-0000-4000-8000-000000004701']::uuid[])$$,
   'cross-tenant: another organization''s owner gets nothing'
+);
+
+-- Sam's membership is suspended: nothing, not even their own correction.
+select pg_temp.login('00000000-0000-4000-8000-000000004708');
+select is_empty(
+  $$select * from public.rpc_manager_correction_authors(array['50000000-0000-4000-8000-000000004707']::uuid[])$$,
+  'a suspended caller gets nothing'
 );
 
 -- Input limits.

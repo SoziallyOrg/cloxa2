@@ -21,6 +21,7 @@ import { redirect } from "next/navigation";
 import type { PlannedDay } from "@/components/clock/clock-face";
 import { LONG_OPEN_SHIFT_MS } from "@/components/clock/klok-hero";
 import { brusselsWeekRange } from "@/components/clock/week-total";
+import { ManagerChangeNotices } from "@/components/employee/ManagerChangeNotices";
 import { EmployeeHomeContainer } from "@/components/employee/EmployeeHomeContainer";
 import type { LatestEvent } from "@/components/employee/EmployeeHome";
 import { KlokTopBar } from "@/components/employee/roles";
@@ -41,6 +42,7 @@ import { readChosenSiteId } from "@/lib/clock/site-cookie";
 import { loadClockingSites } from "@/lib/clock/sites";
 import { statusForEmployee } from "@/lib/clock/status";
 import { loadEnabledModules } from "@/lib/modules/load";
+import { loadManagerChanges } from "@/lib/employee/manager-changes-load";
 import { nightLookbackStart } from "@/lib/manage/timeline";
 import { thisWeekRange } from "@/lib/schedule/week-range";
 import { blocksForOpenShift } from "@/lib/schedule/open-shift";
@@ -132,7 +134,7 @@ export default async function EmployeeAppPage({
     );
   }
 
-  const [eventsResult, askWorkLocation] = await Promise.all([
+  const [eventsResult, askWorkLocation, managerChanges] = await Promise.all([
     supabase
       .from("clock_events")
       .select(EVENT_COLUMNS)
@@ -154,6 +156,14 @@ export default async function EmployeeAppPage({
     loadEnabledModules(supabase, context.membership.organizationId).then(
       (enabled) => enabled.some(({ module }) => module.id === "telework"),
       () => false,
+    ),
+    // What a manager changed in this person's hours: the notice above the clock.
+    // Read here, not in the layout, so the other tabs don't pay for it.
+    loadManagerChanges(
+      supabase,
+      context.membership.organizationId,
+      context.employeeId,
+      now,
     ),
   ]);
   const { data: windowRows, error: eventsError } = eventsResult;
@@ -279,6 +289,7 @@ export default async function EmployeeAppPage({
 
   return (
     <KlokFrame>
+      <ManagerChangeNotices employeeId={context.employeeId} changes={managerChanges} />
       <EmployeeHomeContainer
         employeeId={context.employeeId}
         initialShiftState={initialShiftState}
