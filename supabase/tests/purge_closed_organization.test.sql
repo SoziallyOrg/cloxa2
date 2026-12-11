@@ -4,6 +4,29 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public, pg_catalog;
 set local "request.jwt.claim.sub" = '';
 
+-- P45: has_fresh_mfa also needs the JWT's session to exist in auth.sessions. Returns
+-- the session id for p_sub (the login's existing fixture session, else a new one with a
+-- fixed id); login() puts it in the session_id claim. Same block in every pgTAP file.
+create function pg_temp.session_for(p_sub text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+begin
+  select s.id into v_id from auth.sessions as s where s.user_id = p_sub::uuid order by s.created_at, s.id limit 1;
+  if v_id is null then
+    v_id := md5('p45-session:' || p_sub)::uuid;
+    insert into auth.sessions (id, user_id)
+    select v_id, u.id from auth.users as u where u.id = p_sub::uuid
+    on conflict (id) do nothing;
+  end if;
+  return v_id::text;
+end;
+$$;
+
 create function pg_temp.login(p_sub text, p_mfa_age interval)
 returns void
 language plpgsql
@@ -13,6 +36,7 @@ declare
 begin
   perform set_config('request.jwt.claims', jsonb_build_object(
     'sub', p_sub,
+    'session_id', pg_temp.session_for(p_sub),
     'role', 'authenticated',
     'aal', 'aal2',
     'amr', jsonb_build_array(

@@ -58,7 +58,9 @@ the migrations and the ADRs linked below; this page says where.
 ## Known limits
 
 - An access token stays valid until it expires (at most 1 hour) after sign-out
-  everywhere or an MFA reset; refresh tokens and sessions end at once.
+  everywhere or an MFA reset, but only for an employee's own records: privileged access
+  (manager/admin/owner) ends at once, because `private.has_fresh_mfa` also checks that
+  the token's session still exists. Refresh tokens and sessions end at once.
 - An export signature means only "Cloxa's server built this file for this user"
   ([ADR 004](decisions/004-exports.md)).
 - Backups are Supabase's daily backups only (no PITR, no second copy). A restore can

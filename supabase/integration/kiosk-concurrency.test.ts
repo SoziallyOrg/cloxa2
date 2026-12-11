@@ -22,6 +22,8 @@ let organizationId: string;
 let siteId: string;
 let employeeId: string;
 let adminUserId: string;
+// Privileged access needs the token's session to exist in auth.sessions (P45).
+let adminSessionId: string;
 
 type Outcome =
   | { ok: true; row: Record<string, unknown> }
@@ -59,6 +61,7 @@ function admin(
     "authenticated",
     {
       sub: adminUserId,
+      session_id: adminSessionId,
       role: "authenticated",
       aal: "aal2",
       amr: [{ method: "totp", timestamp: now }],
@@ -84,11 +87,13 @@ beforeAll(async () => {
   siteId = randomUUID();
   employeeId = randomUUID();
   adminUserId = randomUUID();
+  adminSessionId = randomUUID();
 
   await sql.begin(async (tx) => {
     await tx`insert into public.organizations (id, name) values (${organizationId}, 'Kiosk concurrency org')`;
     await tx`insert into public.sites (id, organization_id, name) values (${siteId}, ${organizationId}, 'Site')`;
     await tx`insert into auth.users (id, email) values (${adminUserId}, ${`kiosk-${adminUserId}@example.test`})`;
+    await tx`insert into auth.sessions (id, user_id) values (${adminSessionId}, ${adminUserId})`;
     await tx`
       insert into public.memberships (organization_id, user_id, role, status)
       values (${organizationId}, ${adminUserId}, 'admin', 'active')`;

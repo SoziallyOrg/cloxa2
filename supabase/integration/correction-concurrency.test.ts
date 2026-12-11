@@ -33,6 +33,8 @@ let sql: postgres.Sql;
 const organizationId = randomUUID();
 const siteId = randomUUID();
 const ownerId = randomUUID();
+// Privileged access needs the token's session to exist in auth.sessions (P45).
+const ownerSessionId = randomUUID();
 const employees: Employee[] = [];
 
 function employeeClaims(userId: string): string {
@@ -42,6 +44,7 @@ function employeeClaims(userId: string): string {
 function ownerClaims(): string {
   return JSON.stringify({
     sub: ownerId,
+    session_id: ownerSessionId,
     role: "authenticated",
     aal: "aal2",
     amr: [{ method: "totp", timestamp: Math.floor(Date.now() / 1000) }],
@@ -139,6 +142,7 @@ beforeAll(async () => {
     await tx`insert into public.organizations (id, name) values (${organizationId}, 'Correction concurrency org')`;
     await tx`insert into public.sites (id, organization_id, name) values (${siteId}, ${organizationId}, 'Site')`;
     await tx`insert into auth.users (id, email) values (${ownerId}, ${`correction-owner-${ownerId}@example.test`})`;
+    await tx`insert into auth.sessions (id, user_id) values (${ownerSessionId}, ${ownerId})`;
     await tx`
       insert into public.memberships (organization_id, user_id, role, status)
       values (${organizationId}, ${ownerId}, 'owner', 'active')`;

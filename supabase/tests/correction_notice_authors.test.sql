@@ -7,6 +7,29 @@ set local "request.jwt.claim.sub" = '';
 -- P47: rpc_manager_correction_authors gives an employee the name of the person who
 -- changed their hours, for their own approved manager corrections only.
 
+-- P45: has_fresh_mfa also needs the JWT's session to exist in auth.sessions. Returns
+-- the session id for p_sub (the login's existing fixture session, else a new one with a
+-- fixed id); login() puts it in the session_id claim. Same block in every pgTAP file.
+create function pg_temp.session_for(p_sub text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+begin
+  select s.id into v_id from auth.sessions as s where s.user_id = p_sub::uuid order by s.created_at, s.id limit 1;
+  if v_id is null then
+    v_id := md5('p45-session:' || p_sub)::uuid;
+    insert into auth.sessions (id, user_id)
+    select v_id, u.id from auth.users as u where u.id = p_sub::uuid
+    on conflict (id) do nothing;
+  end if;
+  return v_id::text;
+end;
+$$;
+
 -- Sign in as p_sub (aal1: an employee needs no MFA).
 create function pg_temp.login(p_sub text)
 returns void
@@ -17,6 +40,7 @@ declare
 begin
   perform set_config('request.jwt.claims', jsonb_build_object(
     'sub', p_sub,
+    'session_id', pg_temp.session_for(p_sub),
     'role', 'authenticated',
     'aal', 'aal1',
     'amr', jsonb_build_array(jsonb_build_object('method', 'otp', 'timestamp', v_now))
