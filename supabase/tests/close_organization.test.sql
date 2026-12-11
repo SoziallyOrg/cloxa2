@@ -533,7 +533,7 @@ select throws_ok(
   '55000', 'organization_closed', 'no new invitation'
 );
 select throws_ok(
-  $$select public.rpc_create_staff('10000000-0000-4000-8000-00000000360a', 'Nieuw Personeel')$$,
+  $$select public.rpc_create_staff('10000000-0000-4000-8000-00000000360a', 'Nieuw Personeel', null, array['20000000-0000-4000-8000-0000000036a1']::uuid[])$$,
   '55000', 'organization_closed', 'no new staff member'
 );
 select throws_ok(

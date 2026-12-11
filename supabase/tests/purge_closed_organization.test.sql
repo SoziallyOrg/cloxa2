@@ -196,6 +196,9 @@ begin
 end;
 $$;
 
+-- Org B needs an audit row: a delete that matches nothing would prove nothing.
+select private.write_audit('10000000-0000-4000-8000-00000000380b', 'organization.created', 'organization', '10000000-0000-4000-8000-00000000380b');
+
 create temporary table snap (label text primary key, value text) on commit drop;
 insert into snap select 'rows_a', pg_temp.rows_of('10000000-0000-4000-8000-00000000380a')::text;
 insert into snap select 'rows_b', pg_temp.rows_of('10000000-0000-4000-8000-00000000380b')::text;

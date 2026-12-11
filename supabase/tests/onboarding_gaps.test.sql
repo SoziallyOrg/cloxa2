@@ -850,6 +850,8 @@ insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, upda
   ('60000000-0000-4000-8000-000000000851', '00000000-0000-4000-8000-000000000804', 'totp', 'verified', now(), now()),
   ('60000000-0000-4000-8000-000000000852', '00000000-0000-4000-8000-000000000804', 'totp', 'unverified', now(), now()),
   ('60000000-0000-4000-8000-000000000853', '00000000-0000-4000-8000-000000000805', 'totp', 'verified', now(), now());
+-- login() left a fixture session for this membership-less login; the reset counts sessions.
+delete from auth.sessions where user_id = '00000000-0000-4000-8000-000000000820';
 
 set local role service_role;
 set local "request.jwt.claims" = '{"role":"service_role"}';

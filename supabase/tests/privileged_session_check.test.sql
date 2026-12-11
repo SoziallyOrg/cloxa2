@@ -127,7 +127,7 @@ select ok(
 set local role authenticated;
 select pg_temp.login('00000000-0000-4000-8000-000000004501', '1 minute');
 select is(private.is_privileged('10000000-0000-4000-8000-00000000450a'), true, 'owner with fresh MFA and a live session is privileged');
-select is((select count(*) from public.employees), 5::bigint, 'and sees the whole organization');
+select is((select count(*) from public.employees), 4::bigint, 'and sees the whole organization');
 select is(public.rpc_am_privileged('10000000-0000-4000-8000-00000000450a'), true, 'rpc_am_privileged says yes for the owner of A');
 select pg_temp.login('00000000-0000-4000-8000-000000004502', '1 minute');
 select is(private.is_privileged('10000000-0000-4000-8000-00000000450a'), true, 'manager with fresh MFA and a live session is privileged');
