@@ -110,13 +110,14 @@ fresh MFA a privileged member sees only their own rows, like an employee.
 - **Lock order** inside one transaction: 1003 (per employee) → 1002 (clock chain, per
   org) → 1001 (audit chain, per org). Correction approval and withdrawal follow it, and
   corrections reject an `occurred_at` in the future. The auth limiter uses 1004 (email
-  hash) → 1005 (IP hash) and never combines them with the other locks. Every kiosk path
-  follows: 1008 (pairing, global) or 1007 (PIN checks, per device) → the `kiosk_devices`
-  row → its `kiosk_pairing_codes` rows → 1003 → 1002 → 1001. Revoking and issuing a code
-  start at the device row. 1007 and 1008 are never held together; purges of old attempts
-  skip locked rows. The closed-organization jobs (ADR 018) take the organization row
-  first and no chain locks; 1012 (per organization) serializes the purge with the
-  integrity check, which only tries it and skips an organization being purged.
+  hash) → 1006 → 1005 (IP hash) and never combines them with the other locks. Every
+  kiosk path follows: 1008 (pairing, global) or 1007 (PIN checks, per device) → the
+  `kiosk_devices` row → its `kiosk_pairing_codes` rows → 1003 → 1002 → 1001. Revoking
+  and issuing a code start at the device row. 1007 and 1008 are never held together;
+  purges of old attempts skip locked rows. The closed-organization jobs (ADR 018) take
+  the organization row first and no chain locks; 1012 (per organization) serializes the
+  purge with the integrity check, which only tries it and skips an organization being
+  purged.
 - **Advisory lock keys** (`pg_advisory_xact_lock(key, hashtext(id))`; the migration
   headers are the source):
 
