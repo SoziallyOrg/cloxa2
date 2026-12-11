@@ -11,7 +11,6 @@ import { t } from "@cloxa/i18n";
 import { displayedState } from "@/lib/offline/queue";
 
 import { ActionSheet } from "../ui/ActionSheet";
-import { Alert } from "../ui/Alert";
 import { Notice } from "../ui/Notice";
 import { StatusLine } from "../ui/StatusLine";
 import { OfflineBanner } from "../clock/OfflineBanner";
@@ -98,10 +97,6 @@ export function EmployeeHomeContainer({
     run,
     lastEventIdRef,
   } = useClockRunner({ employeeId, siteId, initialNow });
-  // "Stop werk" asks first, as the clock bar does (one tap away from "Pauze").
-  const [confirmStop, setConfirmStop] = useState<{
-    resolve: (confirmed: boolean) => void;
-  } | null>(null);
   const [asking, setAsking] = useState(false);
   const [preferred, setPreferred] = useState<WorkLocation>("site");
   // Who is waiting for the answer: the pending "Start werk" press.
@@ -128,13 +123,6 @@ export function EmployeeHomeContainer({
     rememberLocation(employeeId, location);
     return run("clock_in", location);
   }, [askLocation, askWorkLocation, employeeId, run]);
-
-  const stopWork = useCallback(async (): Promise<ClockActionResult> => {
-    const confirmed = await new Promise<boolean>((resolve) =>
-      setConfirmStop({ resolve }),
-    );
-    return confirmed ? run("clock_out") : "cancelled";
-  }, [run]);
 
   const locationChoices = [
     {
@@ -167,7 +155,13 @@ export function EmployeeHomeContainer({
   /** Stop now (live), then ask for the real end time on exactly that event. */
   const stopForgotten = useCallback(async (): Promise<ClockActionResult> => {
     const result = await run("clock_out");
-    // Queued (offline): there is no event to adjust yet; the notice stays.
+    // Queued (offline): there is no event to adjust yet; say what comes next.
+    if (result === "queued") {
+      setMessages((current) => [
+        ...current,
+        { tone: "info", key: "offline.forgottenQueued", values: {} },
+      ]);
+    }
     if (result === true && shiftQuery !== null) {
       const target = lastEventIdRef.current;
       router.push(
@@ -175,7 +169,7 @@ export function EmployeeHomeContainer({
       );
     }
     return result;
-  }, [run, shiftQuery, lastEventIdRef, router]);
+  }, [run, shiftQuery, lastEventIdRef, router, setMessages]);
 
   return (
     <>
@@ -192,7 +186,7 @@ export function EmployeeHomeContainer({
         latest={latest}
         actionsDisabled={!online && !queue.supported}
         onStartWork={startWork}
-        onStopWork={stopWork}
+        onStopWork={() => run("clock_out")}
         onForgottenStop={stopForgotten}
         onStartBreak={() => run("break_start")}
         onStopBreak={() => run("break_end")}
@@ -205,16 +199,20 @@ export function EmployeeHomeContainer({
               {earlierOpenShiftSince !== null && !forgotten ? (
                 <Notice tone="info" autoFocus={false}>
                   {t("offline.oldOpenShift", { since: earlierOpenShiftSince })}{" "}
-                  <Link
-                    href={
-                      shiftQuery
-                        ? `/app/vragen/nieuw?${shiftQuery}`
-                        : "/app/vragen/nieuw"
-                    }
-                    className="focus-ring inline-flex min-h-touch-target items-center font-semibold underline"
-                  >
-                    {t("offline.oldOpenShiftLink")}
-                  </Link>
+                  {displayed.state === "on_break" ? (
+                    t("offline.oldOpenShiftBreak")
+                  ) : (
+                    <Link
+                      href={
+                        shiftQuery
+                          ? `/app/vragen/nieuw?${shiftQuery}`
+                          : "/app/vragen/nieuw"
+                      }
+                      className="focus-ring inline-flex min-h-touch-target items-center font-semibold underline"
+                    >
+                      {t("offline.oldOpenShiftLink")}
+                    </Link>
+                  )}
                 </Notice>
               ) : null}
               {!online ? <OfflineBanner queueing={queue.supported} /> : null}
@@ -244,17 +242,6 @@ export function EmployeeHomeContainer({
             </Notice>
           ) : null
         }
-      />
-      <Alert
-        open={confirmStop !== null}
-        onClose={() => {
-          confirmStop?.resolve(false);
-          setConfirmStop(null);
-        }}
-        title={t("shell.clockBarStopTitle")}
-        message={t("shell.clockBarStopMessage")}
-        confirmLabel={t("shell.clockBarStopConfirm")}
-        onConfirm={() => confirmStop?.resolve(true)}
       />
       {askWorkLocation ? (
         <ActionSheet

@@ -49,7 +49,8 @@ export type OfflineMessageKey =
   | "offline.rejectedDeviceClock"
   | "offline.rejectedTooOld"
   | "offline.rejectedGeneric"
-  | "offline.staleDropped";
+  | "offline.staleDropped"
+  | "offline.forgottenQueued";
 
 export interface OfflineMessage {
   readonly tone: "info" | "error";

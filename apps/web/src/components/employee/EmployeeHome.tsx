@@ -173,6 +173,7 @@ export function EmployeeHome({
               onStartBreak={onStartBreak}
               onStopBreak={onStopBreak}
               disabled={actionsDisabled}
+              confirmStop
             />
           )}
         </StatusHero>

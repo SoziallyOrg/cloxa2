@@ -1663,6 +1663,9 @@ export const catalog = {
     oldOpenShift:
       "Volgens Cloxa werk je nog sinds {since}. Was je al klaar? Geef dan de echte eindtijd door.",
     oldOpenShiftLink: "Eindtijd doorgeven",
+    oldOpenShiftBreak: "Ga eerst verder werken en stop dan je werk.",
+    forgottenQueued:
+      "Je stop wordt verstuurd zodra je weer online bent. Geef daarna je echte eindtijd door via Vragen.",
     signOutAnyway: "Toch afmelden",
     signOutCancel: "Annuleer",
     staleDropped:

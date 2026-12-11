@@ -55,7 +55,7 @@ export interface CorrectionFormProps {
    * Forgotten clock-out: the new time must be after this instant (the shift's
    * last other registration), ISO.
    */
-  notBefore?: string;
+  notBefore?: { targetEventId: string; iso: string };
   /** The last 14 days, newest first, each with its events. */
   days: readonly CorrectionDay[];
   /** Set when started from a day or shift ("Klopt er iets niet?"): no day list then. */
@@ -180,7 +180,13 @@ export function CorrectionForm({
 
   // Forgotten clock-out: "after the shift's last registration" is the only
   // thing the time may not be.
-  const notBeforeMs = notBefore ? Date.parse(notBefore) : null;
+  // Only for the adjusted clock-out itself, not for another row picked later.
+  const notBeforeMs =
+    notBefore &&
+    state.kind === "adjust" &&
+    state.targetEventId === notBefore.targetEventId
+      ? Date.parse(notBefore.iso)
+      : null;
   const tooEarly =
     notBeforeMs !== null &&
     payload?.kind === "adjust" &&
@@ -359,6 +365,13 @@ export function CorrectionForm({
                           ...current,
                           date: candidate.key,
                           targetEventId: null,
+                          // An open shift has no "forgotten clock-out" to add.
+                          eventType:
+                            !manager &&
+                            candidate.hasOpenShift &&
+                            current.eventType === "clock_out"
+                              ? null
+                              : current.eventType,
                         }));
                         setDayChosen(true);
                       })
@@ -376,7 +389,7 @@ export function CorrectionForm({
                 sites={manager?.sites ?? []}
                 siteId={siteId}
                 setSiteId={setSiteId}
-                noClockOutAdd={day?.hasOpenShift ?? false}
+                noClockOutAdd={!manager && (day?.hasOpenShift ?? false)}
                 after={
                   notBeforeMs !== null
                     ? { time: formatBrusselsTime(new Date(notBeforeMs)), tooEarly }

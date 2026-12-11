@@ -165,7 +165,12 @@ export default async function NewCorrectionPage({
               targetEventId: forgotten.id,
             },
             ...(lastOther !== null && Number.isFinite(lastOther)
-              ? { notBefore: new Date(lastOther).toISOString() }
+              ? {
+                  notBefore: {
+                    targetEventId: forgotten.id,
+                    iso: new Date(lastOther).toISOString(),
+                  },
+                }
               : {}),
           }
         : {})}
