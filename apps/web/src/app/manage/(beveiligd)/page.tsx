@@ -767,7 +767,13 @@ export default async function ManagePage({
               nowPct={nowPct(now, day)}
               ticks={windowTicks(day)}
               nowLabel={time(now)}
-              windowLabel={`${time(day.start)} – ${time(day.end)}`}
+              windowLabel={
+                brusselsDayKey(day.start) === brusselsDayKey(day.end)
+                  ? `${time(day.start)} – ${time(day.end)}`
+                  : // The window reaches back into yesterday (an open shift from
+                    // then): name both days, or "18:00 – 22:00" reads as 4 hours.
+                    `${formatBrusselsShortDate(new Date(day.start))} ${time(day.start)} – ${formatBrusselsShortDate(new Date(day.end))} ${time(day.end)}`
+              }
               requests={pendingRequests}
               totalRequests={Math.max(pendingCount, pendingRequests.length)}
               approveAction={approveCorrectionAction}
