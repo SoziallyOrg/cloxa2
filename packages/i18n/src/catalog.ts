@@ -1589,6 +1589,10 @@ export const catalog = {
     saveFailed: "Bewaren op je toestel lukte niet. Probeer het opnieuw.",
     correctionRequested:
       "Je registratie van {time} is doorgestuurd naar je leidinggevende om te bevestigen.",
+    recordedLate:
+      "Je registratie van {time} kwam pas later binnen. Ze staat nu op het uur waarop ze binnenkwam. Je leidinggevende kijkt na of {time} klopt.",
+    recordedLateNoRequest:
+      "Je registratie van {time} kwam pas later binnen. Ze staat nu op het uur waarop ze binnenkwam. Klopt dat niet? Vraag een correctie aan.",
     rejectedDisabled:
       "Je registratie van {time} is niet bewaard: je werkgever laat klokken zonder internet niet toe. Klok opnieuw nu je verbinding hebt.",
     rejectedDeviceClock:

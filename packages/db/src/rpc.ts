@@ -136,11 +136,20 @@ export const clockOfflineInput = z
 export type ClockOfflineInput = z.input<typeof clockOfflineInput>;
 
 export type ClockOfflineResult =
-  | { outcome: "recorded"; eventId: string }
+  | {
+      outcome: "recorded";
+      eventId: string;
+      /**
+       * Synced later than the org's offline_max_skew_minutes: recorded at the
+       * server time, with a pending adjust request to the captured time
+       * (null when the pending cap left none). Absent for an on-time event.
+       */
+      late?: { correctionId: string | null };
+    }
   | {
       outcome: "correction_requested";
       correctionId: string;
-      /** outside_window, later_event_exists, invalid_transition or site_not_assigned. */
+      /** outside_window, offline_skew, later_event_exists, invalid_transition or site_not_assigned. */
       reason: string | null;
     }
   | {
@@ -178,7 +187,13 @@ export async function clockOffline(
   );
   const row = first("rpc_clock_offline", rows);
   if (row.outcome === "recorded" && row.event_id) {
-    return { outcome: "recorded", eventId: row.event_id };
+    return row.reason === "offline_skew"
+      ? {
+          outcome: "recorded",
+          eventId: row.event_id,
+          late: { correctionId: row.correction_id },
+        }
+      : { outcome: "recorded", eventId: row.event_id };
   }
   if (row.outcome === "correction_requested" && row.correction_id) {
     return {

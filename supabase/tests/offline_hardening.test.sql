@@ -97,9 +97,9 @@ select pg_temp.login('00000000-0000-4000-8000-000000000802');
 
 select pg_temp.sync('skew', 'clock_in', '50000000-0000-4000-8000-000000000801', now() - interval '5 hours');
 select results_eq(
-  $$select outcome, event_id, reason from r where label = 'skew'$$,
-  $$values ('correction_requested'::text, null::uuid, 'offline_skew'::text)$$,
-  'captured 5 hours before the sync: a correction request (offline_skew)'
+  $$select outcome, event_id is not null, correction_id is not null, reason from r where label = 'skew'$$,
+  $$values ('recorded'::text, true, true, 'offline_skew'::text)$$,
+  'captured 5 hours before the sync: recorded at sync time plus an adjust request (offline_skew)'
 );
 select is(
   (select offline_reason from public.correction_requests where id = (select correction_id from r where label = 'skew')),
@@ -135,7 +135,9 @@ select results_eq(
   'a replay after rejection returns the original request, not a new one'
 );
 
-select pg_temp.sync('fresh', 'break_start', '50000000-0000-4000-8000-000000000803', now() - interval '3 hours');
+-- The late break start stands (its adjust was rejected): u2 is on break since
+-- it synced, so only a time after that can be recorded as captured.
+select pg_temp.sync('fresh', 'break_end', '50000000-0000-4000-8000-000000000803', clock_timestamp());
 select is((select outcome from r where label = 'fresh'), 'recorded', 'within the skew setting: recorded');
 reset role;
 
@@ -196,13 +198,13 @@ set local role authenticated;
 select pg_temp.login('00000000-0000-4000-8000-000000000805');
 select pg_temp.sync('cap', 'clock_in', '50000000-0000-4000-8000-000000000831', now() - interval '5 hours');
 select results_eq(
-  $$select outcome, reason from r where label = 'cap'$$,
-  $$values ('rejected'::text, 'too_many_pending'::text)$$,
-  'with 20 pending requests a request-bound event is rejected'
+  $$select outcome, event_id is not null, correction_id, reason from r where label = 'cap'$$,
+  $$values ('recorded'::text, true, null::uuid, 'offline_skew'::text)$$,
+  'with 20 pending requests a late event is still recorded at sync time (offline_skew_adjust.test.sql)'
 );
 select is(
   (select count(*) from public.correction_requests where idempotency_key = '50000000-0000-4000-8000-000000000831'),
-  0::bigint, 'nothing was stored for it'
+  0::bigint, 'no request was stored for it'
 );
 reset role;
 
