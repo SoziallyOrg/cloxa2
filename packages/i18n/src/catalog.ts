@@ -201,6 +201,8 @@ export const catalog = {
       "Dit lukt niet vanuit je huidige status. Ververs de pagina en probeer opnieuw.",
     notAssigned:
       "Je bent niet toegewezen aan deze locatie. Vraag je werkgever om hulp.",
+    closed:
+      "Deze organisatie is gesloten. Je kunt hier niet meer inklokken of wijzigen.",
     rateLimited:
       "Je klik is niet geregistreerd: je klikte te vaak kort na elkaar. Wacht 10 minuten en probeer opnieuw. Klopt je tijd niet? Stel een vraag bij Vragen.",
     network: "Geen verbinding. Controleer je internet en probeer opnieuw.",
@@ -414,7 +416,8 @@ export const catalog = {
     manageBannerAction: "Naar exports",
     employeeTitle: "Deze organisatie is gesloten",
     employeeBody:
-      "{organization} gebruikt Cloxa niet meer sinds {closed}. Je kunt hier niet meer inklokken of je uren bekijken. Heb je een vraag over je uren? Neem dan contact op met je werkgever.",
+      "{organization} gebruikt Cloxa niet meer sinds {closed}. Je kunt hier niet meer inklokken. Je eigen gegevens kun je nog downloaden. Heb je een vraag over je uren? Neem dan contact op met je werkgever.",
+    downloadLink: "Download al mijn gegevens",
   },
   chooseOrg: {
     title: "Kies je organisatie",
@@ -589,6 +592,7 @@ export const catalog = {
     errorSite: "Kies een actieve locatie.",
     errorNotAllowed: "Alleen een eigenaar of beheerder beheert kiosks.",
     errorRevoked: "Deze kiosk is ingetrokken.",
+    errorClosed: "Deze organisatie is gesloten. Er kan niets meer gewijzigd worden.",
     errorNotPaused: "Deze kiosk is niet gepauzeerd.",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",
   },

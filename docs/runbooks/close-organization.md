@@ -33,9 +33,10 @@ tellen) en eventueel je naam als label:
 
 Voor iets anders dan je lokale stack typ je de host over. Het commando schorst alle
 leden behalve actieve eigenaars en beheerders, meldt logins af die nergens anders
-werken, trekt alle kiosken en koppelcodes in, sluit openstaande uitnodigingen en zet één
-regel `organization.closed` in het activiteitenlog (alleen aantallen). Er wordt niets
-gewist. Een organisatie die al gesloten is, weigert het.
+werken, trekt alle kiosken en koppelcodes in, sluit openstaande uitnodigingen (elke
+uitnodiging krijgt zelf ook een regel `member.invitation_revoked`) en zet één regel
+`organization.closed` in het activiteitenlog (alleen aantallen). Er wordt niets gewist.
+Een organisatie die al gesloten is, weigert het.
 
 Terugdraaien kan niet met een commando. Per vergissing gesloten? Zet de leden met de
 hand terug op `active` (de lijst staat in de back-up van vóór het sluiten), koppel de
@@ -52,7 +53,9 @@ paar ogen.
 - Eigenaar en beheerders loggen gewoon in en zien bovenaan een melding: gesloten op
   {datum}, downloaden kan tot {datum}. Lezen, exporteren en een inzage-export van een
   persoon kunnen; wijzigen niet (de database weigert elke schrijfactie).
-- Medewerkers en leidinggevenden zien "Deze organisatie is gesloten".
+- Medewerkers en leidinggevenden kunnen niet meer inloggen in de app: ze zien "Deze
+  organisatie is gesloten". Medewerkers houden wel de knop "Download al mijn gegevens"
+  (hun eigen gegevens, JSON), zoals alle medewerkers hun eigen gegevens kunnen zien.
 - Zet de einddatum van de 30 dagen (staat in de uitvoer van het commando en in de
   melding) in je agenda.
 - Na een restore van een back-up is de organisatie weer open: zie
@@ -60,9 +63,12 @@ paar ogen.
 
 ## 4. Na 30 dagen
 
-Anonimiseren is pakket P37. De werklijst is
+De grens van dag 30 en het anonimiseren komen met pakket P37: **tot P37 er is, blijft
+eigenaar en beheerder de toegang houden en wordt er niets automatisch anoniem gemaakt.**
+Houd de datum zelf bij. De werklijst voor P37 is
 `select * from private.closed_organizations_past_grace();` (als `postgres`). Die job
-moet ook de laatste eigenaar- en beheerlidmaatschappen schorsen.
+moet ook de laatste eigenaar- en beheerlidmaatschappen schorsen. De nachtelijke
+bewaartermijn-job (`run_retention`) slaat gesloten organisaties over.
 
 ## Back-ups
 
@@ -80,20 +86,32 @@ organisatiestructuur):
 
 1. Verifieer dat de klant zijn export heeft en dat de 30 dagen voorbij zijn. Noteer het
    organisatie-id en de datum in je register (geen persoonsgegevens).
-2. De tabellen zijn append-only (hash-ketens) of vergrendeld door de sluiting. Zet in de
+2. **Oefen eerst**: begin met `begin;`, voer de stappen hieronder uit, controleer de
+   aantallen (`select count(*) from <tabel> where organization_id = '<id>'` moet overal
+   0 zijn, en de andere organisaties moeten hun oude aantallen houden) en sluit af met
+   `rollback;`. Pas als dat klopt doe je het echt, met `commit;`.
+3. De tabellen zijn append-only (hash-ketens) of vergrendeld door de sluiting. Zet in de
    transactie de triggers uit met `set local session_replication_role = replica;` (lukt
    dat niet met jouw rol: `alter table <tabel> disable trigger user;` per tabel, en
-   daarna weer `enable`). Dan staan ook de vreemde-sleutelcontroles uit: verwijder dus
-   zelf in deze volgorde, alles `where organization_id = '<id>'`:
-   `private.kiosk_pairing_codes`, `public.kiosk_devices`, `public.employee_pins`,
-   `public.employee_module_data`, `public.org_modules`, `public.correction_requests`,
-   `public.clock_events`, `public.schedules`, `public.exports`, `public.invitations`,
+   daarna weer `enable`). **Let op:** in die stand staan de append-only-triggers, de
+   hash-keten en de vreemde-sleutelcontroles (ook `on delete`-acties) uit. Daarom: elke
+   instructie krijgt `where organization_id = '<id>'` (zonder filter wis je alle
+   klanten), gebruik alleen `set local` (nooit op sessieniveau, dan geldt het voor alles
+   wat je daarna in die verbinding doet) en voer niets anders uit in die transactie.
+   Verwijder zelf in deze volgorde: `private.kiosk_pairing_codes`,
+   `public.kiosk_devices`, `public.employee_pins`, `public.employee_module_data`,
+   `public.org_modules`, `public.correction_requests`, `public.clock_events`,
+   `public.schedules`, `public.exports`, `public.invitations`,
    `public.site_assignments`, `public.audit_log`, `public.employees`,
    `public.memberships`, `public.sites`, `private.hash_chain_heads`,
-   `private.integrity_checks`, tot slot `public.organizations` (op `id`).
-3. Logins zonder lidmaatschap in een andere organisatie verwijder je daarna via het
+   `private.integrity_checks`, en vlak vóór het laatste: de aanvraag van de klant los
+   koppelen met
+   `update private.pilot_requests set organization_id = null where organization_id = '<id>';`
+   (de vreemde-sleutelactie doet dat anders niet in deze stand). Tot slot
+   `public.organizations` (op `id`).
+4. Logins zonder lidmaatschap in een andere organisatie verwijder je daarna via het
    Supabase-dashboard (Authentication) of met `auth.admin.deleteUser`.
-4. Controleer met `supabase/snippets/verify_all_chains.sql` dat de andere organisaties
+5. Controleer met `supabase/snippets/verify_all_chains.sql` dat de andere organisaties
    nog kloppen, en commit pas dan.
 
 Dit pad is bewust handwerk en niet in de app: het breekt de append-only garantie voor

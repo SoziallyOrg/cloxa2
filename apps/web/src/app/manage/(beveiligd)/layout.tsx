@@ -21,7 +21,7 @@ export default async function SecuredManageLayout({
   const context = await requireManager();
   const organizationId = context.membership.organizationId;
   const supabase = await createClient();
-  const [employeeResult, pendingResult, clockBar, closedAt] = await Promise.all([
+  const [employeeResult, pendingResult, closedAt] = await Promise.all([
     context.employeeId
       ? supabase
           .from("employees")
@@ -32,11 +32,15 @@ export default async function SecuredManageLayout({
       : Promise.resolve({ data: null, error: null }),
     // Shared with Vandaag through cache(): one count per request.
     loadPendingCount(organizationId),
-    // A manager who also clocks sees the clock bar while clocked in.
-    context.employeeId ? loadClockBar(context.employeeId) : Promise.resolve(null),
     // Set once the operator closed the organization (ADR 018).
     loadClosedAt(organizationId),
   ]);
+  // A manager who also clocks sees the clock bar while clocked in. Not in a closed
+  // organization: nobody can clock there any more.
+  const clockBar =
+    context.employeeId && closedAt === null
+      ? await loadClockBar(context.employeeId)
+      : null;
   // Both are niceties in the frame: a failed read shows less, never an error page.
   const fullName =
     employeeResult.data?.display_name ?? context.claims.email ?? t("account.open");

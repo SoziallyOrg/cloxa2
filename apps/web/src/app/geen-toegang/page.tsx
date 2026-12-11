@@ -51,13 +51,17 @@ export default async function NoAccessPage() {
     >
       {canDownload ? (
         <div className="flex flex-col gap-2">
-          <p className="text-body text-ink-2">{t("access.leaverExportBody")}</p>
+          {closed.length > 0 ? null : (
+            <p className="text-body text-ink-2">{t("access.leaverExportBody")}</p>
+          )}
           <a
             href="/mijn-gegevens"
             download
             className={buttonClassName("secondary", "lg", true)}
           >
-            {t("access.leaverExportLink")}
+            {closed.length > 0
+              ? t("closedOrg.downloadLink")
+              : t("access.leaverExportLink")}
           </a>
           <p className="text-subhead text-ink-2">{t("access.leaverExportFormat")}</p>
         </div>

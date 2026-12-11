@@ -56,7 +56,7 @@ as $$
   );
 $$;
 
-select plan(94);
+select plan(102);
 
 -- Fixtures (rolled back). Org A (closed in this test): owner u1, admin u2, manager u3,
 -- employee u4 (working: open shift), employee u5 (also employee in B), u10 (left earlier,
@@ -103,6 +103,11 @@ insert into public.employees (id, organization_id, user_id, display_name) values
 update public.employees
 set active = false, left_at = current_date - 10
 where id = '40000000-0000-4000-8000-000000003610';
+
+-- Oud Personeel left six years ago: retention would anonymise them, but not once A is closed.
+insert into public.employees (id, organization_id, user_id, display_name, active, left_at)
+values ('40000000-0000-4000-8000-000000003692', '10000000-0000-4000-8000-00000000360a', null, 'Oud Personeel', false,
+  (current_date - interval '6 years')::date);
 
 insert into public.site_assignments (organization_id, site_id, employee_id, membership_id) values
   ('10000000-0000-4000-8000-00000000360a', '20000000-0000-4000-8000-0000000036a1', '40000000-0000-4000-8000-000000003604', null),
@@ -605,6 +610,41 @@ select is((select count(*) from public.rpc_my_closed_organizations()), 0::bigint
 select pg_temp.login('00000000-0000-4000-8000-000000003601', '1 minute');
 select is((select count(*) from public.rpc_my_closed_organizations()), 0::bigint, 'the owner of A is still active: the banner tells them, not this');
 reset role;
+
+-- Employees keep their own records -------------------------------------------------------------------------------
+
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000003604');
+select ok(public.rpc_has_leaver_records(), 'an employee of the closed organization can still download their data');
+select lives_ok(
+  $$select public.rpc_my_data_export()$$,
+  'and take their self-export'
+);
+select pg_temp.login('00000000-0000-4000-8000-000000003608');
+select ok(not public.rpc_has_leaver_records(), 'someone of the open organization B has nothing to download as a leaver');
+reset role;
+select is(
+  (select count(*) from public.audit_log where organization_id = '10000000-0000-4000-8000-00000000360a'
+    and action = 'employee.self_data_exported' and entity_id = '40000000-0000-4000-8000-000000003604'),
+  1::bigint, 'the self-export is audited even though A is closed'
+);
+
+-- Retention leaves closed organizations to P37 and the guard ---------------------------------------------------------
+
+select lives_ok($$select private.run_retention()$$, 'the nightly retention run does not fail');
+select is(
+  (select anonymised_at from public.employees where id = '40000000-0000-4000-8000-000000003692'),
+  null::timestamptz, 'it does not touch a closed organization'
+);
+select is(
+  (select count(*) from public.audit_log where organization_id = '10000000-0000-4000-8000-00000000360a'
+    and action = 'organization.retention_failed'),
+  0::bigint, 'and logs no failure for it'
+);
+select throws_ok(
+  $$update public.sites set organization_id = '10000000-0000-4000-8000-00000000360b' where id = '20000000-0000-4000-8000-0000000036a1'$$,
+  '55000', 'organization_closed', 'a row cannot be moved out of a closed organization either'
+);
 
 -- The hook for the anonymise job (P37) --------------------------------------------------------------------------------------------
 
