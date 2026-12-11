@@ -13,6 +13,7 @@ import {
   type RequestCorrectionInput,
   setEmployeeModuleData,
   setEmployeePin,
+  setEmployeeStatute,
   updateEmployee,
 } from "@cloxa/db";
 import type { CatalogKey } from "@cloxa/i18n";
@@ -30,7 +31,12 @@ import {
   mapPersonError,
   type ManagerCorrectErrorKey,
 } from "@/lib/manage/errors";
-import { validatePersonForm, type PersonFormInput } from "@/lib/manage/people-form";
+import {
+  validatePersonForm,
+  validateStatuteForm,
+  type PersonFormInput,
+  type StatuteFormInput,
+} from "@/lib/manage/people-form";
 import { mapOffboardError, type OffboardErrorKey } from "@/lib/manage/offboarding";
 import { createClient } from "@/lib/supabase/server";
 
@@ -96,6 +102,38 @@ export async function updateEmployeeAction(
     return { ok: false, errorKey: mapPersonError(error) };
   }
   revalidateEmployee(id.data);
+  return { ok: true };
+}
+
+/**
+ * "Statuut wijzigen": the statute of the whole record (no history; counters
+ * are indicative, ADR 013). The employee comes from the route (bound in the
+ * page); the database decides who may (scope, roles, fresh MFA), audits the
+ * change and refuses people who left.
+ */
+export async function setStatuteAction(
+  employeeId: string,
+  input: StatuteFormInput,
+): Promise<EditEmployeeResult> {
+  await requireManager();
+  const id = employeeIdSchema.safeParse(employeeId);
+  if (!id.success) return { ok: false, errorKey: "manageTeam.errorGeneric" };
+  const validated = validateStatuteForm(input);
+  if (!validated.ok || !validated.values) {
+    return { ok: false, fieldErrors: validated.fieldErrors };
+  }
+
+  try {
+    await setEmployeeStatute(await createClient(), {
+      employeeId: id.data,
+      statute: validated.values.statute,
+    });
+  } catch (error) {
+    return { ok: false, errorKey: mapPersonError(error) };
+  }
+  revalidateEmployee(id.data);
+  // The employee's own hours page shows the counters that follow the statute.
+  revalidatePath("/app/uren");
   return { ok: true };
 }
 

@@ -898,6 +898,9 @@ export const catalog = {
     staffIntro:
       "Deze persoon heeft geen eigen login. Hij of zij klokt in op de kiosk met een naam en een pincode.",
     staffSubmit: "Toevoegen en pincode kiezen",
+    errorStatuteInvalid: "Kies een statuut uit de lijst.",
+    statuteHint:
+      "Het statuut bepaalt welke extra velden en tellers bij deze persoon horen. Je kunt het later wijzigen.",
     staffPinHeading: "Pincode voor {name}",
     staffPinIntro:
       "{name} is toegevoegd. Kies nu een pincode van 4 tot 6 cijfers. Daarmee klokt {name} in op de kiosk.",
@@ -1154,6 +1157,7 @@ export const catalog = {
       employeeSelfDataExported: "Eigen gegevens gedownload",
       employeeSubjectExported: "Inzage-export (AVG) gedownload",
       employeeStaffCreated: "Medewerker zonder e-mail toegevoegd",
+      employeeStatuteChanged: "Statuut van een medewerker gewijzigd",
       employeeUpdated: "Gegevens van een medewerker aangepast",
       exportCreated: "Export aangemaakt",
       exportDownloaded: "Export gedownload",
@@ -1397,6 +1401,13 @@ export const catalog = {
     editTitle: "Gegevens wijzigen",
     editSubmit: "Bewaren",
     editSitesHint: "Op welke locaties klokt deze persoon?",
+    statuteRow: "Statuut wijzigen",
+    statuteTitle: "Statuut wijzigen",
+    statuteWarning:
+      "De wijziging geldt voor het hele dossier, ook voor vorige periodes. Tellers zijn indicatief en volgen het nieuwe statuut.",
+    statuteKept:
+      "Gegevens die je eerder voor een extra module invulde, blijven bewaard.",
+    statuteSubmit: "Ja, wijzig het statuut",
     reinstateTitle: "{name} terug in dienst zetten?",
     reinstateBody:
       "{name} kan weer inloggen en klokken. De oude kiosk-pincode is gewist.",

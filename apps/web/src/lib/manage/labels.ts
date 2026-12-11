@@ -10,6 +10,16 @@ export const STATUTE_LABEL_KEY: Record<string, CatalogKey> = {
   other: "manageTeam.statuteOther",
 };
 
+/** The statute choices in the order the forms show them. */
+export const STATUTE_OPTIONS = [
+  { value: "bediende", labelKey: "manageTeam.statuteBediende" },
+  { value: "arbeider", labelKey: "manageTeam.statuteArbeider" },
+  { value: "student", labelKey: "manageTeam.statuteStudent" },
+  { value: "flexi", labelKey: "manageTeam.statuteFlexi" },
+  { value: "interim", labelKey: "manageTeam.statuteInterim" },
+  { value: "other", labelKey: "manageTeam.statuteOther" },
+] as const satisfies readonly { value: string; labelKey: CatalogKey }[];
+
 /** The word for each Vandaag status group ("Aan het werk", "Op pauze", ...). */
 export const GROUP_LABEL_KEY = {
   working: "manageToday.groupWorking",

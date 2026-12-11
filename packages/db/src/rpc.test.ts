@@ -30,6 +30,7 @@ import {
   schedulePatternSchema,
   setEmployeeModuleData,
   setEmployeePin,
+  setEmployeeStatute,
   setOrgModule,
   updateEmployee,
   updateOrgSettings,
@@ -1074,6 +1075,55 @@ describe("staff, employees, sites and invitations (ADR 012)", () => {
         },
       },
     ]);
+  });
+
+  it("createStaff passes a statute only when one is chosen", async () => {
+    const { client, calls } = fakeClient({ data: ID_B, error: null });
+    await createStaff(client, {
+      organizationId: ID_A,
+      displayName: "Sofie",
+      siteIds: [ID_B],
+      statute: "interim",
+    });
+    expect(calls[0]?.args).toMatchObject({ p_statute: "interim" });
+    await expect(
+      createStaff(client, {
+        organizationId: ID_A,
+        displayName: "Sofie",
+        siteIds: [ID_B],
+        statute: "wizard" as never,
+      }),
+    ).rejects.toThrow();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("setEmployeeStatute maps the arguments and refuses an unknown statute", async () => {
+    const { client, calls } = fakeClient({ data: null, error: null });
+    await setEmployeeStatute(client, { employeeId: ID_A, statute: "student" });
+    expect(calls).toEqual([
+      {
+        fn: "rpc_set_employee_statute",
+        args: { p_employee_id: ID_A, p_statute: "student" },
+      },
+    ]);
+    await expect(
+      setEmployeeStatute(client, { employeeId: ID_A, statute: "wizard" as never }),
+    ).rejects.toThrow();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("setEmployeeStatute turns a refusal into an RpcError with the database code", async () => {
+    const { client } = fakeClient({
+      data: null,
+      error: { message: "employee_left", code: "55000" },
+    });
+    await expect(
+      setEmployeeStatute(client, { employeeId: ID_A, statute: "flexi" }),
+    ).rejects.toMatchObject({
+      name: "RpcError",
+      message: "employee_left",
+      code: "55000",
+    });
   });
 
   it("createStaff needs a name and at least one distinct site", async () => {

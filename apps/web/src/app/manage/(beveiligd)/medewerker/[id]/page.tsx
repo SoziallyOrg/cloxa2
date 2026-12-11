@@ -22,6 +22,7 @@ import { workedMs } from "@/components/clock/week-total";
 import { ModuleFieldsSheet } from "@/components/modules/ModuleFieldsSheet";
 import { ModuleSection } from "@/components/modules/ModuleSection";
 import { EmployeeEdit } from "@/components/manage/EmployeeEdit";
+import { EmployeeStatute } from "@/components/manage/EmployeeStatute";
 import {
   OffboardSection,
   PinSection,
@@ -57,6 +58,7 @@ import {
   reinstateEmployeeAction,
   setEmployeePinAction,
   setModuleFieldsAction,
+  setStatuteAction,
   updateEmployeeAction,
 } from "./actions";
 
@@ -90,7 +92,9 @@ export default async function ManageEmployeeDetailPage({
 
   const { data: employee, error: employeeError } = await supabase
     .from("employees")
-    .select("id, display_name, employee_code, statute, user_id, left_at, anonymised_at")
+    .select(
+      "id, display_name, employee_code, statute, active, user_id, left_at, anonymised_at",
+    )
     .eq("organization_id", context.membership.organizationId)
     .eq("id", id)
     .maybeSingle();
@@ -447,6 +451,17 @@ export default async function ManageEmployeeDetailPage({
               }}
               sites={editableSites.map((site) => ({ id: site.id, name: site.name }))}
               action={updateEmployeeAction.bind(null, employee.id)}
+            />
+          )}
+
+          {employee.anonymised_at || leftDate || !employee.active ? null : (
+            <EmployeeStatute
+              employeeName={employee.display_name}
+              current={employee.statute}
+              currentLabel={t(
+                STATUTE_LABEL_KEY[employee.statute] ?? "manageTeam.statuteOther",
+              )}
+              action={setStatuteAction.bind(null, employee.id)}
             />
           )}
 

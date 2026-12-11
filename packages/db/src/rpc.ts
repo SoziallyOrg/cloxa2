@@ -86,6 +86,18 @@ const onlyWithClockInMessage = {
   path: ["workLocation"],
 };
 const shortText = (max: number) => z.string().trim().min(1).max(max);
+
+/** The allowed employee statutes: the database's `private.is_valid_statute` list. */
+export const statuteValues = [
+  "bediende",
+  "arbeider",
+  "student",
+  "flexi",
+  "interim",
+  "other",
+] as const;
+export type Statute = (typeof statuteValues)[number];
+const statute = z.enum(statuteValues);
 const uniqueIds = (ids: readonly string[]) => new Set(ids).size === ids.length;
 
 // Live clocking ----------------------------------------------------------------------------
@@ -738,9 +750,7 @@ export const inviteMemberInput = z.strictObject({
   displayName: shortText(200),
   siteIds: z.array(uuid).max(50).refine(uniqueIds, { error: "sites must be unique" }),
   employeeCode: shortText(64).optional(),
-  statute: z
-    .enum(["bediende", "arbeider", "student", "flexi", "interim", "other"])
-    .optional(),
+  statute: statute.optional(),
   language: z
     .string()
     .regex(/^[a-z]{2}(-[A-Z]{2})?$/)
@@ -825,6 +835,8 @@ export const createStaffInput = z.strictObject({
     .min(1)
     .max(50)
     .refine(uniqueIds, { error: "sites must be unique" }),
+  /** Omitted: the database default ('other'). */
+  statute: statute.optional(),
 });
 export type CreateStaffInput = z.input<typeof createStaffInput>;
 
@@ -844,6 +856,7 @@ export async function createStaff(
       p_display_name: parsed.displayName,
       p_site_ids: parsed.siteIds,
       ...optional("p_employee_code", parsed.employeeCode),
+      ...optional("p_statute", parsed.statute),
     }),
   );
 }
@@ -860,7 +873,8 @@ export type UpdateEmployeeInput = z.input<typeof updateEmployeeInput>;
 
 /**
  * Privileged, fresh MFA, scoped like `setEmployeePin`: name, code and sites.
- * Refused once the person left. Role and statute are not changed here.
+ * Refused once the person left. Role and statute are not changed here
+ * (see `setEmployeeStatute`).
  */
 export async function updateEmployee(
   client: CloxaClient,
@@ -875,6 +889,29 @@ export async function updateEmployee(
     p_site_ids: parsed.siteIds,
   });
   if (error) throw new RpcError("rpc_update_employee", error);
+}
+
+export const setEmployeeStatuteInput = z.strictObject({
+  employeeId: uuid,
+  statute,
+});
+export type SetEmployeeStatuteInput = z.input<typeof setEmployeeStatuteInput>;
+
+/**
+ * Privileged, fresh MFA, scoped like `updateEmployee`: changes the statute of
+ * the whole record (no history; counters are indicative) and audits it. Module
+ * data is kept. Refused once the person left. A no-op when unchanged.
+ */
+export async function setEmployeeStatute(
+  client: CloxaClient,
+  input: SetEmployeeStatuteInput,
+): Promise<void> {
+  const parsed = setEmployeeStatuteInput.parse(input);
+  const { error } = await client.rpc("rpc_set_employee_statute", {
+    p_employee_id: parsed.employeeId,
+    p_statute: parsed.statute,
+  });
+  if (error) throw new RpcError("rpc_set_employee_statute", error);
 }
 
 export const createSiteInput = z.strictObject({

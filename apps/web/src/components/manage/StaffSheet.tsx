@@ -8,7 +8,7 @@ import { t, type CatalogKey } from "@cloxa/i18n";
 import type { StaffActionResult } from "@/app/manage/(beveiligd)/team/actions";
 import { callAction } from "@/lib/actions/call";
 import type { PinActionResult } from "@/lib/kiosk/pin";
-import type { PersonFormInput } from "@/lib/manage/people-form";
+import type { StaffFormInput } from "@/lib/manage/people-form";
 
 import { PinForm } from "../kiosk/PinForm";
 import { ErrorNotice } from "../ui/ActionError";
@@ -17,10 +17,11 @@ import { Field } from "../ui/Field";
 import { Sheet } from "../ui/Sheet";
 import { TextInput } from "../ui/TextInput";
 import { SitePicker, type SitePickerSite } from "./SitePicker";
+import { StatuteSelect } from "./StatuteSelect";
 
 export interface StaffSheetProps {
   sites: readonly SitePickerSite[];
-  addAction: (input: PersonFormInput) => Promise<StaffActionResult>;
+  addAction: (input: StaffFormInput) => Promise<StaffActionResult>;
   /** The existing manager PIN action (`setEmployeePinAction`), called for the new person. */
   pinAction: (
     employeeId: string,
@@ -44,6 +45,8 @@ export function StaffSheet({ sites, addAction, pinAction }: StaffSheetProps) {
   const [displayName, setDisplayName] = useState("");
   const [employeeCode, setEmployeeCode] = useState("");
   const [siteIds, setSiteIds] = useState<string[]>([]);
+  // As in InviteForm: most people are bedienden.
+  const [statute, setStatute] = useState("bediende");
   const [submitting, setSubmitting] = useState(false);
   const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
@@ -54,6 +57,7 @@ export function StaffSheet({ sites, addAction, pinAction }: StaffSheetProps) {
     setDisplayName("");
     setEmployeeCode("");
     setSiteIds([]);
+    setStatute("bediende");
     setErrorKey(null);
     setFieldErrors({});
     setCreated(null);
@@ -81,6 +85,7 @@ export function StaffSheet({ sites, addAction, pinAction }: StaffSheetProps) {
         addAction({
           displayName,
           siteIds,
+          statute: statute as StaffFormInput["statute"],
           ...(employeeCode ? { employeeCode } : {}),
         }),
       "manageTeam.errorGeneric",
@@ -195,6 +200,16 @@ export function StaffSheet({ sites, addAction, pinAction }: StaffSheetProps) {
                 onChange={(event) => setEmployeeCode(event.target.value)}
               />
             </Field>
+
+            <StatuteSelect
+              id="staff-statute"
+              value={statute}
+              onChange={setStatute}
+              hint={t("manageTeam.statuteHint")}
+              {...(fieldErrors["statute"]
+                ? { error: t("manageTeam.errorStatuteInvalid") }
+                : {})}
+            />
 
             <SitePicker
               id="staff-site"
