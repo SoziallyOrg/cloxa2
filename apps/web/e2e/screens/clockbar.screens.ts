@@ -28,6 +28,14 @@ test("a manager who also clocks: the clock bar on Vandaag", async ({ page }) => 
   // each press before leaving: navigating away aborts a pending clock action,
   // and the /manage layout could then read the state from before it.
   await page.goto("/app");
+  // A shift left open by an earlier failed run turns into the forgotten-clock-out
+  // card after 12 hours: stop it, then start fresh.
+  const forgotten = button(page, "Stop nu en geef eindtijd door");
+  if (await forgotten.isVisible({ timeout: 5_000 }).catch(() => false)) {
+    await forgotten.click();
+    await page.waitForURL((url) => url.pathname !== "/app", SETTLED).catch(() => {});
+    await page.goto("/app");
+  }
   const start = button(page, "Start werk");
   if (await start.isVisible({ timeout: 5_000 }).catch(() => false)) {
     await start.click();
