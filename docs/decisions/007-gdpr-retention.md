@@ -15,8 +15,9 @@
   remains.
 - **Job:** `private.run_retention()` (no role) anonymises and purges exports per org,
   each org isolated, counts-only audit rows. pg_cron `15 1 * * *` UTC = 03:15 Brussels
-  in summer, 02:15 in winter. Hosted Supabase: enable pg_cron, run the `cron.schedule`
-  line from the migration once.
+  in summer, 02:15 in winter. Hosted Supabase: verify; schedule manually only if missing
+  (`select jobname from cron.job`; enable pg_cron, run the `cron.schedule` line from the
+  migration once). Steps in docs/deploy.md section 6.
 - **Inzage:** `rpc_subject_export` (owner/admin, fresh MFA), `rpc_my_data_export`
   (self): audited JSON, `attachment`, `no-store`, no hashes. For a manager or admin it
   includes audit rows they wrote, which name others by UUID only.
