@@ -18,3 +18,5 @@ links, and put every client with an unknown IP into one shared bucket.
 
 **Accepted risk.** A stranger rotating IPs can still use up an address's 10 requests per
 hour (a sent code keeps working); anyone can trigger the link pause (codes still work).
+The limiter only sees calls through our server actions. A direct call to Supabase Auth
+with the publishable key skips it and meets only the hosted Auth limits (deploy.md §3).
