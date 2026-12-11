@@ -8,6 +8,8 @@ export interface PairingCodeCardProps {
   expiresAt: string;
   /** Absolute `/kiosk/koppelen` URL of this Cloxa. */
   pairUrl: string;
+  /** A new code for an existing kiosk: pairing it elsewhere stops the current tablet. */
+  replacesTablet?: boolean;
 }
 
 /** The one-time code, huge and monospaced: readable from across the counter. */
@@ -16,6 +18,7 @@ export function PairingCodeCard({
   code,
   expiresAt,
   pairUrl,
+  replacesTablet = false,
 }: PairingCodeCardProps) {
   return (
     <div role="status" className="flex flex-col items-center gap-4 py-2 text-center">
@@ -34,6 +37,9 @@ export function PairingCodeCard({
       <p className="text-subhead text-ink-2">
         {t("manageKiosks.codeExpires", { time: expiresAt })}
       </p>
+      {replacesTablet ? (
+        <p className="text-body font-bold">{t("manageKiosks.newCodeWarning")}</p>
+      ) : null}
     </div>
   );
 }

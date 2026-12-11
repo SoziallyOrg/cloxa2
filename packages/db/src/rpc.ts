@@ -1672,6 +1672,21 @@ export async function kioskRevoke(
   if (error) throw new RpcError("rpc_kiosk_revoke", error);
 }
 
+/**
+ * Owner or admin, fresh MFA, audited. Lifts a pause after too many wrong PINs
+ * and clears the kiosk's recent failures, so the tablet works at once.
+ */
+export async function kioskUnpause(
+  client: CloxaClient,
+  input: KioskDeviceInput,
+): Promise<void> {
+  const parsed = kioskDeviceInput.parse(input);
+  const { error } = await client.rpc("rpc_kiosk_unpause", {
+    p_device_id: parsed.deviceId,
+  });
+  if (error) throw new RpcError("rpc_kiosk_unpause", error);
+}
+
 export const setEmployeePinInput = z.strictObject({ employeeId: uuid, pin: pinDigits });
 export type SetEmployeePinInput = z.input<typeof setEmployeePinInput>;
 

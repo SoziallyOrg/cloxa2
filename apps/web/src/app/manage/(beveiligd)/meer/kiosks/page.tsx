@@ -15,7 +15,12 @@ import { env } from "@/lib/env.server";
 import { previewHold } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
 
-import { createKioskAction, newPairingCodeAction, revokeKioskAction } from "./actions";
+import {
+  createKioskAction,
+  newPairingCodeAction,
+  revokeKioskAction,
+  unpauseKioskAction,
+} from "./actions";
 
 interface DeviceRow {
   id: string;
@@ -26,11 +31,18 @@ interface DeviceRow {
   paused_until: string | null;
 }
 
-function deviceStatus(device: DeviceRow, now: number): string {
+function isPaused(device: DeviceRow, now: number): boolean {
+  return (
+    device.status === "active" &&
+    device.paused_until !== null &&
+    Date.parse(device.paused_until) > now
+  );
+}
+
+function deviceStatus(device: DeviceRow, siteActive: boolean, now: number): string {
   if (device.status !== "active") return t("manageKiosks.statusRevoked");
-  if (device.paused_until !== null && Date.parse(device.paused_until) > now) {
-    return t("manageKiosks.statusPaused");
-  }
+  if (!siteActive) return t("manageKiosks.statusSiteInactive");
+  if (isPaused(device, now)) return t("manageKiosks.statusPaused");
   return t("manageKiosks.statusActive");
 }
 
@@ -132,10 +144,13 @@ export default async function ManageKiosksPage() {
                         deviceId={device.id}
                         deviceName={device.name}
                         subtitle={lastSeen(device)}
-                        statusLabel={deviceStatus(device, now)}
+                        statusLabel={deviceStatus(device, site.active, now)}
                         active={device.status === "active"}
+                        siteActive={site.active}
+                        paused={isPaused(device, now)}
                         pairUrl={pairUrl}
                         newCodeAction={newPairingCodeAction}
+                        unpauseAction={unpauseKioskAction}
                         revokeAction={revokeKioskAction}
                       />
                     )),
@@ -152,10 +167,13 @@ export default async function ManageKiosksPage() {
                       deviceId={device.id}
                       deviceName={device.name}
                       subtitle={lastSeen(device)}
-                      statusLabel={deviceStatus(device, now)}
+                      statusLabel={deviceStatus(device, site.active, now)}
                       active={device.status === "active"}
+                      siteActive={site.active}
+                      paused={isPaused(device, now)}
                       pairUrl={pairUrl}
                       newCodeAction={newPairingCodeAction}
+                      unpauseAction={unpauseKioskAction}
                       revokeAction={revokeKioskAction}
                     />
                   ))}

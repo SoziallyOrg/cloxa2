@@ -136,21 +136,31 @@ export interface KioskRowProps {
   statusLabel: string;
   /** Revoked kiosks are a plain row: nothing left to do. */
   active: boolean;
+  /** A deactivated site gets no new pairing codes. */
+  siteActive: boolean;
+  /** Locked after too many wrong PINs: offers "Pauze opheffen". */
+  paused: boolean;
   pairUrl: string;
   newCodeAction: (deviceId: string) => Promise<PairingCodeResult>;
+  unpauseAction: (
+    formData: FormData,
+  ) => Promise<{ ok: boolean; errorKey?: CatalogKey }>;
   revokeAction: (formData: FormData) => Promise<void>;
 }
 
 /**
  * The choices for one tablet, shared by the phone row and the desktop table
- * row: a new pairing code (for a replacement tablet) or revoking it, which
- * asks once more in an alert.
+ * row: lifting a pause, a new pairing code (for a replacement tablet) or
+ * revoking it, which asks once more in an alert.
  */
 function useKioskDevice({
   deviceId,
   deviceName,
+  siteActive,
+  paused,
   pairUrl,
   newCodeAction,
+  unpauseAction,
   revokeAction,
 }: KioskRowProps) {
   const [choosing, setChoosing] = useState(false);
@@ -175,6 +185,20 @@ function useKioskDevice({
     });
   }
 
+  function unpause() {
+    setErrorKey(null);
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.set("deviceId", deviceId);
+      const call = await callAction(
+        () => unpauseAction(formData),
+        "manageKiosks.errorGeneric",
+      );
+      const result = call.ok ? call.value : call;
+      if (!result.ok) setErrorKey(result.errorKey ?? "manageKiosks.errorGeneric");
+    });
+  }
+
   function revoke() {
     setErrorKey(null);
     startTransition(async () => {
@@ -195,7 +219,19 @@ function useKioskDevice({
         onClose={() => setChoosing(false)}
         title={deviceName}
         actions={[
-          { key: "code", label: t("manageKiosks.newCode"), onSelect: newCode },
+          ...(paused
+            ? [
+                {
+                  key: "unpause",
+                  label: t("manageKiosks.unpause"),
+                  preferred: true,
+                  onSelect: unpause,
+                },
+              ]
+            : []),
+          ...(siteActive
+            ? [{ key: "code", label: t("manageKiosks.newCode"), onSelect: newCode }]
+            : []),
           {
             key: "revoke",
             label: t("manageKiosks.revoke"),
@@ -225,6 +261,7 @@ function useKioskDevice({
             code={code.code}
             expiresAt={code.expiresAt}
             pairUrl={pairUrl}
+            replacesTablet
           />
         ) : null}
       </Sheet>
@@ -270,7 +307,8 @@ export function KioskRow(props: KioskRowProps) {
 
 /** One tablet on desktop: a table row, with "Beheren" for the same choices. */
 export function KioskTableRow(props: KioskRowProps & { siteName: string }) {
-  const { deviceName, subtitle, statusLabel, active, siteName } = props;
+  const { deviceName, subtitle, statusLabel, active, siteActive, paused, siteName } =
+    props;
   const { setChoosing, pending, errorKey, dialogs } = useKioskDevice(props);
 
   return (
@@ -278,7 +316,9 @@ export function KioskTableRow(props: KioskRowProps & { siteName: string }) {
       <Td className="font-bold">{deviceName}</Td>
       <Td>{siteName}</Td>
       <Td>
-        <Badge tone={active ? "forest" : "neutral"}>{statusLabel}</Badge>
+        <Badge tone={!active || !siteActive ? "neutral" : paused ? "break" : "forest"}>
+          {statusLabel}
+        </Badge>
       </Td>
       <Td className="text-ink-2">
         {errorKey ? (
