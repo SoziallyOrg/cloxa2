@@ -14,8 +14,37 @@ export interface CorrectionTarget {
   readonly userId: string | null;
   /** Their role, when the viewer can read it; `undefined` when not. */
   readonly role: Role | undefined;
-  /** Left the organisation or anonymised: nothing to correct any more. */
+  /**
+   * Anonymised, or left and past the grace window (`leaverGraceDaysLeft` is
+   * null): nothing to correct any more. A leaver inside the window is not
+   * inactive here.
+   */
   readonly inactive?: boolean;
+}
+
+/** Managers may still correct a leaver's hours this many days after `left_at` (ADR 010). */
+export const LEAVER_GRACE_DAYS = 30;
+
+const DAY_MS = 24 * 3600 * 1000;
+
+/**
+ * Days left (today included, so 1 on the last day) in which the hours of
+ * someone who left can still be corrected, or `null` when it does not apply:
+ * still in service, anonymised, or the window has closed. Mirrors
+ * `private.leaver_grace_open`: open while today <= left_at + 30. Keys are
+ * YYYY-MM-DD in the organisation's day (Brussels); the database decides.
+ */
+export function leaverGraceDaysLeft(
+  leftAt: string | null,
+  anonymisedAt: string | null,
+  todayKey: string,
+): number | null {
+  if (leftAt === null || anonymisedAt !== null) return null;
+  const elapsed = Math.round((Date.parse(todayKey) - Date.parse(leftAt)) / DAY_MS);
+  if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > LEAVER_GRACE_DAYS) {
+    return null;
+  }
+  return LEAVER_GRACE_DAYS - elapsed + 1;
 }
 
 export interface CorrectionViewer {
@@ -25,7 +54,7 @@ export interface CorrectionViewer {
 }
 
 /**
- * - nobody corrects someone who left;
+ * - nobody corrects someone anonymised or who left more than 30 days ago;
  * - nobody but an owner corrects their own record;
  * - an owner corrects anyone, an admin anyone but an owner;
  * - a manager only employees and people without a login. A login-holder's

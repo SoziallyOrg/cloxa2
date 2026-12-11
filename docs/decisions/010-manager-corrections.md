@@ -12,11 +12,22 @@ hash-chain change. Fresh MFA, scoped per employee, same validation as a request,
 mandatory, no pending cap, at most 60 per actor per hour. Managers correct employees (or
 staff without a login) only; only an owner corrects an owner or their own record
 (`self_decided`). The employee reads the row; `origin` is immutable and exported.
-Approval of any request (also an employee's own) now needs an active employee; rejection
-still works, so pending requests of someone who left can be closed.
+Approval of any request (also an employee's own) needs an active employee, or a leaver
+inside the grace window below; rejection always works, so pending requests of someone
+who left can be closed.
+
+**Grace window (P48, owner decision 2026-12-10).** For 30 days after `left_at` (day 30
+is the last; organization time zone) managers with the same hierarchy still correct a
+leaver's hours: `rpc_manager_correct` and approving a pending request. Only hours up to
+and including `left_at`: every corrected target and every proposed time must fall on or
+before that local day (`event_after_left_at`). Day 31 refuses as before
+(`employee_inactive`); anonymised people never (`employee_anonymised`); inactive without
+`left_at` gets no window. The organization's age window (default 60 days) still applies,
+and clocking is untouched. The person page shows "Nog N dagen aan te passen" (N counts
+today) with the wizard link. Migration `20261211014800_leaver_grace.sql`.
 
 **Open.** `legal-notes.md` wants records not "silently editable by the employer": we
 rely on visibility, reason and audit; notification and contest are future work. An admin
-could correct a login-less row they clock on themselves (the audit names them). People
-who left cannot be corrected (no grace window), scope covers all of an employee's sites,
-and the inspection export had no correction history (added in ADR 011).
+could correct a login-less row they clock on themselves (the audit names them). Scope
+covers all of an employee's sites, and the inspection export had no correction history
+(added in ADR 011).

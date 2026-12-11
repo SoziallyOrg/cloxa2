@@ -24,7 +24,7 @@ records at that employer (invariant: employees can always see their own records)
   is working or on break, at any site. The manager closes it first (correction "vergeten
   uit te klokken"); if already offboarded, reinstate, correct, offboard again. The
   confirm sheet also says how many correction requests are open (deciding them is
-  impossible afterwards); not blocking. The check runs under the employee row lock
+  impossible after 30 days); not blocking. The check runs under the employee row lock
   (`FOR UPDATE`). `append_live_event` and `clock_offline` re-check `active` and
   `anonymised_at` after their 1003 lock with `FOR SHARE` on the employee row (pattern of
   `manager_correct`), so a press that raced the offboarding cannot create a shift nobody
@@ -39,7 +39,6 @@ records at that employer (invariant: employees can always see their own records)
   download still writes `employee.self_data_exported` in the former employer's log
   (accepted, for accountability).
 
-**Later (P48).** A 30-day window in which managers may still correct a leaver's hours
-from before the leave date. Nothing here blocks it: `left_at` stays the leave date and
-the checks that refuse inactive people live in `manager_correct` / `decide_correction`
-only.
+**Done (P48).** For 30 days after `left_at` managers may still correct the leaver's
+hours up to `left_at` (see ADR 010). The confirm sheet's "impossible afterwards" is now
+"after 30 days". Clocking stays refused.

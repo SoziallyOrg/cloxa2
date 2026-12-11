@@ -15,6 +15,7 @@ export type DecideCorrectionErrorKey =
   | "manageVragen.errorSelfDecision"
   | "manageVragen.errorStale"
   | "manageVragen.errorEmployeeInactive"
+  | "manageVragen.errorAfterLeft"
   | "manageVragen.errorGeneric";
 
 export function mapDecideCorrectionError(error: unknown): DecideCorrectionErrorKey {
@@ -26,6 +27,8 @@ export function mapDecideCorrectionError(error: unknown): DecideCorrectionErrorK
         return "manageVragen.errorSelfDecision";
       case "employee_inactive":
         return "manageVragen.errorEmployeeInactive";
+      case "event_after_left_at":
+        return "manageVragen.errorAfterLeft";
       case "not_pending":
       case "target_not_effective":
       case "stale_target":
@@ -43,6 +46,7 @@ export const DECIDE_ERROR_KEYS = [
   "manageVragen.errorSelfDecision",
   "manageVragen.errorStale",
   "manageVragen.errorEmployeeInactive",
+  "manageVragen.errorAfterLeft",
   "manageVragen.errorGeneric",
   "manageVragen.rejectNoteRequired",
 ] as const;
@@ -64,6 +68,7 @@ export type ManagerCorrectErrorKey =
   | "manageCorrection.errorInvalid"
   | "manageCorrection.errorAnonymised"
   | "manageCorrection.errorInactive"
+  | "manageCorrection.errorAfterLeft"
   | "manageCorrection.errorSiteInactive"
   | "manageCorrection.errorTargetStale"
   | "manageCorrection.errorTooOld"
@@ -115,6 +120,8 @@ export function mapManagerCorrectError(error: unknown): ManagerCorrectErrorKey {
       return "manageCorrection.errorAnonymised";
     case "employee_inactive":
       return "manageCorrection.errorInactive";
+    case "event_after_left_at":
+      return "manageCorrection.errorAfterLeft";
     case "site_inactive":
       return "manageCorrection.errorSiteInactive";
     case "target_not_effective":

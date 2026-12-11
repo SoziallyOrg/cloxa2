@@ -494,12 +494,12 @@ select throws_ok(
 select throws_ok(
   $$select public.rpc_manager_correct('40000000-0000-4000-8000-000000000ee9', 'add', '{}',
     pg_temp.add_events('20000000-0000-4000-8000-00000000eea1', 'clock_in@5 hours', 'clock_out@4 hours'), 'x')$$,
-  '22023', 'employee_inactive', 'an employee who left cannot be given events'
+  '22023', 'event_after_left_at', 'an employee who left cannot be given events after left_at (P48: grace window)'
 );
 select throws_ok(
   $$select public.rpc_manager_correct('40000000-0000-4000-8000-000000000ee9', 'remove',
     array['e0000000-0000-4000-8000-000000000e91', 'e0000000-0000-4000-8000-000000000e92']::uuid[], '{}', 'x')$$,
-  '22023', 'employee_inactive', 'an employee who left cannot have events removed'
+  '22023', 'event_after_left_at', 'events after left_at of an employee who left cannot be removed (P48: grace window)'
 );
 select throws_ok(
   $$select public.rpc_manager_correct('40000000-0000-4000-8000-000000000ee4', 'remove',
@@ -723,7 +723,9 @@ insert into r select 'own2', * from public.rpc_request_correction(
 reset role;
 -- In one session; the real race (an offboarding committing between the checks
 -- and the append) is closed by the FOR SHARE row lock and cannot be shown here.
-update public.employees set active = false, left_at = current_date
+-- Left 40 days ago: past the 30-day grace window of P48 (inside it, the leaver
+-- is covered by leaver_grace.test.sql).
+update public.employees set active = false, left_at = current_date - 40
 where id = '40000000-0000-4000-8000-000000000ee4';
 
 set local role authenticated;

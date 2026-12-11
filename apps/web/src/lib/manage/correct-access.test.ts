@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Role } from "@/lib/auth/routing";
 
-import { mayCorrect } from "./correct-access";
+import { leaverGraceDaysLeft, mayCorrect } from "./correct-access";
 
 const ME = "me";
 const THEM = "them";
@@ -59,5 +59,30 @@ describe("mayCorrect", () => {
 
   it("an employee is never offered it", () => {
     expect(mayCorrect(viewer("employee", ME), target("employee"))).toBe(false);
+  });
+});
+
+describe("leaverGraceDaysLeft", () => {
+  it("counts the days left, today included", () => {
+    expect(leaverGraceDaysLeft("2026-12-01", null, "2026-12-01")).toBe(31);
+    expect(leaverGraceDaysLeft("2026-12-01", null, "2026-12-10")).toBe(22);
+    expect(leaverGraceDaysLeft("2026-12-01", null, "2026-12-31")).toBe(1);
+  });
+
+  it("closes on day 31", () => {
+    expect(leaverGraceDaysLeft("2026-12-01", null, "2027-01-01")).toBeNull();
+  });
+
+  it("does not apply to people in service, anonymised people or a future date", () => {
+    expect(leaverGraceDaysLeft(null, null, "2026-12-10")).toBeNull();
+    expect(
+      leaverGraceDaysLeft("2026-12-01", "2026-12-05T10:00:00Z", "2026-12-10"),
+    ).toBeNull();
+    expect(leaverGraceDaysLeft("2026-12-20", null, "2026-12-10")).toBeNull();
+  });
+
+  it("crosses a DST change by calendar days", () => {
+    expect(leaverGraceDaysLeft("2026-10-20", null, "2026-11-19")).toBe(1);
+    expect(leaverGraceDaysLeft("2026-10-20", null, "2026-11-20")).toBeNull();
   });
 });
