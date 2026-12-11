@@ -31,12 +31,14 @@ export interface InviteFormResult {
 }
 
 /**
- * Only owners and admins may invite `admin`/`manager`; a manager's choice is
- * restricted to `employee` here too, but the database has the final word.
+ * Owners and admins may invite `manager`, only the owner `admin` (ADR 014); a
+ * manager's choice is restricted to `employee` here too, but the database has the
+ * final word.
  */
 export function validateInviteForm(
   input: InviteFormInput,
   canInvitePrivilegedRoles: boolean,
+  canInviteAdmins = false,
 ): InviteFormResult {
   const parsed = inviteFormSchema.safeParse(input);
   if (!parsed.success) {
@@ -50,7 +52,10 @@ export function validateInviteForm(
     return { ok: false, values: null, fieldErrors };
   }
 
-  if (!canInvitePrivilegedRoles && parsed.data.role !== "employee") {
+  if (
+    (!canInvitePrivilegedRoles && parsed.data.role !== "employee") ||
+    (!canInviteAdmins && parsed.data.role === "admin")
+  ) {
     return {
       ok: false,
       values: null,
@@ -83,6 +88,7 @@ export interface InviteExistingFormResult {
 export function validateInviteExistingForm(
   input: InviteExistingFormInput,
   canInvitePrivilegedRoles: boolean,
+  canInviteAdmins = false,
 ): InviteExistingFormResult {
   const parsed = inviteExistingFormSchema.safeParse(input);
   if (!parsed.success) {
@@ -95,7 +101,10 @@ export function validateInviteExistingForm(
     }
     return { ok: false, values: null, fieldErrors };
   }
-  if (!canInvitePrivilegedRoles && parsed.data.role !== "employee") {
+  if (
+    (!canInvitePrivilegedRoles && parsed.data.role !== "employee") ||
+    (!canInviteAdmins && parsed.data.role === "admin")
+  ) {
     return { ok: false, values: null, fieldErrors: { role: "role_not_allowed" } };
   }
   return { ok: true, values: parsed.data, fieldErrors: {} };

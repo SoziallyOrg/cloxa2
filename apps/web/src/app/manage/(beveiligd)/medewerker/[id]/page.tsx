@@ -775,6 +775,7 @@ export default async function ManageEmployeeDetailPage({
             <InviteExisting
               employeeName={employee.display_name}
               canInvitePrivilegedRoles={isOrgAdmin}
+              canInviteAdmins={context.membership.role === "owner"}
               action={inviteExistingEmployeeAction.bind(null, employee.id)}
             />
           ) : openInvitation && employee.active && !leftDate ? (

@@ -117,7 +117,12 @@ fresh MFA a privileged member sees only their own rows, like an employee.
   purges of old attempts skip locked rows. The closed-organization jobs (ADR 018) take
   the organization row first and no chain locks; 1012 (per organization) serializes the
   purge with the integrity check, which only tries it and skips an organization being
-  purged.
+  purged. `close_organization` locks memberships before employees, the reverse of
+  `change_member_role` and offboarding (employee row, then membership). Accepted: the
+  row sets are disjoint (closing takes the organization's non-suspended memberships and
+  kiosk rows; the other two paths take one person's rows, and the
+  `a_refuse_when_org_closed` triggers stop them once the organization is closed). A new
+  path must not mix the two orders.
 - **Advisory lock keys** (`pg_advisory_xact_lock(key, hashtext(id))`; the migration
   headers are the source):
 
