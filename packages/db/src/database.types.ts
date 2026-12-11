@@ -642,7 +642,8 @@ export type Database = {
           closed_by: string | null;
           created_at: string;
           id: string;
-          name: string;
+          name: string | null;
+          purged_at: string | null;
           settings: NonNullable<Json>;
           timezone: string;
           updated_at: string;
@@ -654,6 +655,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           name: string;
+          purged_at?: string | null;
           settings?: NonNullable<Json>;
           timezone?: string;
           updated_at?: string;
@@ -664,7 +666,8 @@ export type Database = {
           closed_by?: string | null;
           created_at?: string;
           id?: string;
-          name?: string;
+          name?: string | null;
+          purged_at?: string | null;
           settings?: NonNullable<Json>;
           timezone?: string;
           updated_at?: string;
@@ -898,8 +901,10 @@ export type Database = {
           anonymised_at: string | null;
           closed_at: string | null;
           grace_ends_at: string | null;
-          name: string;
+          name: string | null;
           organization_id: string;
+          purge_at: string | null;
+          purged_at: string | null;
           state: string;
         }[];
       };

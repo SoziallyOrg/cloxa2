@@ -27,7 +27,7 @@ create function pg_temp.logout() returns void language sql as $$
   select set_config('request.jwt.claims', '', true);
 $$;
 
-select plan(87);
+select plan(89);
 
 -- Fixtures (rolled back). Org A (closed, then anonymised): owner u01 (Olga), admin u02 (Ada), employee u03
 -- (Walt, open shift, has a code), employee u04 (Wanda, also active in B), employee u06 (Greta, suspended in B),
@@ -176,6 +176,12 @@ insert into auth.audit_log_entries (id, payload, ip_address) values
   (gen_random_uuid(), '{"actor_username": "anon37-u2@example.test", "action": "login"}'::json, '203.0.113.8'),
   (gen_random_uuid(), '{"action": "user_signedup", "traits": {"user_id": "00000000-0000-4000-8000-000000003709"}}'::json, '203.0.113.9'),
   (gen_random_uuid(), '{"actor_id": "00000000-0000-4000-8000-000000003704", "actor_username": "anon37-u4@example.test", "action": "login"}'::json, '203.0.113.10');
+
+-- Half-finished sign-ins (PKCE flow state): one for a login that goes, one for a login that stays.
+insert into auth.flow_state (id, user_id, auth_code, code_challenge_method, code_challenge, provider_type, authentication_method)
+values
+  (gen_random_uuid(), '00000000-0000-4000-8000-000000003703', 'code-u3', 'plain', 'challenge', 'email', 'otp'),
+  (gen_random_uuid(), '00000000-0000-4000-8000-000000003704', 'code-u4', 'plain', 'challenge', 'email', 'otp');
 
 create temporary table snap (label text primary key, value text) on commit drop;
 
@@ -508,6 +514,16 @@ select is(
    where payload ->> 'actor_id' = '00000000-0000-4000-8000-000000003704'),
   1,
   'the GoTrue audit rows of a login that stays are kept'
+);
+select is(
+  (select count(*)::integer from auth.flow_state where user_id = '00000000-0000-4000-8000-000000003703'),
+  0,
+  'open sign-in flows of a deleted login are gone'
+);
+select is(
+  (select count(*)::integer from auth.flow_state where user_id = '00000000-0000-4000-8000-000000003704'),
+  1,
+  'and those of a login that stays are kept'
 );
 select is(
   (select count(*)::integer from auth.users

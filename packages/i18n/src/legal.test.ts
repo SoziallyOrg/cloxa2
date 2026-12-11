@@ -131,7 +131,7 @@ describe("document content", () => {
     expect(dpaDocument.version).toBe(DPA_VERSION);
     expect(DPA_VERSION).toMatch(/^\d{4}-\d{2}-v\d+$/);
     for (const doc of documents) {
-      expect(doc.updatedIso).toBe("2026-12-10");
+      expect(doc.updatedIso).toBe("2026-12-11");
     }
   });
 
@@ -168,16 +168,26 @@ describe("document content", () => {
     expect(all(dpaDocument)).toContain("Aard van de verwerking");
   });
 
-  it("describes the end of the service as anonymise or return via export", () => {
-    const phrase =
-      "anonimiseert Cloxa de gegevens van de klant (registraties blijven zonder naam bewaard) of geeft ze terug via export";
-    expect(all(dpaDocument)).toContain(phrase);
-    expect(all(termsDocument)).toContain(
-      "(registraties blijven zonder naam bewaard) of geeft ze terug via export",
-    );
+  it("describes the end of the service: 30 days to export, names removed, everything deleted after a year", () => {
     for (const doc of [termsDocument, dpaDocument]) {
-      expect(all(doc)).toContain("30 dagen bekijken en exporteren");
+      const text = all(doc);
+      expect(text).toContain("30 dagen bekijken en exporteren");
+      expect(text).toContain("verwijdert Cloxa de namen en contactgegevens");
+      expect(text).toContain(
+        "Een jaar na het einde van de dienst verwijdert Cloxa alles",
+      );
+      expect(text).toContain(
+        "Back-ups bij de databaseleverancier verdwijnen volgens hun eigen bewaartermijn",
+      );
+      // No promise of anonymity or of handing the data back instead of deleting it.
+      expect(text).not.toContain("anonimiseert");
+      expect(text).not.toContain("zoals de klant kiest");
     }
+    const privacy = all(privacyDocument);
+    expect(privacy).toContain(
+      "Een jaar na het einde van de dienst verwijderen we alles",
+    );
+    expect(privacy).toContain("al 30 dagen na het einde van de dienst");
   });
 
   it("uses Turnstile only on the pilot form, outside the processor agreement", () => {

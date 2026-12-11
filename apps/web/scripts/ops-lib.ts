@@ -46,7 +46,7 @@ export const USAGE = [
   "  reset-mfa <e-mail> --confirm             beveiligingsapp(s) van een gebruiker wissen en overal afmelden",
   '  close-org <organisatie-id> --name "Exacte naam" [--by "Naam"] --confirm',
   "                                           einde dienst: organisatie sluiten (alleen lezen en exporteren, 30 dagen)",
-  "  org-status <organisatie-id>              open, gesloten of anoniem gemaakt (alleen lezen)",
+  "  org-status <organisatie-id>              open, gesloten, namen verwijderd of gewist (alleen lezen)",
   "",
   "  --env-file <pad>   omgevingsbestand laden (bv. voor productie)",
   "  --confirm          voer het echt uit (zonder dit toont het alleen wat er zou gebeuren)",

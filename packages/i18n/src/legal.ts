@@ -84,8 +84,8 @@ export interface LegalDocument {
 }
 
 const UPDATED = {
-  updatedIso: "2026-12-10",
-  updatedLabel: "10 december 2026",
+  updatedIso: "2026-12-11",
+  updatedLabel: "11 december 2026",
 } as const;
 
 const company = {
@@ -97,10 +97,14 @@ const company = {
 
 /** One sentence per place, so privacy and bijlage 1 cannot drift apart. */
 const RETENTION_RECORDS =
-  "Zolang iemand in dienst is. Na het vertrek minstens 5 jaar na de laatste registratie (of de langere termijn van de werkgever). Daarna maken we de gegevens anoniem: de uren blijven, de naam verdwijnt.";
+  "Zolang iemand in dienst is. Na het vertrek minstens 5 jaar na de laatste registratie (of de langere termijn van de werkgever). Daarna halen we de naam en de andere persoonsgegevens weg: de uren blijven zonder naam bewaard.";
 
-/** End of the service (owner decision 2026-12-10): 30 days to look and export, then anonymise. */
+/** End of the service (owner decisions 2026-12-10/11): 30 days to look and export, then the names go, a year after the end everything goes. */
 const GRACE_DAYS = 30;
+
+/** What happens after the 30 days; one text for the terms and the processor agreement so they cannot drift apart. */
+const AFTER_GRACE =
+  "Daarna verwijdert Cloxa de namen en contactgegevens van de medewerkers en van de organisatie; de registraties blijven alleen met een nummer bewaard. Een jaar na het einde van de dienst verwijdert Cloxa alles. Back-ups bij de databaseleverancier verdwijnen volgens hun eigen bewaartermijn. Wil de klant dat alles eerder verwijderd wordt, dan doet Cloxa dat op uitdrukkelijk verzoek.";
 
 export const privacyDocument: LegalDocument = {
   title: "Privacyverklaring",
@@ -342,11 +346,11 @@ export const privacyDocument: LegalDocument = {
             ],
             [
               "Exportbestanden",
-              "Minstens 5 jaar na het einde van de periode waarover ze gaan (of de langere termijn van de werkgever). Daarna verwijderen we ze.",
+              "Minstens 5 jaar na het einde van de periode waarover ze gaan (of de langere termijn van de werkgever). Daarna verwijderen we ze. Stopt de werkgever met Cloxa, dan verwijderen we ze al 30 dagen na het einde van de dienst.",
             ],
             [
               "Als een werkgever stopt met Cloxa",
-              `De werkgever kan de gegevens nog ${GRACE_DAYS} dagen bekijken en exporteren. Daarna maken we ze anoniem: de registraties blijven zonder naam bewaard.`,
+              `De werkgever kan de gegevens nog ${GRACE_DAYS} dagen bekijken en exporteren. Daarna verwijderen we de namen en contactgegevens: de registraties blijven alleen met een nummer bewaard. Een jaar na het einde van de dienst verwijderen we alles. Back-ups bij onze databaseleverancier verdwijnen volgens hun eigen bewaartermijn.`,
             ],
           ],
         },
@@ -560,7 +564,7 @@ export const termsDocument: LegalDocument = {
           items: [
             `Na het einde van de pilot kan niemand van de klant nog uren registreren. De eigenaar en de beheerders van de klant kunnen de gegevens nog ${GRACE_DAYS} dagen bekijken en exporteren.`,
             "Sommige registraties moet een werkgever een aantal jaren bewaren. Wil de klant die gegevens houden, dan exporteert en bewaart hij ze zelf.",
-            "Daarna anonimiseert Cloxa de gegevens (registraties blijven zonder naam bewaard) of geeft ze terug via export, zoals de klant kiest. Alles volledig verwijderen doet Cloxa alleen als de klant daar uitdrukkelijk om vraagt.",
+            AFTER_GRACE,
           ],
         },
       ],
@@ -741,7 +745,7 @@ export const dpaDocument: LegalDocument = {
           kind: "list",
           items: [
             `Na het einde van de dienst kunnen de eigenaar en de beheerders van de klant de gegevens nog ${GRACE_DAYS} dagen bekijken en exporteren in een gangbaar bestand. Er kan dan niet meer geregistreerd worden.`,
-            "Daarna anonimiseert Cloxa de gegevens van de klant (registraties blijven zonder naam bewaard) of geeft ze terug via export, zoals de klant kiest. Alles volledig verwijderen doet Cloxa alleen als de klant daar uitdrukkelijk om vraagt.",
+            AFTER_GRACE,
             "Voor registraties die de klant als werkgever een aantal jaren moet bewaren, is de klant zelf verantwoordelijk om ze op te halen (te exporteren) en te bewaren.",
             "Cloxa mag gegevens langer bewaren als de wet dat vraagt.",
           ],
@@ -780,7 +784,7 @@ export const dpaDocument: LegalDocument = {
             ],
             [
               "Aard van de verwerking",
-              "Bewaren in een database (hosting), tonen in de app en op de kiosk-tablet, registreren, corrigeren, exporteren naar een bestand, e-mails versturen (inlogcodes en uitnodigingen) en na de bewaartermijn anonimiseren. Een start, stop of pauze kan tijdelijk op het toestel van de medewerker wachten als er geen verbinding is. Cloxa berekent geen loon.",
+              "Bewaren in een database (hosting), tonen in de app en op de kiosk-tablet, registreren, corrigeren, exporteren naar een bestand, e-mails versturen (inlogcodes en uitnodigingen) en na de bewaartermijn de namen weghalen en na het einde van de dienst alles verwijderen. Een start, stop of pauze kan tijdelijk op het toestel van de medewerker wachten als er geen verbinding is. Cloxa berekent geen loon.",
             ],
             ["Bewaartermijn", RETENTION_RECORDS],
           ],
@@ -926,7 +930,7 @@ export function employeeNoticeDocument(options: EmployeeNoticeOptions): LegalDoc
           { kind: "p", text: RETENTION_RECORDS },
           {
             kind: "p",
-            text: `Ga je uit dienst, dan kun je je gegevens tot ze anoniem worden gemaakt nog downloaden. Als een werkgever stopt met Cloxa, kan die werkgever de gegevens nog ${GRACE_DAYS} dagen bekijken en exporteren. Daarna maakt Cloxa ze anoniem.`,
+            text: `Ga je uit dienst, dan kun je je gegevens nog downloaden tot Cloxa je naam weghaalt. Als een werkgever stopt met Cloxa, kan die werkgever de gegevens nog ${GRACE_DAYS} dagen bekijken en exporteren. Daarna verwijdert Cloxa de namen, en een jaar na het einde van de dienst alles.`,
           },
         ],
       },

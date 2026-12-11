@@ -167,8 +167,8 @@ comment on function private.closed_organizations_past_grace(timestamptz) is
 -- auth user itself. Body taken from private.anonymise_employee (20260929170000_gdpr_fixes.sql).
 -- Changes: it also copes with a missing login, an invitation of another organization that
 -- is closed (write guard) is not touched (its login is then kept instead of failing the run),
--- and the login's GoTrue audit rows (auth.audit_log_entries: e-mail, IP address) are deleted
--- with it. Returns true when the auth user was deleted.
+-- and the login's GoTrue audit rows (auth.audit_log_entries: e-mail, IP address) and open
+-- sign-in flows (auth.flow_state) are deleted with it. Returns true when the auth user was deleted.
 create function private._release_login(p_organization_id uuid, p_user_id uuid)
 returns boolean
 language plpgsql
@@ -230,6 +230,13 @@ begin
     where entry.payload ->> 'actor_id' = p_user_id::text
       or entry.payload -> 'traits' ->> 'user_id' = p_user_id::text
       or (v_email is not null and entry.payload ->> 'actor_username' = v_email);
+  end if;
+
+  -- Half-finished PKCE sign-ins (GoTrue's auth.flow_state): they carry the login id and tokens
+  -- but no foreign key, so they would outlive the login.
+  if v_deleted > 0 and pg_catalog.to_regclass('auth.flow_state') is not null then
+    delete from auth.flow_state as flow
+    where flow.user_id = p_user_id;
   end if;
 
   return v_deleted > 0;

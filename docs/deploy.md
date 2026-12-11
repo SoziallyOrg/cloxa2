@@ -126,8 +126,8 @@ select jobname, schedule from cron.job;
 ```
 
 Verwacht: `cloxa-retention` (`15 1 * * *`), `cloxa-anonymise-closed` (`45 1 * * *`,
-gesloten organisaties na 30 dagen anoniem maken) en `cloxa-purge-attempts`
-(`0 * * * *`). Na een dag:
+gesloten organisaties na 30 dagen: namen weg), `cloxa-purge-closed` (`0 2 * * *`, na een
+jaar alles wissen) en `cloxa-purge-attempts` (`0 * * * *`). Na een dag:
 
 ```sql
 select status, start_time from cron.job_run_details order by start_time desc limit 5;
@@ -139,6 +139,7 @@ Extensions) en plan hem met de hand (één keer):
 ```sql
 select cron.schedule('cloxa-retention', '15 1 * * *', 'select private.run_retention()');
 select cron.schedule('cloxa-anonymise-closed', '45 1 * * *', 'select private.run_org_anonymisation()');
+select cron.schedule('cloxa-purge-closed', '0 2 * * *', 'select private.run_org_purge()');
 ```
 
 Zie ook ADR 007.
@@ -188,7 +189,8 @@ de grootte van de pilot geen probleem is.
       `docs/runbooks/restore.md`)
 - [ ] Alle waarden uit de tabel in §3 gecontroleerd, ook de Auth-limieten en de
       sessielimiet
-- [ ] `cloxa-retention` en `cloxa-anonymise-closed` staan in `cron.job` (zie §6)
+- [ ] `cloxa-retention`, `cloxa-anonymise-closed` en `cloxa-purge-closed` staan in
+      `cron.job` (zie §6)
 - [ ] De uitgebreide HQ-check hieronder gedaan
 - [ ] `securityheaders.com` en SSL Labs (`ssllabs.com/ssltest`) beide op A/A+
 - [ ] `https://cloxa.app/.well-known/cloxa-export-keys.json` geeft de juiste publieke

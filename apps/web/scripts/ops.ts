@@ -395,8 +395,8 @@ async function closeOrg(
 }
 
 /**
- * Read-only: is the organization open, closed (with the end of the 30 days) or already
- * anonymised by the nightly job (ADR 018)?
+ * Read-only: open, closed (30 days to read and export), names removed, or deleted a year
+ * after closing (ADR 018). Dates come from the database; the nightly jobs do the work.
  */
 async function orgStatus(
   client: Client,
@@ -409,23 +409,30 @@ async function orgStatus(
   const info = data[0];
   if (!info) die("Geen organisatie met dit id.");
 
-  const label =
-    info.state === "anonymised"
-      ? "anoniem gemaakt"
-      : info.state === "closed"
-        ? "gesloten"
-        : "open";
+  const labels: Record<string, string> = {
+    open: "open",
+    closed: "gesloten",
+    anonymised: "namen verwijderd",
+    purged: "alles gewist",
+  };
   console.log(`  id:               ${info.organization_id}`);
-  console.log(`  naam:             ${info.name}`);
-  console.log(`  status:           ${label}`);
+  console.log(`  naam:             ${info.name ?? "(gewist)"}`);
+  console.log(`  status:           ${labels[info.state] ?? info.state}`);
   if (info.closed_at !== null) console.log(`  gesloten op:      ${info.closed_at}`);
   if (info.state === "closed") {
     console.log(
-      `  anoniem na:       ${info.grace_ends_at} (de nachtelijke taak doet het daarna vanzelf)`,
+      `  namen weg na:     ${info.grace_ends_at} (de nachtelijke taak doet het vanzelf)`,
     );
   }
-  if (info.anonymised_at !== null)
-    console.log(`  anoniem op:       ${info.anonymised_at}`);
+  if (info.anonymised_at !== null) {
+    console.log(`  namen weg op:     ${info.anonymised_at}`);
+  }
+  if (info.state === "closed" || info.state === "anonymised") {
+    console.log(
+      `  alles gewist na:  ${info.purge_at} (een jaar na het sluiten, ook vanzelf)`,
+    );
+  }
+  if (info.purged_at !== null) console.log(`  gewist op:        ${info.purged_at}`);
 }
 
 async function run(command: OpsCommand): Promise<void> {
