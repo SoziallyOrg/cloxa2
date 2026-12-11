@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { t } from "@cloxa/i18n";
@@ -33,6 +34,14 @@ export default async function LoginPage({
     >
       <ClearShellCache />
       <LoginForm next={next} />
+      <p className="text-center">
+        <Link
+          href="/privacy#rollen"
+          className="focus-ring inline-flex min-h-touch-target items-center rounded-control px-3 text-subhead text-ink-2 underline"
+        >
+          {t("login.privacyLink")}
+        </Link>
+      </p>
     </AuthShell>
   );
 }

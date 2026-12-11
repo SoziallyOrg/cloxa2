@@ -4,7 +4,7 @@ import { LEGAL_STATUS, t, type LegalBlock, type LegalDocument } from "@cloxa/i18
 
 import { SITE_WIDTH, SiteChrome } from "./SiteChrome";
 
-function Block({ block }: { block: LegalBlock }) {
+export function Block({ block }: { block: LegalBlock }) {
   switch (block.kind) {
     case "p":
       return <p>{block.text}</p>;
