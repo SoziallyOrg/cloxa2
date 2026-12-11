@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import Link from "next/link";
 
 import { t } from "@cloxa/i18n";
@@ -109,7 +110,7 @@ export function RequestCard({
       ) : null}
 
       <Link
-        href={correctionHref(request.employeeId, { date: request.dayKey })}
+        href={correctionHref(request.employeeId, { date: request.dayKey }) as Route}
         aria-label={t("manageVragen.viewDayLabel", {
           name: employeeName,
           day: request.dayLabel,
