@@ -1,7 +1,9 @@
 name: Deploy
 
-# Deliberately not on every push: the owner decides when to go live, by
-# pushing a `v*` tag or running this manually.
+# Deliberately not on every push: the owner decides when to go live by pushing
+# a `v*` tag. A manual run is only accepted when started from such a tag
+# (Actions > Deploy > Run workflow > "Use workflow from" > Tags), e.g. to
+# redeploy a release. Every job below is gated on the ref.
 on:
   workflow_dispatch:
   push:
@@ -11,34 +13,114 @@ on:
 permissions:
   contents: read
 
+# One production deploy at a time, and never cancel one halfway through a
+# migration or a container swap. A newer run waits for the running one.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 env:
   IMAGE: ghcr.io/soziallyorg/cloxa-web
 
 jobs:
+  gate:
+    name: check tag and CI
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      tag: ${{ steps.tag.outputs.value }}
+    steps:
+      - name: Require a release tag on main
+        id: tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # The tag ends up in remote shell commands and image names: keep it
+          # to a plain release name.
+          if [[ ! "$REF_NAME" =~ ^v[0-9A-Za-z._-]+$ ]]; then
+            echo "::error::'$REF_NAME' is not a release tag like v1.2.3." >&2
+            exit 1
+          fi
+          # Only reviewed code: the tagged commit must be on main ("behind"
+          # or "identical" means main already contains it).
+          status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${GITHUB_SHA}" --jq .status)"
+          if [[ "$status" != "behind" && "$status" != "identical" ]]; then
+            echo "::error::$REF_NAME ($GITHUB_SHA) is not on main (compare: $status)." >&2
+            exit 1
+          fi
+          echo "value=${REF_NAME}" >> "$GITHUB_OUTPUT"
+
+      # CI runs on the push to main; a tag is usually pushed right after, so
+      # wait for CI to finish instead of failing straight away.
+      - name: Require passing CI on the tagged commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Job names in ci.yml: format, lint, types, tests and app build
+          # (checks), and the production Docker build (image).
+          for check in checks image; do
+            result=""
+            for _ in $(seq 1 60); do
+              result="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?check_name=${check}&filter=latest" \
+                --jq '[.check_runs[] | select(.app.slug == "github-actions")]
+                  | if length == 0 then "missing"
+                    elif any(.[]; .conclusion == "success") then "success"
+                    elif any(.[]; .status != "completed") then "pending"
+                    else "failed" end')"
+              case "$result" in
+                success) echo "CI '$check' passed on $GITHUB_SHA."; break ;;
+                failed)
+                  echo "::error::CI '$check' did not pass on $GITHUB_SHA. Fix main and tag again." >&2
+                  exit 1
+                  ;;
+                *) echo "CI '$check' is $result on $GITHUB_SHA; waiting."; sleep 30 ;;
+              esac
+            done
+            if [[ "$result" != "success" ]]; then
+              echo "::error::CI '$check' never passed on $GITHUB_SHA (last state: $result)." >&2
+              exit 1
+            fi
+          done
+
   build-and-push:
     name: build and push image
+    needs: gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
-    outputs:
-      tag: ${{ steps.tag.outputs.value }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Resolve image tag
-        id: tag
+      # Without a fixed key every deploy changes every Server Action ID and
+      # pages opened before the deploy can no longer clock in (see
+      # Dockerfile). Fail loudly instead of shipping a random key.
+      - name: Require the Server Actions key
         shell: bash
+        env:
+          NEXT_ACTIONS_KEY: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
         run: |
-          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
-            echo "value=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          else
-            echo "value=manual-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
-          fi
+          bytes="$(printf '%s' "$NEXT_ACTIONS_KEY" | base64 -d 2>/dev/null | wc -c || true)"
+          case "$bytes" in
+            16 | 24 | 32) echo "Server Actions key present." ;;
+            *)
+              echo "::error::Secret NEXT_SERVER_ACTIONS_ENCRYPTION_KEY is missing or not base64 of 16/24/32 bytes (openssl rand -base64 32)." >&2
+              exit 1
+              ;;
+          esac
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -57,29 +139,39 @@ jobs:
           push: true
           # NEXT_PUBLIC_* and CLOXA_SITE_URL are the app's public URL and
           # public Supabase project config — not secrets (see
-          # apps/web/src/lib/env.ts) — so they come from repo *variables*,
-          # set once under Settings > Secrets and variables > Actions >
-          # Variables. Runtime secrets never touch this build (see Dockerfile
-          # comments and docs/deploy.md).
+          # apps/web/src/lib/env.ts) — so they come from repo *variables*.
+          # Runtime secrets never touch this build (see Dockerfile comments
+          # and docs/deploy.md).
           build-args: |
             NEXT_PUBLIC_SUPABASE_URL=${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
             NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
             CLOXA_SITE_URL=${{ vars.CLOXA_SITE_URL }}
             CLOXA_RELEASE=${{ github.sha }}
+          # A BuildKit secret, not a build-arg: it stays out of the image
+          # history and layer metadata. Must match across builds (see Dockerfile).
+          secrets: |
+            next_actions_key=${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
           tags: |
-            ${{ env.IMAGE }}:${{ steps.tag.outputs.value }}
+            ${{ env.IMAGE }}:${{ needs.gate.outputs.tag }}
             ${{ env.IMAGE }}:${{ github.sha }}
 
-  db-migrate:
-    name: apply database migrations
-    needs: build-and-push
+  # Migrations and the container swap in one job, so a single approval of
+  # the `production` environment covers both and its secrets (SUPABASE_*,
+  # VPS_*) are environment secrets, readable only by this job.
+  deploy:
+    name: migrate and deploy
+    needs: [gate, build-and-push]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     # A human must approve before this touches the hosted database. Configure
-    # this environment's required reviewers under Settings > Environments.
+    # this environment's required reviewers and its v* tag rule under
+    # Settings > Environments.
     environment: production
     permissions:
       contents: read
+      packages: read
+    env:
+      NEW_TAG: ${{ needs.gate.outputs.tag }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -92,72 +184,177 @@ jobs:
           version: 3.5.0
 
       - name: Push migrations
+        shell: bash
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
         run: |
-          supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
+          set -euo pipefail
+          supabase link --project-ref "$SUPABASE_PROJECT_REF"
           supabase db push
 
-  deploy:
-    name: deploy over SSH
-    needs: [build-and-push, db-migrate]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
       - name: Configure SSH
+        id: ssh
+        shell: bash
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          {
+            echo "Host vps"
+            echo "  HostName ${VPS_HOST}"
+            echo "  User ${VPS_USER}"
+            echo "  IdentityFile ~/.ssh/id_ed25519"
+            echo "  IdentitiesOnly yes"
+            echo "  UserKnownHostsFile ~/.ssh/known_hosts"
+            echo "  StrictHostKeyChecking yes"
+            echo "  BatchMode yes"
+            echo "  ServerAliveInterval 15"
+          } > ~/.ssh/config
+
+      # Before any pull, bring the server's compose file and Caddyfile in line
+      # with this tag, so changes to them actually reach production.
+      - name: Sync compose file and Caddyfile
+        id: sync
         shell: bash
         run: |
-          mkdir -p -m 700 ~/.ssh
-          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
+          set -euo pipefail
+          ssh vps 'mkdir -p ~/cloxa/deploy/.incoming && chmod 700 ~/cloxa/deploy/.incoming'
+          scp -q deploy/docker-compose.yml deploy/Caddyfile vps:cloxa/deploy/.incoming/
+          caddy_changed="$(ssh vps bash -s <<'EOF'
+          set -euo pipefail
+          cd ~/cloxa/deploy
+          caddy_changed=0
+          for f in docker-compose.yml Caddyfile; do
+            new_sum="$(sha256sum < ".incoming/$f" | cut -d' ' -f1)"
+            old_sum=""
+            if [[ -f "$f" ]]; then
+              old_sum="$(sha256sum < "$f" | cut -d' ' -f1)"
+            fi
+            if [[ "$new_sum" == "$old_sum" ]]; then
+              continue
+            fi
+            if [[ "$f" == Caddyfile ]]; then
+              caddy_changed=1
+            fi
+            # Overwrite in place (same inode): Caddy bind-mounts this single
+            # file, and a bind mount keeps showing the old inode when a file
+            # is replaced instead.
+            cat ".incoming/$f" > "$f"
+            echo "updated $f" >&2
+          done
+          rm -rf .incoming
+          echo "$caddy_changed"
+          EOF
+          )"
+          echo "caddy_changed=${caddy_changed}" >> "$GITHUB_OUTPUT"
+
+      # The VPS pulls with this job's own GITHUB_TOKEN (packages: read). It
+      # expires when the job ends, so no long-lived registry token ever lives
+      # on the server. It travels over stdin, never in argv or logs.
+      - name: Log in to GHCR on the VPS
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_FALLBACK_USER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          # The name is re-parsed by the remote shell: plain logins only.
+          user="$GHCR_USER"
+          if [[ ! "$user" =~ ^[A-Za-z0-9-]+$ ]]; then
+            user="$GHCR_FALLBACK_USER"
+          fi
+          printf '%s' "$GHCR_TOKEN" \
+            | ssh vps docker login ghcr.io --username "$user" --password-stdin >/dev/null
+          echo "Logged in to ghcr.io on the VPS."
 
       - name: Deploy new tag, verify health, roll back on failure
         shell: bash
         env:
-          NEW_TAG: ${{ needs.build-and-push.outputs.tag }}
-          SSH_TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+          CADDY_CHANGED: ${{ steps.sync.outputs.caddy_changed }}
+          SITE_URL: ${{ vars.CLOXA_SITE_URL }}
         run: |
           set -euo pipefail
-          ssh_opts=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -i ~/.ssh/id_ed25519)
+          health_url="${SITE_URL:-https://cloxa.app}"
+          health_url="${health_url%/}/healthz"
 
           echo "== recording currently deployed tag for possible rollback"
-          prev_tag="$(ssh "${ssh_opts[@]}" "$SSH_TARGET" 'cat ~/cloxa/CURRENT_TAG 2>/dev/null || true')"
+          prev_tag="$(ssh vps 'cat ~/cloxa/CURRENT_TAG 2>/dev/null || true')"
+          # It is passed to a remote shell below: accept only a release name.
+          if [[ ! "$prev_tag" =~ ^v[0-9A-Za-z._-]+$ ]]; then
+            prev_tag=""
+          fi
           echo "previous tag: ${prev_tag:-none}"
 
           deploy() {
-            local tag="$1"
-            ssh "${ssh_opts[@]}" "$SSH_TARGET" bash -s -- "$tag" <<'EOF'
+            ssh vps bash -s -- "$1" "$2" <<'EOF'
           set -euo pipefail
           cd ~/cloxa
+          # An explicit TAG wins over deploy/.env, which keeps naming the last
+          # healthy tag until the health check below passes.
           export TAG="$1"
           docker compose -f deploy/docker-compose.yml pull
-          docker compose -f deploy/docker-compose.yml up -d
+          docker compose -f deploy/docker-compose.yml up -d --remove-orphans
+          if [[ "$2" == 1 ]]; then
+            # The Caddyfile changed: recreate Caddy so it loads the new one.
+            docker compose -f deploy/docker-compose.yml up -d --no-deps --force-recreate caddy
+          fi
           EOF
           }
 
-          echo "== deploying $NEW_TAG"
-          deploy "$NEW_TAG"
+          # CURRENT_TAG feeds the next rollback; TAG in deploy/.env (read by
+          # compose itself) makes a manual `docker compose up -d` on the
+          # server use the same image.
+          record_tag() {
+            ssh vps bash -s -- "$1" <<'EOF'
+          set -euo pipefail
+          cd ~/cloxa
+          printf '%s\n' "$1" > CURRENT_TAG
+          tmp="$(mktemp deploy/.env.XXXXXX)"
+          if [[ -f deploy/.env ]]; then
+            grep -v '^TAG=' deploy/.env > "$tmp" || true
+          fi
+          printf 'TAG=%s\n' "$1" >> "$tmp"
+          mv "$tmp" deploy/.env
+          EOF
+          }
 
-          echo "== health check"
+          healthy() {
+            for _ in $(seq 1 12); do
+              if curl -fsS --max-time 5 "$health_url" | grep -q '"status":"ok"'; then
+                return 0
+              fi
+              sleep 5
+            done
+            return 1
+          }
+
+          echo "== deploying $NEW_TAG, then health check"
           ok=""
-          for _ in $(seq 1 10); do
-            if curl -fsS --max-time 5 https://cloxa.app/healthz | grep -q '"status":"ok"'; then
-              ok=1
-              break
-            fi
-            sleep 5
-          done
+          if deploy "$NEW_TAG" "${CADDY_CHANGED:-0}" && healthy; then
+            ok=1
+          fi
 
           if [[ -z "$ok" ]]; then
-            echo "Health check failed for $NEW_TAG." >&2
+            echo "Deploy or health check failed for $NEW_TAG." >&2
             if [[ -n "$prev_tag" ]]; then
               echo "Rolling back to $prev_tag" >&2
-              deploy "$prev_tag"
+              deploy "$prev_tag" 0
+              record_tag "$prev_tag"
+              if healthy; then
+                echo "Rolled back to $prev_tag, healthy." >&2
+              else
+                echo "::error::Rollback to $prev_tag is not healthy either. Check the server now." >&2
+              fi
             else
               echo "No previous tag on record; not rolling back automatically." >&2
             fi
@@ -166,6 +363,16 @@ jobs:
 
           # Recorded only once healthy, so a failed deploy never becomes the
           # "previous" tag of the next run.
-          ssh "${ssh_opts[@]}" "$SSH_TARGET" "echo $(printf '%q' "$NEW_TAG") > ~/cloxa/CURRENT_TAG"
-
+          record_tag "$NEW_TAG"
           echo "Deployed $NEW_TAG, healthy."
+
+      - name: Log out of GHCR on the VPS
+        if: always() && steps.ssh.outcome == 'success'
+        shell: bash
+        run: ssh vps 'docker logout ghcr.io' || true
+
+      # Keep a week of images for manual rollbacks; anything older and unused
+      # goes, so the disk does not fill up one release at a time.
+      - name: Prune old images on the VPS
+        shell: bash
+        run: ssh vps 'docker image prune -af --filter until=168h || true'

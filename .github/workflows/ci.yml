@@ -23,6 +23,19 @@ jobs:
         with:
           persist-credentials: false
 
+      # clock_events, audit_log and hash_chain_heads are append-only and
+      # hash-chained. CI only migrates an empty database, so a migration that
+      # rewrites or bypasses them would pass here and break every chain in
+      # production. Reviewed exceptions carry "-- chain-guard: allow <reason>".
+      - name: Block chain-unsafe migrations
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(supabase/migrations/*.sql)
+          if (( ${#files[@]} > 0 )); then
+            perl .github/scripts/migration-chain-guard.pl "${files[@]}"
+          fi
+
       - name: Install pnpm 12.25.1
         uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
@@ -79,6 +92,36 @@ jobs:
         env:
           npm_config_registry: https://registry.npmjs.org/
         run: pnpm audit --prod --audit-level=high
+
+  # Builds the production Dockerfile without pushing, so a broken image shows
+  # up on the pull request instead of during a deploy. Only placeholder,
+  # public-looking values: no registry login, no secrets. Deploy refuses a tag
+  # unless this job and `checks` passed on its commit.
+  image:
+    name: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build image (no push)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_dummy00000000000000000000
+            CLOXA_SITE_URL=http://localhost:3000
+            CLOXA_RELEASE=ci-${{ github.sha }}
 
   database:
     name: database
