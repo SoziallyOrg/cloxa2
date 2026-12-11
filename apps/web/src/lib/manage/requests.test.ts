@@ -19,7 +19,7 @@ describe("actorLine", () => {
     employeeName: "Anna",
     requestedByName: "Jan",
     decidedByName: null,
-    status: "pending",
+    status: "pending" as const,
   };
   it("a manager correction names the manager only", () => {
     expect(

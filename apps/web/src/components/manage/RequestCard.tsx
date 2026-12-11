@@ -18,6 +18,8 @@ export interface RequestCardProps {
   readonly rejectAction?: (formData: FormData) => Promise<void>;
   /** Where the actions send you back to on an error; the action validates it. */
   readonly returnTo?: "vandaag" | "aanvragen";
+  /** Starting text for the reject note. */
+  readonly rejectNote?: string;
 }
 
 /**
@@ -32,6 +34,7 @@ export function RequestCard({
   approveAction,
   rejectAction,
   returnTo = "aanvragen",
+  rejectNote,
 }: RequestCardProps) {
   const { id, employeeName, decision } = request;
   return (
@@ -130,6 +133,7 @@ export function RequestCard({
             employeeName={employeeName}
             action={rejectAction}
             returnTo={returnTo}
+            {...(rejectNote ? { defaultNote: rejectNote } : {})}
             size={surface === "soft" ? "sm" : "md"}
           />
         </div>

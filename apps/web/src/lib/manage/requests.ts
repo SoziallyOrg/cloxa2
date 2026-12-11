@@ -105,8 +105,8 @@ export function resolveActorName(
 
 /** The "who did it" line; null for an open request nobody decided yet. */
 export function actorLine(input: {
-  origin: string;
-  status: string;
+  origin: "employee" | "manager";
+  status: "pending" | "approved" | "rejected";
   employeeName: string;
   requestedByName: string;
   decidedByName: string | null;
@@ -327,8 +327,11 @@ export async function loadRequests(
       decidedByName,
       dayKey: brusselsDayKey(anchor),
       actorLine: actorLine({
-        origin: request.origin,
-        status: request.status,
+        origin: request.origin === "manager" ? "manager" : "employee",
+        status:
+          request.status === "approved" || request.status === "rejected"
+            ? request.status
+            : "pending",
         employeeName,
         requestedByName,
         decidedByName,

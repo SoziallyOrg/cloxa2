@@ -19,7 +19,10 @@ function errorUrl(formData: FormData, key: string): Route {
     decideReturnTo(formData.get("returnTo")) === "vandaag"
       ? "/manage"
       : "/manage/vragen";
-  return `${base}?error=${encodeURIComponent(key)}` as Route;
+  // The request the error is about: lets the board reopen and prefill that one only.
+  const id = idSchema.safeParse(formData.get("id"));
+  const vraag = id.success ? `&vraag=${id.data}` : "";
+  return `${base}?error=${encodeURIComponent(key)}${vraag}` as Route;
 }
 
 function redirectWithError(formData: FormData, error: unknown): never {

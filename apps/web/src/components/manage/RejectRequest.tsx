@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
 
 import { t } from "@cloxa/i18n";
@@ -17,15 +16,11 @@ export interface RejectRequestProps {
   employeeName: string;
   action: (formData: FormData) => Promise<void>;
   returnTo?: "vandaag" | "aanvragen";
+  /** Starting text for the note (only for the request that just failed as outdated). */
+  defaultNote?: string;
 }
 
 const NOTE_MAX = 280;
-
-/** After "past niet meer" the likely reason is already known: offer it. */
-const STALE_ERRORS = new Set([
-  "manageVragen.errorStale",
-  "manageVragen.errorInvalidSequence",
-]);
 
 /**
  * "Weigeren" never happens in one tap: a sheet asks for the reason the
@@ -37,14 +32,10 @@ export function RejectRequest({
   action,
   returnTo = "aanvragen",
   size = "md",
+  defaultNote = "",
 }: RejectRequestProps) {
   const [open, setOpen] = useState(false);
-  const error = useSearchParams().get("error");
-  const [note, setNote] = useState(() =>
-    error !== null && STALE_ERRORS.has(error)
-      ? t("manageVragen.rejectNotePrefill")
-      : "",
-  );
+  const [note, setNote] = useState(defaultNote);
   const [missing, setMissing] = useState(false);
   const fieldId = useId();
 
