@@ -164,7 +164,7 @@ export function ExportForm({
           <legend className="px-4 pb-2 text-subhead text-ink-2">
             {t("exports.sitesLabel")}
           </legend>
-          <Section>
+          <Section footer={sites.length > 1 ? t("exports.sitesFooter") : undefined}>
             {sites.map((site) => (
               <ListItem key={site.id} className="py-0">
                 <label className="flex min-h-row cursor-pointer items-center gap-3 text-body">

@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import type { ClockEvent } from "@cloxa/domain";
 import { enabledModules } from "@cloxa/modules";
 
-import { exportContentSchema } from "./content";
+import { canonicalJson } from "./canonical";
+import { exportContentSchema, exportContentV2Schema } from "./content";
+import { serializeExportCsv } from "./csv";
+import { sha256Hex } from "./signing";
 import { buildExportContent, type SnapshotInput } from "./snapshot";
 
 const ORG = "10000000-0000-4000-8000-000000000001";
@@ -355,5 +358,169 @@ describe("buildExportContent", () => {
       site_ids: null,
       rows: [],
     });
+  });
+});
+
+describe("buildExportContent for staff who work at more than one site", () => {
+  const plannedDay = (employeeId: string, day: string) => ({
+    employeeId,
+    day,
+    start: Date.parse(`${day}T06:00:00Z`),
+    end: Date.parse(`${day}T14:00:00Z`),
+  });
+
+  // Ann (flexi) is planned 08:00-16:00 Brussels on four days and works at
+  // both sites; Bob (overuren) works only at A.
+  //   1 Sep: a full day at A · 2 Sep: a full day at B · 3 Sep: A, then B
+  //   4 Sep: planned, worked nowhere
+  const multiSite = (siteIds: readonly string[] | null): SnapshotInput =>
+    input({
+      siteIds,
+      events: [
+        event(ANN, "clock_in", "2026-09-01T06:00:00Z"),
+        event(ANN, "clock_out", "2026-09-01T14:00:00Z"),
+        event(ANN, "clock_in", "2026-09-02T06:00:00Z", { siteId: SITE_B }),
+        event(ANN, "clock_out", "2026-09-02T14:00:00Z", { siteId: SITE_B }),
+        event(ANN, "clock_in", "2026-09-03T06:00:00Z"),
+        event(ANN, "clock_out", "2026-09-03T10:00:00Z"),
+        event(ANN, "clock_in", "2026-09-03T10:30:00Z", { siteId: SITE_B }),
+        event(ANN, "clock_out", "2026-09-03T14:30:00Z", { siteId: SITE_B }),
+        event(BOB, "clock_in", "2026-09-01T06:00:00Z"),
+        event(BOB, "clock_out", "2026-09-01T15:00:00Z"),
+      ],
+      planned: [
+        plannedDay(ANN, "2026-09-01"),
+        plannedDay(ANN, "2026-09-02"),
+        plannedDay(ANN, "2026-09-03"),
+        plannedDay(ANN, "2026-09-04"),
+        plannedDay(BOB, "2026-09-01"),
+      ],
+      modules: {
+        enabled: enabledModules([
+          { module: "overuren", enabled: true, config: {} },
+          { module: "flexi", enabled: true, config: {} },
+        ]),
+        statutes: new Map([
+          [ANN, "flexi"],
+          [BOB, "other"],
+        ]),
+        data: new Map(),
+        yearEvents: new Map(),
+        interimAgency: null,
+      },
+      corrections: [],
+    });
+
+  const H = 3600_000;
+
+  it("gives no row for a day worked only at a site outside the export", () => {
+    const content = buildExportContent(multiSite([SITE_A]));
+    expect(content.format_version).toBe("cloxa.export.v2");
+    expect(
+      content.rows.filter((row) => row.employee_id === ANN).map((row) => row.day),
+    ).toEqual(["2026-09-01", "2026-09-03", "2026-09-04"]);
+    // The other site's export has the day, compared with the plan as before.
+    const other = buildExportContent(multiSite([SITE_B]));
+    expect(other.rows.find((row) => row.day === "2026-09-02")).toMatchObject({
+      employee_id: ANN,
+      planned_ms: 8 * H,
+      worked_net_ms: 8 * H,
+      deviation_ms: 0,
+    });
+  });
+
+  it("keeps the work at the export's sites on a split day, without plan or deviation", () => {
+    const content = buildExportContent(multiSite([SITE_A]));
+    const rows = new Map(
+      content.rows.map((row) => [`${row.employee_name} ${row.day}`, row]),
+    );
+    const split = rows.get("Ann 2026-09-03");
+    expect(split).toMatchObject({
+      planned_ms: null,
+      worked_net_ms: 4 * H,
+      deviation_ms: null,
+    });
+    expect(split?.shifts.map((shift) => shift.site_id)).toEqual([SITE_A]);
+    // Flexi has no plan to compare with either.
+    expect(split?.modules).toEqual({
+      flexi: {
+        planned_start_local: null,
+        planned_end_local: null,
+        differs_from_planned: null,
+      },
+    });
+    // Days without work elsewhere are compared as before, absence included.
+    expect(rows.get("Ann 2026-09-01")).toMatchObject({
+      planned_ms: 8 * H,
+      deviation_ms: 0,
+    });
+    expect(rows.get("Ann 2026-09-04")).toMatchObject({
+      planned_ms: 8 * H,
+      worked_net_ms: 0,
+      deviation_ms: -8 * H,
+    });
+    expect(rows.get("Bob 2026-09-01")).toMatchObject({
+      planned_ms: 8 * H,
+      deviation_ms: 1 * H,
+      modules: { overuren: { above_planned_ms: 1 * H } },
+    });
+    expect(exportContentV2Schema.safeParse(content).success).toBe(true);
+
+    const csv = serializeExportCsv(content).split("\r\n");
+    const splitLine = csv.find((line) => line.startsWith("2026-09-03;A-1;Ann;"));
+    expect(splitLine?.split(";").slice(12, 16)).toEqual(["", "", "", ""]);
+  });
+
+  it("leaves overuren empty on a split day", () => {
+    const base = multiSite([SITE_A]);
+    const modules = base.modules;
+    if (modules === null || modules === undefined) throw new Error("fixture modules");
+    const content = buildExportContent({
+      ...base,
+      modules: { ...modules, statutes: new Map([[ANN, "other"]]) },
+    });
+    const byDay = new Map(
+      content.rows
+        .filter((row) => row.employee_id === ANN)
+        .map((row) => [row.day, row.modules]),
+    );
+    expect(byDay.get("2026-09-03")).toEqual({ overuren: { above_planned_ms: null } });
+    expect(byDay.get("2026-09-01")).toEqual({ overuren: { above_planned_ms: 0 } });
+  });
+
+  it("allows an empty plan only in a site-filtered v2 export, and only with an empty deviation", () => {
+    const content = buildExportContent(multiSite([SITE_A]));
+    expect(exportContentSchema.safeParse(content).success).toBe(true);
+    expect(exportContentSchema.safeParse({ ...content, site_ids: null }).success).toBe(
+      false,
+    );
+    const halfNull = content.rows.map((row) =>
+      row.planned_ms === null ? { ...row, deviation_ms: 0 } : row,
+    );
+    expect(exportContentSchema.safeParse({ ...content, rows: halfNull }).success).toBe(
+      false,
+    );
+    // v1 rows never had it.
+    const v1 = buildExportContent({ ...multiSite([SITE_A]), corrections: null });
+    expect(v1.format_version).toBe("cloxa.export.v1");
+    const [first] = v1.rows;
+    expect(
+      exportContentSchema.safeParse({
+        ...v1,
+        rows: [{ ...first, planned_ms: null, deviation_ms: null }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("keeps an org-wide export byte-identical", () => {
+    counter = 0;
+    const content = buildExportContent(multiSite(null));
+    const bytes = (text: string) => new TextEncoder().encode(text);
+    expect(sha256Hex(bytes(canonicalJson(content)))).toBe(
+      "22573f12e4dee0d222113fee49bfeea2f7c98e6f26c98b33ba50a144a50fc27c",
+    );
+    expect(sha256Hex(bytes(serializeExportCsv(content)))).toBe(
+      "d9768e47af8129de44fbbc0806128e19623dc55a50c8e01d536c0d56223dab29",
+    );
   });
 });
