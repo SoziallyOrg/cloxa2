@@ -1038,6 +1038,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      rpc_has_leaver_records: { Args: Record<PropertyKey, never>; Returns: boolean };
       rpc_invite_existing_employee: {
         Args: { p_email: string; p_employee_id: string; p_role?: string };
         Returns: string;

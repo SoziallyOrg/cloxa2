@@ -163,6 +163,9 @@ export default async function ManageEmployeeDetailPage({
     .filter((shift) => shift.start >= windowStart)
     .sort((a, b) => b.start - a.start);
 
+  // A shift still open in the window: where "Uit dienst" sends the manager to close it.
+  const openShift = shifts.find((shift) => shift.open);
+
   const { data: correctionRows, error: correctionsError } = await supabase
     .from("correction_requests")
     .select("id, kind, status, reason, decision_note, created_at")
@@ -693,8 +696,26 @@ export default async function ManageEmployeeDetailPage({
               employeeName={employee.display_name}
               footer={t("manageEmployee.inService", { name: employee.display_name })}
               canOffboard={canOffboard}
+              openShiftHref={
+                canCorrect
+                  ? correctionHref(
+                      employee.id,
+                      openShift
+                        ? {
+                            date: brusselsDayKey(openShift.start),
+                            forgotClockOut: true,
+                            returnTo: "medewerker",
+                          }
+                        : { returnTo: "medewerker" },
+                    )
+                  : null
+              }
               lines={offboardConfirmLines({
                 name: employee.display_name,
+                organizationName: context.membership.organizationName,
+                pendingRequests: correctionRows.filter(
+                  (row) => row.status === "pending",
+                ).length,
                 hasLogin: employee.user_id !== null,
                 hasPin: pinRow !== null,
                 retentionYears: effectiveRetentionYears(organization?.settings),

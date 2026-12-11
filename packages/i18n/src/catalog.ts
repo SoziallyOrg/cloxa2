@@ -401,6 +401,10 @@ export const catalog = {
     noAccessTitle: "Geen toegang",
     noAccessBody:
       "Je bent ingelogd, maar je hebt nog geen toegang tot Cloxa. Vraag je werkgever om je uit te nodigen.",
+    leaverExportBody:
+      "Heb je bij een werkgever gewerkt die Cloxa gebruikte? Dan kun je je eigen gegevens daar nog downloaden, tot ze anoniem worden gemaakt.",
+    leaverExportLink: "Download mijn gegevens",
+    leaverExportFormat: "Een bestand voor de computer (JSON).",
   },
   chooseOrg: {
     title: "Kies je organisatie",
@@ -869,7 +873,7 @@ export const catalog = {
     invitedEmail: "Uitnodiging naar {email}",
     signOutTitle: "{name} overal afmelden?",
     signOutBody:
-      "{name} wordt op alle toestellen afgemeld en moet opnieuw inloggen. De uren blijven bewaard.",
+      "{name} wordt op alle toestellen afgemeld en moet opnieuw inloggen. De uren blijven bewaard. Werkt {name} ook bij een andere werkgever in Cloxa, dan moet die daar ook opnieuw inloggen.",
     signOutHint: "Bijvoorbeeld als een telefoon kwijt is.",
     statusLeft: "Uit dienst",
     statusNoPin: "Nog geen pincode",
@@ -1189,6 +1193,8 @@ export const catalog = {
       memberRoleChanged: "Rol van een teamlid gewijzigd",
       memberSitesChanged: "Locaties van een leidinggevende gewijzigd",
       memberSignedOutEverywhere: "Overal uitgelogd",
+      memberSessionsEndedElsewhere:
+        "Een teamlid is op alle toestellen afgemeld, buiten deze organisatie om",
       organizationCreated: "Organisatie aangemaakt",
       organizationRetentionFailed:
         "Bewaartermijn toepassen mislukt (wordt opnieuw geprobeerd)",
@@ -1370,8 +1376,11 @@ export const catalog = {
     offboardButton: "Uit dienst",
     offboardConfirmTitle: "{name} uit dienst zetten?",
     offboardConfirmIntro: "Dit gebeurt er:",
-    offboardConsequenceLogin:
-      "{name} kan niet meer inloggen en wordt op alle toestellen afgemeld.",
+    offboardPendingRequests:
+      "Beslis eerst over {count, plural, one {# openstaande vraag} other {# openstaande vragen}}: na uit dienst kan dat niet meer.",
+    offboardConsequenceLogin: "{name} kan niet meer inloggen bij {organization}.",
+    offboardConsequenceExport:
+      "{name} kan nog wel een bestand met de eigen gegevens downloaden.",
     offboardConsequenceClock: "{name} kan niet meer klokken, ook niet op de kiosk.",
     offboardConsequenceRecords: "Alle geregistreerde uren blijven bewaard.",
     offboardConsequencePin: "De kiosk-pincode van {name} wordt gewist.",
@@ -1395,6 +1404,9 @@ export const catalog = {
       "De laatste werkdag kan niet voor de laatste registratie liggen.",
     errorAnonymised:
       "Deze persoon is anoniem gemaakt en kan niet meer terug in dienst.",
+    errorOpenShift:
+      "Deze persoon is nog aan het werk of in pauze. Sluit eerst de dienst af, daarna kun je uit dienst zetten.",
+    openShiftLink: "Dienst afsluiten",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",
     subjectExportHeading: "Inzage (AVG)",
     subjectExportIntro:
@@ -1499,6 +1511,8 @@ export const catalog = {
       "Download alles wat je werkgever via Cloxa over jou bewaart: je uren, je vragen, je rooster en het logboek.",
     download: "Download al mijn gegevens",
     format: "Een bestand voor de computer. Je uren zie je altijd onder Uren.",
+    leaversNote:
+      "Ben je bij een werkgever uit dienst? Ook die gegevens zitten in het bestand, tot ze anoniem worden gemaakt.",
   },
   schedule: {
     heading: "Rooster aanpassen",

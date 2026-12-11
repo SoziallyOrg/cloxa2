@@ -1262,6 +1262,14 @@ export async function myDataExport(client: CloxaClient): Promise<Json> {
   return unwrap("rpc_my_data_export", await client.rpc("rpc_my_data_export"));
 }
 
+/**
+ * Self: whether the caller left an organization whose records they can still
+ * download with `myDataExport` (suspended, last day set, not anonymised).
+ */
+export async function hasLeaverRecords(client: CloxaClient): Promise<boolean> {
+  return unwrap("rpc_has_leaver_records", await client.rpc("rpc_has_leaver_records"));
+}
+
 /** Org setting bounds, mirrored from `private.update_org_settings`. */
 export const ORG_SETTING_BOUNDS = {
   retentionYears: { min: 5, max: 10 },

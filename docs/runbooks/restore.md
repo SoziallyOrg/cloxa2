@@ -58,6 +58,9 @@ Database → Backups.
    Ontbreken er, laat dan de deploy-workflow ze opnieuw toepassen met de huidige release
    (geen handmatige `supabase db push`).
 5. **Intrekkingen opnieuw doen, vóór de app start**. Werk de lijst van stap 1 af:
+   - `employee.offboarded` met `sessions_revoked` groter dan 0: de login had geen andere
+     werkgever en is afgemeld; doe dat opnieuw voor `employees.user_id` van `entity_id`,
+     zoals hieronder.
    - `member.signed_out_everywhere` en elke `delete from auth.sessions`: opnieuw
      afmelden, als `postgres` in de SQL-editor:
      `delete from auth.sessions where user_id = '<metadata->>user_id>';` (of alles,
