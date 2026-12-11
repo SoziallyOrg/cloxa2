@@ -7,8 +7,10 @@ import { PanelRight, Search, Users } from "lucide-react";
 
 import { t, type CatalogKey } from "@cloxa/i18n";
 
+import { callAction } from "@/lib/actions/call";
 import type { ManageActionResult } from "@/lib/manage/errors";
 
+import { ReloadIfUpdated } from "../ui/ActionError";
 import { ActivityIndicator } from "../ui/ActivityIndicator";
 import { buttonClassName } from "../ui/Button";
 import { cx } from "../ui/cx";
@@ -76,12 +78,8 @@ function RevokeForm({
     startTransition(async () => {
       const formData = new FormData();
       formData.set("id", invitationId);
-      let result: ManageActionResult;
-      try {
-        result = await action(formData);
-      } catch {
-        result = { ok: false, errorKey: "manageTeam.revokeError" };
-      }
+      const call = await callAction(() => action(formData), "manageTeam.revokeError");
+      const result = call.ok ? call.value : call;
       if (!result.ok) setErrorKey(result.errorKey);
     });
   }
@@ -103,6 +101,7 @@ function RevokeForm({
           {t(errorKey)}
         </p>
       ) : null}
+      <ReloadIfUpdated errorKey={errorKey} />
     </div>
   );
 }
@@ -125,12 +124,8 @@ function ResendForm({
     startTransition(async () => {
       const formData = new FormData();
       formData.set("id", invitationId);
-      let result: ManageActionResult;
-      try {
-        result = await action(formData);
-      } catch {
-        result = { ok: false, errorKey: "manageTeam.errorGeneric" };
-      }
+      const call = await callAction(() => action(formData), "manageTeam.errorGeneric");
+      const result = call.ok ? call.value : call;
       if (result.ok) setSent(true);
       else setErrorKey(result.errorKey);
     });
@@ -158,6 +153,7 @@ function ResendForm({
           {t(errorKey)}
         </p>
       ) : null}
+      <ReloadIfUpdated errorKey={errorKey} />
     </div>
   );
 }

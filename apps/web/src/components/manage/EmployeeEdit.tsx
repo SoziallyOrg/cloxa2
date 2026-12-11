@@ -7,12 +7,13 @@ import { PencilLine } from "lucide-react";
 import { t, type CatalogKey } from "@cloxa/i18n";
 
 import type { EditEmployeeResult } from "@/app/manage/(beveiligd)/medewerker/[id]/actions";
+import { callAction } from "@/lib/actions/call";
 import type { PersonFormInput } from "@/lib/manage/people-form";
 
+import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { Row, Section } from "../ui/List";
-import { Notice } from "../ui/Notice";
 import { Sheet } from "../ui/Sheet";
 import { TextInput } from "../ui/TextInput";
 import { SitePicker, type SitePickerSite } from "./SitePicker";
@@ -67,12 +68,21 @@ export function EmployeeEdit({
     setSubmitting(true);
     setErrorKey(null);
     setFieldErrors({});
-    const result = await action({
-      displayName,
-      siteIds,
-      ...(employeeCode ? { employeeCode } : {}),
-    });
+    const call = await callAction(
+      () =>
+        action({
+          displayName,
+          siteIds,
+          ...(employeeCode ? { employeeCode } : {}),
+        }),
+      "manageTeam.errorGeneric",
+    );
     setSubmitting(false);
+    if (!call.ok) {
+      setErrorKey(call.errorKey);
+      return;
+    }
+    const result = call.value;
     if (!result.ok) {
       setFieldErrors(result.fieldErrors ?? {});
       setErrorKey(
@@ -112,9 +122,7 @@ export function EmployeeEdit({
             className="flex flex-col gap-6"
           >
             {errorKey ? (
-              <Notice tone="error" onDismiss={() => setErrorKey(null)}>
-                {t(errorKey)}
-              </Notice>
+              <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
             ) : null}
 
             <Field

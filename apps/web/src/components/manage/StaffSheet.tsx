@@ -6,13 +6,14 @@ import { useRouter } from "next/navigation";
 import { t, type CatalogKey } from "@cloxa/i18n";
 
 import type { StaffActionResult } from "@/app/manage/(beveiligd)/team/actions";
+import { callAction } from "@/lib/actions/call";
 import type { PinActionResult } from "@/lib/kiosk/pin";
 import type { PersonFormInput } from "@/lib/manage/people-form";
 
 import { PinForm } from "../kiosk/PinForm";
+import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
-import { Notice } from "../ui/Notice";
 import { Sheet } from "../ui/Sheet";
 import { TextInput } from "../ui/TextInput";
 import { SitePicker, type SitePickerSite } from "./SitePicker";
@@ -75,12 +76,21 @@ export function StaffSheet({ sites, addAction, pinAction }: StaffSheetProps) {
     setSubmitting(true);
     setErrorKey(null);
     setFieldErrors({});
-    const result = await addAction({
-      displayName,
-      siteIds,
-      ...(employeeCode ? { employeeCode } : {}),
-    });
+    const call = await callAction(
+      () =>
+        addAction({
+          displayName,
+          siteIds,
+          ...(employeeCode ? { employeeCode } : {}),
+        }),
+      "manageTeam.errorGeneric",
+    );
     setSubmitting(false);
+    if (!call.ok) {
+      setErrorKey(call.errorKey);
+      return;
+    }
+    const result = call.value;
     if (!result.ok || !result.employeeId) {
       setFieldErrors(result.fieldErrors ?? {});
       setErrorKey(
@@ -156,9 +166,7 @@ export function StaffSheet({ sites, addAction, pinAction }: StaffSheetProps) {
           >
             <p className="text-subhead text-ink-2">{t("manageTeam.staffIntro")}</p>
             {errorKey ? (
-              <Notice tone="error" onDismiss={() => setErrorKey(null)}>
-                {t(errorKey)}
-              </Notice>
+              <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
             ) : null}
 
             <Field

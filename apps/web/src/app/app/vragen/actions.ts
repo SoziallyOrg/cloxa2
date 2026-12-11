@@ -10,24 +10,39 @@ import {
 } from "@cloxa/db";
 
 import { requireEmployeeArea } from "@/lib/auth/context";
-import { mapCorrectionError, type CorrectionErrorKey } from "@/lib/clock/errors";
+import {
+  mapCorrectionError,
+  mapWithdrawError,
+  type CorrectionErrorKey,
+  type WithdrawErrorKey,
+} from "@/lib/clock/errors";
 import { createClient } from "@/lib/supabase/server";
 
 const idSchema = z.uuid();
 
-export async function withdrawCorrectionAction(formData: FormData): Promise<void> {
+export interface WithdrawCorrectionResult {
+  ok: boolean;
+  errorKey?: WithdrawErrorKey;
+}
+
+export async function withdrawCorrectionAction(
+  formData: FormData,
+): Promise<WithdrawCorrectionResult> {
   await requireEmployeeArea();
   const parsed = idSchema.safeParse(formData.get("id"));
-  if (!parsed.success) return;
+  if (!parsed.success) return { ok: false, errorKey: "questions.withdrawFailed" };
 
   const supabase = await createClient();
   try {
     await withdrawCorrection(supabase, { id: parsed.data });
-  } catch {
-    // The list re-renders from the database either way; a failed withdrawal
-    // (already decided, for instance) simply leaves the row as it is.
+  } catch (error) {
+    // Refresh the list anyway: a refusal usually means a manager decided a
+    // moment ago, and the new status should show.
+    revalidatePath("/app/vragen");
+    return { ok: false, errorKey: mapWithdrawError(error) };
   }
   revalidatePath("/app/vragen");
+  return { ok: true };
 }
 
 export interface SubmitCorrectionResult {

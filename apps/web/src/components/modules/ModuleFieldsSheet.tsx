@@ -6,6 +6,9 @@ import { PencilLine } from "lucide-react";
 
 import { t, type CatalogKey } from "@cloxa/i18n";
 
+import { callAction } from "@/lib/actions/call";
+
+import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { Row } from "../ui/List";
@@ -71,7 +74,12 @@ export function ModuleFieldsSheet({
     setInvalid([]);
     setErrorKey(null);
     startTransition(async () => {
-      const result = await action(values);
+      const call = await callAction(() => action(values), "modules.errorGeneric");
+      if (!call.ok) {
+        setErrorKey(call.errorKey);
+        return;
+      }
+      const result = call.value;
       if (!result.ok) {
         setInvalid(result.invalid ?? []);
         if (result.errorKey) setErrorKey(result.errorKey);
@@ -140,9 +148,7 @@ export function ModuleFieldsSheet({
             );
           })}
           {errorKey ? (
-            <Notice tone="error" onDismiss={() => setErrorKey(null)}>
-              {t(errorKey)}
-            </Notice>
+            <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
           ) : null}
           <Button type="submit" wide loading={pending}>
             {t("modules.fieldsSave")}

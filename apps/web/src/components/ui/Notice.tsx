@@ -14,6 +14,8 @@ export interface NoticeProps {
   onDismiss?: () => void;
   /** Takes focus when it appears (default), so it is not missed on a long page. */
   autoFocus?: boolean;
+  /** One follow-up control under the text (e.g. "Herlaad"). */
+  action?: ReactNode;
 }
 
 const TONE_CLASSES: Record<NoticeTone, string> = {
@@ -27,7 +29,13 @@ const TONE_CLASSES: Record<NoticeTone, string> = {
  * (`role="status"` for info and success, `role="alert"` for errors) and
  * takes focus so it isn't missed on a long page.
  */
-export function Notice({ tone, children, onDismiss, autoFocus = true }: NoticeProps) {
+export function Notice({
+  tone,
+  children,
+  onDismiss,
+  autoFocus = true,
+  action,
+}: NoticeProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -44,7 +52,14 @@ export function Notice({ tone, children, onDismiss, autoFocus = true }: NoticePr
         TONE_CLASSES[tone],
       )}
     >
-      <p className="py-1">{children}</p>
+      {action ? (
+        <div className="flex flex-col items-start gap-3 py-1">
+          <p>{children}</p>
+          {action}
+        </div>
+      ) : (
+        <p className="py-1">{children}</p>
+      )}
       {onDismiss ? (
         <button
           type="button"
