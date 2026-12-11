@@ -104,3 +104,11 @@ begin
   end;
 end;
 $$;
+
+-- Lint -------------------------------------------------------------------------------------------
+
+-- 4. my_pending_invitations reads clock_timestamp(), which is VOLATILE; it was
+--    declared STABLE, which `supabase db lint --fail-on warning` flags. Only the
+--    declared volatility changes, not the body.
+alter function private.my_pending_invitations() volatile;
+alter function public.rpc_my_pending_invitations() volatile;
