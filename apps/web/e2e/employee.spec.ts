@@ -168,3 +168,58 @@ test("employee clocks a shift with a break, sees it in Mijn uren and asks for a 
 
   expect(consoleErrors).toEqual([]);
 });
+
+test("employee downloads their own month as CSV: named for the shift's month, only their rows", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+
+  await loginWithEmailCode(page, EMPLOYEE);
+  await expect(page).toHaveURL(/\/app$/);
+  await ensureOff(page);
+
+  // A fresh shift, so the file must contain a row we just made.
+  await button(page, "Start werk").click();
+  const since = page.getByText(/^sinds \d{1,2}[:.]\d{2}$/);
+  await expect(since).toBeVisible(SETTLED);
+  const [hours = "", minutes = ""] = TIME.exec(await since.innerText())![0].split(
+    /[:.]/,
+  );
+  await button(page, "Stop werk").click();
+  await expect(button(page, "Start werk")).toBeVisible(SETTLED);
+
+  // The month the shift belongs to, in Brussels time (as the export names it).
+  const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Brussels" }).format(
+    new Date(),
+  );
+  const month = day.slice(0, 7);
+
+  await page.goto("/app/uren");
+  const downloading = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Download mijn uren (voor Excel)", exact: true })
+    .click();
+  const download = await downloading;
+
+  expect(download.suggestedFilename()).toMatch(
+    new RegExp(`^mijn-uren_[a-z0-9-]+_${month}\\.csv$`),
+  );
+
+  const stream = await download.createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk as Uint8Array));
+  const csv = Buffer.concat(chunks).toString("utf8");
+  const [, ...dataLines] = csv
+    .replace(/^\uFEFF/, "")
+    .trim()
+    .split(/\r?\n/);
+
+  // The just-clocked shift: its day and local start time.
+  expect(csv).toContain(`${day};`);
+  expect(csv).toContain(`${day} ${hours.padStart(2, "0")}:${minutes}`);
+
+  // Every row has the same employee (code + name columns): nobody else's hours.
+  const people = new Set(dataLines.map((l) => l.split(";").slice(1, 3).join(";")));
+  expect(dataLines.length).toBeGreaterThan(0);
+  expect(people.size).toBe(1);
+});
