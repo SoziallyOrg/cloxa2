@@ -1270,6 +1270,32 @@ export async function hasLeaverRecords(client: CloxaClient): Promise<boolean> {
   return unwrap("rpc_has_leaver_records", await client.rpc("rpc_has_leaver_records"));
 }
 
+/**
+ * Days after closing during which an owner or admin can still read and export
+ * (ADR 018). Mirrored from `private.closed_grace_ends_at`.
+ */
+export const CLOSED_ORGANIZATION_GRACE_DAYS = 30;
+
+/** When the grace period after `closedAt` (ISO instant) ends, counted like the database does. */
+export function closedGraceEndsAt(closedAt: string): Date {
+  return new Date(
+    new Date(closedAt).getTime() + CLOSED_ORGANIZATION_GRACE_DAYS * 24 * 60 * 60 * 1000,
+  );
+}
+
+/**
+ * Self: organizations that closed and suspended the caller (name and dates only),
+ * newest first. Empty when there are none.
+ */
+export async function myClosedOrganizations(
+  client: CloxaClient,
+): Promise<Returns<"rpc_my_closed_organizations">> {
+  return unwrap(
+    "rpc_my_closed_organizations",
+    await client.rpc("rpc_my_closed_organizations"),
+  );
+}
+
 /** Org setting bounds, mirrored from `private.update_org_settings`. */
 export const ORG_SETTING_BOUNDS = {
   retentionYears: { min: 5, max: 10 },

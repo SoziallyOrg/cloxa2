@@ -40,7 +40,7 @@ Database → Backups.
        and action in ('member.signed_out_everywhere', 'member.invitation_revoked',
                       'kiosk.revoked', 'kiosk.device_paused',
                       'employee.offboarded', 'employee.updated',
-                      'auth.mfa_reset')
+                      'auth.mfa_reset', 'organization.closed')
      order by created_at;
      ```
 
@@ -68,6 +68,11 @@ Database → Backups.
    - Elke `auth.mfa_reset` uit de lijst en elke `pnpm ops reset-mfa` uit het interne
      register (login zonder lidmaatschap): `pnpm ops reset-mfa` opnieuw draaien voor
      hetzelfde e-mailadres (genoteerd in stap 1).
+   - Elke `organization.closed` uit de lijst: de organisatie is na de restore weer open,
+     met werkende kiosken en sessies. Draai
+     `pnpm ops close-org <organisatie-id> --name "<naam>" --confirm` opnieuw
+     (`docs/runbooks/close-organization.md`; de 30 dagen tellen vanaf dan) en meld de
+     eigenaar dat de oorspronkelijke sluitingsdatum verschuift.
    - Elke wisverzoek van een pilotaanvrager uit het register van de laatste 7 dagen
      (`docs/runbooks/operator.md`): `pnpm ops forget-request <aanvraag-id> --confirm`
      opnieuw draaien voor elk id, want de aanvraag komt met de restore terug.
