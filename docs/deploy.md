@@ -33,17 +33,41 @@ DNS-wijzigingen kunnen uren duren om overal door te komen.
 
 ## 3. Supabase-project (Frankfurt)
 
-- Maak een nieuw project in de regio **Frankfurt (eu-central-1)**.
-- Auth → URL Configuration: site URL `https://cloxa.app`, redirect URLs
-  `https://cloxa.app/**`. Zet **signups uit** (Cloxa nodigt gebruikers zelf uit).
-- Auth → zet de OTP/magic-link geldigheidsduur kort (bv. 10 minuten).
-- Auth → Email Templates: plak de sjablonen uit `supabase/templates/*.html`.
-- Auth → SMTP: vul de Hostinger SMTP-gegevens in (host, poort 465/587, gebruikersnaam,
-  wachtwoord, afzenderadres op `cloxa.app`).
-- Auth → zet **MFA (TOTP)** aan voor de organisatie.
-- Settings → Database → Network Restrictions: beperk tot de VPS (en je eigen IP voor
-  beheer), als het plan dat toelaat.
-- Settings → Database → SSL: forceer SSL-only connecties.
+- Maak een nieuw project in de regio **Frankfurt (eu-central-1)** en neem het
+  **Pro**-plan (nodig voor backups en de sessielimiet hieronder).
+- `supabase/config.toml` geldt alleen voor de lokale stack. Op het gehoste project zet
+  je alles hieronder met de hand in het dashboard.
+
+| Waar in het dashboard                                     | Waarde                                                                                                                                                                                                                                                                                 |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth → URL Configuration → Site URL                       | `https://cloxa.app`                                                                                                                                                                                                                                                                    |
+| Auth → URL Configuration → Redirect URLs                  | precies `https://cloxa.app/auth/confirm`, geen `/**`. De app geeft zelf geen `redirectTo` mee (grep: geen treffers); de mails linken via `{{ .SiteURL }}/auth/confirm` (`supabase/templates/*.html`)                                                                                   |
+| Auth → Sign In / Providers → Allow new users to sign up   | **uit** (Cloxa nodigt gebruikers zelf uit)                                                                                                                                                                                                                                             |
+| Auth → Email → OTP                                        | lengte **6**, geldigheid **600** seconden                                                                                                                                                                                                                                              |
+| Auth → Email Templates                                    | plak de HTML uit `supabase/templates/*.html` en vul ook het onderwerp in (anders blijft het Engelse standaardonderwerp): Invite: `Je bent uitgenodigd voor Cloxa`; Magic link: `Je inlogcode voor Cloxa`; MFA factor enrolled: `Nieuwe beveiligingsapp gekoppeld aan je Cloxa-account` |
+| Auth → Email Templates → Notifications                    | **MFA factor enrolled** aan (sjabloon `mfa_factor_enrolled_notification.html`)                                                                                                                                                                                                         |
+| Auth → SMTP Settings                                      | Hostinger SMTP: host, poort 465/587, gebruikersnaam, wachtwoord, afzender op `cloxa.app`                                                                                                                                                                                               |
+| Auth → Rate Limits → Rate limit for sending emails        | **200 tot 300 per uur** (standaard met eigen SMTP is 30). Uitnodigingen en inlogcodes delen dit budget, dus onboardingdag en maandagochtend lopen anders vast                                                                                                                          |
+| Auth → Rate Limits → Rate limit for sign-ups and sign-ins | **100 tot 150 per 5 minuten**, nooit verlagen                                                                                                                                                                                                                                          |
+| Auth → Rate Limits → Rate limit for token verifications   | **100 tot 150 per 5 minuten**, nooit verlagen                                                                                                                                                                                                                                          |
+| Auth → Sessions → Time-box user sessions                  | **720 uur** (Pro). Zonder dit verlopen sessies van medewerkers nooit (ADR 002 gaat uit van 30 dagen)                                                                                                                                                                                   |
+| Auth → Attack Protection → Captcha                        | **uit**. De app controleert Turnstile zelf, alleen op het aanvraagformulier. Zet je dit aan, dan werkt inloggen niet meer                                                                                                                                                              |
+| Auth → MFA                                                | **TOTP** aan                                                                                                                                                                                                                                                                           |
+| Settings → Database → SSL Configuration                   | **Enforce SSL on incoming connections** aan                                                                                                                                                                                                                                            |
+
+Waarom de limieten ruim moeten: de app praat met Supabase vanaf de server, dus alle
+gebruikers delen het IP-adres van de VPS en delen de limieten per IP. Wij sturen bewust
+geen gebruikers-IP's door; we verhogen dus de limieten. De app heeft zelf per
+e-mailadres en per IP een eigen begrenzing (ADR 003).
+
+- **Hostinger-limiet:** kijk in het Hostinger-mailpaneel hoeveel mails per uur en per
+  dag een mailbox mag versturen. De Supabase-limiet hierboven moet daarbinnen blijven.
+- **Netwerkbeperking voor de database:** voor de pilot **uit**. De app praat met
+  Supabase over HTTPS (de API), niet rechtstreeks met Postgres; de beperking raakt
+  alleen directe Postgres-verbindingen, en daar draait de migratiestap in GitHub Actions
+  (wisselende IP's) mee. Bescherming: een sterk database-wachtwoord
+  (`SUPABASE_DB_PASSWORD`) en SSL-only. Zet je de beperking later toch aan, dan breekt
+  `supabase db push` in de deploy.
 
 ## 4. `.env.production` op de server
 
@@ -70,38 +94,101 @@ Onder repository Settings:
 - **Variables** (zelfde scherm, tab Variables — geen geheimen, publieke waarden):
   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
   `CLOXA_SITE_URL=https://cloxa.app`.
+- **Secret** `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`: `openssl rand -base64 32`. Eén keer
+  aanmaken en daarna nooit wijzigen: bij een andere sleutel kunnen pagina's die vóór een
+  deploy geopend waren niet meer klokken. De workflow stopt als hij ontbreekt.
 - **Environment** `production` (Settings → Environments): voeg minstens één verplichte
   reviewer toe. Zonder goedkeuring draait `supabase db push` niet.
+- **Image-registry (GHCR):** de deploy-job logt op de VPS in met zijn eigen korte
+  `GITHUB_TOKEN` (alleen lezen, vervalt als de job eindigt) en logt daarna weer uit. Er
+  staat dus geen blijvend token op de server. Het pakket hoeft niet publiek te zijn; dat
+  mag wel, maar is niet nodig.
 
 ## 6. Eerste deploy
 
 - Tag een release: `git tag v0.1.0 && git push origin v0.1.0` — of start de workflow
   handmatig (Actions → Deploy → Run workflow).
-- De workflow bouwt en pusht de image naar GHCR, wacht op goedkeuring, past de migraties
-  toe, en deployt daarna over SSH.
+- De workflow controleert dat de tag op `main` staat en dat CI geslaagd is, bouwt en
+  pusht de image naar GHCR, wacht op goedkeuring, past de migraties toe en deployt
+  daarna over SSH.
 - Volg de run in de Actions-tab. Na afloop: check `https://cloxa.app/healthz`.
+- De app controleert zijn `.env.production` bij het opstarten. Staat er iets fout in,
+  dan stopt de container met een regel "Invalid runtime config, check: <namen>" (nooit
+  de waarden) en faalt de healthcheck; de vorige versie blijft dan draaien.
+
+### Na de eerste `db push`: controleer de bewaartermijn-job
+
+De migratie zet de dagelijkse job alleen aan als `pg_cron` beschikbaar is; anders staat
+er alleen een melding in de uitvoer. Controleer dat in de SQL-editor van Supabase:
+
+```sql
+select jobname, schedule from cron.job;
+```
+
+Verwacht: `cloxa-retention` (`15 1 * * *`) en `cloxa-purge-attempts` (`0 * * * *`). Na
+een dag:
+
+```sql
+select status, start_time from cron.job_run_details order by start_time desc limit 5;
+```
+
+Verwacht: `succeeded`. Ontbreekt `cloxa-retention`, zet dan `pg_cron` aan (Database →
+Extensions) en plan hem met de hand (één keer):
+
+```sql
+select cron.schedule('cloxa-retention', '15 1 * * *', 'select private.run_retention()');
+```
+
+Zie ook ADR 007.
+
+### Vóór je een migratie mergt
+
+Controleer in Supabase → Database → Backups dat er een recente backup is. Terugzetten
+gaat alleen via Supabase, zie `docs/runbooks/restore.md`.
 
 ## 7. Rollback
 
+- Een rollback wisselt **alleen de image**. Migraties draai je nooit terug: het schema
+  blijft zoals het is. Fouten in het schema los je met een nieuwe migratie vooruit op
+  (forward-fix).
+- Daarom geldt de **expand/contract-regel** voor migraties: een release moet draaien op
+  het schema van de release ervoor en andersom. Nieuwe parameters van een functie
+  krijgen een default; oude signaturen verdwijnen pas één release later, nadat de
+  langste tijd dat de offline wachtrij van een telefoon iets bewaart verstreken is. Zie
+  ook `CLAUDE.md` en de PR-template.
 - Automatisch: als de healthcheck na een deploy faalt, zet de workflow zelf de vorige
-  tag terug.
+  tag terug (alleen de image; de migraties zijn dan al toegepast).
 - Handmatig: op de VPS,
   `cd ~/cloxa && TAG=<vorige-tag> docker compose -f deploy/docker-compose.yml up -d`.
+- Controleer na elke deploy en rollback met de hand: `/healthz`, inloggen op `/login`,
+  en klokken in `/app` en op de kiosk.
+- Wijzig je `~/cloxa/.env.production`? Die wordt pas gelezen bij het opnieuw aanmaken
+  van de container: draai `docker compose -f deploy/docker-compose.yml up -d` (met
+  `TAG`, zie `~/cloxa/CURRENT_TAG`) en controleer daarna `/healthz` en `/login`.
 
 ## 8. Logs
 
 - App: `docker compose -f ~/cloxa/deploy/docker-compose.yml logs app`
-- Caddy (toegang, zonder IP's/query strings/cookies): `~/cloxa/data/access.log` op de
-  server (via het `caddy_data`-volume), of `docker compose logs caddy`.
+- Caddy (toegang, zonder IP's/query strings/cookies): het logbestand zit in het
+  `caddy_data`-volume, niet direct in `~/cloxa`. Lees het zo:
+  `docker compose -f ~/cloxa/deploy/docker-compose.yml exec caddy tail -n 50 /data/access.log`
+  (bestanden worden bij 10 MB gedraaid, 5 bewaard, hoogstens 30 dagen). Of
+  `docker compose logs caddy`.
 
 ## 9. Go-live checklist
 
 - [ ] Supabase-project geüpgraded naar **Pro** vóór er echte personeelsdata in komt
-- [ ] Een backup-restore geoefend (Supabase → Database → Backups)
+- [ ] Een backup-restore geoefend (Supabase → Database → Backups; zie
+      `docs/runbooks/restore.md`)
+- [ ] Alle waarden uit de tabel in §3 gecontroleerd, ook de Auth-limieten en de
+      sessielimiet
+- [ ] `cloxa-retention` staat in `cron.job` (zie §6)
+- [ ] De uitgebreide HQ-check hieronder gedaan
 - [ ] `securityheaders.com` en SSL Labs (`ssllabs.com/ssltest`) beide op A/A+
 - [ ] `https://cloxa.app/.well-known/cloxa-export-keys.json` geeft de juiste publieke
       sleutel terug (ook na een sleutelwissel: oude sleutels in `EXPORT_VERIFY_KEYS`,
       zodat bestaande exports, v1 en v2, blijven verifiëren)
+- [ ] Getest op de toestellen uit "Minimale toestellen" hieronder
 - [ ] Pas **daarna, en alleen als je zeker bent**: HSTS preload aanvragen
       (`hstspreload.org`) — dit is moeilijk terug te draaien
 
@@ -113,6 +200,9 @@ zet ze klaar met de operator-CLI. Er is bewust geen web-beheerpaneel.
 1. **Bekijk de aanvragen:** `pnpm ops requests`. Ze blijven 12 maanden bewaard en worden
    dan automatisch verwijderd.
 2. **Controleer de aanvrager** (bel of mail zelf, zoek het ondernemingsnummer op).
+   **Verwerkersovereenkomst:** die onderteken je met de klant **buiten de app**, vóór je
+   `pnpm ops activate` draait. De app houdt dit niet bij; bewaar het getekende exemplaar
+   zelf. De teksten op de site zijn concept.
 3. **Wijs af of activeer.** Voor productie zet je de gegevens in een bestand buiten git,
    bv. `.env.ops` in de hoofdmap (alle `.env.*` staan in `.gitignore`), met
    `NEXT_PUBLIC_SUPABASE_URL` en `SUPABASE_SECRET_KEY` van het productieproject.
@@ -154,6 +244,33 @@ niet meer inloggen. Wis de apps met:
   dit doet omzeilt de tweede stap. De persoon logt daarna in met een e-mailcode en stelt
   meteen een nieuwe beveiligingsapp in.
 
+## Exportsleutel vervangen
+
+De exports zijn ondertekend; de publieke sleutel staat op
+`https://cloxa.app/.well-known/cloxa-export-keys.json`.
+
+1. Maak een nieuw sleutelpaar (zie de node-eenregelaar in
+   `deploy/env.production.example`) en kies een nieuw `EXPORT_SIGNING_KEY_ID` (bv.
+   `2027-01`).
+2. Zet de **oude publieke sleutel** (JWK) met zijn oude id in `EXPORT_VERIFY_KEYS`
+   (JSON-lijst van `{"kid": "...", "publicKeyJwk": {...}}`), anders verifiëren eerdere
+   exports niet meer (`/ops/export_integrity` met `unknown_key`).
+3. Zet `EXPORT_SIGNING_KEY` en `EXPORT_SIGNING_KEY_ID` op de nieuwe waarden en draai
+   `docker compose -f deploy/docker-compose.yml up -d` (zie §7).
+4. Controleer `/.well-known/cloxa-export-keys.json`: de nieuwe en de oude sleutel staan
+   erin. Download een nieuwe export en een oude en verifieer ze.
+
+## Minimale toestellen
+
+Web eerst: Cloxa wordt nu getest op actuele desktopbrowsers (Chrome, Edge, Firefox,
+Safari). Telefoons en tablets werken naar best vermogen; de details volgen later.
+Ondergrens:
+
+- iOS/iPadOS 16.4 of nieuwer (Safari)
+- Chrome, Edge en Firefox 111 of nieuwer
+
+Ouder dan dit wordt niet getest.
+
 ## Monitoring via Sozially HQ
 
 Cloxa stuurt serverfouten (alleen server-side, geen browsercode) naar Sozially HQ. Er
@@ -167,7 +284,14 @@ methode, de foutnaam, een opgeschoonde korte melding en een foutcode.
    `HQ_CLOXA_SECRET` in HQ). Zet ze allebei of geen van beide. De URL is `https`, of
    `http` alleen voor localhost of een privénetwerk (tailnet). De container moet HQ
    kunnen bereiken (tailnet-URL of de docker-hostgateway): controleer dit bij de deploy
-   met een testfout. Zonder deze variabelen doet de app niets.
+   met een testfout. Zonder deze variabelen doet de app niets. Bereikbaarheid vanuit de
+   container, op de VPS (zonder geheim; `401` of `400` is goed, dat betekent dat HQ
+   bereikbaar is en het verzoek afwijst; een time-out of verbindingsfout niet):
+
+   ```
+   docker compose -f ~/cloxa/deploy/docker-compose.yml exec app node -e "fetch(process.env.HQ_EVENTS_URL,{method:'POST'}).then(r=>console.log(r.status)).catch(e=>console.log('fout',e.cause?.code??e.message))"
+   ```
+
 3. **Afgehandelde storingen**: ook fouten die de app zelf opvangt, komen in HQ als
    `job_failed` met route `/ops/<soort>` en alleen de foutcode als foutnaam (maximaal 10
    per minuut, los van de serverfouten). Nooit een id, e-mailadres of IP-adres.
@@ -193,7 +317,8 @@ zich niet bij HQ; controleer die via de Supabase-logs (`cron.job_run_details`).
 
 ## Wat nog ontbreekt
 
-- (Retentie draait al: `private.run_retention` via pg_cron, ADR 007.)
+- Controle of de bewaartermijn-job echt draait (zie §6); tot dan niet aannemen dat hij
+  draait.
 - Monitoring: serverfouten naar HQ is gebouwd (zie "Monitoring via Sozially HQ"); nog te
   doen: de HQ-site aanmaken, de variabelen op de VPS zetten, de externe uptime-check
   opzetten, en een melding bij een mislukte pg_cron-job.

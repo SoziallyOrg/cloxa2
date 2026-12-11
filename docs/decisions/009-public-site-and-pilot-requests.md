@@ -28,6 +28,9 @@ yet (a free pilot), everything on cloxa.app.
 - **Owner:** `create_organization` makes the owner membership active, so the invite only
   creates the login; the invitation-link RPC is not needed.
 
+**Verwerkersovereenkomst.** The operator signs it with the customer outside the app,
+before running `pnpm ops activate`. The app does not record acceptance.
+
 **Accepted risk.** A stranger can use up an address's 3 requests per day (the same trade
 as ADR 003). Requests are unverified: the operator checks them by hand before
 activating.
