@@ -18,6 +18,9 @@ the migrations and the ADRs linked below; this page says where.
   **detect** changes; they do not prevent them. Someone with database owner rights can
   still change rows, which the next verification then reports
   ([runbooks/integrity.md](runbooks/integrity.md)).
+- **Chain changes.** Migrations never touch rows or triggers of the chained tables (CI
+  guard `.github/scripts/migration-chain-guard.pl`); rules in
+  [architecture.md](architecture.md) (Hash chain).
 - **Time.** The server clock is authoritative; client time is stored only as
   `client_captured_at`.
 - **Keys.** The secret (service-role) key stays on the server. The app uses it only for
@@ -42,8 +45,17 @@ the migrations and the ADRs linked below; this page says where.
 - [007 GDPR retention](decisions/007-gdpr-retention.md)
 - [011 Correction history in the signed export](decisions/011-export-correction-history.md)
 - [012 Staff without a login, sites, invitations](decisions/012-staff-sites-invites.md)
+- [013 Employee statute](decisions/013-employee-statute.md)
+- [014 Member roles and manager sites](decisions/014-member-roles.md)
+- [015 Login for an existing employee](decisions/015-invite-existing-employee.md)
+- [016 Offboarding, sessions, what a leaver keeps](decisions/016-offboarding-and-leavers.md)
+- [017 Nightly hash-chain check](decisions/017-integrity-checks.md)
+- [018 Close an organization](decisions/018-close-organization.md)
 
 ## Runbooks (operator, Dutch)
+
+- [runbooks/close-organization.md](runbooks/close-organization.md): close, anonymise
+  after 30 days, purge after a year (tombstone).
 
 - [incident-response.md](incident-response.md): security incident or data breach,
   secrets to rotate, customer notice (within 48 hours of discovery), breach register.
@@ -61,6 +73,11 @@ the migrations and the ADRs linked below; this page says where.
   everywhere or an MFA reset, but only for an employee's own records: privileged access
   (manager/admin/owner) ends at once, because `private.has_fresh_mfa` also checks that
   the token's session still exists. Refresh tokens and sessions end at once.
+- The chains have no external anchor: a rollback or truncation by someone who can also
+  rewrite the integrity table and heads, or a restore of the whole database to an older
+  state, goes undetected ([ADR 017](decisions/017-integrity-checks.md)).
+- Our attempt limiter covers only the app path; a direct call to Supabase Auth is
+  bounded by the hosted Auth limits ([ADR 003](decisions/003-auth-rate-limits.md)).
 - An export signature means only "Cloxa's server built this file for this user"
   ([ADR 004](decisions/004-exports.md)).
 - Backups are Supabase's daily backups only (no PITR, no second copy). A restore can

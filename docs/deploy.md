@@ -127,7 +127,8 @@ select jobname, schedule from cron.job;
 
 Verwacht: `cloxa-retention` (`15 1 * * *`), `cloxa-anonymise-closed` (`45 1 * * *`,
 gesloten organisaties na 30 dagen: namen weg), `cloxa-purge-closed` (`0 2 * * *`, na een
-jaar alles wissen) en `cloxa-purge-attempts` (`0 * * * *`). Na een dag:
+jaar alles wissen), `cloxa-integrity` (`30 2 * * *`, controle van de hashketens,
+ADR 017) en `cloxa-purge-attempts` (`0 * * * *`). Na een dag:
 
 ```sql
 select status, start_time from cron.job_run_details order by start_time desc limit 5;
@@ -140,6 +141,8 @@ Extensions) en plan hem met de hand (één keer):
 select cron.schedule('cloxa-retention', '15 1 * * *', 'select private.run_retention()');
 select cron.schedule('cloxa-anonymise-closed', '45 1 * * *', 'select private.run_org_anonymisation()');
 select cron.schedule('cloxa-purge-closed', '0 2 * * *', 'select private.run_org_purge()');
+select cron.schedule('cloxa-integrity', '30 2 * * *', 'select private.run_integrity_check()');
+select cron.schedule('cloxa-purge-attempts', '0 * * * *', 'select private.purge_attempts()');
 ```
 
 Zie ook ADR 007.
@@ -163,6 +166,9 @@ de grootte van de pilot geen probleem is.
   krijgen een default; oude signaturen verdwijnen pas één release later, nadat de
   langste tijd dat de offline wachtrij van een telefoon iets bewaart verstreken is. Zie
   ook `CLAUDE.md` en de PR-template.
+- De database terugzetten naar een oudere stand (restore, of een eigenaar die rijen
+  weghaalt) ziet de nachtelijke ketencontrole niet: er is geen extern ankerpunt (ADR
+  017, `docs/runbooks/integrity.md`).
 - Automatisch: als de healthcheck na een deploy faalt, zet de workflow zelf de vorige
   tag terug (alleen de image; de migraties zijn dan al toegepast).
 - Handmatig: op de VPS,

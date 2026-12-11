@@ -6,6 +6,10 @@ Achtergrond: [security.md](../security.md), ADR [004](../decisions/004-exports.m
 [007](../decisions/007-gdpr-retention.md) en
 [011](../decisions/011-export-correction-history.md).
 
+Grens: er is geen extern ankerpunt. Een terugdraaiing of afkapping door iemand met
+eigenaarsrechten op de database, of een restore naar een oudere stand, wordt niet gezien
+(ADR [017](../decisions/017-integrity-checks.md)).
+
 ## Signalen
 
 - De eigenaar ziet bij "Integriteit controleren" "Er is een probleem gevonden" met een

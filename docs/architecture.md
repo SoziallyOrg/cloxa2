@@ -117,6 +117,30 @@ fresh MFA a privileged member sees only their own rows, like an employee.
   skip locked rows. The closed-organization jobs (ADR 018) take the organization row
   first and no chain locks; 1012 (per organization) serializes the purge with the
   integrity check, which only tries it and skips an organization being purged.
+- **Advisory lock keys** (`pg_advisory_xact_lock(key, hashtext(id))`; the migration
+  headers are the source):
+
+  | Key  | Guards                                          | Key  | Guards                                        |
+  | ---- | ----------------------------------------------- | ---- | --------------------------------------------- |
+  | 1001 | audit chain, per org                            | 1007 | kiosk PIN checks, per device                  |
+  | 1002 | clock chain, per org                            | 1008 | kiosk pairing, global                         |
+  | 1003 | per employee                                    | 1010 | pilot-request limiter, email hash (then 1011) |
+  | 1004 | auth limiter, email hash (then 1006, then 1005) | 1011 | pilot-request limiter, IP hash                |
+  | 1005 | auth limiter, IP hash                           | 1012 | sites and purge, per org                      |
+  | 1006 | auth limiter, subject hash                      | 1009 | unused                                        |
+
+  A new key needs a line here and in the header of the migration that introduces it.
+
+**Chain rules for migrations** (ADR [004](decisions/004-exports.md),
+[007](decisions/007-gdpr-retention.md), [017](decisions/017-integrity-checks.md)):
+
+- A migration never UPDATEs, DELETEs, TRUNCATEs or backfills `clock_events`, `audit_log`
+  or `private.hash_chain_heads`, and never disables or drops their triggers. CI
+  (`.github/scripts/migration-chain-guard.pl`) fails on it; an opt-out needs a reason
+  and review.
+- A new chained column is only an optional suffix of the canonical bytes (like
+  `|offline`), with a golden-hash case in `supabase/tests/chain_vectors.test.sql`, so
+  old hashes stay valid. Any other change to the canonical bytes needs an ADR.
 
 **Effective events** are events that no other event supersedes; a `void` supersedes
 without replacing.
@@ -290,6 +314,17 @@ everything from the earliest affected event to the latest one, under the same lo
   `rpc_update_employee(employee, name, code, sites)`: same hierarchy as the PIN; never
   after leaving; no role or statute; a site with the person clocked in cannot be
   removed.
+- Statute ([ADR 013](decisions/013-employee-statute.md)): `rpc_create_staff` takes
+  `p_statute`; `rpc_set_employee_statute` changes it for the whole record (no history),
+  fresh MFA, 60 per actor per hour. Module data stays but is hidden when the statute no
+  longer fits.
+- Roles ([ADR 014](decisions/014-member-roles.md)): `rpc_change_member_role` and
+  `rpc_set_manager_sites`, owner/admin only, fresh MFA, 60 per actor per hour. Never
+  owner, never oneself; a role change clears the person's managed sites and does not
+  sign anyone out (the role is read live).
+- `rpc_invite_existing_employee(employee, email, role)`
+  ([ADR 015](decisions/015-invite-existing-employee.md)): a login for a kiosk-only
+  record, under lock 1003, same gates and 60 per hour as `rpc_invite_member`.
 - `rpc_create_site(org, name)` / `rpc_update_site(site, name, active)` (owner/admin):
   sites are deactivated, not deleted. The last active site and a site with someone
   clocked in stay. Inactive means: nobody clocks there (roster, PIN checks and
@@ -309,6 +344,13 @@ everything from the earliest affected event to the latest one, under the same lo
   session) but stay valid for an employee's own records until they expire. Sessions
   belong to the login, not to an org, so this signs the user out of **every**
   organization they belong to, not only the caller's.
+- Offboarding ([ADR 016](decisions/016-offboarding-and-leavers.md)):
+  `rpc_offboard_employee` refuses an open shift (`open_shift`) and ends the login's
+  sessions only when it has no other active membership (people working elsewhere stay
+  signed in). A leaver keeps only the JSON self-export at `/mijn-gegevens`
+  (`rpc_my_data_export`, `rpc_has_leaver_records`), no live screens. For 30 days after
+  `left_at` managers may still correct hours up to `left_at`
+  ([ADR 010](decisions/010-manager-corrections.md)); clocking stays refused.
 
 ## Audit
 
@@ -319,7 +361,11 @@ everything from the earliest affected event to the latest one, under the same lo
 - Every mutating RPC writes at least one row (through `private.write_audit`); a
   correction approval writes one per appended event plus one for the decision. Export
   downloads write one too. Tenant-less calls (the attempt limiter) have no audit row.
-- A daily root hash is anchored externally (Phase 4).
+- There is no external anchor. The chains detect an edit inside the history; a rollback
+  or truncation by someone who can also rewrite `private.integrity_checks` and the
+  heads, or a restore of the whole database to an older state, goes undetected
+  ([ADR 017](decisions/017-integrity-checks.md),
+  [runbooks/integrity.md](runbooks/integrity.md)).
 
 ## Kiosk (ADR 005)
 
@@ -341,6 +387,9 @@ everything from the earliest affected event to the latest one, under the same lo
   minutes; 30 per device pause the device 15 minutes. Calls during a lockout answer
   `pin_locked` silently (not recorded, not audited). PIN failures are audited
   (`kiosk.pin_failed` with a reason); pairing failures have no org, so no audit row.
+- A paused device is lifted by an owner/admin with fresh MFA: `rpc_kiosk_unpause`
+  (audited `kiosk.device_unpaused`; clears the device's recent failures; `not_paused`
+  otherwise).
 - Pairing: brute force is infeasible (40-bit codes, 10 minutes, serialized by 1008). A
   global safety valve pauses pairing at 5000 failures in 15 minutes (anon has no org).
   Operators watch the count with `rpc_kiosk_pairing_failures()` (service_role); the
@@ -392,6 +441,30 @@ everything from the earliest affected event to the latest one, under the same lo
 - `rpc_update_org_settings(org, retention_years 5–10, offline_clocking, offline_max_skew_minutes 1–4320, correction_max_age_days 1–365)`:
   owner/admin, fresh MFA.
 
+## Closing an organization (ADR 018)
+
+`pnpm ops close-org` (service_role) sets `closed_at`, revokes kiosks and suspends all
+members except active owners/admins, who read and export for 30 days. Then, per
+organization in its own subtransaction: `cloxa-anonymise-closed` removes names, texts,
+exports and logins without another membership (facts stay as UUID rows, chains verify);
+one year after closing `cloxa-purge-closed` deletes every row and keeps a tombstone (id
+and dates, no name). A before-row trigger on every tenant table refuses writes for a
+closed organization, except through the jobs' own bypass rows. Steps and failures:
+[runbooks/close-organization.md](runbooks/close-organization.md).
+
+## Scheduled jobs (pg_cron, UTC)
+
+All run only when `pg_cron` is available (see [deploy.md](deploy.md) §6); none is
+granted to an API role.
+
+| Job                      | When   | Function                          | ADR |
+| ------------------------ | ------ | --------------------------------- | --- |
+| `cloxa-purge-attempts`   | hourly | `private.purge_attempts()`        | 003 |
+| `cloxa-retention`        | 01:15  | `private.run_retention()`         | 007 |
+| `cloxa-anonymise-closed` | 01:45  | `private.run_org_anonymisation()` | 018 |
+| `cloxa-purge-closed`     | 02:00  | `private.run_org_purge()`         | 018 |
+| `cloxa-integrity`        | 02:30  | `private.run_integrity_check()`   | 017 |
+
 ## Auth and sessions
 
 - Signup is disabled; accounts exist only by invitation.
@@ -424,12 +497,15 @@ everything from the earliest affected event to the latest one, under the same lo
 - **Attempt limiting** (`private.auth_attempts`, keyed HMAC-SHA256 hashes only, pepper
   `AUTH_HASH_PEPPER`; ADR 003). The server calls
   `rpc_auth_attempt(kind, email_hash, ip_hash, subject_hash)` (service_role) before
-  every attempt and `rpc_auth_attempt_reset(key_hash)` after a success. Blocked calls
-  are not recorded; rows older than 24 hours are purged by the call and by the hourly
-  `private.purge_attempts()` job (pg_cron `cloxa-purge-attempts`, granted to no role; it
-  also clears `kiosk_attempts` and stale pairing codes). No organization, so no audit
-  row. When the client IP is unknown, `ip_hash` is null and every IP-keyed rule is
-  skipped (there is no shared "unknown" bucket).
+  every attempt and `rpc_auth_attempt_reset(key_hash)` after a success. The limiter
+  covers only the app path (our server actions); a direct call to Supabase Auth with the
+  publishable key skips it and is bounded by the hosted Auth limits only
+  ([deploy.md](deploy.md) §3). Blocked calls are not recorded; rows older than 24 hours
+  are purged by the call and by the hourly `private.purge_attempts()` job (pg_cron
+  `cloxa-purge-attempts`, granted to no role; it also clears `kiosk_attempts` and stale
+  pairing codes). No organization, so no audit row. When the client IP is unknown,
+  `ip_hash` is null and every IP-keyed rule is skipped (there is no shared "unknown"
+  bucket).
   - `otp_request`: 3 per email + IP and 20 per IP per 15 minutes; 10 per email per hour.
     A blocked request gets the same screen but no flow cookie, and the email is sent in
     `after()` so known and unknown addresses answer equally fast.
@@ -449,6 +525,12 @@ everything from the earliest affected event to the latest one, under the same lo
   trusts no header, so only the per-email and per-flow limits apply (logged once at
   startup). IPv6 is limited per /64. The IP is also forwarded to Supabase Auth as
   `X-Forwarded-For`; hosted Supabase may ignore it, so our limiter remains the backstop.
+- **Privileged session check** (P45): `/manage` calls `rpc_am_privileged` once per
+  request (see Onboarding and members); "no" for an aal2 manager goes to
+  `/auth/afgemeld`.
+- **Web first** (owner, 2026-12-10): the web app in desktop and laptop browsers comes
+  first. Phone-specific work (PWA install, offline cold start, older devices, kiosk
+  tablet install) comes later; mobile layouts must keep working.
 - **First TOTP factor**: after a successful `confirmEnrolment` the factors are listed
   again; if another verified TOTP factor exists (two enrolments raced), the new one is
   unenrolled and the user sees "Er is al een beveiligingsapp gekoppeld".
