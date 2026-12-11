@@ -2,18 +2,68 @@
  * The legal pages (`/privacy`, `/voorwaarden`, `/verwerkersovereenkomst`) as
  * data, so the app renders them with one component. Plain Dutch (B1), "je".
  *
- * These are CONCEPT texts, not yet checked by a lawyer; every page shows that
- * at the top. Company details are `[in te vullen]` until the owner fills them
- * in. Facts about the law come from `docs/legal-notes.md` only.
+ * While `LEGAL_STATUS` is "concept" every page says at the top that a lawyer
+ * still has to check it. Company details stay `[in te vullen]` until the owner
+ * fills in `COMPANY`. Switching to "final" makes `legal.test.ts` fail as long
+ * as any `[in te vullen]` is left. Facts about the law come from
+ * `docs/legal-notes.md` only.
  */
 
-/** Shown wherever the owner still has to fill in company details. */
+/** Shown wherever the owner still has to fill in something. */
 export const TO_FILL = "[in te vullen]";
+
+export type LegalStatus = "concept" | "final";
+
+/**
+ * "concept" until the lawyer has checked the texts and every `[in te vullen]`
+ * is filled in. Only then set it to "final": the concept banner disappears.
+ */
+export const LEGAL_STATUS: LegalStatus = "concept";
+
+/**
+ * Version of the verwerkersovereenkomst, shown at the top of the page. Bump it
+ * whenever the text of the agreement changes, so a signed copy always points to
+ * one exact text.
+ */
+export const DPA_VERSION = "2026-12-v1";
+
+export interface CompanyDetails {
+  readonly name: string;
+  /** Ondernemingsnummer, e.g. "BE 0123.456.789". */
+  readonly kbo: string;
+  readonly address: string;
+  /** Where privacy questions go. */
+  readonly email: string;
+}
+
+/** The provider's identity. The owner fills this in; nothing else needs to change. */
+export const COMPANY: CompanyDetails = {
+  name: TO_FILL,
+  kbo: TO_FILL,
+  address: TO_FILL,
+  email: TO_FILL,
+};
+
+export function isFilled(value: string): boolean {
+  return value.trim() !== "" && !value.includes(TO_FILL);
+}
+
+/** The company details, or null while any of them is still open (the footer then shows none). */
+export function filledCompany(
+  company: CompanyDetails = COMPANY,
+): CompanyDetails | null {
+  return Object.values(company).every(isFilled) ? company : null;
+}
 
 export type LegalBlock =
   | { kind: "p"; text: string }
   | { kind: "list"; items: readonly string[] }
-  | { kind: "table"; head: readonly string[]; rows: readonly (readonly string[])[] };
+  | { kind: "table"; head: readonly string[]; rows: readonly (readonly string[])[] }
+  /**
+   * Empty lines to fill in on paper or in a PDF (the customer's details and the
+   * signatures). A template for each signed copy, so never `[in te vullen]`.
+   */
+  | { kind: "form"; title: string; fields: readonly string[] };
 
 export interface LegalSection {
   /** Anchor for the table of contents. */
@@ -27,21 +77,30 @@ export interface LegalDocument {
   /** ISO date, for the `<time>` element. */
   updatedIso: string;
   updatedLabel: string;
+  /** Shown at the top, for documents that get signed. */
+  version?: string;
   intro: string;
   sections: readonly LegalSection[];
 }
 
 const UPDATED = {
-  updatedIso: "2026-09-29",
-  updatedLabel: "29 september 2026",
+  updatedIso: "2026-12-10",
+  updatedLabel: "10 december 2026",
 } as const;
 
 const company = {
-  name: `Bedrijfsnaam: ${TO_FILL}`,
-  kbo: `Ondernemingsnummer (KBO): ${TO_FILL}`,
-  address: `Adres: ${TO_FILL}`,
-  email: `E-mailadres voor privacyvragen: ${TO_FILL}`,
+  name: `Bedrijfsnaam: ${COMPANY.name}`,
+  kbo: `Ondernemingsnummer (KBO): ${COMPANY.kbo}`,
+  address: `Adres: ${COMPANY.address}`,
+  email: `E-mailadres voor privacyvragen: ${COMPANY.email}`,
 } as const;
+
+/** One sentence per place, so privacy and bijlage 1 cannot drift apart. */
+const RETENTION_RECORDS =
+  "Zolang iemand in dienst is. Na het vertrek minstens 5 jaar na de laatste registratie (of de langere termijn van de werkgever). Daarna maken we de gegevens anoniem: de uren blijven, de naam verdwijnt.";
+
+/** End of the service (owner decision 2026-12-10): 30 days to look and export, then anonymise. */
+const GRACE_DAYS = 30;
 
 export const privacyDocument: LegalDocument = {
   title: "Privacyverklaring",
@@ -106,8 +165,7 @@ export const privacyDocument: LegalDocument = {
           kind: "list",
           items: [
             "Technische gegevens die je browser meestuurt, zoals het IP-adres en de gevraagde pagina. We gebruiken die om de website te tonen en te beveiligen.",
-            "Om misbruik te beperken bewaren we een afgeleide code van je IP-adres en e-mailadres (een hash, dus niet leesbaar) maximaal 24 uur.",
-            "We gebruiken geen advertentie- of trackingcookies. Bij het inloggen gebruiken we cookies die nodig zijn om je aangemeld te houden.",
+            "We gebruiken geen advertentie- of trackingcookies.",
           ],
         },
         {
@@ -121,6 +179,20 @@ export const privacyDocument: LegalDocument = {
             "Je naam, je e-mailadres en, als je dat invult, je telefoonnummer.",
             "Je bericht, als je er een schrijft.",
             "Het moment waarop je toestemming gaf om contact met je op te nemen.",
+            "Om misbruik te beperken bewaren we een afgeleide code van je IP-adres en e-mailadres (een hash, dus niet leesbaar), ongeveer 24 uur.",
+            "Wij krijgen een korte melding per e-mail als er een nieuwe aanvraag is. Daarin staan alleen de naam van het bedrijf, de sector en het aantal medewerkers. Je naam en je contactgegevens staan er niet in.",
+          ],
+        },
+        {
+          kind: "p",
+          text: "Als je inlogt in Cloxa (als medewerker, leidinggevende of beheerder):",
+        },
+        {
+          kind: "list",
+          items: [
+            "Om misbruik te beperken bewaren we een afgeleide code van je IP-adres en e-mailadres (een hash, dus niet leesbaar), ongeveer 24 uur. Ook mislukte pogingen met een kioskcode bewaren we ongeveer 24 uur.",
+            "Onze inlogdienst houdt technische gegevens over het inloggen bij, zoals het tijdstip, het IP-adres en de browser. Die dienen alleen om het inloggen te beveiligen en om storingen op te lossen.",
+            "Cookies die nodig zijn om je aangemeld te houden. Je leest er meer over bij “Cookies en gegevens op je toestel”.",
           ],
         },
         {
@@ -130,13 +202,75 @@ export const privacyDocument: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Naam, e-mailadres, rol en de locaties waaraan een medewerker is gekoppeld.",
+            "Naam, personeelsnummer (als de werkgever dat invult), statuut (bijvoorbeeld bediende, arbeider of student), taal, rol en de locaties waaraan een medewerker is gekoppeld.",
+            "Het e-mailadres van wie inlogt. Een medewerker kan ook in Cloxa staan zonder account en zonder e-mailadres.",
+            "Uitnodigingen per e-mail: naar welk adres, voor welke rol en of de uitnodiging is aanvaard.",
             "Geplande uren en de echte registraties: starten, stoppen en pauzes. Daarbij bewaren we de tijd van onze server en, apart, de tijd die het toestel van de medewerker gaf.",
+            "Bij een registratie op een kiosk-tablet: welke tablet het was.",
+            "De kiosk-tablets van de werkgever: de naam van de tablet, de locatie en wanneer hij het laatst gebruikt werd.",
             "Correcties met de reden die de medewerker of leidinggevende opgaf.",
             "Een logboek van wat er in de organisatie gebeurde, zoals wie een correctie goedkeurde.",
             "Een persoonlijke code voor de kiosk. Die bewaren we niet leesbaar, alleen in een afgeleide vorm.",
-            "Gegevens van optionele onderdelen die de werkgever aanzet, bijvoorbeeld het statuut van een student of een interim-medewerker.",
+            "Exportbestanden van de uren die de werkgever maakt.",
+            "Gegevens van optionele onderdelen die de werkgever aanzet, bijvoorbeeld voor studenten of interim-medewerkers.",
             "Als de werkgever dat aanzet: bij het starten geeft de medewerker aan of hij op de locatie of thuis werkt.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "cookies",
+      heading: "Cookies en gegevens op je toestel",
+      blocks: [
+        {
+          kind: "p",
+          text: "We gebruiken alleen cookies die strikt nodig zijn om Cloxa te laten werken, bijvoorbeeld om je aangemeld te houden. Je kunt ze wissen in je browser, maar dan word je afgemeld.",
+        },
+        {
+          kind: "table",
+          head: ["Cookie", "Waarvoor", "Hoelang"],
+          rows: [
+            [
+              "sb-… (Supabase)",
+              "Je aangemeld houden.",
+              "Tot je afmeldt, en maximaal 400 dagen.",
+            ],
+            [
+              "cx_flow",
+              "Je e-mailadres onthouden tussen “code vragen” en “code invullen”.",
+              "10 minuten.",
+            ],
+            [
+              "cx_org",
+              "De organisatie die je koos, als je voor meer dan één organisatie werkt.",
+              "30 dagen.",
+            ],
+            [
+              "cx_act",
+              "Leidinggevenden en beheerders afmelden na 30 minuten zonder activiteit.",
+              "30 minuten.",
+            ],
+            [
+              "cx_site",
+              "De locatie die je koos, als je op meer dan één locatie werkt.",
+              "30 dagen.",
+            ],
+            [
+              "cx_kiosk",
+              "Een gekoppelde kiosk-tablet herkennen. Alleen op die tablet.",
+              "1 jaar.",
+            ],
+          ],
+        },
+        {
+          kind: "p",
+          text: "In je browser bewaren we ook:",
+        },
+        {
+          kind: "list",
+          items: [
+            "Een start, stop of pauze als je even geen verbinding hebt. Zodra er weer verbinding is, sturen we die door en verdwijnt ze van je toestel.",
+            "Als de werkgever dat aanzet: je laatste keuze tussen “op locatie” en “thuis”, zodat je die niet elke keer opnieuw moet kiezen.",
           ],
         },
       ],
@@ -192,16 +326,27 @@ export const privacyDocument: LegalDocument = {
           rows: [
             [
               "Pilotaanvragen",
-              "12 maanden na de aanvraag. Daarna worden ze automatisch verwijderd.",
-            ],
-            ["Afgeleide codes tegen misbruik", "Maximaal 24 uur."],
-            [
-              "Tijdsregistraties en de bijbehorende logboeken",
-              "Minstens 5 jaar. Daarna maken we de persoonsgegevens anoniem. De werkgever kan een langere termijn instellen.",
+              "12 maanden na de aanvraag. Daarna worden ze automatisch verwijderd. Vraag je het eerder, dan verwijderen we je aanvraag eerder.",
             ],
             [
-              "Gegevens van een medewerker die uit dienst is",
-              "Zolang de bewaartermijn van de registraties loopt. Daarna maken we de identiteit anoniem: de uren blijven, de naam verdwijnt.",
+              "Afgeleide codes en mislukte pogingen, tegen misbruik",
+              "Ongeveer 24 uur.",
+            ],
+            [
+              "Technische gegevens over het inloggen en de server",
+              "Kort, alleen zo lang als nodig is voor de beveiliging en om storingen op te lossen.",
+            ],
+            [
+              "Gegevens van medewerkers, tijdsregistraties en de bijbehorende logboeken",
+              RETENTION_RECORDS,
+            ],
+            [
+              "Exportbestanden",
+              "Minstens 5 jaar na het einde van de periode waarover ze gaan (of de langere termijn van de werkgever). Daarna verwijderen we ze.",
+            ],
+            [
+              "Als een werkgever stopt met Cloxa",
+              `De werkgever kan de gegevens nog ${GRACE_DAYS} dagen bekijken en exporteren. Daarna maken we ze anoniem: de registraties blijven zonder naam bewaard.`,
             ],
           ],
         },
@@ -232,7 +377,7 @@ export const privacyDocument: LegalDocument = {
             ],
             [
               "Cloudflare Turnstile",
-              "Nagaan of het aanvraagformulier voor een pilot door een persoon wordt ingevuld. Niet bij het inloggen. We gebruiken dit alleen als we het inschakelen. Cloudflare kan dan je IP-adres en browsergegevens verwerken.",
+              "Nagaan of het formulier om een pilot aan te vragen door een persoon wordt ingevuld. Alleen op dat formulier, niet bij het inloggen. Cloudflare kan dan je IP-adres en browsergegevens verwerken.",
               `${TO_FILL} (locatie controleren)`,
             ],
           ],
@@ -343,7 +488,7 @@ export const termsDocument: LegalDocument = {
           items: [
             "Een pilot is een proefperiode waarin de klant Cloxa uitprobeert.",
             "De pilot is gratis. Willen we daarna een prijs vragen, dan spreken we die vooraf en schriftelijk af met de klant.",
-            `De pilot duurt ${TO_FILL}, tenzij we iets anders afspreken.`,
+            "De pilot duurt 3 maanden, tenzij we iets anders afspreken.",
             "Cloxa activeert een pilot handmatig, op aanvraag. Cloxa mag een aanvraag weigeren.",
           ],
         },
@@ -372,7 +517,7 @@ export const termsDocument: LegalDocument = {
           items: [
             "Voor de pilot geldt geen serviceniveau (geen SLA). We doen ons best, maar Cloxa kan soms niet beschikbaar zijn, bijvoorbeeld bij onderhoud of storingen.",
             "We bieden ondersteuning op redelijke wijze, zonder vaste reactietijd.",
-            `Elke partij kan de pilot stoppen met een opzegtermijn van ${TO_FILL}.`,
+            "Elke partij kan de pilot stoppen met een opzegtermijn van 14 dagen.",
           ],
         },
       ],
@@ -413,9 +558,9 @@ export const termsDocument: LegalDocument = {
         {
           kind: "list",
           items: [
-            "De klant kan zijn uren vooraf laten exporteren.",
+            `Na het einde van de pilot kan niemand van de klant nog uren registreren. De eigenaar en de beheerders van de klant kunnen de gegevens nog ${GRACE_DAYS} dagen bekijken en exporteren.`,
             "Sommige registraties moet een werkgever een aantal jaren bewaren. Wil de klant die gegevens houden, dan exporteert en bewaart hij ze zelf.",
-            `Na het einde van de pilot verwijderen of anonimiseren we de gegevens van de klant binnen ${TO_FILL}, tenzij we iets anders afspreken.`,
+            "Daarna anonimiseert Cloxa de gegevens (registraties blijven zonder naam bewaard) of geeft ze terug via export, zoals de klant kiest. Alles volledig verwijderen doet Cloxa alleen als de klant daar uitdrukkelijk om vraagt.",
           ],
         },
       ],
@@ -436,7 +581,7 @@ export const termsDocument: LegalDocument = {
       blocks: [
         {
           kind: "p",
-          text: `Op deze voorwaarden is Belgisch recht van toepassing. Bij een geschil zijn de rechtbanken van ${TO_FILL} bevoegd.`,
+          text: "Op deze voorwaarden is Belgisch recht van toepassing. Bij een geschil zijn de rechtbanken van de plaats waar Cloxa gevestigd is bevoegd.",
         },
       ],
     },
@@ -456,6 +601,7 @@ export const termsDocument: LegalDocument = {
 export const dpaDocument: LegalDocument = {
   title: "Verwerkersovereenkomst",
   ...UPDATED,
+  version: DPA_VERSION,
   intro:
     "Dit is een model van een verwerkersovereenkomst volgens artikel 28 van de AVG (GDPR). Ze geldt tussen de klant (de verwerkingsverantwoordelijke) en Cloxa (de verwerker), voor de gegevens van medewerkers die de klant in Cloxa registreert.",
   sections: [
@@ -464,10 +610,17 @@ export const dpaDocument: LegalDocument = {
       heading: "Partijen",
       blocks: [
         {
-          kind: "list",
-          items: [
-            `De klant: ${TO_FILL} (naam, ondernemingsnummer, adres). Verwerkingsverantwoordelijke.`,
-            `Cloxa: ${TO_FILL} (naam, ondernemingsnummer, adres). Verwerker.`,
+          kind: "p",
+          text: `Cloxa (verwerker): ${COMPANY.name}, ondernemingsnummer ${COMPANY.kbo}, ${COMPANY.address}.`,
+        },
+        {
+          kind: "form",
+          title: "De klant (verwerkingsverantwoordelijke)",
+          fields: [
+            "Naam van het bedrijf",
+            "Ondernemingsnummer",
+            "Adres",
+            "Vertegenwoordigd door",
           ],
         },
       ],
@@ -524,7 +677,7 @@ export const dpaDocument: LegalDocument = {
           kind: "list",
           items: [
             "De klant geeft Cloxa algemene toestemming om de onderverwerkers uit bijlage 3 in te schakelen.",
-            `Wil Cloxa een onderverwerker toevoegen of vervangen, dan verwittigt Cloxa de klant minstens ${TO_FILL} vooraf. De klant kan dan bezwaar maken.`,
+            "Wil Cloxa een onderverwerker toevoegen of vervangen, dan verwittigt Cloxa de klant minstens 30 dagen vooraf. De klant kan dan bezwaar maken.",
             "Cloxa sluit met elke onderverwerker een overeenkomst met dezelfde verplichtingen als in deze overeenkomst, en blijft verantwoordelijk tegenover de klant.",
           ],
         },
@@ -556,7 +709,7 @@ export const dpaDocument: LegalDocument = {
       blocks: [
         {
           kind: "p",
-          text: `Ontdekt Cloxa een inbreuk op de beveiliging van persoonsgegevens van de klant, dan verwittigt Cloxa de klant zonder onredelijke vertraging, en uiterlijk binnen ${TO_FILL}. Cloxa geeft de informatie die de klant nodig heeft om het lek te melden.`,
+          text: "Ontdekt Cloxa een inbreuk op de beveiliging van persoonsgegevens van de klant, dan verwittigt Cloxa de klant zonder onredelijke vertraging, en uiterlijk binnen 48 uur na de ontdekking. Cloxa geeft de informatie die de klant nodig heeft om het lek te melden.",
         },
       ],
     },
@@ -576,7 +729,7 @@ export const dpaDocument: LegalDocument = {
       blocks: [
         {
           kind: "p",
-          text: `Cloxa geeft de klant de informatie die nodig is om aan te tonen dat Cloxa deze overeenkomst naleeft, en laat audits toe. Een audit wordt vooraf aangekondigd, minstens ${TO_FILL} op voorhand, en verstoort de dienst zo weinig mogelijk.`,
+          text: "Cloxa geeft de klant de informatie die nodig is om aan te tonen dat Cloxa deze overeenkomst naleeft, en laat audits toe. Een audit wordt minstens 30 dagen op voorhand aangekondigd en verstoort de dienst zo weinig mogelijk.",
         },
       ],
     },
@@ -587,7 +740,8 @@ export const dpaDocument: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Na het einde van de dienst verwijdert of anonimiseert Cloxa de gegevens van de klant, of geeft ze terug in een gangbaar bestand. De klant kiest.",
+            `Na het einde van de dienst kunnen de eigenaar en de beheerders van de klant de gegevens nog ${GRACE_DAYS} dagen bekijken en exporteren in een gangbaar bestand. Er kan dan niet meer geregistreerd worden.`,
+            "Daarna anonimiseert Cloxa de gegevens van de klant (registraties blijven zonder naam bewaard) of geeft ze terug via export, zoals de klant kiest. Alles volledig verwijderen doet Cloxa alleen als de klant daar uitdrukkelijk om vraagt.",
             "Voor registraties die de klant als werkgever een aantal jaren moet bewaren, is de klant zelf verantwoordelijk om ze op te halen (te exporteren) en te bewaren.",
             "Cloxa mag gegevens langer bewaren als de wet dat vraagt.",
           ],
@@ -600,7 +754,7 @@ export const dpaDocument: LegalDocument = {
       blocks: [
         {
           kind: "p",
-          text: `Op deze overeenkomst is Belgisch recht van toepassing. Bij een geschil zijn de rechtbanken van ${TO_FILL} bevoegd. Voor aansprakelijkheid gelden de voorwaarden van de dienst. ${TO_FILL}`,
+          text: `Op deze overeenkomst is Belgisch recht van toepassing. Bij een geschil zijn de rechtbanken van de plaats waar Cloxa gevestigd is bevoegd. Voor aansprakelijkheid gelden de voorwaarden van de dienst. Beperking van de aansprakelijkheid: ${TO_FILL} (een jurist bepaalt die).`,
         },
       ],
     },
@@ -622,12 +776,13 @@ export const dpaDocument: LegalDocument = {
             ],
             [
               "Soorten gegevens",
-              "Naam, e-mailadres, rol, koppeling aan locaties, geplande uren, registraties (starten, stoppen, pauzes) met servertijd en toesteltijd, correcties met reden, logboek, kiosk-code (afgeleide vorm) en gegevens van optionele onderdelen. Geen biometrische gegevens en geen GPS-locatie.",
+              "Naam, personeelsnummer, statuut, taal, e-mailadres (alleen wie inlogt), rol, koppeling aan locaties, uitnodigingen per e-mail, geplande uren, registraties (starten, stoppen, pauzes) met servertijd en toesteltijd, welke kiosk-tablet gebruikt werd, de kiosk-tablets zelf (naam, locatie, laatst gebruikt), correcties met reden, logboek, kiosk-code (afgeleide vorm), exportbestanden, gegevens van optionele onderdelen en, als de klant dat aanzet, de keuze tussen op locatie of thuis. Tegen misbruik bij het inloggen: een afgeleide code (hash) van IP-adres en e-mailadres, ongeveer 24 uur. Geen biometrische gegevens en geen GPS-locatie.",
             ],
             [
-              "Bewaartermijn",
-              "Minstens 5 jaar, daarna anonimiseren. De klant kan een langere termijn instellen.",
+              "Aard van de verwerking",
+              "Bewaren in een database (hosting), tonen in de app en op de kiosk-tablet, registreren, corrigeren, exporteren naar een bestand, e-mails versturen (inlogcodes en uitnodigingen) en na de bewaartermijn anonimiseren. Een start, stop of pauze kan tijdelijk op het toestel van de medewerker wachten als er geen verbinding is. Cloxa berekent geen loon.",
             ],
+            ["Bewaartermijn", RETENTION_RECORDS],
           ],
         },
       ],
@@ -669,11 +824,6 @@ export const dpaDocument: LegalDocument = {
               "E-mails zoals inlogcodes en uitnodigingen",
               `EU ${TO_FILL}`,
             ],
-            [
-              "Cloudflare Turnstile",
-              "Controle op formulieren van bezoekers, alleen als dit is ingeschakeld. Geen gegevens van medewerkers.",
-              `${TO_FILL} (locatie controleren)`,
-            ],
           ],
         },
       ],
@@ -684,7 +834,17 @@ export const dpaDocument: LegalDocument = {
       blocks: [
         {
           kind: "p",
-          text: `Datum en plaats: ${TO_FILL}. Handtekening van de klant: ${TO_FILL}. Handtekening van Cloxa: ${TO_FILL}.`,
+          text: `Druk deze overeenkomst af of bewaar ze als pdf, en vul hieronder in. Vermeld altijd de versie (${DPA_VERSION}).`,
+        },
+        {
+          kind: "form",
+          title: "Voor de klant",
+          fields: ["Naam", "Functie", "Datum en plaats", "Handtekening"],
+        },
+        {
+          kind: "form",
+          title: "Voor Cloxa",
+          fields: ["Naam", "Functie", "Datum en plaats", "Handtekening"],
         },
       ],
     },
