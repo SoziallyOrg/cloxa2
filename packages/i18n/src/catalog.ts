@@ -1193,8 +1193,6 @@ export const catalog = {
       memberRoleChanged: "Rol van een teamlid gewijzigd",
       memberSitesChanged: "Locaties van een leidinggevende gewijzigd",
       memberSignedOutEverywhere: "Overal uitgelogd",
-      memberSessionsEndedElsewhere:
-        "Een teamlid is op alle toestellen afgemeld, buiten deze organisatie om",
       organizationCreated: "Organisatie aangemaakt",
       organizationRetentionFailed:
         "Bewaartermijn toepassen mislukt (wordt opnieuw geprobeerd)",

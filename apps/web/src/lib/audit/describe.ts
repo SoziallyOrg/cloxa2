@@ -43,7 +43,6 @@ export const ACTION_DESCRIPTIONS: Readonly<Record<string, CatalogKey>> = {
   "member.linked": "audit.action.memberLinked",
   "member.role_changed": "audit.action.memberRoleChanged",
   "member.sites_changed": "audit.action.memberSitesChanged",
-  "member.sessions_ended_elsewhere": "audit.action.memberSessionsEndedElsewhere",
   "member.signed_out_everywhere": "audit.action.memberSignedOutEverywhere",
   "organization.created": "audit.action.organizationCreated",
   "organization.retention_applied": "audit.action.organizationRetentionApplied",

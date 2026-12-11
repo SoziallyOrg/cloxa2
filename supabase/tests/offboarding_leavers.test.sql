@@ -29,7 +29,7 @@ begin
 end;
 $$;
 
-select plan(37);
+select plan(39);
 
 -- Fixtures (rolled back). Org A (sites A1): owner u1, manager u2 (manages A1), Wanda u3
 -- (also an employee in B), Walt u4 (works), Pia u5 (on break), Lena u7 (left a while
@@ -37,7 +37,7 @@ select plan(37);
 -- u10 (also an employee in B). Org B: owner u6, Wanda, Ines. Org C: owner u11.
 insert into auth.users (id, email)
 select ('00000000-0000-4000-8000-0000000021' || lpad(n::text, 2, '0'))::uuid, 'leaver-u' || n || '@example.test'
-from generate_series(1, 11) as n;
+from generate_series(1, 12) as n;
 
 insert into public.organizations (id, name, timezone) values
   ('10000000-0000-4000-8000-00000000210a', 'Leavers Org A', 'Europe/Brussels'),
@@ -62,7 +62,8 @@ insert into public.memberships (id, organization_id, user_id, role, status) valu
   ('30000000-0000-4000-8000-0000000021b6', '10000000-0000-4000-8000-00000000210b', '00000000-0000-4000-8000-000000002106', 'owner', 'active'),
   ('30000000-0000-4000-8000-0000000021b3', '10000000-0000-4000-8000-00000000210b', '00000000-0000-4000-8000-000000002103', 'employee', 'active'),
   ('30000000-0000-4000-8000-0000000021b0', '10000000-0000-4000-8000-00000000210b', '00000000-0000-4000-8000-000000002110', 'employee', 'active'),
-  ('30000000-0000-4000-8000-0000000021c1', '10000000-0000-4000-8000-00000000210c', '00000000-0000-4000-8000-000000002111', 'owner', 'active');
+  ('30000000-0000-4000-8000-0000000021c1', '10000000-0000-4000-8000-00000000210c', '00000000-0000-4000-8000-000000002111', 'owner', 'active'),
+  ('30000000-0000-4000-8000-000000002112', '10000000-0000-4000-8000-00000000210a', '00000000-0000-4000-8000-000000002112', 'employee', 'active');
 
 insert into public.employees (id, organization_id, user_id, display_name) values
   ('40000000-0000-4000-8000-000000002101', '10000000-0000-4000-8000-00000000210a', '00000000-0000-4000-8000-000000002101', 'Owner A'),
@@ -77,7 +78,8 @@ insert into public.employees (id, organization_id, user_id, display_name) values
   ('40000000-0000-4000-8000-000000002106', '10000000-0000-4000-8000-00000000210b', '00000000-0000-4000-8000-000000002106', 'Owner B'),
   ('40000000-0000-4000-8000-0000000021b3', '10000000-0000-4000-8000-00000000210b', '00000000-0000-4000-8000-000000002103', 'Wanda in B'),
   ('40000000-0000-4000-8000-0000000021b0', '10000000-0000-4000-8000-00000000210b', '00000000-0000-4000-8000-000000002110', 'Ines in B'),
-  ('40000000-0000-4000-8000-000000002111', '10000000-0000-4000-8000-00000000210c', '00000000-0000-4000-8000-000000002111', 'Owner C');
+  ('40000000-0000-4000-8000-000000002111', '10000000-0000-4000-8000-00000000210c', '00000000-0000-4000-8000-000000002111', 'Owner C'),
+  ('40000000-0000-4000-8000-000000002112', '10000000-0000-4000-8000-00000000210a', '00000000-0000-4000-8000-000000002112', 'Vera');
 
 -- Lena left ten days ago; u8 left six years ago (anonymised below).
 update public.employees
@@ -92,7 +94,8 @@ insert into public.site_assignments (organization_id, site_id, membership_id) va
   ('10000000-0000-4000-8000-00000000210a', '20000000-0000-4000-8000-0000000021a1', '30000000-0000-4000-8000-000000002102');
 insert into public.site_assignments (organization_id, site_id, employee_id) values
   ('10000000-0000-4000-8000-00000000210a', '20000000-0000-4000-8000-0000000021a1', '40000000-0000-4000-8000-000000002104'),
-  ('10000000-0000-4000-8000-00000000210a', '20000000-0000-4000-8000-0000000021a1', '40000000-0000-4000-8000-000000002105');
+  ('10000000-0000-4000-8000-00000000210a', '20000000-0000-4000-8000-0000000021a1', '40000000-0000-4000-8000-000000002105'),
+  ('10000000-0000-4000-8000-00000000210a', '20000000-0000-4000-8000-0000000021a1', '40000000-0000-4000-8000-000000002112');
 
 -- Walt is working (clocked in 5 hours ago); Pia is on a break (in 6 hours ago, break 1 hour ago).
 insert into public.clock_events (organization_id, site_id, employee_id, type, occurred_at, source, actor_user_id, idempotency_key)
@@ -103,6 +106,22 @@ values
    'clock_in', now() - interval '6 hours', 'correction', '00000000-0000-4000-8000-000000002101', gen_random_uuid()),
   ('10000000-0000-4000-8000-00000000210a', '20000000-0000-4000-8000-0000000021a1', '40000000-0000-4000-8000-000000002105',
    'break_start', now() - interval '1 hour', 'correction', '00000000-0000-4000-8000-000000002101', gen_random_uuid());
+
+-- Vera clocked in 8 hours ago and out 7 hours ago, but the clock-out was voided: the shift is
+-- open again.
+insert into public.clock_events (id, organization_id, site_id, employee_id, type, occurred_at, source, actor_user_id, idempotency_key)
+values
+  ('60000000-0000-4000-8000-000000002121', '10000000-0000-4000-8000-00000000210a', '20000000-0000-4000-8000-0000000021a1',
+   '40000000-0000-4000-8000-000000002112', 'clock_in', now() - interval '8 hours', 'correction',
+   '00000000-0000-4000-8000-000000002101', gen_random_uuid()),
+  ('60000000-0000-4000-8000-000000002122', '10000000-0000-4000-8000-00000000210a', '20000000-0000-4000-8000-0000000021a1',
+   '40000000-0000-4000-8000-000000002112', 'clock_out', now() - interval '7 hours', 'correction',
+   '00000000-0000-4000-8000-000000002101', gen_random_uuid());
+insert into public.clock_events (organization_id, site_id, employee_id, type, occurred_at, source, actor_user_id,
+  idempotency_key, supersedes_event_id)
+values ('10000000-0000-4000-8000-00000000210a', '20000000-0000-4000-8000-0000000021a1',
+  '40000000-0000-4000-8000-000000002112', 'void', now() - interval '7 hours', 'correction',
+  '00000000-0000-4000-8000-000000002101', gen_random_uuid(), '60000000-0000-4000-8000-000000002122');
 
 -- Sessions: Walt has one, Wanda and Ines two each (shared by all their employers).
 insert into auth.sessions (id, user_id) values
@@ -139,6 +158,10 @@ select throws_ok(
 select throws_ok(
   $$select public.rpc_offboard_employee('40000000-0000-4000-8000-000000002105')$$,
   '55000', 'open_shift', 'someone on a break cannot be offboarded either'
+);
+select throws_ok(
+  $$select public.rpc_offboard_employee('40000000-0000-4000-8000-000000002112')$$,
+  '55000', 'open_shift', 'voiding the clock-out reopens the shift: refused again'
 );
 reset role;
 select results_eq(
@@ -319,18 +342,26 @@ select is(
   'the lost-phone lever still ends every session of an active member, also those used for B'
 );
 reset role;
-select results_eq(
-  $$select organization_id, actor_user_id, entity, entity_id, metadata
-    from public.audit_log where action = 'member.sessions_ended_elsewhere'$$,
-  $$values ('10000000-0000-4000-8000-00000000210b'::uuid, null::uuid, 'employee'::text,
-    '40000000-0000-4000-8000-0000000021b0'::uuid, '{}'::jsonb)$$,
-  'the other employer gets one actor-neutral row'
+select is(
+  (select count(*) from public.audit_log
+   where organization_id = '10000000-0000-4000-8000-00000000210b'
+     and action in ('member.signed_out_everywhere', 'member.sessions_ended_elsewhere')),
+  0::bigint,
+  'nothing is written in the other employer''s log: it learns nothing about a second employer'
 );
 select is(
   (select count(*) from public.audit_log
    where action = 'member.signed_out_everywhere' and entity_id = '40000000-0000-4000-8000-000000002110'),
   1::bigint,
   'the signing organization has its normal row'
+);
+
+-- A press that raced offboarding is refused under the employee lock (Lena already left).
+select throws_ok(
+  $$select private.append_live_event('10000000-0000-4000-8000-00000000210a', '40000000-0000-4000-8000-000000002107',
+      '20000000-0000-4000-8000-0000000021a1', 'clock_in', gen_random_uuid(), null, 'app',
+      '00000000-0000-4000-8000-000000002107', null, null)$$,
+  '42501', 'not_authorized', 'no clock event can be appended for someone who left'
 );
 
 -- 5. Another organization ----------------------------------------------------------------------

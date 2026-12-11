@@ -106,6 +106,7 @@ describe("isNoStorePath / applyNoStore", () => {
       "/kiosk/koppelen",
       "/auth/confirm",
       "/login",
+      "/mijn-gegevens",
     ]) {
       expect(isNoStorePath(path), path).toBe(true);
     }
