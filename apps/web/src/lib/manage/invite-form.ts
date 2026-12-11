@@ -67,7 +67,7 @@ export function validateInviteForm(
  * the record, so they are not part of this form at all.
  */
 export const inviteExistingFormSchema = z.strictObject({
-  email: z.string().trim().toLowerCase().pipe(z.email()),
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
   role: z.enum(["employee", "manager", "admin"]).default("employee"),
 });
 

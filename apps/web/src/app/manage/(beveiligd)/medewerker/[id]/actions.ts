@@ -180,13 +180,15 @@ export async function inviteExistingEmployeeAction(
     });
   } catch (error) {
     const errorKey = mapInviteError(error, context.membership.role);
-    // The mail limit leaves the invitation open: show it in the list for a resend.
-    if (errorKey === "manageTeam.errorMailLimit") revalidatePath("/manage/team");
+    // The mail limit leaves the invitation open: show it on the person page and
+    // in the list for a resend.
+    if (errorKey === "manageTeam.errorMailLimit") revalidateEmployee(id.data);
     return { ok: false, errorKey };
   }
   revalidateEmployee(id.data);
-  revalidatePath("/manage/team");
-  return { ok: true };
+  // Back on the person page with a confirmation (the sheet would be gone with the
+  // refreshed page); the page now shows "Staat open".
+  redirect(`/manage/medewerker/${id.data}?uitgenodigd=1` as Route);
 }
 
 /**

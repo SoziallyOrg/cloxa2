@@ -29,14 +29,14 @@ begin
 end;
 $$;
 
-select plan(50);
+select plan(52);
 
 -- Fixtures (rolled back). Org A: owner u1, admin u2, manager u3 (manages A1),
 -- manager u4 (manages A2), employee u6 (has a login, works on A1), suspended
 -- member u9; u7, u8, u10, u11, u12 are people with a login who are invited
 -- (they have no membership in A). Org B: owner u5 with site B1.
 -- Kiosk-only people (no login): e10 (A1), e11 (A2), e12 left, e13 inactive,
--- e14 anonymised, e15, e16, e17, e18 (A1), e21 (A1 and the inactive A3).
+-- e14 anonymised, e15, e16, e17, e18, e22 (A1), e21 (A1 and the inactive A3).
 -- Org B: e20 (B1).
 insert into auth.users (id, email)
 select ('00000000-0000-4000-8000-0000000020' || lpad(n::text, 2, '0'))::uuid, 'ex-u' || n || '@example.test'
@@ -78,7 +78,8 @@ insert into public.employees (id, organization_id, user_id, display_name, employ
   ('40000000-0000-4000-8000-000000002017', '10000000-0000-4000-8000-00000000200a', null, 'Kiosk Zeventien', 'K-17', 'bediende', true, null, null),
   ('40000000-0000-4000-8000-000000002018', '10000000-0000-4000-8000-00000000200a', null, 'Kiosk Achttien', 'K-18', 'bediende', true, null, null),
   ('40000000-0000-4000-8000-000000002020', '10000000-0000-4000-8000-00000000200b', null, 'Kiosk Org B', 'K-20', 'bediende', true, null, null),
-  ('40000000-0000-4000-8000-000000002021', '10000000-0000-4000-8000-00000000200a', null, 'Kiosk Eenentwintig', 'K-21', 'bediende', true, null, null);
+  ('40000000-0000-4000-8000-000000002021', '10000000-0000-4000-8000-00000000200a', null, 'Kiosk Eenentwintig', 'K-21', 'bediende', true, null, null),
+  ('40000000-0000-4000-8000-000000002022', '10000000-0000-4000-8000-00000000200a', null, 'Kiosk Tweeentwintig', 'K-22', 'bediende', true, null, null);
 
 insert into public.site_assignments (organization_id, site_id, employee_id) values
   ('10000000-0000-4000-8000-00000000200a', '20000000-0000-4000-8000-0000000020a1', '40000000-0000-4000-8000-000000002006'),
@@ -90,7 +91,8 @@ insert into public.site_assignments (organization_id, site_id, employee_id) valu
   ('10000000-0000-4000-8000-00000000200a', '20000000-0000-4000-8000-0000000020a1', '40000000-0000-4000-8000-000000002018'),
   ('10000000-0000-4000-8000-00000000200b', '20000000-0000-4000-8000-0000000020b1', '40000000-0000-4000-8000-000000002020'),
   ('10000000-0000-4000-8000-00000000200a', '20000000-0000-4000-8000-0000000020a1', '40000000-0000-4000-8000-000000002021'),
-  ('10000000-0000-4000-8000-00000000200a', '20000000-0000-4000-8000-0000000020a3', '40000000-0000-4000-8000-000000002021');
+  ('10000000-0000-4000-8000-00000000200a', '20000000-0000-4000-8000-0000000020a3', '40000000-0000-4000-8000-000000002021'),
+  ('10000000-0000-4000-8000-00000000200a', '20000000-0000-4000-8000-0000000020a1', '40000000-0000-4000-8000-000000002022');
 
 create temporary table inv (label text, id uuid) on commit drop;
 grant select, insert on inv to authenticated, service_role;
@@ -338,6 +340,55 @@ select is(
   (select count(*) from public.invitations
     where employee_id = '40000000-0000-4000-8000-000000002016' and status in ('pending', 'linked')),
   1::bigint, 'the person has exactly one open invitation again'
+);
+
+-- 5b. An expired marked invitation, and an expired normal one -------------------------------------
+
+-- Someone else's invite_member may reuse the address of an expired marked invitation:
+-- closing that one leaves the existing person in service.
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000002001', '1 minute');
+insert into inv select 'e22', public.rpc_invite_existing_employee(
+  '40000000-0000-4000-8000-000000002022', 'reuse-e22@example.test');
+reset role;
+update public.invitations set expires_at = created_at + interval '1 microsecond'
+where id = (select id from inv where label = 'e22');
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000002001', '1 minute');
+insert into inv select 'reuse', public.rpc_invite_member(
+  '10000000-0000-4000-8000-00000000200a', 'reuse-e22@example.test', 'employee', 'Andere Persoon',
+  array['20000000-0000-4000-8000-0000000020a1']::uuid[]);
+reset role;
+select results_eq(
+  $$select e.active, e.left_at, i.status from public.employees as e, public.invitations as i
+    where e.id = '40000000-0000-4000-8000-000000002022' and i.id = (select id from inv where label = 'e22')$$,
+  $$values (true, null::date, 'revoked'::text)$$,
+  'a new invite for the address of an expired marked invitation leaves the existing person in service'
+);
+
+-- An expired NORMAL invitation of a person is marked before it is closed, so taking
+-- the record over does not take the person out of service.
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000002001', '1 minute');
+insert into inv select 'normal-exp', public.rpc_invite_member(
+  '10000000-0000-4000-8000-00000000200a', 'normal-exp@example.test', 'employee', 'Eerst Normaal',
+  array['20000000-0000-4000-8000-0000000020a1']::uuid[]);
+reset role;
+update public.invitations set expires_at = created_at + interval '1 microsecond'
+where id = (select id from inv where label = 'normal-exp');
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000002001', '1 minute');
+insert into inv select 'after-normal', public.rpc_invite_existing_employee(
+  (select employee_id from public.invitations where id = (select id from inv where label = 'normal-exp')),
+  'after-normal@example.test');
+reset role;
+select results_eq(
+  $$select e.active, e.left_at, old.status, old.for_existing_employee
+    from public.invitations as old
+    join public.employees as e on e.id = old.employee_id
+    where old.id = (select id from inv where label = 'normal-exp')$$,
+  $$values (true, null::date, 'revoked'::text, true)$$,
+  'the expired normal invitation is marked and closed, and the person stays in service'
 );
 
 -- 6. Revoke leaves the person in service --------------------------------------------------------

@@ -143,8 +143,9 @@ export default async function ManageEmployeeDetailPage({
       inactive: employee.left_at !== null || employee.anonymised_at !== null,
     },
   );
-  const justCorrected =
-    correctedEmployeeId((await searchParams).gecorrigeerd) === employee.id;
+  const query = await searchParams;
+  const justCorrected = correctedEmployeeId(query.gecorrigeerd) === employee.id;
+  const justInvited = query.uitgenodigd === "1";
 
   const now = nowMs();
   const windowStart = now - WINDOW_MS;
@@ -194,6 +195,34 @@ export default async function ManageEmployeeDetailPage({
     .maybeSingle();
   if (invitationError)
     throw new Error(`invitations_unavailable:${invitationError.code}`);
+  // Owner/admin: who gave this record an app login, and when, so a login that
+  // should not be there can be spotted (and removed). Read through RLS.
+  let appAccess: { by: string | null; date: string } | null = null;
+  if (isOrgAdmin) {
+    const { data: given, error: givenError } = await supabase
+      .from("invitations")
+      .select("invited_by, created_at")
+      .eq("organization_id", context.membership.organizationId)
+      .eq("employee_id", employee.id)
+      .eq("for_existing_employee", true)
+      .in("status", ["pending", "linked", "accepted"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (givenError) throw new Error(`invitations_unavailable:${givenError.code}`);
+    if (given) {
+      const { data: inviter } = await supabase
+        .from("employees")
+        .select("display_name")
+        .eq("organization_id", context.membership.organizationId)
+        .eq("user_id", given.invited_by)
+        .maybeSingle();
+      appAccess = {
+        by: inviter?.display_name ?? null,
+        date: formatBrusselsDate(new Date(given.created_at)),
+      };
+    }
+  }
   const canInviteToApp =
     employee.user_id === null &&
     openInvitation === null &&
@@ -349,6 +378,11 @@ export default async function ManageEmployeeDetailPage({
       />
       {/* Two columns from 1280px: hours and plan right, facts and actions left.
           On a phone the hours come first. */}
+      {justInvited ? (
+        <div className="px-gutter pb-5 md:px-gutter-desktop">
+          <Notice tone="success">{t("manageTeam.invited")}</Notice>
+        </div>
+      ) : null}
       {justCorrected ? (
         <div className="px-gutter pb-5 md:px-gutter-desktop">
           <Notice tone="success">
@@ -583,6 +617,23 @@ export default async function ManageEmployeeDetailPage({
                 icon={Mail}
                 title={t("manageEmployee.inviteOpenRow")}
                 value={t("manageEmployee.inviteOpenValue")}
+              />
+            </Section>
+          ) : null}
+
+          {appAccess ? (
+            <Section>
+              <Row
+                icon={Mail}
+                title={t("manageEmployee.appAccessRow")}
+                subtitle={
+                  appAccess.by
+                    ? t("manageEmployee.appAccessBy", {
+                        name: appAccess.by,
+                        date: appAccess.date,
+                      })
+                    : t("manageEmployee.appAccessOn", { date: appAccess.date })
+                }
               />
             </Section>
           ) : null}

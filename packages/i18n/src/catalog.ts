@@ -1429,6 +1429,9 @@ export const catalog = {
     inviteOpenRow: "Uitnodiging voor de app",
     inviteOpenValue: "Staat open",
     inviteOpenHint: "Je vindt de uitnodiging bij ‘Uitgenodigd’ op de teampagina.",
+    appAccessRow: "App-toegang",
+    appAccessBy: "Uitgenodigd door {name} op {date}",
+    appAccessOn: "Uitgenodigd op {date}",
     inviteErrorHasLogin: "Deze persoon heeft al toegang tot de app.",
     inviteErrorOpen:
       "Voor deze persoon staat al een uitnodiging open. Je vindt ze bij ‘Uitgenodigd’ op de teampagina.",
