@@ -237,6 +237,21 @@ describe("weekCells", () => {
     expect(tue!.workedMs).toBe(0);
   });
 
+  it("keeps a night shift of a past week on its Sunday, clock-out after midnight", () => {
+    const sunday = "2026-11-29";
+    const cells = weekCells({
+      days: weekDays("2026-11-23"),
+      events: [
+        event("clock_in", sunday, "22:00"),
+        event("clock_out", "2026-11-30", "06:00"),
+      ],
+      blocks: [block(sunday, "22:00", "23:59")],
+      now,
+    });
+    expect(cells[6]).toMatchObject({ workedMs: 8 * 3600_000, open: false });
+    expect(cells.slice(0, 6).every((cell) => cell.workedMs === 0)).toBe(true);
+  });
+
   it("adds up the totals", () => {
     const cells = weekCells({
       days,

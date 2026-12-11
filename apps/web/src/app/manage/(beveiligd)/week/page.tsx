@@ -221,6 +221,7 @@ export default async function ManageWeekPage({
       employeeIds,
       weekStart,
       weekEnd + DAY_MS,
+      { openShiftLookup: false },
     ),
     loadTargetRoles(
       supabase,
@@ -239,15 +240,13 @@ export default async function ManageWeekPage({
   for (let index = 0; index < people.length; index += PARALLEL) {
     plans.push(
       ...(await Promise.all(
-        people
-          .slice(index, index + PARALLEL)
-          .map((employee) =>
-            scheduleFor(supabase, {
-              employeeId: employee.id,
-              from: days[0]!,
-              to: days[6]!,
-            }),
-          ),
+        people.slice(index, index + PARALLEL).map((employee) =>
+          scheduleFor(supabase, {
+            employeeId: employee.id,
+            from: days[0]!,
+            to: days[6]!,
+          }),
+        ),
       )),
     );
   }
@@ -432,14 +431,19 @@ export default async function ManageWeekPage({
                                 correctionHref(employee.id, {
                                   date: cell.key,
                                   returnTo: "week",
+                                  week: label,
+                                  site: selectedSiteId,
                                 }) as Route
                               }
-                              aria-label={t("manageWeek.cellOpenLabel", {
-                                name: employee.display_name,
-                                day,
-                              })}
                               className="focus-ring block min-h-[4.5rem] pressable rounded-control px-2 py-2 hover:bg-fill"
                             >
+                              <span className="sr-only">
+                                {t("manageWeek.cellOpenLabel", {
+                                  name: employee.display_name,
+                                  day,
+                                })}
+                                :{" "}
+                              </span>
                               <CellBody cell={cell} />
                             </Link>
                           ) : (
@@ -489,6 +493,7 @@ export default async function ManageWeekPage({
           <li>{t("manageWeek.legendOpen")}</li>
           <li>{t("manageWeek.legendLong")}</li>
           <li>{t("manageWeek.legendMissing")}</li>
+          <li>{t("manageWeek.legendLocked")}</li>
         </ul>
       </div>
     </PageTransition>

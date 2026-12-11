@@ -15,11 +15,11 @@ describe("parseCorrectionPrefill", () => {
   it("reads a forgotten clock-out with its day and return", () => {
     expect(
       parseCorrectionPrefill({ soort: "einde", datum: "2026-10-01", terug: "vandaag" }),
-    ).toEqual({ date: "2026-10-01", forgotClockOut: true, returnTo: "vandaag" });
+    ).toMatchObject({ date: "2026-10-01", forgotClockOut: true, returnTo: "vandaag" });
   });
 
   it("reads a plain day (per-shift Aanpassen)", () => {
-    expect(parseCorrectionPrefill({ datum: "2026-10-01" })).toEqual({
+    expect(parseCorrectionPrefill({ datum: "2026-10-01" })).toMatchObject({
       date: "2026-10-01",
       forgotClockOut: false,
       returnTo: "medewerker",
@@ -33,7 +33,7 @@ describe("parseCorrectionPrefill", () => {
         datum: "2026-13-45",
         terug: "https://evil.test",
       }),
-    ).toEqual({ date: null, forgotClockOut: false, returnTo: "medewerker" });
+    ).toMatchObject({ date: null, forgotClockOut: false, returnTo: "medewerker" });
     expect(parseCorrectionPrefill({ datum: "gisteren" }).date).toBeNull();
     expect(parseCorrectionPrefill({ datum: "2026-02-30" }).date).toBeNull();
   });
@@ -90,7 +90,7 @@ describe("correctionHref / correctionDoneHref", () => {
     expect(correctionHref(ID)).toBe(`/manage/medewerker/${ID}/correctie`);
     const href = correctionHref(ID, { date: "2026-10-01", returnTo: "medewerker" });
     const query = Object.fromEntries(new URL(href, "http://x").searchParams);
-    expect(parseCorrectionPrefill(query)).toEqual({
+    expect(parseCorrectionPrefill(query)).toMatchObject({
       date: "2026-10-01",
       forgotClockOut: false,
       returnTo: "medewerker",
@@ -129,5 +129,30 @@ describe("defaultSiteId", () => {
       "a",
     );
     expect(defaultSiteId([], [], day, null)).toBeNull();
+  });
+});
+
+describe("week return", () => {
+  it("carries a valid week and site through the links", () => {
+    const site = "11111111-1111-4111-8111-111111111111";
+    const href = correctionHref(ID, {
+      date: "2026-10-01",
+      returnTo: "week",
+      week: "2026-W40",
+      site,
+    });
+    const query = Object.fromEntries(new URL(href, "http://x").searchParams);
+    expect(query).toMatchObject({ terug: "week", week: "2026-W40", site });
+    expect(parseCorrectionPrefill(query)).toMatchObject({ week: "2026-W40", site });
+    expect(correctionDoneHref("week", ID, { week: "2026-W40", site })).toBe(
+      `/manage/week?week=2026-W40&site=${site}&gecorrigeerd=${ID}`,
+    );
+  });
+
+  it("drops anything that is not a real week or site", () => {
+    expect(parseCorrectionPrefill({ week: "2026-W99", site: "x" })).toMatchObject({
+      week: null,
+      site: null,
+    });
   });
 });

@@ -242,14 +242,15 @@ export default async function ManageEmployeeDetailPage({
       ),
     ),
   ];
-  const { data: actorRows } =
+  const { data: actorRows, error: actorsError } =
     actorIds.length === 0
-      ? { data: [] }
+      ? { data: [], error: null }
       : await supabase
           .from("employees")
           .select("user_id, display_name")
           .eq("organization_id", context.membership.organizationId)
           .in("user_id", actorIds);
+  if (actorsError) throw new Error(`employees_unavailable:${actorsError.code}`);
   const actorNames = new Map(
     (actorRows ?? []).flatMap((row) =>
       row.user_id === null ? [] : [[row.user_id, row.display_name] as const],
@@ -600,9 +601,10 @@ export default async function ManageEmployeeDetailPage({
                   status: decided,
                   employeeName: employee.display_name,
                   requestedByName: resolveActorName(actorNames, row.requested_by),
-                  decidedByName: row.decided_by
-                    ? resolveActorName(actorNames, row.decided_by)
-                    : null,
+                  decidedByName:
+                    row.decided_by && decided !== "pending"
+                      ? resolveActorName(actorNames, row.decided_by)
+                      : null,
                 });
                 return (
                   <Row

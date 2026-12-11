@@ -100,6 +100,8 @@ export async function loadBoardEventRows(
   employeeIds: readonly string[],
   since: number,
   until?: number,
+  /** `openShiftLookup: false` skips the look for a shift left open before `since` (a past-week view has no use for it). */
+  { openShiftLookup = true }: { openShiftLookup?: boolean } = {},
 ): Promise<BoardEventRow[]> {
   if (employeeIds.length === 0) return [];
   const sinceIso = new Date(since).toISOString();
@@ -126,9 +128,9 @@ export async function loadBoardEventRows(
     list.push(row);
     byEmployee.set(row.employee_id, list);
   }
-  const candidates = employeeIds.filter((id) =>
-    startsMidShift(byEmployee.get(id) ?? []),
-  );
+  const candidates = openShiftLookup
+    ? employeeIds.filter((id) => startsMidShift(byEmployee.get(id) ?? []))
+    : [];
 
   const older: BoardEventRow[] = [];
   for (let index = 0; index < candidates.length; index += PARALLEL) {

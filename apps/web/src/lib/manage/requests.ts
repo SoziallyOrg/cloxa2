@@ -114,7 +114,8 @@ export function actorLine(input: {
   if (input.origin === "manager") {
     return t("manageVragen.changedBy", { name: input.requestedByName });
   }
-  if (input.decidedByName === null) return null;
+  // Withdrawing also records the employee as "decided_by": not a decision.
+  if (input.status === "pending" || input.decidedByName === null) return null;
   return t(
     input.status === "approved"
       ? "manageVragen.requestedDecidedApproved"

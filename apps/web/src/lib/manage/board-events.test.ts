@@ -137,6 +137,14 @@ describe("loadBoardEventRows", () => {
     expect(calls.filter((c) => c.op === "lt")).toEqual([]);
   });
 
+  it("skips that lookup when asked", async () => {
+    const { calls, client } = fakeSupabase([row("clock_out", "2026-12-08T08:00:00Z")]);
+    await loadBoardEventRows(client, "org", ["emp"], since, until, {
+      openShiftLookup: false,
+    });
+    expect(calls.filter((c) => c.op === "lt")).toHaveLength(1);
+  });
+
   it("still looks for a shift left open before the window", async () => {
     // Opens mid-shift (a clock-out first): the earlier history is read.
     const { calls, client } = fakeSupabase([row("clock_out", "2026-12-08T08:00:00Z")]);

@@ -1926,6 +1926,8 @@ export const catalog = {
     legendOpen: "Loopt nog: er is nog niet uitgeklokt.",
     legendLong:
       "Lang: meer dan 12 uur, of ruim na het geplande einde. De uren kunnen kloppen.",
+    legendLocked:
+      "Grijs zonder knop: te oud om nog aan te passen, of na de laatste werkdag van iemand die uit dienst is.",
     legendMissing: "Niet geklokt: er stond een rooster, maar er zijn geen uren.",
     cellOpenLabel: "Uren van {name} op {day} bekijken en aanpassen",
     cellLocked: "Niet meer aan te passen",

@@ -21,6 +21,17 @@ describe("actorLine", () => {
     decidedByName: null,
     status: "pending" as const,
   };
+  it("names no decider for a withdrawn request", () => {
+    expect(
+      actorLine({
+        ...base,
+        origin: "employee",
+        status: "pending",
+        decidedByName: "Anna",
+      }),
+    ).toBeNull();
+  });
+
   it("a manager correction names the manager only", () => {
     expect(
       actorLine({
