@@ -507,6 +507,39 @@ export async function withdrawCorrection(
   );
 }
 
+export const managerCorrectionAuthorsInput = z.strictObject({
+  ids: z.array(uuid).max(20),
+});
+export type ManagerCorrectionAuthorsInput = z.input<
+  typeof managerCorrectionAuthorsInput
+>;
+
+export interface ManagerCorrectionAuthor {
+  correctionId: string;
+  /** Null when the manager is anonymised or has no employee row. */
+  authorName: string | null;
+}
+
+/**
+ * Who changed the caller's hours (P47): the author's name for the caller's own
+ * approved manager corrections, nothing for anyone else's. A change the caller
+ * made to their own record gives no row.
+ */
+export async function managerCorrectionAuthors(
+  client: CloxaClient,
+  input: ManagerCorrectionAuthorsInput,
+): Promise<ManagerCorrectionAuthor[]> {
+  const parsed = managerCorrectionAuthorsInput.parse(input);
+  const rows = unwrap(
+    "rpc_manager_correction_authors",
+    await client.rpc("rpc_manager_correction_authors", { p_ids: parsed.ids }),
+  );
+  return rows.map((row) => ({
+    correctionId: row.correction_id,
+    authorName: row.author_name ?? null,
+  }));
+}
+
 export const decideCorrectionInput = z.strictObject({
   id: uuid,
   decision: z.enum(["approved", "rejected"]),

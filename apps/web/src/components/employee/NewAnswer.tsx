@@ -25,12 +25,20 @@ export function useUnseenAnswer(
   employeeId: string,
   latestDecidedAt: string | null,
 ): boolean {
-  const seen = useSyncExternalStore(
+  const seen = useSeenMarker(employeeId);
+  return seen !== undefined && hasUnseenAnswer(latestDecidedAt, seen);
+}
+
+/**
+ * This device's "seen up to" marker: `undefined` on the server and before
+ * hydration (nothing flashes), `null` when nothing was seen here yet.
+ */
+export function useSeenMarker(employeeId: string): string | null | undefined {
+  return useSyncExternalStore(
     subscribe,
     () => readSeen(employeeId),
     () => undefined,
   );
-  return seen !== undefined && hasUnseenAnswer(latestDecidedAt, seen);
 }
 
 /** One line on Klok, no action: the Vragen tab already carries the dot. */

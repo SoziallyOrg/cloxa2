@@ -6,11 +6,13 @@ import { CalendarDays, Clock, MessageSquare, UserRound } from "lucide-react";
 import { t } from "@cloxa/i18n";
 
 import type { ClockBarData } from "@/lib/clock/bar";
+import type { ManagerChange } from "@/lib/employee/manager-changes";
 
 import { ClockBar, ClockBarProvider, ClockBarSpacer } from "../clock/ClockBar";
 import { OrganizationName, PhoneTopBar, SidebarHead } from "../shell/FrameParts";
 import { SidebarLayout, SidebarNav } from "../ui/SidebarLayout";
 import { TabBar, type NavItem } from "../ui/TabBar";
+import { ManagerChangeNotices } from "./ManagerChangeNotices";
 import { NewAnswerNotice, useUnseenAnswer } from "./NewAnswer";
 import { AccountButton } from "./Account";
 import { CanManageProvider } from "./roles";
@@ -70,6 +72,8 @@ export interface EmployeeFrameProps {
   employeeId: string;
   /** Newest `decided_at` of a request that is no longer pending, or null. */
   latestDecidedAt: string | null;
+  /** Recent changes by a manager to this person's hours (the Klok notice). */
+  managerChanges: readonly ManagerChange[];
   /** The person also has a manager, admin or owner role: the role switch shows. */
   canManage: boolean;
   /** Current organization, only for people with 2+ (`organizationToShow`). */
@@ -88,6 +92,7 @@ export function EmployeeFrame({
   pendingQuestions,
   employeeId,
   latestDecidedAt,
+  managerChanges,
   canManage,
   organizationName = null,
   clockBar,
@@ -133,7 +138,13 @@ export function EmployeeFrame({
           }
           tabBar={<TabBar items={items} label={label} />}
         >
-          {onKlok && unseenAnswer ? <NewAnswerNotice /> : null}
+          {onKlok ? (
+            <ManagerChangeNotices
+              employeeId={employeeId}
+              changes={managerChanges}
+              fallback={unseenAnswer ? <NewAnswerNotice /> : null}
+            />
+          ) : null}
           {children}
         </SidebarLayout>
         <ClockBar data={clockBar} />

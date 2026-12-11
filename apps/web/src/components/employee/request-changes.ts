@@ -30,6 +30,8 @@ export interface RequestChanges {
   readonly changes: readonly RequestChange[];
   /** "di 29 sep": the day the change is about, when known. */
   readonly dayLabel: string | null;
+  /** ISO instant of the first change: the day's key comes from it. */
+  readonly dayIso: string | null;
 }
 
 const TYPE_LABEL: Record<string, CatalogKey> = {
@@ -108,5 +110,6 @@ export function requestChanges(input: {
   return {
     changes,
     dayLabel: dayIso ? formatBrusselsShortDate(new Date(dayIso)) : null,
+    dayIso,
   };
 }

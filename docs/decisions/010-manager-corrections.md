@@ -29,7 +29,13 @@ and clocking is untouched. The person page shows "Aanpassen kan tot en met <left
 date. Migration `20261211014800_leaver_grace.sql`.
 
 **Open.** `legal-notes.md` wants records not "silently editable by the employer": we
-rely on visibility, reason and audit; notification and contest are future work. An admin
-could correct a login-less row they clock on themselves (the audit names them). Scope
-covers all of an employee's sites, and the inspection export had no correction history
-(added in ADR 011).
+rely on visibility, reason and audit. Notice and contest (P47, owner decision
+2026-12-10): `/app` Klok shows each unseen manager change (day, who, reason, what
+changed) with "Klopt niet", which opens the normal question form on that day with the
+reason started ("Klopt niet: de aanpassing van <dag> door <naam>.") so the manager sees
+it in the normal requests list; no e-mail, no new table. "Unseen" is the per-device
+marker of the new-answer dot. The manager's name comes through
+`rpc_manager_correction_authors` (own approved manager corrections only, never one's own
+actions), migration `20261211014700`. An admin could correct a login-less row they clock
+on themselves (the audit names them). Scope covers all of an employee's sites, and the
+inspection export had no correction history (added in ADR 011).

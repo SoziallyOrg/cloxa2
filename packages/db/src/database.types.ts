@@ -1169,6 +1169,13 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      rpc_manager_correction_authors: {
+        Args: { p_ids: string[] };
+        Returns: {
+          author_name: string;
+          correction_id: string;
+        }[];
+      };
       rpc_my_data_export: { Args: Record<PropertyKey, never>; Returns: Json };
       rpc_my_pending_invitations: {
         Args: Record<PropertyKey, never>;
