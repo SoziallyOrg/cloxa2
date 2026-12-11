@@ -44,7 +44,7 @@ export function RequestsBoard({
     <>
       <ul aria-live="polite" className="flex flex-col gap-4 lg:hidden">
         {requests.map((request) => (
-          <li key={request.id}>
+          <li key={request.id} id={`vraag-${request.id}`} className="scroll-mt-24">
             <RequestCard request={request} {...actions} />
           </li>
         ))}

@@ -55,6 +55,8 @@ export interface CorrectionFormProps {
   days: readonly CorrectionDay[];
   /** Set when started from a day or shift ("Klopt er iets niet?"): no day list then. */
   preselectedDate: string | null;
+  /** A note under the title on every step (the manager wizard: "already asked"). */
+  notice?: React.ReactNode;
   /** Where the first step's back button goes: the page this was opened from. */
   back: { href: string; label: string };
   /** `undefined` when the action redirected (the router is already navigating). */
@@ -144,6 +146,7 @@ export function CorrectionForm({
   initial,
   days,
   preselectedDate,
+  notice,
   back,
   submitAction,
 }: CorrectionFormProps) {
@@ -269,6 +272,12 @@ export function CorrectionForm({
             ? { subtitle: t("manageCorrection.title", { name: manager.employeeName }) }
             : {})}
       />
+
+      {notice && view !== "done" ? (
+        <div className="px-gutter pb-3 md:px-gutter-desktop lg:max-w-readable">
+          {notice}
+        </div>
+      ) : null}
 
       {view === "done" ? (
         <>

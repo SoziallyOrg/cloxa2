@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
 
 import { t } from "@cloxa/i18n";
@@ -20,6 +21,12 @@ export interface RejectRequestProps {
 
 const NOTE_MAX = 280;
 
+/** After "past niet meer" the likely reason is already known: offer it. */
+const STALE_ERRORS = new Set([
+  "manageVragen.errorStale",
+  "manageVragen.errorInvalidSequence",
+]);
+
 /**
  * "Weigeren" never happens in one tap: a sheet asks for the reason the
  * employee will read. The note is required, here and in the action.
@@ -32,7 +39,12 @@ export function RejectRequest({
   size = "md",
 }: RejectRequestProps) {
   const [open, setOpen] = useState(false);
-  const [note, setNote] = useState("");
+  const error = useSearchParams().get("error");
+  const [note, setNote] = useState(() =>
+    error !== null && STALE_ERRORS.has(error)
+      ? t("manageVragen.rejectNotePrefill")
+      : "",
+  );
   const [missing, setMissing] = useState(false);
   const fieldId = useId();
 

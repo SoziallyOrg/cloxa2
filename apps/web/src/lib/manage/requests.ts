@@ -1,4 +1,5 @@
 import {
+  brusselsDayKey,
   type ClockEvent,
   type ClockEventSource,
   type ClockEventType,
@@ -46,6 +47,16 @@ export interface RequestModel {
   readonly id: string;
   readonly employeeId: string;
   readonly employeeName: string;
+  /** Who made the request: the employee, or a manager correcting directly. */
+  readonly origin: "employee" | "manager";
+  /** Display name of the requester (best-effort, fallback "een beheerder"). */
+  readonly requestedByName: string;
+  /** Display name of the decider; null while pending. */
+  readonly decidedByName: string | null;
+  /** Brussels day (`YYYY-MM-DD`) the request is about. */
+  readonly dayKey: string;
+  /** "Aangepast door Jan" or "Gevraagd door Anna · goedgekeurd door Jan"; null while pending. */
+  readonly actorLine: string | null;
   /** "vrijdag 2 oktober". */
   readonly dayLabel: string;
   /** What was asked, in plain Dutch: "Vergeten in te klokken". */
@@ -79,6 +90,37 @@ interface CorrectionRow {
   reason: string | null;
   decision_note: string | null;
   created_at: string;
+  origin: string;
+  requested_by: string;
+  decided_by: string | null;
+}
+
+/** A user id as a display name; users who are no employee here get the fallback. */
+export function resolveActorName(
+  names: ReadonlyMap<string, string>,
+  userId: string | null,
+): string {
+  return (userId ? names.get(userId) : undefined) ?? t("manageVragen.actorFallback");
+}
+
+/** The "who did it" line; null for an open request nobody decided yet. */
+export function actorLine(input: {
+  origin: string;
+  status: string;
+  employeeName: string;
+  requestedByName: string;
+  decidedByName: string | null;
+}): string | null {
+  if (input.origin === "manager") {
+    return t("manageVragen.changedBy", { name: input.requestedByName });
+  }
+  if (input.decidedByName === null) return null;
+  return t(
+    input.status === "approved"
+      ? "manageVragen.requestedDecidedApproved"
+      : "manageVragen.requestedDecidedRejected",
+    { employee: input.employeeName, name: input.decidedByName },
+  );
 }
 
 function toClockEvent(row: {
@@ -104,7 +146,7 @@ function toClockEvent(row: {
 }
 
 const COLUMNS =
-  "id, employee_id, kind, status, target_event_ids, proposed, reason, decision_note, created_at, offline";
+  "id, employee_id, kind, status, target_event_ids, proposed, reason, decision_note, created_at, offline, origin, requested_by, decided_by";
 
 /**
  * Open requests (oldest first) or the last 30 decided ones, each replayed
@@ -115,22 +157,23 @@ export async function loadRequests(
   supabase: Supabase,
   organizationId: string,
   tab: "pending" | "decided",
-  options: { limit?: number } = {},
+  options: { limit?: number; employeeId?: string } = {},
 ): Promise<RequestModel[]> {
+  const base = supabase
+    .from("correction_requests")
+    .select(COLUMNS)
+    .eq("organization_id", organizationId);
+  const scoped = options.employeeId ? base.eq("employee_id", options.employeeId) : base;
   const { data: requestRows, error: requestsError } =
     tab === "pending"
-      ? await supabase
-          .from("correction_requests")
-          .select(COLUMNS)
-          .eq("organization_id", organizationId)
+      ? await scoped
           .eq("status", "pending")
           .order("created_at", { ascending: true })
           .limit(options.limit ?? 1000)
-      : await supabase
-          .from("correction_requests")
-          .select(COLUMNS)
-          .eq("organization_id", organizationId)
+      : await scoped
           .in("status", ["approved", "rejected"])
+          // Manager corrections are not employee requests: they stay out of "Behandeld".
+          .neq("origin", "manager")
           .order("decided_at", { ascending: false })
           .limit(30);
   if (requestsError) {
@@ -150,6 +193,31 @@ export async function loadRequests(
   if (employeesError) throw new Error(`employees_unavailable:${employeesError.code}`);
   const employeeNames = new Map(
     employeeRows.map((employee) => [employee.id, employee.display_name]),
+  );
+
+  // Requester and decider are user ids; they only resolve to a name when that
+  // user is also an employee here (best-effort, like the schedule history).
+  const actorIds = [
+    ...new Set(
+      requests.flatMap((request) =>
+        request.decided_by
+          ? [request.requested_by, request.decided_by]
+          : [request.requested_by],
+      ),
+    ),
+  ];
+  const { data: actorRows } =
+    actorIds.length === 0
+      ? { data: [] }
+      : await supabase
+          .from("employees")
+          .select("user_id, display_name")
+          .eq("organization_id", organizationId)
+          .in("user_id", actorIds);
+  const actorNames = new Map(
+    (actorRows ?? []).flatMap((row) =>
+      row.user_id === null ? [] : [[row.user_id, row.display_name] as const],
+    ),
   );
 
   // Batched: one query for every target, then one events window per employee
@@ -245,10 +313,26 @@ export async function loadRequests(
         (shift.end !== null && Math.abs(shift.end - anchor) < DAY_MS),
     );
 
+    const employeeName = employeeNames.get(request.employee_id) ?? "?";
+    const requestedByName = resolveActorName(actorNames, request.requested_by);
+    const decidedByName = request.decided_by
+      ? resolveActorName(actorNames, request.decided_by)
+      : null;
     const model: RequestModel = {
       id: request.id,
       employeeId: request.employee_id,
-      employeeName: employeeNames.get(request.employee_id) ?? "?",
+      employeeName,
+      origin: request.origin === "manager" ? "manager" : "employee",
+      requestedByName,
+      decidedByName,
+      dayKey: brusselsDayKey(anchor),
+      actorLine: actorLine({
+        origin: request.origin,
+        status: request.status,
+        employeeName,
+        requestedByName,
+        decidedByName,
+      }),
       dayLabel: formatBrusselsLongDay(new Date(anchor)),
       kindLabel: request.offline
         ? // Queued offline and did not fit: say so, not "vergeten".

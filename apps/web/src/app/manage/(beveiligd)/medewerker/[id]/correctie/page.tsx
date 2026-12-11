@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPin, ShieldAlert } from "lucide-react";
 import { z } from "zod";
@@ -7,6 +8,7 @@ import { brusselsDayKey, deriveShifts, effectiveEvents } from "@cloxa/domain";
 import { brusselsLocalToInstant, formatBrusselsTime, t } from "@cloxa/i18n";
 
 import { CorrectionForm } from "@/components/employee/CorrectionForm";
+import { Notice } from "@/components/ui/Notice";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageTransition } from "@/components/ui/PageTransition";
@@ -17,6 +19,7 @@ import { loadCorrectionWindowDays } from "@/lib/corrections/window";
 import type { CorrectionFormState } from "@/lib/corrections/form";
 import { loadTargetRoles, mayCorrect } from "@/lib/manage/correct-access";
 import { defaultSiteId, parseCorrectionPrefill } from "@/lib/manage/correction-link";
+import { loadRequests } from "@/lib/manage/requests";
 import { CLOCK_EVENT_COLUMNS, clockEventFromRow } from "@/lib/modules/events";
 import { previewHold } from "@/lib/preview";
 import { plannedEndForOpenShift } from "@/lib/schedule/open-shift";
@@ -191,8 +194,39 @@ export default async function ManagerCorrectionPage({
   });
   const siteId = defaultSiteId(effective, siteRows, brusselsDayKey, prefill.date);
 
+  // The employee may already have asked about this day: say so before the
+  // manager fixes it too (their request would then no longer fit).
+  const alreadyAsked =
+    date === null
+      ? null
+      : ((
+          await loadRequests(supabase, context.membership.organizationId, "pending", {
+            employeeId: employee.id,
+          })
+        ).find((request) => request.dayKey === date) ?? null);
+
   return (
     <CorrectionForm
+      notice={
+        alreadyAsked ? (
+          <Notice
+            tone="info"
+            autoFocus={false}
+            action={
+              <Link
+                href={`/manage/vragen#vraag-${alreadyAsked.id}`}
+                className="focus-ring inline-flex min-h-touch-target items-center rounded-control font-semibold text-forest underline"
+              >
+                {t("manageCorrection.pendingRequestLink")}
+              </Link>
+            }
+          >
+            {t("manageCorrection.pendingRequestNotice", {
+              name: employee.display_name,
+            })}
+          </Notice>
+        ) : null
+      }
       siteId={siteId ?? siteRows[0]!.id}
       manager={{ employeeName: employee.display_name, sites: siteRows }}
       initial={initial}
