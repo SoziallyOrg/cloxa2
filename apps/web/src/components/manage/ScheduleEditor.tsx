@@ -4,7 +4,12 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 
-import { formatBrusselsDate, t, type CatalogKey } from "@cloxa/i18n";
+import {
+  formatBrusselsDate,
+  formatBrusselsShortDate,
+  t,
+  type CatalogKey,
+} from "@cloxa/i18n";
 import type { SchedulePattern } from "@cloxa/db";
 
 import { callAction } from "@/lib/actions/call";
@@ -71,6 +76,17 @@ function emptyBlock(): ScheduleFormBlock {
   return { start: "09:00", end: "17:00" };
 }
 
+/** "Let op" line: a manager sees why those days differ from the week (max 3 named). */
+function keptDaysNote(dates: readonly string[]): string {
+  const named = dates
+    .slice(0, 3)
+    .map((date) => formatBrusselsShortDate(new Date(`${date}T12:00:00Z`)))
+    .join(", ");
+  return dates.length > 3
+    ? t("schedule.exceptionNoticeMore", { days: named, count: dates.length - 3 })
+    : t("schedule.exceptionNotice", { days: named });
+}
+
 /**
  * Weekly editor for `/manage/medewerker/[id]/rooster`: a soft group per
  * weekday with its blocks (0–3), each two large time fields. Validates with
@@ -92,6 +108,8 @@ export function ScheduleEditor({
   const [submitting, setSubmitting] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // Days with their own day arrangement that the saved version carries over.
+  const [keptDays, setKeptDays] = useState<readonly string[]>([]);
   const [confirmingPast, setConfirmingPast] = useState(false);
 
   const dayErrors = useMemo(() => validateScheduleForm(form), [form]);
@@ -145,12 +163,9 @@ export function ScheduleEditor({
     if (hasErrors) return;
     setSubmitting(true);
     setErrorKey(null);
+    const pattern = formStateToPattern(form, { baseExceptions, validFrom });
     const call = await callAction(
-      () =>
-        action({
-          validFrom,
-          pattern: formStateToPattern(form, { baseExceptions, validFrom }),
-        }),
+      () => action({ validFrom, pattern }),
       "schedule.errorGeneric",
     );
     setSubmitting(false);
@@ -160,6 +175,7 @@ export function ScheduleEditor({
       setErrorKey(result.errorKey ?? "schedule.errorGeneric");
       return;
     }
+    setKeptDays((pattern.exceptions ?? []).map((item) => item.date));
     setSaved(true);
     router.refresh();
   }
@@ -360,6 +376,11 @@ export function ScheduleEditor({
         {saved ? (
           <Notice tone="success" onDismiss={() => setSaved(false)}>
             {t("schedule.saved")}
+          </Notice>
+        ) : null}
+        {saved && keptDays.length > 0 ? (
+          <Notice tone="info" autoFocus={false}>
+            {keptDaysNote(keptDays)}
           </Notice>
         ) : null}
         {confirmingPast ? (

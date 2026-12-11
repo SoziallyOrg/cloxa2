@@ -1660,6 +1660,9 @@ export const catalog = {
     summaryHours: "{hours} per week (indicatief)",
     submit: "Rooster opslaan",
     saved: "Het rooster is opgeslagen.",
+    exceptionNotice: "Let op: voor {days} geldt een aparte dagregeling.",
+    exceptionNoticeMore:
+      "Let op: voor {days} en {count, plural, one {nog # andere dag} other {nog # andere dagen}} geldt een aparte dagregeling.",
     errorInvalidValidFrom: 'Kies een geldige datum voor "Geldig vanaf".',
     errorInvalidPattern: "Het rooster klopt niet. Controleer de tijden per dag.",
     errorNotAuthorized: "Je kan het rooster van deze medewerker niet aanpassen.",
