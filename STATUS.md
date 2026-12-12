@@ -39,12 +39,12 @@ Updated 2026-12-11.
   e-mail; managers may correct hours from before the leave date for 30 days after
   someone leaves; the employee correction picker stays at 60 days. Owner cares most
   about privacy, security, performance and UI/UX; ask him non-technical questions.
-- Also 2026-12-10: web first (phone-only work after the pilot); end of service = 30
-  days export access then anonymise; pilot terms concept values (3 months, 14 days
-  notice, breach notice 48h, 30 days sub-processor notice, Belgian law); Supabase
-  backups only; older devices supported later.
-- 2026-12-11: closed organization = names removed after 30 days, everything deleted
-  1 year after closing (lawyer to confirm). Continued the pilot build without ultracode.
+- Also 2026-12-10: web first (phone-only work after the pilot); end of service = 30 days
+  export access then anonymise; pilot terms concept values (3 months, 14 days notice,
+  breach notice 48h, 30 days sub-processor notice, Belgian law); Supabase backups only;
+  older devices supported later.
+- 2026-12-11: closed organization = names removed after 30 days, everything deleted 1
+  year after closing (lawyer to confirm). Continued the pilot build without ultracode.
 
 ## Done (recent)
 
@@ -62,10 +62,10 @@ Updated 2026-12-11.
 
 ## Next steps (before go-live)
 
-1. Pilot build (plan: `docs/plans/pilot-build.md`): done 2026-12-11 on `pilot/integration`,
-   merged into `rewrite/foundation`. All 46 packages (3 phone-only dropped) + final
-   cross-package security review fixes. Green: 1266 unit, 2039 pgTAP, integration, 42 e2e,
-   14 screens. Left: owner walkthrough on the web, push.
+1. Pilot build (plan: `docs/plans/pilot-build.md`): done 2026-12-11 on
+   `pilot/integration`, merged into `rewrite/foundation`. All 46 packages (3 phone-only
+   dropped) + final cross-package security review fixes. Green: 1266 unit, 2039 pgTAP,
+   integration, 42 e2e, 14 screens. Left: owner walkthrough on the web, push.
 2. Owner: merge + deploy HQ PR #66, HQ and Cloxa event secrets; one external pinger.
 3. Owner feedback on test round 2 (https://claude.ai/artifact/WcYEVDxX4dkViwnXfJDAxt).
 4. Lawyer review of privacy, voorwaarden, verwerkersovereenkomst; company details.
