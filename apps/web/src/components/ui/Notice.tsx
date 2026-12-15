@@ -65,7 +65,7 @@ export function Notice({
           type="button"
           onClick={onDismiss}
           aria-label={t("ui.dismiss")}
-          className="focus-ring min-h-touch-target shrink-0 pressable rounded-control px-3 text-subhead font-normal text-ink-2"
+          className="focus-ring min-h-touch-target shrink-0 rounded-control px-3 text-subhead font-normal text-ink-2 pressable"
         >
           {t("common.close")}
         </button>

@@ -4,12 +4,12 @@ import { t } from "@cloxa/i18n";
 
 import { List, Row, Section } from "@/components/ui/List";
 import { NavBar, NavBarButton } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
 
 /** A pushed page: back button with the previous title, and the pop slide. */
 export default function PreviewPushedPage() {
   return (
-    <PageTransition>
+    <PageContent>
       <NavBar
         title={t("preview.pushedTitle")}
         back={{ href: "/preview", label: t("preview.heading") }}
@@ -33,6 +33,6 @@ export default function PreviewPushedPage() {
           />
         </Section>
       </List>
-    </PageTransition>
+    </PageContent>
   );
 }

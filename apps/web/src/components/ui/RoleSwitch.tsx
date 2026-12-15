@@ -55,7 +55,7 @@ export function RoleSwitch({
               aria-current={active ? "page" : undefined}
               aria-label={item.label}
               className={cx(
-                "focus-ring flex min-h-touch-target pressable items-center justify-center rounded-[10px]",
+                "focus-ring flex min-h-touch-target items-center justify-center rounded-[10px] pressable",
                 active ? "bg-thumb text-ink shadow-card" : "text-ink-2",
               )}
             >
@@ -84,7 +84,7 @@ export function RoleSwitch({
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cx(
-              "focus-ring flex min-h-touch-target pressable items-center justify-center rounded-[10px] px-3 text-center text-subhead whitespace-nowrap",
+              "focus-ring flex min-h-touch-target items-center justify-center rounded-[10px] px-3 text-center text-subhead whitespace-nowrap pressable",
               active
                 ? onForest
                   ? "bg-lime font-bold text-forest-deep"

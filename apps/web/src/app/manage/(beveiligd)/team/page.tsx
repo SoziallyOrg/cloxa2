@@ -11,11 +11,11 @@ import { StaffSheet } from "@/components/manage/StaffSheet";
 import { TeamList, type TeamListRow } from "@/components/manage/TeamList";
 import { NavBar } from "@/components/ui/NavBar";
 import { Notice } from "@/components/ui/Notice";
-import { PageTransition } from "@/components/ui/PageTransition";
-import { PullToRefresh } from "@/components/ui/PullToRefresh";
+import { PageContent } from "@/components/ui/PageContent";
 import { SegmentNav } from "@/components/ui/SegmentNav";
 import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
+import { employeeHref, TEAM_FILTERS } from "@/lib/manage/correction-link";
 import { STATUTE_LABEL_KEY } from "@/lib/manage/labels";
 import { previewHold } from "@/lib/preview";
 import { allPages } from "@/lib/supabase/paginate";
@@ -48,7 +48,7 @@ const STATUS_LABEL_KEY: Record<string, CatalogKey> = {
 };
 
 /** `?toon=`: the segment. In service (the default), open invitations, or left. */
-const SEGMENTS = ["actief", "uitgenodigd", "uit-dienst"] as const;
+const SEGMENTS = TEAM_FILTERS;
 type Segment = (typeof SEGMENTS)[number];
 
 /** All active sites for owners and admins; the managed ones for a manager. */
@@ -273,7 +273,7 @@ export default async function ManageTeamPage({
             : statusOf(employee) === "active"
               ? null
               : t(STATUS_LABEL_KEY[statusOf(employee)] ?? "manageTeam.statusActive"),
-        href: `/manage/medewerker/${employee.id}`,
+        href: employeeHref(employee.id, { from: "team", team: segment }),
         role:
           canSeeRoles && employee.user_id && roleByUser.has(employee.user_id)
             ? t(
@@ -311,10 +311,11 @@ export default async function ManageTeamPage({
   ] as const;
 
   return (
-    <PageTransition>
-      <PullToRefresh>
+    <PageContent>
+      <>
         <NavBar
           title={t("manageTeam.heading")}
+          refresh
           trailing={
             <InviteSheet
               sites={siteRows}
@@ -353,7 +354,7 @@ export default async function ManageTeamPage({
             resendAction={resendInvitationAction}
           />
         </div>
-      </PullToRefresh>
-    </PageTransition>
+      </>
+    </PageContent>
   );
 }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef } from "react";
 
 /** Longest exit animation (sheet-out); a safety net if `animationend` never fires. */
-const EXIT_FALLBACK_MS = 400;
+const EXIT_FALLBACK_MS = 300;
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -42,14 +42,16 @@ export function useModalDialog(open: boolean, onClose: () => void) {
     const finish = () => {
       if (done) return;
       done = true;
+      window.clearTimeout(fallback);
       dialog.removeEventListener("animationend", onEnd);
       dialog.close();
     };
+    // The dialog's own exit animation, not the backdrop's (a pseudo-element).
     const onEnd = (event: AnimationEvent) => {
-      if (event.target === dialog) finish();
+      if (event.target === dialog && event.pseudoElement === "") finish();
     };
     dialog.addEventListener("animationend", onEnd);
-    window.setTimeout(finish, EXIT_FALLBACK_MS);
+    const fallback = window.setTimeout(finish, EXIT_FALLBACK_MS);
   }, []);
 
   useEffect(() => {

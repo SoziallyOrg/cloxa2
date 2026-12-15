@@ -14,7 +14,7 @@ function vibrate(pattern: number | number[]): boolean {
   }
 }
 
-/** A light tap: clock actions, toggles, a completed pull-to-refresh. */
+/** A light tap: clock actions, toggles. */
 export function tap(): boolean {
   return vibrate(10);
 }

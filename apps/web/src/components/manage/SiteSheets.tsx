@@ -132,7 +132,7 @@ export function SiteRow({ siteId, name, active, action }: SiteRowProps) {
         title={name}
         subtitle={active ? undefined : t("manageSites.inactiveHint")}
         value={active ? t("manageSites.statusActive") : t("manageSites.statusInactive")}
-        chevron
+        action={t("ui.change")}
         aria-haspopup="dialog"
         onClick={() => {
           setDraft(name);

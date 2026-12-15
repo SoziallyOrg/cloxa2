@@ -90,7 +90,7 @@ export function ManagedSitesSheet({
         icon={MapPin}
         title={t("manageEmployee.managedSitesRow")}
         value={currentLabel}
-        chevron
+        action={t("ui.change")}
         aria-haspopup="dialog"
         onClick={openSheet}
       />

@@ -29,7 +29,7 @@ import { pinFormProblem, type PinActionResult } from "@/lib/kiosk/pin";
 import {
   correctionDoneHref,
   correctionReturn,
-  weekReturn,
+  parseEmployeeReturn,
 } from "@/lib/manage/correction-link";
 import { parseManagerCorrection } from "@/lib/manage/correct-input";
 import {
@@ -355,7 +355,12 @@ export interface ManagerCorrectResult {
 export async function managerCorrectAction(
   employeeId: string,
   returnTo: string,
-  back: { week: string | null; site: string | null },
+  back: {
+    week: string | null;
+    site: string | null;
+    from?: string | null;
+    team?: string | null;
+  },
   input: RequestCorrectionInput,
 ): Promise<ManagerCorrectResult> {
   await requireManager();
@@ -379,9 +384,11 @@ export async function managerCorrectAction(
   revalidatePath("/app/uren");
   revalidatePath("/app/vragen");
   // Re-validated here: the bound values come from the page, but are plain data.
-  const checked = weekReturn({
+  const checked = parseEmployeeReturn({
+    van: back.from ?? undefined,
     week: back.week ?? undefined,
     site: back.site ?? undefined,
+    toon: back.team ?? undefined,
   });
   redirect(correctionDoneHref(correctionReturn(returnTo), id.data, checked) as Route);
 }

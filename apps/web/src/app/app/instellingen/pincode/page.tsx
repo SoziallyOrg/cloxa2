@@ -3,7 +3,7 @@ import { t } from "@cloxa/i18n";
 import { PinForm } from "@/components/kiosk/PinForm";
 import { List } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
 import { requireEmployeeArea } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
@@ -25,7 +25,7 @@ export default async function KioskPinPage() {
   if (error) throw new Error(`employee_pins_unavailable:${error.code}`);
 
   return (
-    <PageTransition className="flex flex-1 flex-col">
+    <PageContent className="flex flex-1 flex-col">
       <NavBar
         title={t("kiosk.pinSettingsHeading")}
         back={{ href: "/app/instellingen", label: t("kiosk.settingsTitle") }}
@@ -44,6 +44,6 @@ export default async function KioskPinPage() {
           action={setMyPinAction}
         />
       </List>
-    </PageTransition>
+    </PageContent>
   );
 }

@@ -53,7 +53,8 @@ export function buttonClassName(
   wide = false,
 ): string {
   return cx(
-    "pressable focus-ring inline-flex items-center justify-center gap-3 text-center select-none",
+    size === "xl" || size === "lg" ? "pressable-large" : "pressable",
+    "focus-ring inline-flex items-center justify-center gap-3 text-center select-none",
     VARIANT_CLASSES[variant],
     SIZE_CLASSES[size],
     variant === "plain" || size === "sm" ? "px-3" : "px-6",
@@ -85,7 +86,14 @@ export function Button({
         "disabled:cursor-not-allowed disabled:opacity-60",
       )}
     >
-      {loading ? <ActivityIndicator size="sm" /> : null}
+      {loading ? (
+        <ActivityIndicator
+          size="sm"
+          tone={
+            variant === "primary" || variant === "danger" ? "on-forest" : "on-light"
+          }
+        />
+      ) : null}
       <span>{children}</span>
       {loading ? <span className="sr-only">{t("common.loading")}</span> : null}
     </button>

@@ -5,7 +5,6 @@ import { Check, ChevronRight } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 import { cx } from "./cx";
-import { PUSH } from "./transitions";
 
 export interface ListProps {
   children: ReactNode;
@@ -13,7 +12,7 @@ export interface ListProps {
 }
 
 /**
- * Row groups on the paper page: `Section`s (white cards) inside the gutter, 28px apart.
+ * Row groups on the paper page: `Section`s inside the gutter, 28px apart.
  */
 export function List({ children, className }: ListProps) {
   return (
@@ -37,7 +36,10 @@ export interface SectionProps {
   "data-testid"?: string;
 }
 
-/** One white card of rows on paper (18px radius, hairlines between rows) with its label and footer. */
+/**
+ * One group of full-width rows on paper, a subtle line between and around the
+ * rows (no inset rounded group, no settings look), with its label and footer.
+ */
 export function Section({
   header,
   headingLevel = 2,
@@ -55,7 +57,7 @@ export function Section({
           {header}
         </Heading>
       ) : null}
-      <ul className="overflow-hidden rounded-card bg-card shadow-card">{children}</ul>
+      <ul className="divide-y divide-line border-y border-line">{children}</ul>
       {footer ? (
         <div className="px-1 pt-2 text-subhead text-ink-2">{footer}</div>
       ) : null}
@@ -73,8 +75,16 @@ interface RowContent {
    * Data rows get none.
    */
   icon?: LucideIcon | undefined;
-  /** A trailing chevron: on by default for links, off otherwise. */
+  /**
+   * A trailing chevron: on by default for links (they navigate), off
+   * otherwise. Only turn it on for a row that really goes to another screen.
+   */
   chevron?: boolean | undefined;
+  /**
+   * An explicit label for a row that acts instead of navigating, e.g.
+   * "Wijzigen" or "Bekijken" (a row that opens a panel or changes a value).
+   */
+  action?: string | undefined;
   /** Red title, for destructive rows ("Afmelden"). */
   tone?: "default" | "danger" | undefined;
   /**
@@ -92,7 +102,7 @@ interface RowContent {
 export type RowProps = RowContent &
   (
     | {
-        /** A row that navigates (pushes, with the slide transition). */
+        /** A row that navigates. */
         href: string;
         /** A plain file download (`<a download>`), not a navigation. */
         download?: boolean;
@@ -109,7 +119,7 @@ export type RowProps = RowContent &
   );
 
 const INTERACTIVE =
-  "focus-ring flex w-full items-center text-left transition-colors duration-200 select-none focus-visible:-outline-offset-3 active:bg-pressed active:duration-0 disabled:cursor-not-allowed disabled:opacity-60";
+  "focus-ring flex w-full items-center text-left transition-colors duration-(--duration-feedback) select-none focus-visible:-outline-offset-3 active:bg-pressed active:duration-0 disabled:cursor-not-allowed disabled:opacity-60";
 
 /**
  * One row: a link (`href`), a button (`onClick` or `type`), or static. 56px
@@ -123,6 +133,7 @@ export function Row(props: RowProps) {
     value,
     icon,
     chevron,
+    action,
     tone = "default",
     checked,
     wrap,
@@ -135,6 +146,7 @@ export function Row(props: RowProps) {
       icon={icon}
       tone={tone}
       chevron={chevron ?? withChevron}
+      action={action}
       checked={checked}
       wrap={wrap}
       accessory={accessory}
@@ -149,11 +161,7 @@ export function Row(props: RowProps) {
             {content(false)}
           </a>
         ) : (
-          <Link
-            href={props.href as Route}
-            transitionTypes={PUSH}
-            className={INTERACTIVE}
-          >
+          <Link href={props.href as Route} className={INTERACTIVE}>
             {content(true)}
           </Link>
         )}
@@ -184,6 +192,7 @@ const CONTENT_KEYS = [
   "value",
   "icon",
   "chevron",
+  "action",
   "tone",
   "checked",
   "wrap",
@@ -204,6 +213,7 @@ function RowBody({
   icon: Icon,
   tone,
   chevron,
+  action,
   checked,
   wrap,
   accessory,
@@ -214,7 +224,7 @@ function RowBody({
         <Icon
           aria-hidden="true"
           className={cx(
-            "ml-4 size-[22px] shrink-0",
+            "ml-2 size-[22px] shrink-0",
             tone === "danger" ? "text-danger" : "text-ink-2",
           )}
           strokeWidth={1.75}
@@ -222,8 +232,8 @@ function RowBody({
       ) : null}
       <span
         className={cx(
-          "flex min-w-0 flex-1 gap-3 py-2.5 pr-4 group-not-first/row:border-t group-not-first/row:border-line",
-          Icon ? "ml-3" : "ml-4",
+          "flex min-w-0 flex-1 gap-3 py-2.5 pr-2",
+          Icon ? "ml-3" : "ml-2",
           wrap ? "items-start" : "items-center",
           subtitle ? "min-h-row-two-line" : "min-h-row",
         )}
@@ -253,6 +263,9 @@ function RowBody({
           </span>
         ) : null}
         {accessory}
+        {action ? (
+          <span className="shrink-0 text-body font-semibold text-forest">{action}</span>
+        ) : null}
         {checked === undefined ? null : checked ? (
           <Check
             aria-hidden="true"
@@ -265,7 +278,7 @@ function RowBody({
         {chevron ? (
           <ChevronRight
             aria-hidden="true"
-            className={cx("-mr-1 size-5 shrink-0 text-ink-3", wrap && "mt-0.5")}
+            className={cx("size-5 shrink-0 text-ink-3", wrap && "mt-0.5")}
             strokeWidth={2.5}
           />
         ) : null}
@@ -281,16 +294,13 @@ export interface ListItemProps {
 
 /**
  * A row of free content (a text area, a short summary) with the same
- * padding and inset separator as `Row`. For anything tappable, use `Row`.
+ * padding as `Row`. For anything tappable, use `Row`.
  */
 export function ListItem({ children, className }: ListItemProps) {
   return (
     <li className="group/row">
       <div
-        className={cx(
-          "ml-4 flex min-h-row flex-col justify-center py-3 pr-4 group-not-first/row:border-t group-not-first/row:border-line",
-          className,
-        )}
+        className={cx("mx-2 flex min-h-row flex-col justify-center py-3", className)}
       >
         {children}
       </div>

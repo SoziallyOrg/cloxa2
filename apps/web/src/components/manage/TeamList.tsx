@@ -91,7 +91,7 @@ function RevokeForm({
         disabled={pending}
         aria-busy={pending || undefined}
         onClick={revoke}
-        className="focus-ring -mr-2 inline-flex min-h-touch-target shrink-0 pressable items-center gap-2 rounded-control px-2 text-body text-danger disabled:opacity-60"
+        className="focus-ring -mr-2 inline-flex min-h-touch-target shrink-0 items-center gap-2 rounded-control px-2 text-body text-danger pressable disabled:opacity-60"
       >
         {pending ? <ActivityIndicator size="sm" /> : null}
         {t("manageTeam.revoke")}
@@ -138,7 +138,7 @@ function ResendForm({
         disabled={pending}
         aria-busy={pending || undefined}
         onClick={resend}
-        className="focus-ring -mr-2 inline-flex min-h-touch-target shrink-0 pressable items-center gap-2 rounded-control px-2 text-body font-semibold text-forest disabled:opacity-60"
+        className="focus-ring -mr-2 inline-flex min-h-touch-target shrink-0 items-center gap-2 rounded-control px-2 text-body font-semibold text-forest pressable disabled:opacity-60"
       >
         {pending ? <ActivityIndicator size="sm" /> : null}
         {t("manageTeam.resend")}

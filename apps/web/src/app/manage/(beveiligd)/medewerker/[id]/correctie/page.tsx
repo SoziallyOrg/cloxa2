@@ -16,7 +16,7 @@ import { CorrectionForm } from "@/components/employee/CorrectionForm";
 import { Notice } from "@/components/ui/Notice";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { addDays, correctionDays } from "@/lib/corrections/days";
@@ -29,7 +29,9 @@ import {
 } from "@/lib/manage/correct-access";
 import {
   defaultSiteId,
+  employeeHref,
   parseCorrectionPrefill,
+  vandaagHref,
   weekHref,
 } from "@/lib/manage/correction-link";
 import { earliestTargetMs } from "@/lib/manage/request-batch";
@@ -120,7 +122,7 @@ export default async function ManagerCorrectionPage({
 
   const back =
     prefill.returnTo === "vandaag"
-      ? { href: "/manage", label: t("manageToday.heading") }
+      ? { href: vandaagHref(prefill.site), label: t("manageToday.heading") }
       : prefill.returnTo === "week"
         ? {
             // Back to the week of the day being fixed.
@@ -130,7 +132,10 @@ export default async function ManagerCorrectionPage({
             ),
             label: t("manageWeek.heading"),
           }
-        : { href: `/manage/medewerker/${employee.id}`, label: employee.display_name };
+        : {
+            href: employeeHref(employee.id, prefill.origin),
+            label: employee.display_name,
+          };
   const title = t("manageCorrection.title", { name: employee.display_name });
 
   // A leaver stays correctable for 30 days, for hours up to left_at only.
@@ -154,7 +159,7 @@ export default async function ManagerCorrectionPage({
   );
   if (!allowed) {
     return (
-      <PageTransition>
+      <PageContent>
         <NavBar title={title} back={back} />
         <EmptyState
           icon={ShieldAlert}
@@ -165,7 +170,7 @@ export default async function ManagerCorrectionPage({
               : t("manageCorrection.notAllowedBody")
           }
         />
-      </PageTransition>
+      </PageContent>
     );
   }
 
@@ -191,14 +196,14 @@ export default async function ManagerCorrectionPage({
   if (sitesError) throw new Error(`sites_unavailable:${sitesError.code}`);
   if (siteRows.length === 0) {
     return (
-      <PageTransition>
+      <PageContent>
         <NavBar title={title} back={back} />
         <EmptyState
           icon={MapPin}
           title={t("manageCorrection.noSitesTitle")}
           body={t("manageCorrection.noSitesBody")}
         />
-      </PageTransition>
+      </PageContent>
     );
   }
 
@@ -261,14 +266,14 @@ export default async function ManagerCorrectionPage({
   // A leaver with no day left to pick (everything older than the window).
   if (employee.left_at !== null && days.length === 0) {
     return (
-      <PageTransition>
+      <PageContent>
         <NavBar title={title} back={back} />
         <EmptyState
           icon={ShieldAlert}
           title={t("manageCorrection.notAllowedTitle")}
           body={t("manageCorrection.inactiveBody")}
         />
-      </PageTransition>
+      </PageContent>
     );
   }
   const siteId = defaultSiteId(effective, siteRows, brusselsDayKey, prefill.date);
@@ -331,6 +336,8 @@ export default async function ManagerCorrectionPage({
       submitAction={managerCorrectAction.bind(null, employee.id, prefill.returnTo, {
         week: prefill.week,
         site: prefill.site,
+        from: prefill.origin.from,
+        team: prefill.origin.team,
       })}
     />
   );

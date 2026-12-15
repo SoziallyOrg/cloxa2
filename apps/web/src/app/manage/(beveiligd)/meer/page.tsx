@@ -1,6 +1,5 @@
 import {
   Building2,
-  Clock,
   FileDown,
   FileText,
   Lock,
@@ -15,12 +14,14 @@ import {
 import { t } from "@cloxa/i18n";
 
 import { ManageSessionRows } from "@/components/manage/ManageAccount";
-import { List, Row, Section } from "@/components/ui/List";
+import { List } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
+import { TaskCard, TaskSection } from "@/components/ui/TaskCards";
 import { requireManager } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
 
+/** Meer: a directory of tasks in named sections, not a settings list. */
 export default async function ManageMeerPage() {
   const context = await requireManager();
   await previewHold();
@@ -28,77 +29,87 @@ export default async function ManageMeerPage() {
     context.membership.role === "owner" || context.membership.role === "admin";
 
   return (
-    <PageTransition>
+    <PageContent>
       <NavBar title={t("manageMore.heading")} />
-      <List className="pb-10">
-        <Section>
-          <Row
+      <List className="gap-8 pb-10">
+        <TaskSection heading={t("manageMore.sectionHours")}>
+          <TaskCard
             href="/manage/meer/exports"
             icon={FileDown}
             title={t("exports.moreLink")}
+            description={t("manageMore.exportsHint")}
           />
           {isOrgAdmin ? (
-            <>
-              <Row
-                href="/manage/meer/instellingen"
-                icon={Settings}
-                title={t("manageMore.settings")}
-              />
-              <Row
-                href="/manage/meer/locaties"
-                icon={MapPin}
-                title={t("manageSites.moreLink")}
-              />
-              <Row
-                href="/manage/meer/kiosks"
-                icon={Tablet}
-                title={t("manageKiosks.moreLink")}
-              />
-              <Row
-                href="/manage/meer/modules"
-                icon={Puzzle}
-                title={t("modules.moreLink")}
-              />
-              <Row
-                href="/manage/meer/privacy-tekst"
-                icon={FileText}
-                title={t("employeeNotice.moreLink")}
-                subtitle={t("employeeNotice.moreHint")}
-              />
-              <Row
-                href="/manage/meer/audit"
-                icon={ScrollText}
-                title={t("audit.moreLink")}
-              />
-            </>
+            <TaskCard
+              href="/manage/meer/audit"
+              icon={ScrollText}
+              title={t("audit.moreLink")}
+              description={t("manageMore.auditHint")}
+            />
           ) : null}
-        </Section>
-        <Section>
-          <Row
-            href="/manage/beveiliging/instellen"
-            icon={ShieldCheck}
-            title={t("manageMore.security")}
-          />
-          <Row
+        </TaskSection>
+        {isOrgAdmin ? (
+          <TaskSection heading={t("manageMore.sectionOrganisation")}>
+            <TaskCard
+              href="/manage/meer/locaties"
+              icon={MapPin}
+              title={t("manageSites.moreLink")}
+              description={t("manageMore.sitesHint")}
+            />
+            <TaskCard
+              href="/manage/meer/kiosks"
+              icon={Tablet}
+              title={t("manageKiosks.moreLink")}
+              description={t("manageMore.kiosksHint")}
+            />
+            <TaskCard
+              href="/manage/meer/instellingen"
+              icon={Settings}
+              title={t("manageMore.settings")}
+              description={t("manageMore.settingsHint")}
+            />
+            <TaskCard
+              href="/manage/meer/modules"
+              icon={Puzzle}
+              title={t("modules.moreLink")}
+              description={t("manageMore.modulesHint")}
+            />
+          </TaskSection>
+        ) : null}
+        <TaskSection heading={t("manageMore.sectionDocuments")}>
+          {isOrgAdmin ? (
+            <TaskCard
+              href="/manage/meer/privacy-tekst"
+              icon={FileText}
+              title={t("employeeNotice.moreLink")}
+              description={t("employeeNotice.moreHint")}
+            />
+          ) : null}
+          <TaskCard
             href="/privacy#rollen"
             icon={Lock}
             title={t("manageMore.privacy")}
-            subtitle={t("manageMore.privacyHint")}
+            description={t("manageMore.privacyHint")}
           />
-          {context.employeeId !== null ? (
-            <Row href="/app" icon={Clock} title={t("manageNav.switchToEmployee")} />
-          ) : null}
+        </TaskSection>
+        <TaskSection heading={t("manageMore.sectionAccount")}>
+          <TaskCard
+            href="/manage/beveiliging/instellen"
+            icon={ShieldCheck}
+            title={t("manageMore.security")}
+            description={t("manageMore.securityHint")}
+          />
           {context.memberships.length > 1 ? (
-            <Row
+            <TaskCard
               href="/kies-organisatie"
               icon={Building2}
               title={t("shell.switchOrganization")}
-              subtitle={context.membership.organizationName}
+              description={context.membership.organizationName}
             />
           ) : null}
-        </Section>
-        <ManageSessionRows />
+        </TaskSection>
+        <ManageSessionRows heading={t("manageMore.sectionSignOut")} />
       </List>
-    </PageTransition>
+    </PageContent>
   );
 }

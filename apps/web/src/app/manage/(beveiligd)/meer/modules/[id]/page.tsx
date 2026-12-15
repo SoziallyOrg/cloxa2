@@ -7,7 +7,7 @@ import { ModuleConfigChoices } from "@/components/modules/ModuleConfigChoices";
 import { ModuleSwitchSection } from "@/components/modules/ModuleSwitchSection";
 import { List, ListItem, Section } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
 import { loadOrgModuleRows } from "@/lib/modules/load";
 import { previewHold } from "@/lib/preview";
@@ -35,7 +35,7 @@ export default async function ManageModuleDetailPage({
   const label = t(definition.label);
 
   return (
-    <PageTransition>
+    <PageContent>
       <NavBar
         title={label}
         back={{ href: "/manage/meer/modules", label: t("modules.heading") }}
@@ -64,6 +64,6 @@ export default async function ManageModuleDetailPage({
           <p className="px-4 text-subhead text-ink-2">{t("modules.noSettings")}</p>
         )}
       </List>
-    </PageTransition>
+    </PageContent>
   );
 }

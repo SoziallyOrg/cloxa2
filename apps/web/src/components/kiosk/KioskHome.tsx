@@ -170,7 +170,7 @@ export function KioskHome({
                     setQuery("");
                     onSelect(employee);
                   }}
-                  className="focus-ring flex h-full min-h-kiosk-tile w-full min-w-0 pressable flex-col items-center justify-center gap-3 rounded-clock bg-card p-4 shadow-card"
+                  className="focus-ring flex h-full min-h-kiosk-tile w-full min-w-0 pressable-large flex-col items-center justify-center gap-3 rounded-clock bg-card p-4 shadow-card"
                 >
                   <span
                     aria-hidden="true"
@@ -273,7 +273,7 @@ export function KioskHome({
             aria-busy={busy || undefined}
             disabled={busy || pin.length < PIN_MIN_LENGTH}
             onClick={submit}
-            className="focus-ring on-forest col-span-3 min-h-pin-key w-full pressable rounded-clock bg-forest text-title-1 text-white disabled:cursor-not-allowed disabled:bg-idle disabled:text-ink [@media(max-height:840px)]:min-h-primary-action"
+            className="focus-ring on-forest col-span-3 min-h-pin-key w-full pressable-large rounded-clock bg-forest text-title-1 text-white disabled:cursor-not-allowed disabled:bg-idle disabled:text-ink [@media(max-height:840px)]:min-h-primary-action"
           >
             {t("kiosk.pinConfirm")}
           </button>
@@ -289,4 +289,4 @@ export function KioskHome({
 
 /** Large round-rect keys (88px) on the white pad card: easy with gloves and cold hands. */
 const PIN_KEY =
-  "focus-ring pressable min-h-pin-key w-full rounded-clock border-[1.5px] border-line bg-paper text-title-1 disabled:cursor-not-allowed disabled:opacity-60 [@media(max-height:840px)]:min-h-primary-action";
+  "focus-ring pressable-large min-h-pin-key w-full rounded-clock border-[1.5px] border-line bg-paper text-title-1 disabled:cursor-not-allowed disabled:opacity-60 [@media(max-height:840px)]:min-h-primary-action";

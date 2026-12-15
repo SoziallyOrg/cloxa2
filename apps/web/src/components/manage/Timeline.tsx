@@ -22,6 +22,11 @@ export interface TimelineTrackProps extends TimelineRowModel {
   tone?: TrackTone;
   /** Draw the unplanned track a touch lighter on a white surface. */
   surface?: "paper" | "card";
+  /**
+   * Only the current item's live edge breathes (the selected person); every
+   * other open edge stands still, so a full board is calm.
+   */
+  pulse?: boolean;
 }
 
 const pct = (value: number) => `${value}%`;
@@ -30,8 +35,8 @@ const pct = (value: number) => `${value}%`;
  * One row of the team timeline, drawn in SVG so positions are attributes
  * (percentages), never inline styles, which the nonce CSP forbids. Worked
  * time is ink, a break `ink-3` on top, planned-but-not-started a dashed
- * outline. The live end of an open shift breathes softly and stands still
- * under reduced motion. Decorative: the row around it says the same in words.
+ * outline. The live end of the selected open shift breathes softly (still under
+ * reduced motion); other open ends are static. Decorative: the row around it says the same in words.
  */
 export function TimelineTrack({
   work,
@@ -41,6 +46,7 @@ export function TimelineTrack({
   size = "md",
   tone = "working",
   surface = "paper",
+  pulse = false,
 }: TimelineTrackProps) {
   const workFill = WORK_FILL[tone];
   const md = size === "md";
@@ -108,7 +114,7 @@ export function TimelineTrack({
           height={height + (md ? 6 : 4)}
           rx={md ? 2 : 1.5}
           transform={md ? "translate(-2 0)" : "translate(-1.5 0)"}
-          className={cx(workFill, "motion-safe:animate-pulse")}
+          className={cx(workFill, pulse && "motion-safe:animate-pulse")}
         />
       ) : null}
     </svg>

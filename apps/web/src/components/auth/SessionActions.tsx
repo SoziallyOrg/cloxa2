@@ -89,14 +89,25 @@ export function SessionActions({
 export interface SessionRowsProps {
   /** Reads how many actions are still queued, right when a row is pressed. */
   queuedCount: () => Promise<number>;
+  /**
+   * `buttons`: a headed section with two labelled buttons (Meer and
+   * Instellingen). `rows` (the default): two rows in the account sheet.
+   */
+  variant?: "rows" | "buttons";
+  /** The section heading for `buttons`. */
+  heading?: string;
 }
 
 /**
- * "Afmelden" and "Overal afmelden" as an inset grouped section (Instellingen
- * and the account sheet). With actions still queued on the device, an alert
+ * "Afmelden" and "Overal afmelden" as rows (the account sheet) or buttons
+ * (Meer and Instellingen). With actions still queued on the device, an alert
  * warns first.
  */
-export function SessionRows({ queuedCount }: SessionRowsProps) {
+export function SessionRows({
+  queuedCount,
+  variant = "rows",
+  heading,
+}: SessionRowsProps) {
   const [warning, setWarning] = useState<{ scope: Scope; count: number } | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -126,21 +137,43 @@ export function SessionRows({ queuedCount }: SessionRowsProps) {
 
   return (
     <>
-      <Section footer={t("session.logoutEverywhereHint")}>
-        <Row
-          icon={LogOut}
-          title={t("session.logout")}
-          disabled={pending}
-          aria-busy={pending || undefined}
-          onClick={() => press("local")}
-        />
-        <Row
-          icon={MonitorSmartphone}
-          title={t("session.logoutEverywhere")}
-          disabled={pending}
-          onClick={() => press("global")}
-        />
-      </Section>
+      {variant === "buttons" ? (
+        <section className="flex flex-col gap-3">
+          {heading ? <h2 className="text-headline">{heading}</h2> : null}
+          <div className="flex flex-col items-start gap-3">
+            <Button
+              variant="secondary"
+              disabled={pending}
+              loading={pending}
+              onClick={() => press("local")}
+            >
+              {t("session.logout")}
+            </Button>
+            <Button variant="plain" disabled={pending} onClick={() => press("global")}>
+              {t("session.logoutEverywhere")}
+            </Button>
+            <p className="text-subhead text-ink-2">
+              {t("session.logoutEverywhereHint")}
+            </p>
+          </div>
+        </section>
+      ) : (
+        <Section footer={t("session.logoutEverywhereHint")}>
+          <Row
+            icon={LogOut}
+            title={t("session.logout")}
+            disabled={pending}
+            aria-busy={pending || undefined}
+            onClick={() => press("local")}
+          />
+          <Row
+            icon={MonitorSmartphone}
+            title={t("session.logoutEverywhere")}
+            disabled={pending}
+            onClick={() => press("global")}
+          />
+        </Section>
+      )}
       <Alert
         open={warning !== null}
         onClose={() => setWarning(null)}

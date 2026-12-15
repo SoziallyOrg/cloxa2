@@ -87,7 +87,7 @@ export function RoleSheet({
         icon={UserRoundCog}
         title={t("manageEmployee.roleRow")}
         value={currentLabel}
-        chevron
+        action={t("ui.change")}
         aria-haspopup="dialog"
         onClick={openSheet}
       />

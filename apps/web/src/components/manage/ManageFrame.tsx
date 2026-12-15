@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   ChartNoAxesGantt,
   CalendarRange,
-  Ellipsis,
+  LayoutGrid,
   FileDown,
   Inbox,
   Tablet,
@@ -15,7 +15,7 @@ import {
 import { t } from "@cloxa/i18n";
 
 import type { ClockBarData } from "@/lib/clock/bar";
-import { isWideManagePage } from "@/lib/manage/layout";
+import { isWideManagePage, usesSidePanel } from "@/lib/manage/layout";
 
 import { ClockBar, ClockBarProvider, ClockBarSpacer } from "../clock/ClockBar";
 import { OrganizationName, PhoneTopBar, SidebarHead } from "../shell/FrameParts";
@@ -109,7 +109,7 @@ function navItems(
     key: "more",
     label: t("manageNav.more"),
     href: "/manage/meer",
-    icon: Ellipsis,
+    icon: LayoutGrid,
     current:
       pathname.startsWith("/manage/meer") && (!desktop || !(onExports || onKiosks)),
   });
@@ -158,6 +158,7 @@ export function ManageFrame({
       <ClockBarProvider data={clockBar}>
         <SidebarLayout
           wide={isWideManagePage(pathname)}
+          sidePanel={usesSidePanel(pathname)}
           topBar={<PhoneTopBar {...roles} />}
           organization={
             organizationName ? <OrganizationName name={organizationName} /> : null

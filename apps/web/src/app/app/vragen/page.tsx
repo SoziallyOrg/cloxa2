@@ -13,10 +13,8 @@ import { buttonClassName } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { List } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
-import { PullToRefresh } from "@/components/ui/PullToRefresh";
+import { PageContent } from "@/components/ui/PageContent";
 import type { StatusTone } from "@/components/ui/StatusLine";
-import { PUSH } from "@/components/ui/transitions";
 import { requireEmployeeArea } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
@@ -119,30 +117,26 @@ export default async function QuestionsPage() {
       .sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
 
   const newRequest = (
-    <Link
-      href="/app/vragen/nieuw"
-      transitionTypes={PUSH}
-      className={buttonClassName("primary", "md", true)}
-    >
+    <Link href="/app/vragen/nieuw" className={buttonClassName("primary", "md", true)}>
       {t("questions.newRequest")}
     </Link>
   );
 
   return (
-    <PageTransition className="flex flex-1 flex-col">
+    <PageContent className="flex flex-1 flex-col">
       <MarkAnswersSeen
         employeeId={context.employeeId}
         latestDecidedAt={latestDecidedAt}
       />
-      <PullToRefresh className="flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col">
         <NavBar
           title={t("questions.heading")}
+          refresh
           trailing={
             rows.length > 0 ? (
               <span className="hidden md:inline-flex">
                 <Link
                   href="/app/vragen/nieuw"
-                  transitionTypes={PUSH}
                   className={buttonClassName("primary", "md")}
                 >
                   {t("questions.newRequest")}
@@ -170,7 +164,7 @@ export default async function QuestionsPage() {
             </div>
           </>
         )}
-      </PullToRefresh>
-    </PageTransition>
+      </div>
+    </PageContent>
   );
 }

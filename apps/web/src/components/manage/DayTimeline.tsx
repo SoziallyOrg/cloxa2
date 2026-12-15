@@ -136,6 +136,7 @@ export function DayTimeline({
                         {...person.track}
                         tone={person.tone}
                         surface="card"
+                        pulse={person.id === selectedId}
                       />
                     </span>
                     <span className="flex min-w-0 flex-col items-end text-right">
@@ -217,6 +218,7 @@ export function DayTimeline({
                         tone={person.tone}
                         size="sm"
                         surface="card"
+                        pulse={person.id === selectedId}
                       />
                     </button>
                   </li>

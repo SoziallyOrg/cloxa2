@@ -7,7 +7,7 @@ import { EmployeeNoticeActions } from "@/components/manage/EmployeeNoticeActions
 import { Block } from "@/components/site/LegalPage";
 import { List } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
 import { loadEnabledModules } from "@/lib/modules/load";
 import { previewHold } from "@/lib/preview";
@@ -46,7 +46,7 @@ export default async function EmployeeNoticePage() {
   });
 
   return (
-    <PageTransition>
+    <PageContent>
       <NavBar
         title={t("employeeNotice.heading")}
         subtitle={t("employeeNotice.intro")}
@@ -88,6 +88,6 @@ export default async function EmployeeNoticePage() {
           ))}
         </article>
       </List>
-    </PageTransition>
+    </PageContent>
   );
 }

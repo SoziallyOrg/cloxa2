@@ -23,6 +23,20 @@ export function mondayOfWeek(dayKey: string): string {
   return addDays(dayKey, 1 - isoDay);
 }
 
+/**
+ * Uren on the week that holds `dayKey` (`/app/uren?week=<monday>`): where a
+ * question about an older day goes back to. Anything that isn't a real day
+ * gives the current week.
+ */
+export function hoursWeekHref(dayKey: string | null): string {
+  if (dayKey === null) return "/app/uren";
+  const parsed = Date.parse(`${dayKey}T00:00:00Z`);
+  if (Number.isNaN(parsed) || toDayKey(new Date(parsed)) !== dayKey) {
+    return "/app/uren";
+  }
+  return `/app/uren?week=${mondayOfWeek(dayKey)}`;
+}
+
 export interface WeekRange {
   readonly from: string;
   readonly to: string;

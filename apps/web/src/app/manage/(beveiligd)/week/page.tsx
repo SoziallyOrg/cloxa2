@@ -15,7 +15,7 @@ import { SiteFilter } from "@/components/manage/SiteFilter";
 import { buttonClassName } from "@/components/ui/Button";
 import { NavBar } from "@/components/ui/NavBar";
 import { Notice } from "@/components/ui/Notice";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { addDays, correctionWindowDays } from "@/lib/corrections/days";
@@ -25,7 +25,11 @@ import {
   loadTargetRoles,
   mayCorrect,
 } from "@/lib/manage/correct-access";
-import { correctedEmployeeId, correctionHref } from "@/lib/manage/correction-link";
+import {
+  correctedEmployeeId,
+  correctionHref,
+  employeeHref,
+} from "@/lib/manage/correction-link";
 import { effectiveRetentionYears } from "@/lib/manage/offboarding";
 import {
   adjacentWeeks,
@@ -293,7 +297,7 @@ export default async function ManageWeekPage({
     : null;
 
   return (
-    <PageTransition>
+    <PageContent>
       <NavBar
         title={t("manageWeek.heading")}
         subtitle={[t("manageWeek.weekLabel", { week: weekNumber(monday) }), siteName]
@@ -402,7 +406,13 @@ export default async function ManageWeekPage({
                       className="sticky left-0 z-10 bg-card px-4 py-3 text-body font-bold"
                     >
                       <Link
-                        href={`/manage/medewerker/${employee.id}` as Route}
+                        href={
+                          employeeHref(employee.id, {
+                            from: "week",
+                            week: label,
+                            site: selectedSiteId,
+                          }) as Route
+                        }
                         className="focus-ring inline-flex min-h-touch-target items-center rounded-control"
                       >
                         {employee.display_name}
@@ -435,7 +445,7 @@ export default async function ManageWeekPage({
                                   site: selectedSiteId,
                                 }) as Route
                               }
-                              className="focus-ring block min-h-[4.5rem] pressable rounded-control px-2 py-2 hover:bg-fill"
+                              className="focus-ring block min-h-[4.5rem] rounded-control px-2 py-2 pressable hover:bg-fill"
                             >
                               <span className="sr-only">
                                 {t("manageWeek.cellOpenLabel", {
@@ -496,6 +506,6 @@ export default async function ManageWeekPage({
           <li>{t("manageWeek.legendLocked")}</li>
         </ul>
       </div>
-    </PageTransition>
+    </PageContent>
   );
 }

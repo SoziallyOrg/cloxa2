@@ -135,6 +135,22 @@ Glossary (one word per concept; `packages/i18n/src/terminology.test.ts` guards i
 - Integrity check: "geen breuk in de keten", never "onveranderd" or "alles klopt".
 - Frozen v2 export headers keep their words ("Netto (min)", "Afgewezen").
 
+## Motion and navigation
+
+- Pages never slide; the shell stays still and content swaps in place. Four durations
+  (`--duration-feedback` 100ms, `-popover` 120ms, `-panel` 180ms, `-confirmation` 200ms)
+  and two curves (`--ease-enter`, `--ease-exit`). Nothing else moves.
+- Only the large clock buttons scale on press (`pressable-large`); rows, links and
+  navigation only dim. Selection (segments, tabs, switch) changes colour at once.
+- No pull-to-refresh: a "Vernieuwen" button with "Bijgewerkt om {time}" in the header.
+- Back: phone is a text link "Terug naar {plek}", desktop (xl) is a breadcrumb. Return
+  context is an allowlisted word (`?van=vandaag|week|team`) plus a validated week, site
+  or filter (`lib/manage/correction-link.ts`), never a URL, name or free text.
+- Navigation lists are task cards (icon, title, one line), not inset groups; a chevron
+  only on a row that goes to another screen, an action label ("Wijzigen") otherwise.
+- Routes with a detail column (Vandaag, Team, Vragen, Uren) reserve it from the first
+  render (`usesSidePanel`).
+
 ## Accessibility (non-negotiable)
 
 Text contrast ≥4.5:1 (lime is only a background with `forest-deep` text, or a non-text

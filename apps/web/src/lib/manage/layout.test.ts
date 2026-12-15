@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isWideManagePage } from "./layout";
+import { isWideManagePage, usesSidePanel } from "./layout";
 
 describe("isWideManagePage", () => {
   it("is wide for the timeline, tables and an employee's page", () => {
@@ -28,6 +28,33 @@ describe("isWideManagePage", () => {
       "/manage/beveiliging/instellen",
     ]) {
       expect(isWideManagePage(path), path).toBe(false);
+    }
+  });
+});
+
+describe("usesSidePanel", () => {
+  it("reserves the detail column on Vandaag, Team, Vragen and Uren", () => {
+    for (const path of [
+      "/manage",
+      "/manage/team",
+      "/manage/vragen",
+      "/app/uren",
+      "/manage/team/",
+    ]) {
+      expect(usesSidePanel(path), path).toBe(true);
+    }
+  });
+
+  it("leaves every other page at its full width", () => {
+    for (const path of [
+      "/manage/week",
+      "/manage/medewerker/abc",
+      "/manage/meer",
+      "/app",
+      "/app/vragen",
+      "/app/instellingen",
+    ]) {
+      expect(usesSidePanel(path), path).toBe(false);
     }
   });
 });

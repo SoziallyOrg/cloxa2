@@ -20,7 +20,8 @@ export interface PanelTabsProps<V extends string> {
   idPrefix: string;
 }
 
-/** The D toggle for the side panel: soft container, the active tab a white tile. */
+/** Tabs for the side panel: a soft strip, the active tab a forest surface with
+ * white text (no sliding). Arrow keys, Home and End move between the tabs. */
 export function PanelTabs<V extends string>({
   label,
   tabs,
@@ -81,9 +82,9 @@ export function PanelTabs<V extends string>({
             onClick={() => onChange(tab.value)}
             onKeyDown={move}
             className={cx(
-              "focus-ring flex min-w-0 flex-1 pressable items-center justify-center gap-2 rounded-[10px] px-2 text-subhead",
+              "focus-ring flex min-w-0 flex-1 items-center justify-center gap-2 rounded-[10px] px-2 text-subhead",
               active
-                ? "bg-thumb font-bold text-ink shadow-card"
+                ? "on-forest bg-forest font-bold text-white"
                 : "font-semibold text-ink-2",
             )}
           >

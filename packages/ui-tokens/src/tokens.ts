@@ -54,8 +54,18 @@ export const statusTints = {
   },
 } as const;
 
-/** Every tappable dims to this opacity (and scales to 0.98) while pressed. */
+/** Every tappable dims to this opacity while pressed; only the large clock buttons also scale. */
 export const pressedOpacity = 0.85;
+
+/** Motion: four durations and two curves. Keep in sync with `tokens.css`. */
+export const motion = {
+  durationFeedbackMs: 100,
+  durationPopoverMs: 120,
+  durationPanelMs: 180,
+  durationConfirmationMs: 200,
+  easeEnter: "cubic-bezier(0.2, 0, 0, 1)",
+  easeExit: "cubic-bezier(0.4, 0, 1, 1)",
+} as const;
 
 /** Bricolage Grotesque Variable, self-hosted (`@fontsource-variable`). */
 export const fontStack = '"Bricolage Grotesque Variable", system-ui, sans-serif';
@@ -131,6 +141,7 @@ export const tokens = {
   colors,
   statusTints,
   pressedOpacity,
+  motion,
   fontStack,
   textStyles,
   sizing,

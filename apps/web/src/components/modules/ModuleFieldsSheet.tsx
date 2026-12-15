@@ -99,7 +99,7 @@ export function ModuleFieldsSheet({
         icon={PencilLine}
         title={t("modules.fieldsEdit")}
         aria-haspopup="dialog"
-        chevron
+        action={t("ui.change")}
         onClick={openSheet}
       />
       {saved ? (

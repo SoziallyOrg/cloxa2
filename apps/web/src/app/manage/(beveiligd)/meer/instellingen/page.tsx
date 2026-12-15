@@ -5,7 +5,7 @@ import { t } from "@cloxa/i18n";
 import { OrgSettingsForm } from "@/components/manage/OrgSettingsForm";
 import { List } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
 import { currentSettings } from "@/lib/manage/settings-form";
@@ -32,7 +32,7 @@ export default async function ManageSettingsPage() {
   }
 
   return (
-    <PageTransition>
+    <PageContent>
       <NavBar
         title={t("orgSettings.heading")}
         subtitle={t("orgSettings.intro")}
@@ -44,6 +44,6 @@ export default async function ManageSettingsPage() {
           action={updateSettingsAction}
         />
       </List>
-    </PageTransition>
+    </PageContent>
   );
 }

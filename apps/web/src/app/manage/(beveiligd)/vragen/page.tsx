@@ -7,8 +7,7 @@ import { RequestsBoard } from "@/components/manage/RequestsBoard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NavBar } from "@/components/ui/NavBar";
 import { Notice } from "@/components/ui/Notice";
-import { PageTransition } from "@/components/ui/PageTransition";
-import { PullToRefresh } from "@/components/ui/PullToRefresh";
+import { PageContent } from "@/components/ui/PageContent";
 import { SegmentNav } from "@/components/ui/SegmentNav";
 import { requireManager } from "@/lib/auth/context";
 import { decideErrorKey } from "@/lib/manage/errors";
@@ -52,9 +51,9 @@ export default async function ManageVragenPage({
   ] as const;
 
   return (
-    <PageTransition>
-      <PullToRefresh>
-        <NavBar title={t("manageVragen.heading")} />
+    <PageContent>
+      <>
+        <NavBar title={t("manageVragen.heading")} refresh />
         <div className="flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
           <div className="max-w-readable">
             <SegmentNav
@@ -92,7 +91,7 @@ export default async function ManageVragenPage({
             />
           )}
         </div>
-      </PullToRefresh>
-    </PageTransition>
+      </>
+    </PageContent>
   );
 }

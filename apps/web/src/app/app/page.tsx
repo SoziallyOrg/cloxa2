@@ -27,8 +27,8 @@ import type { LatestEvent } from "@/components/employee/EmployeeHome";
 import { KlokTopBar } from "@/components/employee/roles";
 import { SitePicker } from "@/components/clock/SitePicker";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { PageTransition } from "@/components/ui/PageTransition";
-import { PullToRefresh } from "@/components/ui/PullToRefresh";
+import { PageContent } from "@/components/ui/PageContent";
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { previewHold } from "@/lib/preview";
 import { requireEmployeeArea } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
@@ -69,9 +69,12 @@ const EVENT_LABEL: Partial<Record<ClockEventType, CatalogKey>> = {
  */
 function KlokFrame({ children }: { children: React.ReactNode }) {
   return (
-    <PageTransition className="flex flex-1 flex-col">
-      <PullToRefresh className="flex flex-1 flex-col">{children}</PullToRefresh>
-    </PageTransition>
+    <PageContent className="flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col">{children}</div>
+      <div className="px-gutter pb-4 md:px-gutter-desktop">
+        <RefreshButton />
+      </div>
+    </PageContent>
   );
 }
 
@@ -127,10 +130,10 @@ export default async function EmployeeAppPage({
 
   if (siteId === null || pickerRequested) {
     return (
-      <PageTransition>
+      <PageContent>
         <KlokTopBar onForest={false} />
         <SitePicker sites={sites} currentSiteId={siteId} action={chooseSiteAction} />
-      </PageTransition>
+      </PageContent>
     );
   }
 

@@ -7,12 +7,13 @@ import { AccountCard } from "@/components/employee/Account";
 import { SettingsSessionRows } from "@/components/employee/SettingsSessionRows";
 import { List, Row, Section } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
+import { TaskCard } from "@/components/ui/TaskCards";
 import { requireEmployeeArea } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
 
-/** `/app/instellingen`: the kiosk PIN, a download of all one's own data, sign-out. */
+/** `/app/instellingen`: account, then security, one's own data and sign-out, each with labelled actions. */
 export default async function EmployeeSettingsPage() {
   const context = await requireEmployeeArea();
   await previewHold();
@@ -31,29 +32,36 @@ export default async function EmployeeSettingsPage() {
   if (error) throw new Error(`employee_pins_unavailable:${error.code}`);
 
   return (
-    <PageTransition>
+    <PageContent>
       <NavBar title={t("kiosk.settingsTitle")} />
-      <List className="pb-10 lg:max-w-readable">
-        <AccountCard />
-        {context.memberships.length > 1 ? (
-          <Section>
-            <Row
+      <List className="gap-8 pb-10 lg:max-w-readable">
+        <section className="flex flex-col gap-3">
+          <h2 className="text-headline">{t("employeeSettings.sectionAccount")}</h2>
+          <AccountCard />
+          {context.memberships.length > 1 ? (
+            <TaskCard
               href="/kies-organisatie"
               icon={Building2}
               title={t("shell.switchOrganization")}
-              subtitle={context.membership.organizationName}
+              description={context.membership.organizationName}
             />
-          </Section>
-        ) : null}
-        <Section footer={t("kiosk.pinSettingsIntro")}>
+          ) : null}
+        </section>
+        <Section
+          header={t("employeeSettings.sectionSecurity")}
+          footer={t("kiosk.pinSettingsIntro")}
+        >
           <Row
             href="/app/instellingen/pincode"
             icon={KeyRound}
             title={t("kiosk.menuLink")}
             value={pin ? t("kiosk.pinStateSet") : t("kiosk.pinStateNotSet")}
+            action={t("employeeSettings.pinAction")}
+            chevron={false}
           />
         </Section>
         <Section
+          header={t("employeeSettings.sectionData")}
           footer={
             leftSomewhere
               ? `${t("myData.intro")} ${t("myData.leaversNote")}`
@@ -66,9 +74,8 @@ export default async function EmployeeSettingsPage() {
             icon={Download}
             title={t("myData.download")}
             subtitle={t("myData.format")}
+            action={t("employeeSettings.downloadAction")}
           />
-        </Section>
-        <Section>
           <Row
             href="/privacy#rollen"
             icon={Lock}
@@ -76,8 +83,11 @@ export default async function EmployeeSettingsPage() {
             subtitle={t("myData.privacyHint")}
           />
         </Section>
-        <SettingsSessionRows employeeId={context.employeeId} />
+        <SettingsSessionRows
+          employeeId={context.employeeId}
+          heading={t("employeeSettings.sectionSessions")}
+        />
       </List>
-    </PageTransition>
+    </PageContent>
   );
 }
