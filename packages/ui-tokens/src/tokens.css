@@ -135,6 +135,8 @@
   --spacing-sidebar: 244px;
   --spacing-sidebar-icons: 92px;
   --spacing-side-panel: 330px;
+  --spacing-edit-panel: 400px;
+  --spacing-edit-panel-wide: 440px;
   --spacing-readable: 720px;
   --spacing-main: 1200px;
   --spacing-inset: 16px;
@@ -155,8 +157,9 @@
   --ease-enter: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 
-  --animate-sheet-in: sheet-in var(--duration-panel) var(--ease-enter);
-  --animate-sheet-out: sheet-out var(--duration-popover) var(--ease-exit) forwards;
+  --animate-panel-in: panel-in var(--duration-panel) var(--ease-enter);
+  --animate-panel-out: panel-out var(--duration-popover) var(--ease-exit) forwards;
+  --animate-popover-in: popover-in var(--duration-popover) var(--ease-enter);
   --animate-alert-in: alert-in var(--duration-popover) var(--ease-enter);
   --animate-fade-in: fade-in var(--duration-popover) var(--ease-enter);
   --animate-fade-out: fade-out var(--duration-feedback) var(--ease-exit) forwards;
@@ -165,20 +168,35 @@
   --animate-activity: activity 1.6s linear infinite;
   --animate-now-pulse: now-pulse 2s ease-in-out infinite;
 
-  @keyframes sheet-in {
+  /* The edit panel's drawer: a short slide from the right edge, with a fade. */
+  @keyframes panel-in {
     from {
-      transform: translateY(100%);
+      transform: translateX(24px);
+      opacity: 0;
     }
     to {
       transform: none;
+      opacity: 1;
     }
   }
-  @keyframes sheet-out {
+  @keyframes panel-out {
     from {
-      transform: var(--sheet-drag, none);
+      opacity: 1;
     }
     to {
-      transform: translateY(100%);
+      transform: translateX(24px);
+      opacity: 0;
+    }
+  }
+  /* Popovers: opacity and 4px, nothing more. */
+  @keyframes popover-in {
+    from {
+      transform: translateY(-4px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
     }
   }
   @keyframes alert-in {
@@ -240,6 +258,37 @@
     50% {
       opacity: 0.45;
     }
+  }
+}
+
+/*
+ * Popover panel (components/ui/Popover). Positioned by CSS anchor positioning
+ * where it exists: the trigger gets `anchor-name`, the panel `position-anchor`
+ * (both set from JS, never inline markup). Without it the same panel is
+ * `position: fixed` and gets top/left from the trigger's rect (Popover.tsx).
+ */
+.popover-panel {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-height: min(24rem, 70dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Without anchor positioning: hidden for the one frame before it is placed. */
+.popover-panel[data-placing] {
+  visibility: hidden;
+}
+
+@supports (position-area: block-end) {
+  .popover-panel[data-anchored] {
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block;
+    margin-block: 6px;
+  }
+  .popover-panel[data-anchored][data-align="end"] {
+    position-area: block-end span-inline-start;
   }
 }
 

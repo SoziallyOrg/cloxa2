@@ -14,7 +14,7 @@ import { PinForm } from "../kiosk/PinForm";
 import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
-import { Sheet } from "../ui/Sheet";
+import { EditPanel } from "../ui/EditPanel";
 import { TextInput } from "../ui/TextInput";
 import { SitePicker, type SitePickerSite } from "./SitePicker";
 import { StatuteSelect } from "./StatuteSelect";
@@ -120,7 +120,7 @@ export function StaffSheet({ sites, addAction, pinAction }: StaffSheetProps) {
       >
         {t("manageTeam.addStaffAction")}
       </Button>
-      <Sheet
+      <EditPanel
         open={open}
         onClose={close}
         title={
@@ -128,7 +128,6 @@ export function StaffSheet({ sites, addAction, pinAction }: StaffSheetProps) {
             ? t("manageTeam.staffPinHeading", { name: created.name })
             : t("manageTeam.staffHeading")
         }
-        detent="large"
         closeLabel={created ? t("ui.done") : t("ui.cancel")}
       >
         {/* Only mounted while open: a closed sheet must not add a second "Naam" field to the page. */}
@@ -226,7 +225,7 @@ export function StaffSheet({ sites, addAction, pinAction }: StaffSheetProps) {
             </Button>
           </form>
         )}
-      </Sheet>
+      </EditPanel>
     </>
   );
 }

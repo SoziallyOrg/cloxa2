@@ -17,7 +17,7 @@ import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { Row } from "../ui/List";
-import { Sheet } from "../ui/Sheet";
+import { EditPanel } from "../ui/EditPanel";
 import { inputClassName } from "../ui/TextInput";
 
 const BLOCK_ERROR_KEY: Record<ScheduleBlockErrorCode, CatalogKey> = {
@@ -120,7 +120,7 @@ export function DayOverrideSheet({
         aria-label={`${t("dayOverride.sheetTitle")}: ${label}, ${value}`}
         onClick={openSheet}
       />
-      <Sheet
+      <EditPanel
         open={open}
         onClose={() => setOpen(false)}
         title={t("dayOverride.sheetTitle")}
@@ -237,7 +237,7 @@ export function DayOverrideSheet({
             </form>
           </div>
         ) : null}
-      </Sheet>
+      </EditPanel>
     </>
   );
 }

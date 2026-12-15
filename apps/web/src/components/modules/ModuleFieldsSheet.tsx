@@ -13,7 +13,7 @@ import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { Row } from "../ui/List";
 import { Notice } from "../ui/Notice";
-import { Sheet } from "../ui/Sheet";
+import { EditPanel } from "../ui/EditPanel";
 import { TextInput } from "../ui/TextInput";
 
 export interface ModuleFieldView {
@@ -109,7 +109,7 @@ export function ModuleFieldsSheet({
           </Notice>
         </li>
       ) : null}
-      <Sheet
+      <EditPanel
         open={open}
         onClose={() => setOpen(false)}
         title={moduleLabel}
@@ -154,7 +154,7 @@ export function ModuleFieldsSheet({
             {t("modules.fieldsSave")}
           </Button>
         </form>
-      </Sheet>
+      </EditPanel>
     </>
   );
 }

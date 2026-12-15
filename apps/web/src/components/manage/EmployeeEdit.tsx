@@ -14,7 +14,7 @@ import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { Row, Section } from "../ui/List";
-import { Sheet } from "../ui/Sheet";
+import { EditPanel } from "../ui/EditPanel";
 import { TextInput } from "../ui/TextInput";
 import { SitePicker, type SitePickerSite } from "./SitePicker";
 
@@ -106,12 +106,11 @@ export function EmployeeEdit({
           onClick={openSheet}
         />
       </Section>
-      <Sheet
+      <EditPanel
         open={open}
         onClose={() => setOpen(false)}
         title={t("manageEmployee.editTitle")}
         description={employeeName}
-        detent="large"
         closeLabel={t("ui.cancel")}
       >
         {/* Only mounted while open: a closed sheet adds no fields to the page. */}
@@ -168,7 +167,7 @@ export function EmployeeEdit({
             </Button>
           </form>
         ) : null}
-      </Sheet>
+      </EditPanel>
     </>
   );
 }

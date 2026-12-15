@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { t, type CatalogKey } from "@cloxa/i18n";
@@ -11,10 +11,10 @@ import { callAction } from "@/lib/actions/call";
 import { ErrorNotice } from "../ui/ActionError";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
+import { EditPanel } from "../ui/EditPanel";
 import { Field } from "../ui/Field";
 import { Row } from "../ui/List";
 import { NavBarButton } from "../ui/NavBar";
-import { Sheet } from "../ui/Sheet";
 import { TextInput } from "../ui/TextInput";
 
 export interface NewSiteProps {
@@ -57,7 +57,7 @@ export function NewSite({ action }: NewSiteProps) {
       >
         {t("manageSites.newAction")}
       </NavBarButton>
-      <Sheet
+      <EditPanel
         open={open}
         onClose={() => setOpen(false)}
         title={t("manageSites.newSheetTitle")}
@@ -81,7 +81,7 @@ export function NewSite({ action }: NewSiteProps) {
             {t("manageSites.create")}
           </Button>
         </form>
-      </Sheet>
+      </EditPanel>
     </>
   );
 }
@@ -105,6 +105,8 @@ export function SiteRow({ siteId, name, active, action }: SiteRowProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // The alert opens only once the panel has closed: never one surface on another.
+  const confirmAfterClose = useRef(false);
   const [draft, setDraft] = useState(name);
   const [pending, startTransition] = useTransition();
   const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
@@ -142,9 +144,15 @@ export function SiteRow({ siteId, name, active, action }: SiteRowProps) {
       />
       {/* The dialogs sit in a presentational item: a <ul> only holds <li>s. */}
       <li role="presentation" className="contents">
-        <Sheet
+        <EditPanel
           open={open}
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            setOpen(false);
+            if (confirmAfterClose.current) {
+              confirmAfterClose.current = false;
+              setConfirming(true);
+            }
+          }}
           title={t("manageSites.editTitle")}
           description={name}
           closeLabel={t("ui.cancel")}
@@ -179,7 +187,10 @@ export function SiteRow({ siteId, name, active, action }: SiteRowProps) {
                 variant="secondary"
                 wide
                 disabled={pending}
-                onClick={() => setConfirming(true)}
+                onClick={() => {
+                  confirmAfterClose.current = true;
+                  setOpen(false);
+                }}
               >
                 {t("manageSites.deactivate")}
               </Button>
@@ -194,7 +205,7 @@ export function SiteRow({ siteId, name, active, action }: SiteRowProps) {
               </Button>
             )}
           </div>
-        </Sheet>
+        </EditPanel>
         <Alert
           open={confirming}
           onClose={() => setConfirming(false)}

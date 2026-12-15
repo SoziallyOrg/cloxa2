@@ -15,10 +15,12 @@ import {
 
 import { t } from "@cloxa/i18n";
 
-import { ActionSheet } from "@/components/ui/ActionSheet";
 import { ActivityIndicator } from "@/components/ui/ActivityIndicator";
 import { Alert } from "@/components/ui/Alert";
-import { Button } from "@/components/ui/Button";
+import { EditPanel } from "@/components/ui/EditPanel";
+import { Modal } from "@/components/ui/Modal";
+import { Popover, PopoverButton, PopoverHeading } from "@/components/ui/Popover";
+import { Button, buttonClassName } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorView } from "@/components/ui/ErrorView";
 import { Field } from "@/components/ui/Field";
@@ -27,7 +29,6 @@ import { Notice } from "@/components/ui/Notice";
 import { OtpInput } from "@/components/ui/OtpInput";
 import { ProgressTrack } from "@/components/ui/ProgressTrack";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { Sheet, type SheetDetent } from "@/components/ui/Sheet";
 import { SidebarNav } from "@/components/ui/SidebarLayout";
 import { SkeletonList, SkeletonTitle } from "@/components/ui/Skeleton";
 import { StatusLine, type StatusTone } from "@/components/ui/StatusLine";
@@ -100,8 +101,8 @@ function Group({
 }
 
 export function PreviewContent() {
-  const [sheet, setSheet] = useState<SheetDetent | null>(null);
-  const [actions, setActions] = useState(false);
+  const [panel, setPanel] = useState(false);
+  const [modal, setModal] = useState(false);
   const [alert, setAlert] = useState(false);
   const [offline, setOffline] = useState(true);
   const [period, setPeriod] = useState<"week" | "month" | "year">("week");
@@ -133,7 +134,7 @@ export function PreviewContent() {
             title={t("preview.rowLongName")}
             value={t("preview.rowLongNameValue")}
             chevron
-            onClick={() => setActions(true)}
+            onClick={() => setPanel(true)}
           />
           <Row
             href="#lijsten"
@@ -142,7 +143,7 @@ export function PreviewContent() {
             title={t("preview.rowDownload")}
             subtitle={t("preview.rowDownloadSubtitle")}
           />
-          <Row title={t("preview.rowChoose")} onClick={() => setActions(true)} />
+          <Row title={t("preview.rowChoose")} onClick={() => setPanel(true)} />
           <Row title={t("preview.rowStatic")} value={t("preview.rowStaticValue")} />
           <Row
             title={t("session.logout")}
@@ -230,15 +231,24 @@ export function PreviewContent() {
 
       <Group id="bladen" header={t("preview.sectionOverlays")}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Button variant="secondary" wide onClick={() => setSheet("medium")}>
-            {t("preview.openSheetMedium")}
+          <Button variant="secondary" wide onClick={() => setPanel(true)}>
+            {t("preview.openPanel")}
           </Button>
-          <Button variant="secondary" wide onClick={() => setSheet("large")}>
-            {t("preview.openSheetLarge")}
+          <Button variant="secondary" wide onClick={() => setModal(true)}>
+            {t("preview.openModal")}
           </Button>
-          <Button variant="secondary" wide onClick={() => setActions(true)}>
-            {t("preview.openActionSheet")}
-          </Button>
+          <Popover
+            trigger={t("preview.openMenu")}
+            triggerClassName={buttonClassName("secondary", "md", true)}
+            label={t("preview.actionSheetTitle")}
+          >
+            <PopoverHeading>{t("preview.actionSheetTitle")}</PopoverHeading>
+            <PopoverButton onClick={NOOP}>{t("preview.actionEdit")}</PopoverButton>
+            <PopoverButton onClick={NOOP}>{t("preview.actionShare")}</PopoverButton>
+            <PopoverButton destructive onClick={() => setAlert(true)}>
+              {t("preview.actionWithdraw")}
+            </PopoverButton>
+          </Popover>
           <Button variant="danger" wide onClick={() => setAlert(true)}>
             {t("preview.openAlert")}
           </Button>
@@ -324,12 +334,11 @@ export function PreviewContent() {
         </Notice>
       </Group>
 
-      <Sheet
-        open={sheet !== null}
-        onClose={() => setSheet(null)}
+      <EditPanel
+        open={panel}
+        onClose={() => setPanel(false)}
         title={t("preview.sheetTitle")}
         description={t("preview.sheetBody")}
-        detent={sheet ?? "medium"}
         closeLabel={t("ui.done")}
       >
         <Section>
@@ -337,26 +346,22 @@ export function PreviewContent() {
           <Row title={t("hours.detailPause")} value="30 min" />
           <Row title={t("hours.detailNet")} value="7 u 59 min" />
         </Section>
-        <Button variant="secondary" wide onClick={() => setSheet(null)}>
+        <Button variant="secondary" wide onClick={() => setPanel(false)}>
           {t("hours.somethingWrong")}
         </Button>
-      </Sheet>
+      </EditPanel>
 
-      <ActionSheet
-        open={actions}
-        onClose={() => setActions(false)}
-        title={t("preview.actionSheetTitle")}
-        actions={[
-          { key: "edit", label: t("preview.actionEdit"), onSelect: NOOP },
-          { key: "share", label: t("preview.actionShare"), onSelect: NOOP },
-          {
-            key: "withdraw",
-            label: t("preview.actionWithdraw"),
-            destructive: true,
-            onSelect: () => setAlert(true),
-          },
-        ]}
-      />
+      <Modal
+        open={modal}
+        onClose={() => setModal(false)}
+        title={t("preview.sheetTitle")}
+        description={t("preview.sheetBody")}
+        closeLabel={t("ui.done")}
+      >
+        <Button variant="secondary" wide onClick={() => setModal(false)}>
+          {t("ui.done")}
+        </Button>
+      </Modal>
 
       <Alert
         open={alert}

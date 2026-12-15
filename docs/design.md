@@ -92,9 +92,10 @@ person row shows a mini timeline bar.
 ### Desktop (≥1024px sidebar; side panel docked only ≥1280px)
 
 768–1023px: the sidebar collapses to icons. Below 1280px there is no docked side panel:
-the main column keeps the full width and the panel content opens as a Sheet when a row
-is chosen (Vandaag also has an "Aanvragen n" button in the title row that opens the
-sheet on that tab). The same rule holds for Team, Aanvragen and Uren.
+the main column keeps the full width and the panel content opens in an EditPanel (a
+400px drawer from 768px, a full screen below) when a row is chosen (Vandaag also has an
+"Aanvragen n" button in the title row that opens it on that tab). The same rule holds
+for Team, Aanvragen and Uren.
 
 Three columns:
 
@@ -150,6 +151,23 @@ Glossary (one word per concept; `packages/i18n/src/terminology.test.ts` guards i
   only on a row that goes to another screen, an action label ("Wijzigen") otherwise.
 - Routes with a detail column (Vandaag, Team, Vragen, Uren) reserve it from the first
   render (`usesSidePanel`).
+
+## Overlays
+
+One surface per job, never one on another. A confirmation that follows a menu item or a
+panel closes that surface first, then opens; focus returns to the trigger.
+
+- **Popover** (`ui/Popover`): short choices, the account menu, row actions. Native
+  `popover="auto"`, anchored under the trigger (CSS anchor positioning, with a
+  rect-based fallback), flips up near the bottom edge. Links and buttons only, no
+  `role="menu"`. A single choice list may be a native `<select>` (site filter).
+- **EditPanel** (`ui/EditPanel`): multi-field editing and contextual detail. ≥1280px
+  over the side-panel column (up to 440px), 768-1279px a 400px right drawer with the
+  list still visible, phones a full screen with "Terug" and the title. A tap outside
+  never closes it. One choice plus a warning is edited inline instead (EmployeeStatute,
+  RejectRequest).
+- **Modal** (`ui/Modal`): a short focused task: PIN, pairing code, offboarding decision.
+  **Alert**: a yes/no with consequences. No bottom sheets, grabbers or drag.
 
 ## Accessibility (non-negotiable)
 

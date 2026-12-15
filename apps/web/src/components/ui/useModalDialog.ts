@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 
-/** Longest exit animation (sheet-out); a safety net if `animationend` never fires. */
+/** Longest exit animation; a safety net if `animationend` never fires. */
 const EXIT_FALLBACK_MS = 300;
 
 function prefersReducedMotion(): boolean {
@@ -10,11 +10,11 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * Drives a native modal `<dialog>` from an `open` prop, for `Sheet`,
- * `ActionSheet` and `Alert`:
+ * Drives a native modal `<dialog>` from an `open` prop, for `Modal`,
+ * `EditPanel` and `Alert`:
  *
  * - `showModal()` makes the page behind inert, so focus stays inside.
- * - Closing (Esc, the backdrop, a button, a drag, or `open` turning false)
+ * - Closing (Esc, the backdrop, a button, or `open` turning false)
  *   first plays the exit animation (`data-closing`), then closes.
  * - Focus goes back to whatever opened the dialog.
  * - `onClose` runs once the dialog has actually closed.
@@ -79,8 +79,6 @@ export function useModalDialog(open: boolean, onClose: () => void) {
     const onClosed = () => {
       closing.current = false;
       delete dialog.dataset["closing"];
-      dialog.style.removeProperty("transform");
-      dialog.style.removeProperty("--sheet-drag");
       opener.current?.focus({ preventScroll: true });
       opener.current = null;
       onCloseRef.current();

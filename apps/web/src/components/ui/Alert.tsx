@@ -27,7 +27,7 @@ const BUTTON =
 
 /**
  * A small centred dialog with a title, a message and two buttons. For
- * irreversible steps only; everyday choices use an `ActionSheet`. A tap
+ * irreversible steps only; everyday choices use a `Popover`. A tap
  * outside does nothing; Esc cancels.
  */
 export function Alert({
