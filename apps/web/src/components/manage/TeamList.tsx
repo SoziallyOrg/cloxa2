@@ -3,7 +3,7 @@
 import { useDeferredValue, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import type { Route } from "next";
-import { PanelRight, Search, Users } from "lucide-react";
+import { PanelRight, Users } from "lucide-react";
 
 import { t, type CatalogKey } from "@cloxa/i18n";
 
@@ -17,6 +17,16 @@ import { cx } from "../ui/cx";
 import { Badge, DataHead, DataTable, Td, Th, Tr } from "../ui/DataTable";
 import { EmptyState } from "../ui/EmptyState";
 import { Row, Section } from "../ui/List";
+import {
+  ListNav,
+  ListResults,
+  ListToolbar,
+  NoResults,
+  SortHeader,
+  type ListNavProps,
+  type ToolbarFilter,
+  type ToolbarSort,
+} from "../ui/ListToolbar";
 import { SidePanel } from "../ui/SidePanel";
 
 export interface TeamListRow {
@@ -42,19 +52,24 @@ export interface TeamListRow {
 }
 
 export interface TeamListProps {
+  segment: "actief" | "uitgenodigd" | "uit-dienst";
+  /** Already filtered and sorted by the server; only the name/code search is left to do here. */
   rows: readonly TeamListRow[];
+  /** The segment has nobody at all (before any filter): the plain empty state. */
+  segmentIsEmpty: boolean;
+  nav: Omit<ListNavProps, "children" | "keep">;
+  filters: readonly ToolbarFilter[];
+  sort: ToolbarSort;
   /** Shown when the segment has nobody at all (not when a search finds nobody). */
   empty: { title: string; body: string };
   /** Show the Rol column: only when the viewer may read roles. */
   showRoles: boolean;
-  /** Every active site name, for the location filter (shown from two sites). */
-  siteNames: readonly string[];
   revokeAction?: (formData: FormData) => Promise<ManageActionResult>;
   resendAction?: (formData: FormData) => Promise<ManageActionResult>;
 }
 
-function matches(row: TeamListRow, query: string, site: string): boolean {
-  if (site !== "" && !row.sites.includes(site)) return false;
+/** The search is local on purpose: names and codes never go in the URL. */
+function matches(row: TeamListRow, query: string): boolean {
   const needle = query.trim().toLocaleLowerCase("nl-BE");
   if (needle === "") return true;
   return [row.name, row.code ?? "", row.subtitle].some((field) =>
@@ -178,9 +193,6 @@ function InvitationActions({
   );
 }
 
-const FIELD =
-  "min-h-touch-target rounded-control border border-field bg-card text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest";
-
 function statusBadge(row: TeamListRow): ReactNode {
   return row.status ? (
     <Badge tone="break">{row.status}</Badge>
@@ -190,27 +202,41 @@ function statusBadge(row: TeamListRow): ReactNode {
 }
 
 /**
- * The team with a search field and a location filter on top. From 1024px a
- * real table (name, role, statute, site, status, last clock); choosing a row
- * shows a summary in the side panel with a link to the full page. Below that,
- * the soft list of rows. Both are in the markup and CSS picks one.
+ * The team under the shared list toolbar (search, site, "Filters", sort). From
+ * 1024px a real table (name, role, statute, site, status, last clock) with
+ * sortable headings; choosing a row shows a summary in the side panel with a
+ * link to the full page. Below that, the soft list of rows. Both are in the
+ * markup and CSS picks one.
  */
-export function TeamList({
+export function TeamList(props: TeamListProps) {
+  return (
+    <ListNav {...props.nav}>
+      <TeamListInner {...props} />
+    </ListNav>
+  );
+}
+
+function TeamListInner({
+  segment,
   rows,
+  segmentIsEmpty,
+  filters,
+  sort,
   empty,
   showRoles,
-  siteNames,
   revokeAction,
   resendAction,
 }: TeamListProps) {
   const [query, setQuery] = useState("");
-  const [site, setSite] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const deferred = useDeferredValue(query);
-  const visible = rows.filter((row) => matches(row, deferred, site));
-  const selected = rows.find((row) => row.id === selectedId) ?? null;
+  const visible = rows.filter((row) => matches(row, deferred));
+  // The selection follows what is on screen: a filter that removes the person
+  // also clears it, so the panel never shows someone the list does not.
+  const selected = visible.find((row) => row.id === selectedId) ?? null;
+  if (selectedId !== null && selected === null) setSelectedId(null);
 
-  if (rows.length === 0) {
+  if (segmentIsEmpty) {
     return (
       <div className="rounded-card bg-card shadow-card">
         <EmptyState icon={Users} title={empty.title} body={empty.body} />
@@ -220,184 +246,182 @@ export function TeamList({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap gap-3">
-        <label className="relative block min-w-56 flex-1 md:max-w-md">
-          <span className="sr-only">{t("manageTeam.searchLabel")}</span>
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-ink-2"
-            strokeWidth={1.75}
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t("manageTeam.searchPlaceholder")}
-            autoComplete="off"
-            enterKeyHint="search"
-            className={cx(FIELD, "w-full pr-4 pl-11 placeholder:text-ink-2")}
-          />
-        </label>
-        {siteNames.length > 1 ? (
-          <label className="block">
-            <span className="sr-only">{t("manage.siteFilterLabel")}</span>
-            <select
-              value={site}
-              onChange={(event) => setSite(event.target.value)}
-              className={cx(FIELD, "px-3")}
-            >
-              <option value="">{t("manage.siteFilterAll")}</option>
-              {siteNames.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-      </div>
+      <ListToolbar
+        search={{
+          label: t("manageTeam.searchLabel"),
+          placeholder: t("manageTeam.searchPlaceholder"),
+          value: query,
+          onChange: setQuery,
+        }}
+        filters={filters}
+        sort={sort}
+        count={t("list.countPeople", { count: visible.length })}
+      />
 
-      {visible.length === 0 ? (
-        <div aria-live="polite" className="rounded-card bg-card shadow-card">
-          <EmptyState
-            icon={Search}
-            title={t("manageTeam.noResults", { query: deferred.trim() })}
-            body={t("manageTeam.noResultsBody")}
-          />
-        </div>
-      ) : (
-        <>
-          <div className="lg:hidden">
-            <Section>
-              {visible.map((row) =>
-                row.href ? (
-                  <Row
-                    key={row.id}
-                    href={row.href}
-                    title={row.name}
-                    subtitle={row.subtitle}
-                    value={row.status ?? undefined}
-                  />
-                ) : (
-                  <Row
-                    key={row.id}
-                    title={row.name}
-                    subtitle={row.subtitle}
-                    accessory={
-                      row.invitationId && revokeAction ? (
-                        <InvitationActions
-                          invitationId={row.invitationId}
-                          revokeAction={revokeAction}
-                          resendAction={resendAction}
-                        />
-                      ) : null
-                    }
-                  />
-                ),
-              )}
-            </Section>
-          </div>
-
-          <div className="@container hidden lg:block">
-            <DataTable label={t("manageTeam.heading")}>
-              <DataHead>
-                <Th>{t("manageTeam.nameLabel")}</Th>
-                {showRoles ? (
-                  <Th className="hidden @3xl:table-cell">
-                    {t("manageTeam.roleLabel")}
-                  </Th>
-                ) : null}
-                <Th className="hidden @xl:table-cell">
-                  {t("manageTeam.statuteLabel")}
-                </Th>
-                <Th className="hidden @4xl:table-cell">{t("manageTeam.siteColumn")}</Th>
-                <Th>{t("manageTeam.statusColumn")}</Th>
-                <Th className="hidden @3xl:table-cell">
-                  {t("manageTeam.lastClockColumn")}
-                </Th>
-                <Th>
-                  <span className="sr-only">{t("manageTeam.summaryColumn")}</span>
-                </Th>
-              </DataHead>
-              <tbody>
-                {visible.map((row) => {
-                  const isSelected = row.id === selected?.id;
-                  return (
-                    <Tr
+      <ListResults>
+        {visible.length === 0 ? (
+          <NoResults onClear={() => setQuery("")} />
+        ) : (
+          <>
+            <div className="lg:hidden">
+              <Section>
+                {visible.map((row) =>
+                  row.href ? (
+                    <Row
                       key={row.id}
-                      selected={isSelected}
-                      onSelect={() => setSelectedId(isSelected ? null : row.id)}
-                    >
-                      <Td>
-                        {row.href ? (
-                          <Link
-                            href={row.href as Route}
-                            onClick={(event) => event.stopPropagation()}
-                            className="focus-ring inline-flex min-h-touch-target items-center rounded-control font-bold underline-offset-4 hover:underline"
-                          >
-                            {row.name}
-                          </Link>
-                        ) : (
-                          <>
-                            <span className="font-bold">{row.name}</span>
-                            <span className="block text-footnote text-ink-2">
-                              {row.subtitle}
-                            </span>
-                          </>
-                        )}
-                      </Td>
-                      {showRoles ? (
-                        <Td className="hidden @3xl:table-cell">
-                          {row.role ?? t("common.none")}
-                        </Td>
-                      ) : null}
-                      <Td className="hidden @xl:table-cell">
-                        {row.statute ? <Badge>{row.statute}</Badge> : t("common.none")}
-                      </Td>
-                      <Td className="hidden @4xl:table-cell">
-                        {row.sites.length > 0 ? row.sites.join(", ") : t("common.none")}
-                      </Td>
-                      <Td>{statusBadge(row)}</Td>
-                      <Td className="hidden text-ink-2 tabular-nums @3xl:table-cell">
-                        {row.lastClock ?? t("common.none")}
-                      </Td>
-                      <Td align="right">
-                        {row.invitationId && revokeAction ? (
+                      href={row.href}
+                      title={row.name}
+                      subtitle={row.subtitle}
+                      value={row.status ?? undefined}
+                    />
+                  ) : (
+                    <Row
+                      key={row.id}
+                      title={row.name}
+                      subtitle={row.subtitle}
+                      accessory={
+                        row.invitationId && revokeAction ? (
                           <InvitationActions
                             invitationId={row.invitationId}
                             revokeAction={revokeAction}
                             resendAction={resendAction}
                           />
-                        ) : row.href ? (
-                          <button
-                            type="button"
-                            aria-pressed={isSelected}
-                            aria-label={t("manageTeam.showSummary", { name: row.name })}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              setSelectedId(isSelected ? null : row.id);
-                            }}
-                            className={cx(
-                              "focus-ring inline-flex size-12 items-center justify-center rounded-control",
-                              isSelected ? "bg-forest text-white" : "text-ink-2",
-                            )}
-                          >
-                            <PanelRight
-                              aria-hidden="true"
-                              className="size-5"
-                              strokeWidth={1.75}
-                            />
-                          </button>
+                        ) : null
+                      }
+                    />
+                  ),
+                )}
+              </Section>
+            </div>
+
+            <div className="@container hidden lg:block">
+              <DataTable label={t("manageTeam.heading")}>
+                <DataHead>
+                  <SortHeader column="naam" label={t("manageTeam.nameLabel")} />
+                  {showRoles ? (
+                    <Th className="hidden @3xl:table-cell">
+                      {t("manageTeam.roleLabel")}
+                    </Th>
+                  ) : null}
+                  <Th className="hidden @xl:table-cell">
+                    {t("manageTeam.statuteLabel")}
+                  </Th>
+                  <Th className="hidden @4xl:table-cell">
+                    {t("manageTeam.siteColumn")}
+                  </Th>
+                  {segment === "uit-dienst" ? (
+                    <SortHeader
+                      column="vertrek"
+                      label={t("manageTeam.sortLeft")}
+                      defaultDir="desc"
+                    />
+                  ) : (
+                    <Th>{t("manageTeam.statusColumn")}</Th>
+                  )}
+                  {segment === "actief" ? (
+                    <SortHeader
+                      column="klok"
+                      label={t("manageTeam.lastClockColumn")}
+                      defaultDir="desc"
+                      className="hidden @3xl:table-cell"
+                    />
+                  ) : (
+                    <Th className="hidden @3xl:table-cell">
+                      {t("manageTeam.lastClockColumn")}
+                    </Th>
+                  )}
+                  <Th>
+                    <span className="sr-only">{t("manageTeam.summaryColumn")}</span>
+                  </Th>
+                </DataHead>
+                <tbody>
+                  {visible.map((row) => {
+                    const isSelected = row.id === selected?.id;
+                    return (
+                      <Tr
+                        key={row.id}
+                        selected={isSelected}
+                        onSelect={() => setSelectedId(isSelected ? null : row.id)}
+                      >
+                        <Td>
+                          {row.href ? (
+                            <Link
+                              href={row.href as Route}
+                              onClick={(event) => event.stopPropagation()}
+                              className="focus-ring inline-flex min-h-touch-target items-center rounded-control font-bold underline-offset-4 hover:underline"
+                            >
+                              {row.name}
+                            </Link>
+                          ) : (
+                            <>
+                              <span className="font-bold">{row.name}</span>
+                              <span className="block text-footnote text-ink-2">
+                                {row.subtitle}
+                              </span>
+                            </>
+                          )}
+                        </Td>
+                        {showRoles ? (
+                          <Td className="hidden @3xl:table-cell">
+                            {row.role ?? t("common.none")}
+                          </Td>
                         ) : null}
-                      </Td>
-                    </Tr>
-                  );
-                })}
-              </tbody>
-            </DataTable>
-          </div>
-        </>
-      )}
+                        <Td className="hidden @xl:table-cell">
+                          {row.statute ? (
+                            <Badge>{row.statute}</Badge>
+                          ) : (
+                            t("common.none")
+                          )}
+                        </Td>
+                        <Td className="hidden @4xl:table-cell">
+                          {row.sites.length > 0
+                            ? row.sites.join(", ")
+                            : t("common.none")}
+                        </Td>
+                        <Td>{statusBadge(row)}</Td>
+                        <Td className="hidden text-ink-2 tabular-nums @3xl:table-cell">
+                          {row.lastClock ?? t("common.none")}
+                        </Td>
+                        <Td align="right">
+                          {row.invitationId && revokeAction ? (
+                            <InvitationActions
+                              invitationId={row.invitationId}
+                              revokeAction={revokeAction}
+                              resendAction={resendAction}
+                            />
+                          ) : row.href ? (
+                            <button
+                              type="button"
+                              aria-pressed={isSelected}
+                              aria-label={t("manageTeam.showSummary", {
+                                name: row.name,
+                              })}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setSelectedId(isSelected ? null : row.id);
+                              }}
+                              className={cx(
+                                "focus-ring inline-flex size-12 items-center justify-center rounded-control",
+                                isSelected ? "bg-forest text-white" : "text-ink-2",
+                              )}
+                            >
+                              <PanelRight
+                                aria-hidden="true"
+                                className="size-5"
+                                strokeWidth={1.75}
+                              />
+                            </button>
+                          ) : null}
+                        </Td>
+                      </Tr>
+                    );
+                  })}
+                </tbody>
+              </DataTable>
+            </div>
+          </>
+        )}
+      </ListResults>
 
       <SidePanel
         title={selected?.name ?? t("manageToday.panelTitle")}

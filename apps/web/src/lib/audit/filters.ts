@@ -5,7 +5,23 @@
  */
 import { z } from "zod";
 
+import type { ListSpec } from "@/lib/list/filter-state";
+
 import { AUDIT_CATEGORIES, type AuditCategory } from "./describe";
+
+/**
+ * The same filters as a list spec, for the shared toolbar (chips, URL
+ * building). The keyset `cursor` is deliberately not in it: any filter change
+ * starts again from the first page.
+ */
+export const AUDIT_SPEC = {
+  from: { kind: "date" },
+  to: { kind: "date" },
+  category: { kind: "enum", values: AUDIT_CATEGORIES },
+  actor: { kind: "id" },
+} as const satisfies ListSpec;
+
+export const AUDIT_FILTER_KEYS = ["category", "from", "to", "actor"] as const;
 
 export interface AuditFilters {
   readonly from: string | null;

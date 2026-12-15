@@ -4,29 +4,32 @@
  * which side-panel tab is showing. No I/O; the attention and count rules
  * themselves stay in `attention.ts` and `board-counts.ts`.
  */
+import type { CatalogKey } from "@cloxa/i18n";
+
+import type { StatTone } from "@/components/ui/StatBlock";
+
 import type { AttentionReason } from "./attention";
 
-export type StatusGroup = "working" | "break" | "attention" | "idle";
+/**
+ * Where someone is right now. Exclusive: everybody is in exactly one of the
+ * three. "Aandacht" is not a place but a flag (`hasAttention`) that sits on
+ * top of any of them, so the numbers never contradict each other.
+ */
+export type StatusGroup = "working" | "break" | "idle";
 
 /** Phones list groups in this order; an empty group is left out. */
-export const GROUP_ORDER: readonly StatusGroup[] = [
-  "working",
-  "break",
-  "attention",
-  "idle",
-];
+export const GROUP_ORDER: readonly StatusGroup[] = ["working", "break", "idle"];
 
 export interface GroupInput {
   /** A shift is open right now. */
   readonly open: boolean;
   readonly onBreak: boolean;
-  readonly hasAttention: boolean;
 }
 
 /**
  * Whether a person's live status needs attention. A flag on a past, closed
- * shift (`reviewShift`) is listed with its link but leaves today's group and
- * bar alone: it is not something happening now.
+ * shift (`reviewShift`) is listed with its link but leaves today's bar tone
+ * alone: it is not something happening now.
  */
 export function hasLiveAttention(
   items: readonly { readonly reason: AttentionReason }[] | undefined,
@@ -34,11 +37,86 @@ export function hasLiveAttention(
   return items?.some((item) => item.reason !== "reviewShift") ?? false;
 }
 
-/** Attention wins over everything: it is the one thing the manager must see. */
 export function statusGroup(input: GroupInput): StatusGroup {
-  if (input.hasAttention) return "attention";
   if (input.open) return input.onBreak ? "break" : "working";
   return "idle";
+}
+
+/** `?toon=`: the status blocks on Vandaag as filters. */
+export const TODAY_FILTERS = ["werkt", "pauze", "niet-bezig", "aandacht"] as const;
+export type TodayFilter = (typeof TODAY_FILTERS)[number];
+
+export interface FilterablePerson {
+  readonly group: StatusGroup;
+  /** Anything to look at: the same rule that makes the "aandacht" number. */
+  readonly hasAttention: boolean;
+}
+
+const GROUP_OF_FILTER = {
+  werkt: "working",
+  pauze: "break",
+  "niet-bezig": "idle",
+} as const;
+
+export function matchesTodayFilter(
+  person: FilterablePerson,
+  filter: TodayFilter | null,
+): boolean {
+  if (filter === null) return true;
+  if (filter === "aandacht") return person.hasAttention;
+  return person.group === GROUP_OF_FILTER[filter];
+}
+
+/** The blocks in the order they are shown: filter, tone, number and the word's catalog key. */
+export function todayCountsOrder(counts: TodayCounts) {
+  return [
+    {
+      filter: "werkt",
+      tone: "forest",
+      value: counts.working,
+      labelKey: "manageToday.statWorking",
+    },
+    {
+      filter: "pauze",
+      tone: "break",
+      value: counts.onBreak,
+      labelKey: "manageToday.statBreak",
+    },
+    {
+      filter: "niet-bezig",
+      tone: "idle",
+      value: counts.idle,
+      labelKey: "manageToday.statIdle",
+    },
+    {
+      filter: "aandacht",
+      tone: "danger",
+      value: counts.attention,
+      labelKey: "manageToday.statAttention",
+    },
+  ] as const satisfies readonly {
+    filter: TodayFilter;
+    tone: StatTone;
+    value: number;
+    labelKey: CatalogKey;
+  }[];
+}
+
+export interface TodayCounts {
+  readonly working: number;
+  readonly onBreak: number;
+  readonly idle: number;
+  readonly attention: number;
+}
+
+/** The four numbers, counted from the same people the filters show. */
+export function todayCounts(people: readonly FilterablePerson[]): TodayCounts {
+  return {
+    working: people.filter((person) => person.group === "working").length,
+    onBreak: people.filter((person) => person.group === "break").length,
+    idle: people.filter((person) => person.group === "idle").length,
+    attention: people.filter((person) => person.hasAttention).length,
+  };
 }
 
 export type TrackTone = "working" | "done" | "attention";

@@ -35,6 +35,7 @@ import {
   SignOutSection,
 } from "@/components/manage/EmploymentActions";
 import { buttonClassName } from "@/components/ui/Button";
+import { nextCount, pageLimit, parseListParams } from "@/lib/list/filter-state";
 import { ListItem, Row, Section } from "@/components/ui/List";
 import { Notice } from "@/components/ui/Notice";
 import { NavBar } from "@/components/ui/NavBar";
@@ -134,6 +135,24 @@ async function loadAppAccess(
   };
 }
 
+const CORRECTIONS_PAGE = 30;
+const CORRECTIONS_MORE = { kind: "count", max: 10 } as const;
+
+/** This same page with one more page of corrections; the other query values stay as they are. */
+function moreCorrectionsHref(
+  id: string,
+  query: Record<string, string | string[] | undefined>,
+  next: string | null,
+): Route {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    const first = Array.isArray(value) ? value[0] : value;
+    if (first !== undefined && key !== "meer") params.set(key, first);
+  }
+  if (next) params.set("meer", next);
+  return `/manage/medewerker/${id}?${params.toString()}` as Route;
+}
+
 export default async function ManageEmployeeDetailPage({
   params,
   searchParams,
@@ -165,6 +184,7 @@ export default async function ManageEmployeeDetailPage({
   const todayKey = brusselsDayKey(now);
   const toKey = brusselsDayKey(now + SCHEDULE_DAYS_AHEAD * DAY_MS);
   const query = await searchParams;
+  const corrections = parseListParams({ meer: CORRECTIONS_MORE }, query);
 
   // Everything about this person that needs only their id and the caller's
   // scope, started together. The events window waits for the retention
@@ -174,7 +194,7 @@ export default async function ManageEmployeeDetailPage({
     // Owners and admins can read the role (managers cannot, and the database
     // refuses for them anyway): an owner is never offered "Uit dienst".
     { data: targetMembership },
-    { data: correctionRows, error: correctionsError },
+    { data: loadedCorrections, error: correctionsError },
     { data: pinRow, error: pinError },
     { data: openInvitation, error: invitationError },
     appAccess,
@@ -205,7 +225,9 @@ export default async function ManageEmployeeDetailPage({
       .eq("organization_id", context.membership.organizationId)
       .eq("employee_id", employee.id)
       .order("created_at", { ascending: false })
-      .limit(30),
+      // The id breaks ties, so "meer tonen" never repeats or skips a row.
+      .order("id", { ascending: false })
+      .limit(pageLimit(corrections.meer, CORRECTIONS_PAGE)),
     supabase
       .from("employee_pins")
       .select("set_at")
@@ -253,6 +275,9 @@ export default async function ManageEmployeeDetailPage({
   if (correctionsError) {
     throw new Error(`correction_requests_unavailable:${correctionsError.code}`);
   }
+  const correctionsShown = CORRECTIONS_PAGE * Number(corrections.meer ?? 1);
+  const moreCorrections = loadedCorrections.length > correctionsShown;
+  const correctionRows = loadedCorrections.slice(0, correctionsShown);
   if (pinError) throw new Error(`employee_pins_unavailable:${pinError.code}`);
   if (invitationError) {
     throw new Error(`invitations_unavailable:${invitationError.code}`);
@@ -686,6 +711,20 @@ export default async function ManageEmployeeDetailPage({
                 );
               })}
             </Section>
+          ) : null}
+          {moreCorrections && nextCount(corrections.meer, 10) ? (
+            <Link
+              href={moreCorrectionsHref(
+                employee.id,
+                query,
+                nextCount(corrections.meer, 10),
+              )}
+              replace
+              scroll={false}
+              className={buttonClassName("secondary", "md")}
+            >
+              {t("list.more")}
+            </Link>
           ) : null}
 
           <Section
