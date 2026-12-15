@@ -96,7 +96,7 @@ export function RequestsList({ rows, withdrawAction }: RequestsListProps) {
               aria-haspopup="dialog"
               onClick={() => select(row.id)}
               className={cx(
-                "focus-ring flex h-full w-full pressable flex-col gap-3 rounded-card p-4 text-left",
+                "focus-ring flex h-full w-full flex-col gap-3 rounded-card p-4 text-left pressable",
                 row.fromManager ? "border border-line bg-fill" : "bg-card shadow-card",
               )}
             >

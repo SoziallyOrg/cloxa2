@@ -1,7 +1,6 @@
-/// <reference types="react/canary" />
 "use client";
 
-import { addTransitionType, startTransition, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
@@ -34,8 +33,7 @@ import { cx } from "../ui/cx";
 import { error as errorHaptic, tap } from "../ui/haptics";
 import { List, ListItem, Row, Section } from "../ui/List";
 import { NavBar } from "../ui/NavBar";
-import { PageTransition } from "../ui/PageTransition";
-import { POP, PUSH } from "../ui/transitions";
+import { PageContent } from "../ui/PageContent";
 import { ChangeTiles } from "./ChangeTiles";
 
 /** The manager's variant (ADR 010): a correction for someone else, reason required. */
@@ -142,7 +140,8 @@ function BottomAction({ children }: { children: React.ReactNode }) {
 /**
  * "Klopt er iets niet?" as pushed screens, one question each: what is
  * wrong, which day (unless it came with the link), which moment, and why.
- * Forward slides in from the right, the back chevron slides it out again.
+ * Steps don't animate: the heading and progress stay put, the fields below
+ * change, and focus moves to the new heading.
  * The step logic lives in `lib/corrections/form`.
  */
 export function CorrectionForm({
@@ -216,17 +215,27 @@ export function CorrectionForm({
     done: t("correctionForm.doneTitle"),
   };
 
-  /** A push (forward) or pop (back) between two screens of the wizard. */
-  function move(direction: "forward" | "back", update: () => void) {
+  /** A step change within the wizard (no route change, no motion). */
+  function move(update: () => void) {
     setError(null);
-    startTransition(() => {
-      addTransitionType((direction === "forward" ? PUSH : POP)[0]!);
-      update();
-    });
+    update();
   }
 
+  // Keyboard and screen-reader users land on the new step's heading.
+  const frame = useRef<HTMLDivElement>(null);
+  const firstView = useRef(true);
+  useEffect(() => {
+    if (firstView.current) {
+      firstView.current = false;
+      return;
+    }
+    const heading = frame.current?.querySelector("h1");
+    heading?.setAttribute("tabindex", "-1");
+    heading?.focus({ preventScroll: true });
+  }, [view]);
+
   function goBackOneScreen() {
-    move("back", () => {
+    move(() => {
       if (view === "moment" && preselectedDate === null) {
         setDayChosen(false);
         return;
@@ -268,7 +277,7 @@ export function CorrectionForm({
     tap();
     // The manager action only returns a refusal: on success it redirects, and
     // `result` is `undefined` above. So from here on this is the employee flow.
-    move("forward", () => setDone(true));
+    move(() => setDone(true));
     router.refresh();
   }
 
@@ -278,175 +287,182 @@ export function CorrectionForm({
       : view === "kind"
         ? back
         : previousView
-          ? { label: TITLES[previousView], onClick: goBackOneScreen }
+          ? { label: t("common.back"), onClick: goBackOneScreen }
           : undefined;
 
   return (
-    <PageTransition key={view} className="flex flex-1 flex-col">
-      <NavBar
-        title={TITLES[view]}
-        {...(navBack ? { back: navBack } : {})}
-        {...(view === "moment" && day
-          ? { subtitle: day.longLabel }
-          : manager && view !== "kind"
-            ? { subtitle: t("manageCorrection.title", { name: manager.employeeName }) }
-            : {})}
-      />
+    <PageContent className="flex flex-1 flex-col">
+      <div ref={frame} className="contents">
+        <NavBar
+          title={TITLES[view]}
+          {...(navBack ? { back: navBack } : {})}
+          {...(view === "moment" && day
+            ? { subtitle: day.longLabel }
+            : manager && view !== "kind"
+              ? {
+                  subtitle: t("manageCorrection.title", { name: manager.employeeName }),
+                }
+              : {})}
+        />
+      </div>
 
-      {notice && view !== "done" ? (
-        <div className="px-gutter pb-3 md:px-gutter-desktop lg:max-w-readable">
-          {notice}
-        </div>
-      ) : null}
-
-      {view === "done" ? (
-        <>
-          <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-12 text-center">
-            <span
-              aria-hidden="true"
-              className="on-forest mb-2 flex size-20 items-center justify-center rounded-hero bg-forest text-lime motion-safe:animate-pop-in"
-            >
-              <Check className="size-8" strokeWidth={2.5} />
-            </span>
-            <p role="status" className="text-title-3 font-semibold">
-              {t("correctionForm.submitted")}
-            </p>
-            <p className="max-w-sm text-body text-ink-2">
-              {t("correctionForm.doneBody")}
-            </p>
+      <div key={view} className="flex flex-1 flex-col">
+        {notice && view !== "done" ? (
+          <div className="px-gutter pb-3 md:px-gutter-desktop lg:max-w-readable">
+            {notice}
           </div>
-          <BottomAction>
-            <Link
-              href="/app/vragen"
-              transitionTypes={POP}
-              className={buttonClassName("primary", "md", true)}
-            >
-              {t("correctionForm.toQuestions")}
-            </Link>
-          </BottomAction>
-        </>
-      ) : (
-        <>
-          <List className="pb-6 lg:max-w-readable">
-            <StepDots step={state.step} />
-            {view === "kind" ? (
-              <Section header={manager ? t("correctionForm.step1Title") : undefined}>
-                {KIND_OPTIONS.map((option) => (
-                  <Row
-                    key={option.kind}
-                    aria-pressed={state.kind === option.kind}
-                    title={t(kindKeys[option.kind])}
-                    checked={state.kind === option.kind}
-                    onClick={() =>
-                      setState((current) => ({
-                        ...current,
-                        kind: option.kind,
-                        targetEventId: null,
-                        dayOffset: 0,
-                      }))
-                    }
-                  />
-                ))}
-              </Section>
-            ) : null}
+        ) : null}
 
-            {view === "day" ? (
-              <Section>
-                {days.map((candidate) => (
-                  <Row
-                    key={candidate.key}
-                    aria-label={`${candidate.label}, ${candidate.summary}`}
-                    title={candidate.label}
-                    subtitle={candidate.summary}
-                    chevron
-                    onClick={() =>
-                      move("forward", () => {
+        {view === "done" ? (
+          <>
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+              <span
+                aria-hidden="true"
+                className="on-forest mb-2 flex size-20 items-center justify-center rounded-hero bg-forest text-lime motion-safe:animate-pop-in"
+              >
+                <Check className="size-8" strokeWidth={2.5} />
+              </span>
+              <p role="status" className="text-title-3 font-semibold">
+                {t("correctionForm.submitted")}
+              </p>
+              <p className="max-w-sm text-body text-ink-2">
+                {t("correctionForm.doneBody")}
+              </p>
+            </div>
+            <BottomAction>
+              <Link
+                href="/app/vragen"
+                className={buttonClassName("primary", "md", true)}
+              >
+                {t("correctionForm.toQuestions")}
+              </Link>
+            </BottomAction>
+          </>
+        ) : (
+          <>
+            <List className="pb-6 lg:max-w-readable">
+              <StepDots step={state.step} />
+              {view === "kind" ? (
+                <Section header={manager ? t("correctionForm.step1Title") : undefined}>
+                  {KIND_OPTIONS.map((option) => (
+                    <Row
+                      key={option.kind}
+                      aria-pressed={state.kind === option.kind}
+                      title={t(kindKeys[option.kind])}
+                      checked={state.kind === option.kind}
+                      onClick={() =>
                         setState((current) => ({
                           ...current,
-                          date: candidate.key,
+                          kind: option.kind,
                           targetEventId: null,
-                          // An open shift has no "forgotten clock-out" to add.
-                          eventType:
-                            !manager &&
-                            candidate.hasOpenShift &&
-                            current.eventType === "clock_out"
-                              ? null
-                              : current.eventType,
-                        }));
-                        setDayChosen(true);
-                      })
-                    }
-                  />
-                ))}
-              </Section>
-            ) : null}
-
-            {view === "moment" ? (
-              <MomentStep
-                state={state}
-                targets={targets}
-                setState={setState}
-                sites={manager?.sites ?? []}
-                siteId={siteId}
-                setSiteId={setSiteId}
-                noClockOutAdd={!manager && (day?.hasOpenShift ?? false)}
-                after={
-                  notBeforeMs !== null
-                    ? { time: formatBrusselsTime(new Date(notBeforeMs)), tooEarly }
-                    : null
-                }
-              />
-            ) : null}
-
-            {view === "reason" ? (
-              <ReasonStep
-                state={state}
-                day={day ?? null}
-                targets={targets}
-                setState={setState}
-                kindKeys={kindKeys}
-                manager={manager}
-              />
-            ) : null}
-          </List>
-
-          {view === "day" ? null : (
-            <BottomAction>
-              {error ? (
-                <ErrorNotice errorKey={error} onDismiss={() => setError(null)} />
+                          dayOffset: 0,
+                        }))
+                      }
+                    />
+                  ))}
+                </Section>
               ) : null}
+
+              {view === "day" ? (
+                <Section>
+                  {days.map((candidate) => (
+                    <Row
+                      key={candidate.key}
+                      aria-label={`${candidate.label}, ${candidate.summary}`}
+                      title={candidate.label}
+                      subtitle={candidate.summary}
+                      chevron
+                      onClick={() =>
+                        move(() => {
+                          setState((current) => ({
+                            ...current,
+                            date: candidate.key,
+                            targetEventId: null,
+                            // An open shift has no "forgotten clock-out" to add.
+                            eventType:
+                              !manager &&
+                              candidate.hasOpenShift &&
+                              current.eventType === "clock_out"
+                                ? null
+                                : current.eventType,
+                          }));
+                          setDayChosen(true);
+                        })
+                      }
+                    />
+                  ))}
+                </Section>
+              ) : null}
+
+              {view === "moment" ? (
+                <MomentStep
+                  state={state}
+                  targets={targets}
+                  setState={setState}
+                  sites={manager?.sites ?? []}
+                  siteId={siteId}
+                  setSiteId={setSiteId}
+                  noClockOutAdd={!manager && (day?.hasOpenShift ?? false)}
+                  after={
+                    notBeforeMs !== null
+                      ? { time: formatBrusselsTime(new Date(notBeforeMs)), tooEarly }
+                      : null
+                  }
+                />
+              ) : null}
+
               {view === "reason" ? (
-                <Button
-                  wide
-                  loading={submitting}
-                  disabled={payload === null}
-                  onClick={() => void handleSubmit()}
-                >
-                  {manager ? t("manageCorrection.submit") : t("correctionForm.submit")}
-                </Button>
-              ) : (
-                <Button
-                  wide
-                  disabled={
-                    !canAdvance(state, targets, { reasonRequired }) ||
-                    (view === "moment" && tooEarly)
-                  }
-                  onClick={() =>
-                    move("forward", () =>
-                      setState((current) =>
-                        goNext(current, targets, { reasonRequired }),
-                      ),
-                    )
-                  }
-                >
-                  {t("correctionForm.next")}
-                </Button>
-              )}
-            </BottomAction>
-          )}
-        </>
-      )}
-    </PageTransition>
+                <ReasonStep
+                  state={state}
+                  day={day ?? null}
+                  targets={targets}
+                  setState={setState}
+                  kindKeys={kindKeys}
+                  manager={manager}
+                />
+              ) : null}
+            </List>
+
+            {view === "day" ? null : (
+              <BottomAction>
+                {error ? (
+                  <ErrorNotice errorKey={error} onDismiss={() => setError(null)} />
+                ) : null}
+                {view === "reason" ? (
+                  <Button
+                    wide
+                    loading={submitting}
+                    disabled={payload === null}
+                    onClick={() => void handleSubmit()}
+                  >
+                    {manager
+                      ? t("manageCorrection.submit")
+                      : t("correctionForm.submit")}
+                  </Button>
+                ) : (
+                  <Button
+                    wide
+                    disabled={
+                      !canAdvance(state, targets, { reasonRequired }) ||
+                      (view === "moment" && tooEarly)
+                    }
+                    onClick={() =>
+                      move(() =>
+                        setState((current) =>
+                          goNext(current, targets, { reasonRequired }),
+                        ),
+                      )
+                    }
+                  >
+                    {t("correctionForm.next")}
+                  </Button>
+                )}
+              </BottomAction>
+            )}
+          </>
+        )}
+      </div>
+    </PageContent>
   );
 }
 

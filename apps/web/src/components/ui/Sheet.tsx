@@ -81,7 +81,6 @@ export function Sheet({
     if (event.target instanceof Element && event.target.closest("button, a")) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { startY: event.clientY, startTime: performance.now(), offset: 0 };
-    ref.current?.style.setProperty("transition", "none");
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -102,7 +101,6 @@ export function Sheet({
     const elapsed = Math.max(1, performance.now() - state.startTime);
     const velocity = state.offset / elapsed;
     const height = dialog.getBoundingClientRect().height;
-    dialog.style.removeProperty("transition");
 
     if (
       state.offset > height * DISMISS_FRACTION ||
@@ -115,6 +113,16 @@ export function Sheet({
       return;
     }
     if (state.offset < -EXPAND_DISTANCE && current === "medium") setCurrent("large");
+    // Not dismissed: settle back with one short transition, then drop it again.
+    dialog.style.setProperty(
+      "transition",
+      "transform var(--duration-feedback) var(--ease-enter)",
+    );
+    dialog.addEventListener(
+      "transitionend",
+      () => dialog.style.removeProperty("transition"),
+      { once: true },
+    );
     dialog.style.removeProperty("transform");
   };
 
@@ -130,7 +138,9 @@ export function Sheet({
       className={cx(
         // Phone: a sheet from the bottom edge.
         "m-0 mt-auto flex w-full max-w-none flex-col overflow-visible rounded-t-sheet border-0 bg-paper p-0 text-ink",
-        "transition-[height,transform] duration-300 ease-spring",
+        // Height (the detent) is the only transitioned property; transform belongs to
+        // the enter/exit animation and the finger, never to a transition.
+        "transition-[height] duration-(--duration-panel) ease-(--ease-enter)",
         HEIGHT[current ?? "fit"],
         "not-open:hidden data-closing:animate-sheet-out open:motion-safe:animate-sheet-in",
         "backdrop:bg-black/40 open:backdrop:animate-fade-in data-closing:backdrop:animate-fade-out",
@@ -158,7 +168,7 @@ export function Sheet({
           <button
             type="button"
             onClick={requestClose}
-            className="focus-ring min-h-touch-target shrink-0 pressable rounded-control border-[1.5px] border-line bg-card px-4 text-body font-bold text-ink"
+            className="focus-ring min-h-touch-target shrink-0 rounded-control border-[1.5px] border-line bg-card px-4 text-body font-bold text-ink pressable"
           >
             {closeLabel ?? t("common.close")}
           </button>

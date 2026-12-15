@@ -21,7 +21,6 @@ import { DEFAULT_RING_MS, formatBarTime } from "@/components/clock/clock-bar";
 import { formatDurationMs } from "@/components/clock/format";
 import { formatShiftRange } from "@/components/clock/shift-row";
 import { brusselsWeekRange, workedMs } from "@/components/clock/week-total";
-import { AutoRefresh } from "@/components/manage/AutoRefresh";
 import {
   RequestsPanelButton,
   RequestsPanelProvider,
@@ -31,8 +30,7 @@ import { TodayBoard } from "@/components/manage/TodayBoard";
 import type { PersonBlock, TodayPerson } from "@/components/manage/today-types";
 import { Notice } from "@/components/ui/Notice";
 import { NavBar, NavBarButton } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
-import { PullToRefresh } from "@/components/ui/PullToRefresh";
+import { PageContent } from "@/components/ui/PageContent";
 import { StatBlock } from "@/components/ui/StatBlock";
 import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
@@ -70,7 +68,11 @@ import {
   plannedEndForOpenShift,
 } from "@/lib/schedule/open-shift";
 import { loadTargetRoles, mayCorrect } from "@/lib/manage/correct-access";
-import { correctedEmployeeId, correctionHref } from "@/lib/manage/correction-link";
+import {
+  correctedEmployeeId,
+  correctionHref,
+  employeeHref,
+} from "@/lib/manage/correction-link";
 import { previewHold } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
 
@@ -521,14 +523,21 @@ export default async function ManagePage({
         role: employee.user_id ? targetRoles.get(employee.user_id) : undefined,
       },
     );
-    const personHref = `/manage/medewerker/${employee.id}`;
+    const personHref = employeeHref(employee.id, {
+      from: "vandaag",
+      site: selectedSiteId,
+    });
     // A long closed shift opens the correction on its day, while that day can
     // still be corrected; else the person's page, to look.
     const reviewHref = (item: AttentionItem): string | null => {
       if (item.reason !== "reviewShift" || item.shiftStart === undefined) return null;
       const date = brusselsDayKey(item.shiftStart);
       return canCorrect && date >= oldestCorrectableDay
-        ? correctionHref(employee.id, { date, returnTo: "vandaag" })
+        ? correctionHref(employee.id, {
+            date,
+            returnTo: "vandaag",
+            site: selectedSiteId,
+          })
         : null;
     };
     const attentionItemsOfPerson = personAttention
@@ -548,6 +557,7 @@ export default async function ManagePage({
                   date: brusselsDayKey(open.start),
                   forgotClockOut: true,
                   returnTo: "vandaag",
+                  site: selectedSiteId,
                 })
               : (reviewHref(item) ?? personHref),
         }))
@@ -671,7 +681,7 @@ export default async function ManagePage({
       attentionItems: attentionItemsOfPerson,
       href: personHref,
       correctHref: canCorrect
-        ? correctionHref(employee.id, { returnTo: "vandaag" })
+        ? correctionHref(employee.id, { returnTo: "vandaag", site: selectedSiteId })
         : null,
       block,
       events,
@@ -701,12 +711,12 @@ export default async function ManagePage({
   const idleCount = Math.max(0, visibleEmployees.length - workingCount - onBreakCount);
 
   return (
-    <PageTransition>
-      <AutoRefresh />
-      <PullToRefresh>
+    <PageContent>
+      <>
         <RequestsPanelProvider>
           <NavBar
             title={t("manageToday.heading")}
+            refresh={{ autoIntervalMs: 60_000 }}
             subtitle={subtitle}
             wide
             trailing={
@@ -781,7 +791,7 @@ export default async function ManagePage({
             />
           </div>
         </RequestsPanelProvider>
-      </PullToRefresh>
-    </PageTransition>
+      </>
+    </PageContent>
   );
 }

@@ -20,8 +20,7 @@ import { ModuleSection } from "@/components/modules/ModuleSection";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { List } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
-import { PullToRefresh } from "@/components/ui/PullToRefresh";
+import { PageContent } from "@/components/ui/PageContent";
 import { requireEmployeeArea } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
 import { clockEventFromRow } from "@/lib/modules/events";
@@ -178,9 +177,9 @@ export default async function HoursPage({
   const hasHours = week.days.some((day) => day.hasShifts);
 
   return (
-    <PageTransition>
-      <PullToRefresh>
-        <NavBar title={t("hours.heading")} />
+    <PageContent>
+      <>
+        <NavBar title={t("hours.heading")} refresh />
         <List className="pb-10">
           <WeekSwitcher
             label={weekRangeLabel(mondayKey)}
@@ -244,7 +243,7 @@ export default async function HoursPage({
             <SelfExportLink heading={t("hours.downloadHeading")} />
           </div>
         </List>
-      </PullToRefresh>
-    </PageTransition>
+      </>
+    </PageContent>
   );
 }

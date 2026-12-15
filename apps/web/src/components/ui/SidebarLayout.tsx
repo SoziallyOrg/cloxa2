@@ -21,6 +21,8 @@ export interface SidebarLayoutProps {
   contentEnd?: ReactNode;
   /** Full width (the timeline, tables); lists and forms keep a ~720px column. */
   wide?: boolean;
+  /** Reserve the docked 330px detail column from the first render (see `usesSidePanel`). */
+  sidePanel?: boolean;
   children: ReactNode;
 }
 
@@ -36,6 +38,7 @@ export function SidebarLayout({
   tabBar,
   contentEnd,
   wide = false,
+  sidePanel = false,
   children,
 }: SidebarLayoutProps) {
   return (
@@ -52,7 +55,7 @@ export function SidebarLayout({
       >
         {sidebar}
       </aside>
-      <SidePanelHost>
+      <SidePanelHost reserved={sidePanel}>
         <div
           className={cx(
             "flex min-h-dvh min-w-0 flex-1 flex-col",
@@ -125,7 +128,7 @@ export function SidebarNav({ items, label }: SidebarNavProps) {
                   aria-current={current ? "page" : undefined}
                   aria-label={accessibleLabel}
                   className={cx(
-                    "focus-ring flex min-h-touch-target pressable flex-col items-center justify-center gap-0.5 rounded-control px-1 py-1.5 text-footnote lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:py-0 lg:text-body",
+                    "focus-ring flex min-h-touch-target flex-col items-center justify-center gap-0.5 rounded-control px-1 py-1.5 text-footnote pressable lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:py-0 lg:text-body",
                     current
                       ? "on-forest bg-forest font-bold text-white"
                       : "font-semibold text-ink",

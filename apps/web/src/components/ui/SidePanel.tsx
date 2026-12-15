@@ -41,10 +41,19 @@ export function useIsDesktop(): boolean {
 }
 
 /**
- * Main column plus the optional 330px side panel, docked from 1280px (docs/design.md). The panel
- * renders nothing, takes no space, until a page fills it with `SidePanel`.
+ * Main column plus the optional 330px side panel, docked from 1280px
+ * (docs/design.md). On routes that use it (`reserved`, a layout decision made
+ * from the pathname, see `usesSidePanel`) the column exists from the first
+ * render with an empty hint, so the page never changes width after
+ * hydration. Elsewhere it takes no space until a page fills it with `SidePanel`.
  */
-export function SidePanelHost({ children }: { children: ReactNode }) {
+export function SidePanelHost({
+  children,
+  reserved = false,
+}: {
+  children: ReactNode;
+  reserved?: boolean;
+}) {
   const [target, setTarget] = useState<HTMLElement | null>(null);
   const [filled, setFilled] = useState(0);
 
@@ -58,13 +67,17 @@ export function SidePanelHost({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1">
         {children}
         <aside
-          ref={setTarget}
           aria-label={t("shell.sidePanelLabel")}
           className={cx(
             "sticky top-0 h-dvh w-side-panel shrink-0 overflow-y-auto border-l border-line bg-card p-5",
-            filled > 0 ? "hidden xl:block" : "hidden",
+            reserved || filled > 0 ? "hidden xl:block" : "hidden",
           )}
-        />
+        >
+          <div ref={setTarget} className="peer" />
+          <p className="text-body text-ink-2 peer-not-empty:hidden">
+            {t("ui.sidePanelEmpty")}
+          </p>
+        </aside>
       </div>
     </SidePanelContext>
   );

@@ -3,6 +3,7 @@ export {
   colors,
   focusRing,
   fontStack,
+  motion,
   pressedOpacity,
   radius,
   sizing,

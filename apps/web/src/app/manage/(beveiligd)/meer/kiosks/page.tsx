@@ -8,7 +8,7 @@ import { DataHead, DataTable, Th } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Section } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { env } from "@/lib/env.server";
@@ -96,7 +96,7 @@ export default async function ManageKiosksPage() {
     .filter((group) => group.devices.length > 0);
 
   return (
-    <PageTransition>
+    <PageContent>
       <NavBar
         title={t("manageKiosks.heading")}
         back={{ href: "/manage/meer", label: t("manageMore.heading") }}
@@ -183,6 +183,6 @@ export default async function ManageKiosksPage() {
           </>
         )}
       </div>
-    </PageTransition>
+    </PageContent>
   );
 }

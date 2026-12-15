@@ -124,7 +124,7 @@ export function AccountButton({ placement }: AccountButtonProps) {
         type="button"
         aria-haspopup="dialog"
         onClick={openSheet}
-        className="focus-ring -mr-1 min-h-bar-button max-w-[40vw] pressable truncate rounded-control px-2 text-body font-semibold text-ink-2 md:hidden"
+        className="focus-ring -mr-1 min-h-bar-button max-w-[40vw] truncate rounded-control px-2 text-body font-semibold text-ink-2 pressable md:hidden"
       >
         {account.shortName}
       </button>
@@ -137,7 +137,7 @@ export function AccountButton({ placement }: AccountButtonProps) {
         type="button"
         aria-haspopup="dialog"
         onClick={openSheet}
-        className="focus-ring flex min-h-touch-target w-full pressable items-center justify-center gap-3 rounded-control px-2 text-left text-body font-semibold text-ink lg:justify-start"
+        className="focus-ring flex min-h-touch-target w-full items-center justify-center gap-3 rounded-control px-2 text-left text-body font-semibold text-ink pressable lg:justify-start"
       >
         {avatar}
         <span className="sr-only min-w-0 flex-1 truncate lg:not-sr-only">
@@ -157,7 +157,7 @@ export function AccountButton({ placement }: AccountButtonProps) {
       type="button"
       aria-haspopup="dialog"
       onClick={openSheet}
-      className="focus-ring -mr-3 min-h-touch-target max-w-[55vw] pressable truncate rounded-control px-3 text-body text-ink-2"
+      className="focus-ring -mr-3 min-h-touch-target max-w-[55vw] truncate rounded-control px-3 text-body text-ink-2 pressable"
     >
       {account.shortName}
     </button>

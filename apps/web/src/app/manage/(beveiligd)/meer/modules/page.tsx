@@ -6,7 +6,7 @@ import { currentChoices, MODULES } from "@cloxa/modules";
 import { ModuleSwitchSection } from "@/components/modules/ModuleSwitchSection";
 import { List, ListItem, Row, Section } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
 import { loadOrgModuleRows } from "@/lib/modules/load";
 import { previewHold } from "@/lib/preview";
@@ -27,7 +27,7 @@ export default async function ManageModulesPage() {
   );
 
   return (
-    <PageTransition>
+    <PageContent>
       <NavBar
         title={t("modules.heading")}
         subtitle={t("modules.intro")}
@@ -69,6 +69,6 @@ export default async function ManageModulesPage() {
           </ListItem>
         </Section>
       </List>
-    </PageTransition>
+    </PageContent>
   );
 }

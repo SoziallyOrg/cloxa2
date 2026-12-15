@@ -253,8 +253,7 @@ export function PreviewContent() {
         <SkeletonList header icon rows={3} />
         <SkeletonList subtitle value rows={3} />
         <div className="flex items-center gap-3 px-4 text-subhead text-ink-2">
-          <ActivityIndicator />
-          <span>{t("preview.pullHint")}</span>
+          <ActivityIndicator label={t("ui.loadingContent")} />
         </div>
       </section>
 

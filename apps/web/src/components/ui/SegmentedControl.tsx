@@ -22,28 +22,12 @@ export interface SegmentedControlProps<V extends string> {
   name?: string;
 }
 
-// Literal class names, so Tailwind finds them: one column per option, and a
-// thumb one column wide that slides by whole columns.
+// Literal class names, so Tailwind finds them: one column per option.
 const COLUMNS = ["", "", "grid-cols-2", "grid-cols-3", "grid-cols-4", "grid-cols-5"];
-const THUMB_WIDTH = [
-  "",
-  "",
-  "w-[calc((100%-8px)/2)]",
-  "w-[calc((100%-8px)/3)]",
-  "w-[calc((100%-8px)/4)]",
-  "w-[calc((100%-8px)/5)]",
-];
-const THUMB_OFFSET = [
-  "translate-x-0",
-  "translate-x-full",
-  "translate-x-[200%]",
-  "translate-x-[300%]",
-  "translate-x-[400%]",
-];
 
 /**
- * The toggle: a soft container with a white tile under the active segment. Radio-group
- * semantics: one tab stop, arrow keys move the choice, Home and End jump to
+ * The toggle: a soft container; the chosen segment turns forest with white
+ * text at once (nothing slides). Radio-group semantics: one tab stop, arrow keys move the choice, Home and End jump to
  * the ends.
  */
 export function SegmentedControl<V extends string>({
@@ -96,18 +80,10 @@ export function SegmentedControl<V extends string>({
       role="radiogroup"
       aria-label={label}
       className={cx(
-        "relative grid min-h-touch-target rounded-[14px] bg-toggle p-1",
+        "grid min-h-touch-target gap-1 rounded-[14px] bg-toggle p-1",
         COLUMNS[count],
       )}
     >
-      <span
-        aria-hidden="true"
-        className={cx(
-          "absolute top-1 bottom-1 left-1 rounded-[10px] bg-thumb shadow-card transition-transform duration-300 ease-spring",
-          THUMB_WIDTH[count],
-          THUMB_OFFSET[index],
-        )}
-      />
       {options.map((option, position) => {
         const checked = position === index;
         return (
@@ -123,8 +99,10 @@ export function SegmentedControl<V extends string>({
             onClick={() => choose(position, false)}
             onKeyDown={onKeyDown}
             className={cx(
-              "focus-ring relative z-10 min-w-0 pressable rounded-[10px] px-2 py-1.5 text-center text-subhead leading-tight break-words text-ink",
-              checked ? "font-bold" : "font-semibold text-ink-2",
+              "focus-ring min-w-0 rounded-[10px] px-2 py-1.5 text-center text-subhead leading-tight break-words",
+              checked
+                ? "on-forest bg-forest font-bold text-white"
+                : "font-semibold text-ink-2",
             )}
           >
             {option.label}

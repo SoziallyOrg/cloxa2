@@ -7,7 +7,7 @@ import { NewSite, SiteRow } from "@/components/manage/SiteSheets";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Section } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
@@ -31,7 +31,7 @@ export default async function ManageSitesPage() {
   if (error) throw new Error(`sites_unavailable:${error.code}`);
 
   return (
-    <PageTransition>
+    <PageContent>
       <NavBar
         title={t("manageSites.heading")}
         back={{ href: "/manage/meer", label: t("manageMore.heading") }}
@@ -65,6 +65,6 @@ export default async function ManageSitesPage() {
           </div>
         )}
       </div>
-    </PageTransition>
+    </PageContent>
   );
 }

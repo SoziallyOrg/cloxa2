@@ -305,7 +305,7 @@ export function ScheduleEditor({
                         )
                       }
                       aria-label={`${t("schedule.removeBlock")}: ${t("schedule.timeFromLabel", { day: dayName, number })}`}
-                      className="focus-ring col-span-2 min-h-touch-target pressable justify-self-start rounded-control px-1 text-body text-danger sm:col-span-1"
+                      className="focus-ring col-span-2 min-h-touch-target justify-self-start rounded-control px-1 text-body text-danger pressable sm:col-span-1"
                     >
                       {t("schedule.removeBlockShort")}
                     </button>

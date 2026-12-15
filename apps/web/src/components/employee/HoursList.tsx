@@ -9,7 +9,6 @@ import { t } from "@cloxa/i18n";
 import { buttonClassName } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { SidePanel } from "../ui/SidePanel";
-import { PUSH } from "../ui/transitions";
 import { ShiftTags } from "../clock/ShiftTags";
 import { DayBar } from "./DayBar";
 import type { HoursDay } from "./hours-week";
@@ -143,7 +142,7 @@ export function HoursList({ days }: HoursListProps) {
                 onClick={() => setSelectedKey(day.key)}
                 className={cx(
                   ROW_GRID,
-                  "focus-ring w-full pressable rounded-control bg-card px-4 py-3 text-left shadow-card",
+                  "focus-ring w-full rounded-control bg-card px-4 py-3 text-left pressable shadow-card",
                   selectedKey === day.key && "lg:ring-2 lg:ring-forest lg:ring-inset",
                 )}
               >
@@ -220,7 +219,6 @@ function DayDetail({ day }: { day: HoursDay }) {
       {day.correctionHref ? (
         <Link
           href={day.correctionHref as Route}
-          transitionTypes={PUSH}
           className={buttonClassName("primary", "md", true)}
         >
           {t("hours.somethingWrong")}

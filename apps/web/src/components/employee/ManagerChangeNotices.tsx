@@ -14,7 +14,6 @@ import {
 import { writeSeen } from "@/lib/employee/seen";
 
 import { Button, buttonClassName } from "../ui/Button";
-import { PUSH } from "../ui/transitions";
 
 import { NewAnswerNotice, useSeenMarker, useUnseenAnswerInFrame } from "./NewAnswer";
 
@@ -88,7 +87,6 @@ export function ManagerChangeNotices({
         ) : null}
         <Link
           href={objectionHref(change) as Route}
-          transitionTypes={PUSH}
           className={buttonClassName("secondary", "md", true)}
         >
           {t("managerChange.notRight")}
@@ -101,7 +99,6 @@ export function ManagerChangeNotices({
       {more > 0 ? (
         <Link
           href="/app/vragen"
-          transitionTypes={PUSH}
           className="focus-ring inline-flex min-h-touch-target items-center text-subhead font-bold underline"
         >
           {t("managerChange.more", { count: more })}

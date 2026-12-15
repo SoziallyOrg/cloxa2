@@ -57,7 +57,7 @@ export function Switch({
           onCheckedChange?.(next);
         }}
         className={cx(
-          "group focus-ring relative inline-flex h-[32px] w-[72px] shrink-0 items-center rounded-[12px] p-[3px] transition-colors duration-200",
+          "group focus-ring relative inline-flex h-[32px] w-[72px] shrink-0 items-center rounded-[12px] p-[3px] transition-colors duration-(--duration-feedback)",
           // A larger invisible hit area (48px) for fingers.
           "before:absolute before:-inset-2 before:content-['']",
           "disabled:cursor-not-allowed disabled:opacity-50",
@@ -77,7 +77,7 @@ export function Switch({
         <span
           aria-hidden="true"
           className={cx(
-            "relative size-[26px] rounded-[9px] shadow-card transition-[translate,background-color] duration-200 ease-spring",
+            "relative size-[26px] rounded-[9px] shadow-card",
             on ? "translate-x-10 bg-white" : "translate-x-0 bg-field",
           )}
         />

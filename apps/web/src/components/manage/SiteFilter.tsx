@@ -49,7 +49,7 @@ export function SiteFilter({
         type="button"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className="focus-ring inline-flex h-bar-button max-w-[45vw] min-w-bar-button pressable items-center gap-1 rounded-control px-2 text-body text-ink md:max-w-xs"
+        className="focus-ring inline-flex h-bar-button max-w-[45vw] min-w-bar-button items-center gap-1 rounded-control px-2 text-body text-ink pressable md:max-w-xs"
       >
         <span className="sr-only">{t("manage.siteFilterLabel")}: </span>
         <span className="truncate">{current}</span>

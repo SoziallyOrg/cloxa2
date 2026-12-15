@@ -38,14 +38,20 @@ import { buttonClassName } from "@/components/ui/Button";
 import { ListItem, Row, Section } from "@/components/ui/List";
 import { Notice } from "@/components/ui/Notice";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
 import { StatusLine } from "@/components/ui/StatusLine";
 import { requireManager } from "@/lib/auth/context";
 import { isRole } from "@/lib/auth/routing";
 import { nowMs } from "@/lib/clock/now";
 import { addDays, correctionWindowDays } from "@/lib/corrections/days";
 import { leaverGraceEnd, mayCorrect } from "@/lib/manage/correct-access";
-import { correctedEmployeeId, correctionHref } from "@/lib/manage/correction-link";
+import {
+  correctedEmployeeId,
+  correctionHref,
+  employeeBackTarget,
+  employeeHref,
+  parseEmployeeReturn,
+} from "@/lib/manage/correction-link";
 import { STATUTE_LABEL_KEY } from "@/lib/manage/labels";
 import { assignableRolesFor, ROLE_LABEL_KEY } from "@/lib/manage/member-role";
 import { CLOCK_EVENT_COLUMNS, clockEventFromRow } from "@/lib/modules/events";
@@ -165,6 +171,10 @@ export default async function ManageEmployeeDetailPage({
   const query = await searchParams;
   const justCorrected = correctedEmployeeId(query.gecorrigeerd) === employee.id;
   const justInvited = query.uitgenodigd === "1";
+  // Where this page was opened from (Vandaag, Week or Team, with its site,
+  // week or filter), so "back" and the corrections lead there again.
+  const origin = parseEmployeeReturn(query);
+  const backTarget = employeeBackTarget(origin);
 
   const now = nowMs();
   const todayKey = brusselsDayKey(now);
@@ -444,7 +454,7 @@ export default async function ManageEmployeeDetailPage({
     : null;
 
   return (
-    <PageTransition>
+    <PageContent>
       <NavBar
         title={employee.display_name}
         subtitle={
@@ -461,7 +471,16 @@ export default async function ManageEmployeeDetailPage({
             )}
           </span>
         }
-        back={{ href: "/manage/team", label: t("manageTeam.heading") }}
+        back={{
+          href: backTarget.href,
+          label: t(
+            backTarget.place === "vandaag"
+              ? "manageToday.heading"
+              : backTarget.place === "week"
+                ? "manageWeek.heading"
+                : "manageTeam.heading",
+          ),
+        }}
       />
       {/* Two columns from 1280px: hours and plan right, facts and actions left.
           On a phone the hours come first. */}
@@ -544,6 +563,7 @@ export default async function ManageEmployeeDetailPage({
                             correctionHref(employee.id, {
                               date: dayKey,
                               returnTo: "medewerker",
+                              origin,
                             }) as Route
                           }
                           aria-label={t("manageEmployee.adjustShiftFor", {
@@ -561,7 +581,7 @@ export default async function ManageEmployeeDetailPage({
             )}
             {pages.older ? (
               <Row
-                href={`/manage/medewerker/${employee.id}?tot=${pages.older}`}
+                href={employeeHref(employee.id, origin, { tot: pages.older })}
                 title={t("manageWeek.pagePrevious")}
               />
             ) : null}
@@ -569,15 +589,15 @@ export default async function ManageEmployeeDetailPage({
               <Row
                 href={
                   pages.newer === todayKey
-                    ? `/manage/medewerker/${employee.id}`
-                    : `/manage/medewerker/${employee.id}?tot=${pages.newer}`
+                    ? employeeHref(employee.id, origin)
+                    : employeeHref(employee.id, origin, { tot: pages.newer })
                 }
                 title={t("manageWeek.pageNext")}
               />
             ) : null}
             {canCorrect ? (
               <Row
-                href={correctionHref(employee.id, { returnTo: "medewerker" })}
+                href={correctionHref(employee.id, { returnTo: "medewerker", origin })}
                 icon={PencilLine}
                 title={t("manageEmployee.addCorrection")}
                 subtitle={
@@ -870,8 +890,9 @@ export default async function ManageEmployeeDetailPage({
                             date: brusselsDayKey(openShift.start),
                             forgotClockOut: true,
                             returnTo: "medewerker",
+                            origin,
                           }
-                        : { returnTo: "medewerker" },
+                        : { returnTo: "medewerker", origin },
                     )
                   : null
               }
@@ -890,6 +911,6 @@ export default async function ManageEmployeeDetailPage({
           )}
         </div>
       </div>
-    </PageTransition>
+    </PageContent>
   );
 }

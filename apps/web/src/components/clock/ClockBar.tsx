@@ -201,4 +201,4 @@ function ClockBarRunner({ data }: { data: ClockBarData }) {
 }
 
 const BUTTON =
-  "pressable focus-ring min-h-touch-target flex-1 rounded-control px-4 text-callout font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60";
+  "pressable-large focus-ring min-h-touch-target flex-1 rounded-control px-4 text-callout font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60";

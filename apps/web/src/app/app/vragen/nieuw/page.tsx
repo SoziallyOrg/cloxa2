@@ -13,7 +13,7 @@ import { Notice } from "@/components/ui/Notice";
 import { CorrectionForm } from "@/components/employee/CorrectionForm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
 import { addDays, correctionDays } from "@/lib/corrections/days";
 import { loadManagerChange } from "@/lib/employee/manager-changes-load";
 import { reverseOfManagerChange } from "@/lib/employee/manager-change-reverse";
@@ -27,6 +27,7 @@ import { requireEmployeeArea } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { readChosenSiteId } from "@/lib/clock/site-cookie";
 import { previewHold } from "@/lib/preview";
+import { hoursWeekHref } from "@/lib/schedule/week-range";
 import { createClient } from "@/lib/supabase/server";
 
 import { submitCorrectionAction } from "../actions";
@@ -80,7 +81,7 @@ export default async function NewCorrectionPage({
     objection !== null
       ? { href: "/app", label: t("bottomNav.clock") }
       : preselected !== null
-        ? { href: "/app/uren", label: t("hours.heading") }
+        ? { href: hoursWeekHref(preselected), label: t("hours.heading") }
         : { href: "/app/vragen", label: t("questions.heading") };
 
   const { data: assignments, error: assignmentsError } = await supabase
@@ -106,7 +107,7 @@ export default async function NewCorrectionPage({
 
   if (siteId === null) {
     return (
-      <PageTransition className="flex flex-1 flex-col">
+      <PageContent className="flex flex-1 flex-col">
         <NavBar title={t("correctionForm.step1Title")} back={back} />
         <div className="flex flex-1 flex-col justify-center pb-10">
           <EmptyState
@@ -115,7 +116,7 @@ export default async function NewCorrectionPage({
             body={t("sitePicker.none")}
           />
         </div>
-      </PageTransition>
+      </PageContent>
     );
   }
 

@@ -43,7 +43,7 @@ export function RequestsPanelButton({ count }: { count: number }) {
       aria-haspopup="dialog"
       onClick={() => setOpen(true)}
       className={cx(
-        "focus-ring inline-flex min-h-bar-button pressable items-center justify-center gap-2 rounded-control border-[1.5px] border-line bg-card px-4 text-body font-bold text-ink xl:hidden",
+        "focus-ring inline-flex min-h-bar-button items-center justify-center gap-2 rounded-control border-[1.5px] border-line bg-card px-4 text-body font-bold text-ink pressable xl:hidden",
       )}
     >
       {t("manageToday.tabRequests")}

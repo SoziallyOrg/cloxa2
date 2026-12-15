@@ -7,7 +7,7 @@ import type { SchedulePattern } from "@cloxa/db";
 import { ScheduleEditor } from "@/components/manage/ScheduleEditor";
 import { List, Row, Section } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
 import { nowMs } from "@/lib/clock/now";
@@ -93,7 +93,7 @@ export default async function ManageEmployeeSchedulePage({
   const boundAction = setScheduleAction.bind(null, employee.id);
 
   return (
-    <PageTransition>
+    <PageContent>
       <NavBar
         title={t("schedule.heading")}
         subtitle={employee.display_name}
@@ -149,6 +149,6 @@ export default async function ManageEmployeeSchedulePage({
           );
         })}
       </List>
-    </PageTransition>
+    </PageContent>
   );
 }

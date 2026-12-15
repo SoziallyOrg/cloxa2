@@ -18,3 +18,21 @@ export function isWideManagePage(pathname: string): boolean {
   // An employee's page is wide; the schedule editor under it is a form.
   return /^\/manage\/medewerker\/[^/]+\/?$/.test(pathname);
 }
+
+/**
+ * Which pages fill the docked detail column (`SidePanel`): Vandaag, Team and
+ * Vragen for managers, Uren for employees. The frame reserves the 330px
+ * column from the first render on these, so the page never changes width
+ * after hydration.
+ */
+const SIDE_PANEL_PATHS = [
+  "/manage",
+  "/manage/team",
+  "/manage/vragen",
+  "/app/uren",
+] as const;
+
+export function usesSidePanel(pathname: string): boolean {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  return SIDE_PANEL_PATHS.some((candidate) => candidate === path);
+}
