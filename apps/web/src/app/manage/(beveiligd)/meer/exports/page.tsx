@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { DataHead, DataTable, Td, Th, Tr } from "@/components/ui/DataTable";
 import { ListItem, Section } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
 import { nowMs } from "@/lib/clock/now";
@@ -209,7 +209,7 @@ export default async function ManageExportsPage() {
     "focus-ring inline-flex min-h-touch-target items-center rounded-control px-1 text-subhead font-bold text-ink underline underline-offset-4";
 
   return (
-    <PageTransition>
+    <PageContent>
       <NavBar title={t("exports.heading")} subtitle={t("exports.intro")} />
       <div className="flex flex-col gap-7 px-gutter pb-10 md:px-gutter-desktop">
         <ExportForm
@@ -341,6 +341,6 @@ export default async function ManageExportsPage() {
           </>
         )}
       </div>
-    </PageTransition>
+    </PageContent>
   );
 }

@@ -18,7 +18,7 @@ import { DataHead, DataTable, Td, Th, Tr } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Row, Section } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
 import { auditActorLabel } from "@/lib/audit/actor";
@@ -269,7 +269,7 @@ export default async function ManageAuditPage({
   }
 
   return (
-    <PageTransition>
+    <PageContent>
       <NavBar
         title={t("audit.heading")}
         back={{ href: "/manage/meer", label: t("manageMore.heading") }}
@@ -378,6 +378,6 @@ export default async function ManageAuditPage({
           <AuditPager hasPrevious={cursor !== null} nextHref={nextHref} />
         </div>
       </div>
-    </PageTransition>
+    </PageContent>
   );
 }

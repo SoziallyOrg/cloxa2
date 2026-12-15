@@ -28,7 +28,6 @@ import { KlokTopBar } from "@/components/employee/roles";
 import { SitePicker } from "@/components/clock/SitePicker";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageContent } from "@/components/ui/PageContent";
-import { RefreshButton } from "@/components/ui/RefreshButton";
 import { previewHold } from "@/lib/preview";
 import { requireEmployeeArea } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
@@ -70,10 +69,8 @@ const EVENT_LABEL: Partial<Record<ClockEventType, CatalogKey>> = {
 function KlokFrame({ children }: { children: React.ReactNode }) {
   return (
     <PageContent className="flex flex-1 flex-col">
+      {/* No refresh control: the clock is live, and Klok keeps one obvious action. */}
       <div className="flex flex-1 flex-col">{children}</div>
-      <div className="px-gutter pb-4 md:px-gutter-desktop">
-        <RefreshButton />
-      </div>
     </PageContent>
   );
 }
