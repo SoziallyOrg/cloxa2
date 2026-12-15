@@ -169,6 +169,20 @@ panel closes that surface first, then opens; focus returns to the trigger.
 - **Modal** (`ui/Modal`): a short focused task: PIN, pairing code, offboarding decision.
   **Alert**: a yes/no with consequences. No bottom sheets, grabbers or drag.
 
+## Lists (search, filter, sort)
+
+One toolbar (`components/ui/ListToolbar`) for every operational list: segment tabs above
+it, then a search field, the site select and a "Filters" button with a count (extra
+criteria open inline, no modal), removable chips with "Wis filters", a polite result
+count and a sort (a labelled select on phones, `aria-sort` header buttons on tables).
+Results stay visible while the server updates. "Meer tonen" pages by a `meer` count;
+filters run in the query before the limit, with an id tie-breaker. An empty list and an
+empty search result are different states.
+
+Privacy: the URL carries structured values only (site id, status word, segment, sort,
+dates, category), parsed through `lib/list/filter-state.ts`. There is no free-text field
+kind: names, e-mails, codes and reasons stay in client state.
+
 ## Accessibility (non-negotiable)
 
 Text contrast ≥4.5:1 (lime is only a background with `forest-deep` text, or a non-text

@@ -4,31 +4,19 @@ import {
   activePanelTab,
   groupPeople,
   hasLiveAttention,
+  matchesTodayFilter,
   requestTiles,
   statusGroup,
+  todayCounts,
   trackTone,
+  type FilterablePerson,
 } from "./today-board";
 
 describe("statusGroup", () => {
-  it("puts attention before working or break", () => {
-    expect(statusGroup({ open: true, onBreak: false, hasAttention: true })).toBe(
-      "attention",
-    );
-    expect(statusGroup({ open: false, onBreak: false, hasAttention: true })).toBe(
-      "attention",
-    );
-  });
-
   it("splits open shifts into working and break, the rest is idle", () => {
-    expect(statusGroup({ open: true, onBreak: false, hasAttention: false })).toBe(
-      "working",
-    );
-    expect(statusGroup({ open: true, onBreak: true, hasAttention: false })).toBe(
-      "break",
-    );
-    expect(statusGroup({ open: false, onBreak: false, hasAttention: false })).toBe(
-      "idle",
-    );
+    expect(statusGroup({ open: true, onBreak: false })).toBe("working");
+    expect(statusGroup({ open: true, onBreak: true })).toBe("break");
+    expect(statusGroup({ open: false, onBreak: false })).toBe("idle");
   });
 });
 
@@ -45,9 +33,6 @@ describe("hasLiveAttention", () => {
   it("ignores a flag on a past shift, so someone working now stays working", () => {
     const live = hasLiveAttention([{ reason: "reviewShift" }]);
     expect(live).toBe(false);
-    expect(statusGroup({ open: true, onBreak: false, hasAttention: live })).toBe(
-      "working",
-    );
     expect(trackTone({ open: true, hasAttention: live })).toBe("working");
   });
 
@@ -66,14 +51,10 @@ describe("groupPeople", () => {
     const grouped = groupPeople([
       { id: "a", group: "idle" as const },
       { id: "b", group: "working" as const },
-      { id: "c", group: "attention" as const },
+      { id: "c", group: "break" as const },
       { id: "d", group: "working" as const },
     ]);
-    expect(grouped.map((entry) => entry.group)).toEqual([
-      "working",
-      "attention",
-      "idle",
-    ]);
+    expect(grouped.map((entry) => entry.group)).toEqual(["working", "break", "idle"]);
     expect(grouped[0]?.people.map((person) => person.id)).toEqual(["b", "d"]);
   });
 });
@@ -137,5 +118,39 @@ describe("requestTiles", () => {
       was: "16:00",
       wordt: null,
     });
+  });
+});
+
+describe("Vandaag status filters", () => {
+  // Seven people with something to look at, but only two of them live: the
+  // number and the filter must still be the same seven.
+  const people: (FilterablePerson & { id: string })[] = [
+    { id: "w1", group: "working", hasAttention: false },
+    { id: "w2", group: "working", hasAttention: true },
+    { id: "b1", group: "break", hasAttention: false },
+    { id: "i1", group: "idle", hasAttention: true },
+    { id: "i2", group: "idle", hasAttention: true },
+    { id: "i3", group: "idle", hasAttention: false },
+  ];
+
+  it("counts working, break and idle as exclusive groups that add up to everybody", () => {
+    const counts = todayCounts(people);
+    expect(counts).toMatchObject({ working: 2, onBreak: 1, idle: 3 });
+    expect(counts.working + counts.onBreak + counts.idle).toBe(people.length);
+  });
+
+  it("counts attention as a flag across the groups", () => {
+    expect(todayCounts(people).attention).toBe(3);
+  });
+
+  it("shows exactly the counted people for every filter", () => {
+    const counts = todayCounts(people);
+    const shown = (filter: Parameters<typeof matchesTodayFilter>[1]) =>
+      people.filter((person) => matchesTodayFilter(person, filter));
+    expect(shown("werkt")).toHaveLength(counts.working);
+    expect(shown("pauze")).toHaveLength(counts.onBreak);
+    expect(shown("niet-bezig")).toHaveLength(counts.idle);
+    expect(shown("aandacht").map((person) => person.id)).toEqual(["w2", "i1", "i2"]);
+    expect(shown(null)).toHaveLength(people.length);
   });
 });

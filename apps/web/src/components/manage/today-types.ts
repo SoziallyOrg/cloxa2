@@ -31,6 +31,8 @@ export interface TodayPerson {
   readonly id: string;
   readonly name: string;
   readonly group: StatusGroup;
+  /** Anything to look at (any "aandacht" item): the same rule as the aandacht number. */
+  readonly hasAttention: boolean;
   readonly tone: TrackTone;
   readonly track: TimelineRowModel;
   /** "4u 12", or `null` when nothing was worked today. */

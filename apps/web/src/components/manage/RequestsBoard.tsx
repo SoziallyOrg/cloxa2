@@ -45,6 +45,8 @@ export function RequestsBoard({
   const rejectNoteFor = (id: string) =>
     id === staleId ? { rejectNote: t("manageVragen.rejectNotePrefill") } : {};
   const selected = requests.find((request) => request.id === selectedId) ?? null;
+  // A filter that removes the chosen request also clears the choice.
+  if (selectedId !== null && selected === null) setSelectedId(null);
   const pending = requests.some((request) => request.decision === undefined);
   const actions = pending ? { approveAction, rejectAction } : {};
 

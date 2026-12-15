@@ -11,11 +11,20 @@ import { ChevronDown, Download, FileDown } from "lucide-react";
 import { ExportForm } from "@/components/exports/ExportForm";
 import { buttonClassName } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import {
+  ListMore,
+  ListNav,
+  ListResults,
+  ListToolbar,
+  NoResults,
+  type ToolbarFilter,
+} from "@/components/ui/ListToolbar";
 import { DataHead, DataTable, Td, Th, Tr } from "@/components/ui/DataTable";
 import { ListItem, Section } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
+import { pageLimit, parseListParams, type ListSpec } from "@/lib/list/filter-state";
 import { previewHold } from "@/lib/preview";
 import { nowMs } from "@/lib/clock/now";
 import { periodQuickPicks } from "@/lib/exports/brussels";
@@ -27,7 +36,16 @@ import { createClient } from "@/lib/supabase/server";
 
 import { createExportAction } from "./actions";
 
-const LIST_LIMIT = 50;
+const PAGE_SIZE = 50;
+const MAX_PAGES = 10;
+
+/** History filters: the covered period and a site (an id). Newest first, always. */
+const EXPORTS_SPEC = {
+  site: { kind: "id" },
+  from: { kind: "date" },
+  to: { kind: "date" },
+  meer: { kind: "count", max: MAX_PAGES },
+} as const satisfies ListSpec;
 
 interface CheckFile {
   segment: string;
@@ -66,28 +84,47 @@ async function loadAgencies(
   return [...names].sort((a, b) => a.localeCompare(b, "nl-BE"));
 }
 
-export default async function ManageExportsPage() {
+export default async function ManageExportsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const context = await requireManager();
   await previewHold();
   const supabase = await createClient();
+  const values = parseListParams(EXPORTS_SPEC, await searchParams);
 
   // Exportable sites, the export history and the enabled modules need nothing
   // from each other. Never select content here: it is only served through the
   // audited download.
-  const [sites, { data: exportRows, error: exportsError }, enabledModules] =
-    await Promise.all([
-      loadExportableSites(supabase, context.membership),
-      supabase
-        .from("exports")
-        .select(
-          "id, period_from, period_to, format_version, site_ids, row_count, created_by, created_at, content_sha256, signing_key_id, interim_agency",
-        )
-        .eq("organization_id", context.membership.organizationId)
-        .order("created_at", { ascending: false })
-        .limit(LIST_LIMIT),
-      loadEnabledModules(supabase, context.membership.organizationId),
-    ]);
+  const [sites, enabledModules] = await Promise.all([
+    loadExportableSites(supabase, context.membership),
+    loadEnabledModules(supabase, context.membership.organizationId),
+  ]);
+  const siteId =
+    values.site && sites.some((site) => site.id === values.site) ? values.site : null;
+  // Filters go in the query, before the limit; the id breaks ties so "meer
+  // tonen" never repeats or skips a row. A period overlaps when it ends after
+  // `from` and starts before `to`. An export without sites covers all of them.
+  let historyQuery = supabase
+    .from("exports")
+    .select(
+      "id, period_from, period_to, format_version, site_ids, row_count, created_by, created_at, content_sha256, signing_key_id, interim_agency",
+    )
+    .eq("organization_id", context.membership.organizationId);
+  if (values.from) historyQuery = historyQuery.gte("period_to", values.from);
+  if (values.to) historyQuery = historyQuery.lte("period_from", values.to);
+  if (siteId)
+    historyQuery = historyQuery.or(`site_ids.is.null,site_ids.cs.{${siteId}}`);
+  const { data: loadedRows, error: exportsError } = await historyQuery
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(pageLimit(values.meer, PAGE_SIZE));
   if (exportsError) throw new Error(`exports_unavailable:${exportsError.code}`);
+  const shownLimit = PAGE_SIZE * Number(values.meer ?? 1);
+  const hasMore = loadedRows.length > shownLimit;
+  const exportRows = loadedRows.slice(0, shownLimit);
+  const filtered = siteId !== null || values.from !== null || values.to !== null;
   const siteNames = new Map(sites.map((site) => [site.id, site.name]));
 
   // With the interim module on: the agencies of the workers this manager sees.
@@ -212,6 +249,23 @@ export default async function ManageExportsPage() {
   const DOWNLOAD =
     "focus-ring inline-flex min-h-touch-target items-center rounded-control px-1 text-subhead font-bold text-ink underline underline-offset-4";
 
+  const filters: ToolbarFilter[] = [
+    ...(sites.length > 1
+      ? [
+          {
+            kind: "select" as const,
+            key: "site",
+            label: t("manage.siteFilterLabel"),
+            allLabel: t("manage.siteFilterAll"),
+            options: sites.map((site) => ({ value: site.id, label: site.name })),
+            primary: true,
+          },
+        ]
+      : []),
+    { kind: "date", key: "from", label: t("exports.filterFrom") },
+    { kind: "date", key: "to", label: t("exports.filterTo") },
+  ];
+
   return (
     <PageContent>
       <NavBar title={t("exports.heading")} subtitle={t("exports.intro")} />
@@ -223,127 +277,164 @@ export default async function ManageExportsPage() {
           action={createExportAction}
         />
 
-        {exportRows.length === 0 ? (
-          <div className="rounded-card bg-card shadow-card">
-            <EmptyState
-              icon={FileDown}
-              title={t("exports.empty")}
-              body={t("exports.emptyBody")}
+        <ListNav
+          basePath="/manage/meer/exports"
+          spec={EXPORTS_SPEC}
+          values={{ ...values, site: siteId }}
+          filterKeys={["site", "from", "to"]}
+        >
+          {exportRows.length > 0 || filtered ? (
+            <ListToolbar
+              filters={filters}
+              count={
+                exportRows.length === 0
+                  ? null
+                  : [
+                      t("list.countExports", { count: exportRows.length }),
+                      hasMore ? t("list.hasMore") : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+              }
             />
-          </div>
-        ) : (
-          <>
-            <div className="lg:hidden">
-              <Section
-                header={t("exports.listHeading")}
-                footer={t("exports.indicative")}
-              >
-                {exportRows.map((row) => {
-                  const createdAt = new Date(row.created_at);
-                  const period = t("exports.period", {
-                    from: dateLabel(row.period_from),
-                    to: dateLabel(row.period_to),
-                  });
-                  return (
-                    <ListItem key={row.id} className="gap-3 py-3">
-                      <div className="flex min-w-0 flex-col">
-                        <p className="text-body break-words">{period}</p>
-                        <p className="text-subhead text-ink-2">
-                          {[
-                            sitesLabel(row.site_ids),
-                            row.interim_agency
-                              ? t("exports.agencyValue", { agency: row.interim_agency })
-                              : null,
-                            t("exports.rows", { count: row.row_count }),
-                            t("exports.createdBy", {
-                              name: creatorLabel(row.created_by),
-                              date: `${formatBrusselsDate(createdAt)} ${formatBrusselsTime(createdAt)}`,
-                            }),
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                        <p className="font-mono text-footnote text-ink-2">
-                          {t("exports.hash", { hash: shortHash(row.content_sha256) })}
-                        </p>
-                        <p className="text-footnote text-ink-2">
-                          {formatLabel(row.format_version)}
-                        </p>
-                        {row.signing_key_id === DEV_UNSIGNED_KEY_ID ? (
-                          <p className="text-footnote text-ink-2">
-                            {t("exports.devUnsigned")}
-                          </p>
-                        ) : null}
-                      </div>
-                      {downloads(row, period)}
-                    </ListItem>
-                  );
-                })}
-              </Section>
-            </div>
+          ) : null}
+          <ListResults>
+            {exportRows.length === 0 ? (
+              filtered ? (
+                <NoResults kind="items" />
+              ) : (
+                <div className="rounded-card bg-card shadow-card">
+                  <EmptyState
+                    icon={FileDown}
+                    title={t("exports.empty")}
+                    body={t("exports.emptyBody")}
+                  />
+                </div>
+              )
+            ) : (
+              <>
+                <div className="lg:hidden">
+                  <Section
+                    header={t("exports.listHeading")}
+                    footer={t("exports.indicative")}
+                  >
+                    {exportRows.map((row) => {
+                      const createdAt = new Date(row.created_at);
+                      const period = t("exports.period", {
+                        from: dateLabel(row.period_from),
+                        to: dateLabel(row.period_to),
+                      });
+                      return (
+                        <ListItem key={row.id} className="gap-3 py-3">
+                          <div className="flex min-w-0 flex-col">
+                            <p className="text-body break-words">{period}</p>
+                            <p className="text-subhead text-ink-2">
+                              {[
+                                sitesLabel(row.site_ids),
+                                row.interim_agency
+                                  ? t("exports.agencyValue", {
+                                      agency: row.interim_agency,
+                                    })
+                                  : null,
+                                t("exports.rows", { count: row.row_count }),
+                                t("exports.createdBy", {
+                                  name: creatorLabel(row.created_by),
+                                  date: `${formatBrusselsDate(createdAt)} ${formatBrusselsTime(createdAt)}`,
+                                }),
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </p>
+                            <p className="font-mono text-footnote text-ink-2">
+                              {t("exports.hash", {
+                                hash: shortHash(row.content_sha256),
+                              })}
+                            </p>
+                            <p className="text-footnote text-ink-2">
+                              {formatLabel(row.format_version)}
+                            </p>
+                            {row.signing_key_id === DEV_UNSIGNED_KEY_ID ? (
+                              <p className="text-footnote text-ink-2">
+                                {t("exports.devUnsigned")}
+                              </p>
+                            ) : null}
+                          </div>
+                          {downloads(row, period)}
+                        </ListItem>
+                      );
+                    })}
+                  </Section>
+                </div>
 
-            <section className="hidden flex-col gap-2 lg:flex">
-              <h2 className="px-1 text-footnote font-bold text-ink-2">
-                {t("exports.listHeading")}
-              </h2>
-              <DataTable label={t("exports.listHeading")}>
-                <DataHead>
-                  <Th>{t("exports.periodColumn")}</Th>
-                  <Th>{t("exports.sitesColumn")}</Th>
-                  <Th align="right">{t("exports.rowsColumn")}</Th>
-                  <Th>{t("exports.createdColumn")}</Th>
-                  <Th>{t("exports.hashColumn")}</Th>
-                  <Th>{t("exports.downloadColumn")}</Th>
-                </DataHead>
-                <tbody>
-                  {exportRows.map((row) => {
-                    const createdAt = new Date(row.created_at);
-                    const period = t("exports.period", {
-                      from: dateLabel(row.period_from),
-                      to: dateLabel(row.period_to),
-                    });
-                    return (
-                      <Tr key={row.id}>
-                        <Td className="font-semibold">{period}</Td>
-                        <Td>
-                          {sitesLabel(row.site_ids)}
-                          {row.interim_agency ? (
-                            <span className="block text-footnote text-ink-2">
-                              {t("exports.agencyValue", { agency: row.interim_agency })}
-                            </span>
-                          ) : null}
-                        </Td>
-                        <Td align="right" className="tabular-nums">
-                          {row.row_count}
-                        </Td>
-                        <Td>
-                          {creatorLabel(row.created_by)}
-                          <span className="block text-footnote text-ink-2 tabular-nums">
-                            {formatBrusselsDate(createdAt)}{" "}
-                            {formatBrusselsTime(createdAt)}
-                          </span>
-                        </Td>
-                        <Td className="font-mono text-footnote text-ink-2">
-                          {shortHash(row.content_sha256)}
-                          <span className="block font-sans">
-                            {formatLabel(row.format_version)}
-                          </span>
-                          {row.signing_key_id === DEV_UNSIGNED_KEY_ID ? (
-                            <span className="block font-sans">
-                              {t("exports.devUnsigned")}
-                            </span>
-                          ) : null}
-                        </Td>
-                        <Td className="min-w-64">{downloads(row, period)}</Td>
-                      </Tr>
-                    );
-                  })}
-                </tbody>
-              </DataTable>
-              <p className="px-1 text-subhead text-ink-2">{t("exports.indicative")}</p>
-            </section>
-          </>
-        )}
+                <section className="hidden flex-col gap-2 lg:flex">
+                  <h2 className="px-1 text-footnote font-bold text-ink-2">
+                    {t("exports.listHeading")}
+                  </h2>
+                  <DataTable label={t("exports.listHeading")}>
+                    <DataHead>
+                      <Th>{t("exports.periodColumn")}</Th>
+                      <Th>{t("exports.sitesColumn")}</Th>
+                      <Th align="right">{t("exports.rowsColumn")}</Th>
+                      <Th>{t("exports.createdColumn")}</Th>
+                      <Th>{t("exports.hashColumn")}</Th>
+                      <Th>{t("exports.downloadColumn")}</Th>
+                    </DataHead>
+                    <tbody>
+                      {exportRows.map((row) => {
+                        const createdAt = new Date(row.created_at);
+                        const period = t("exports.period", {
+                          from: dateLabel(row.period_from),
+                          to: dateLabel(row.period_to),
+                        });
+                        return (
+                          <Tr key={row.id}>
+                            <Td className="font-semibold">{period}</Td>
+                            <Td>
+                              {sitesLabel(row.site_ids)}
+                              {row.interim_agency ? (
+                                <span className="block text-footnote text-ink-2">
+                                  {t("exports.agencyValue", {
+                                    agency: row.interim_agency,
+                                  })}
+                                </span>
+                              ) : null}
+                            </Td>
+                            <Td align="right" className="tabular-nums">
+                              {row.row_count}
+                            </Td>
+                            <Td>
+                              {creatorLabel(row.created_by)}
+                              <span className="block text-footnote text-ink-2 tabular-nums">
+                                {formatBrusselsDate(createdAt)}{" "}
+                                {formatBrusselsTime(createdAt)}
+                              </span>
+                            </Td>
+                            <Td className="font-mono text-footnote text-ink-2">
+                              {shortHash(row.content_sha256)}
+                              <span className="block font-sans">
+                                {formatLabel(row.format_version)}
+                              </span>
+                              {row.signing_key_id === DEV_UNSIGNED_KEY_ID ? (
+                                <span className="block font-sans">
+                                  {t("exports.devUnsigned")}
+                                </span>
+                              ) : null}
+                            </Td>
+                            <Td className="min-w-64">{downloads(row, period)}</Td>
+                          </Tr>
+                        );
+                      })}
+                    </tbody>
+                  </DataTable>
+                  <p className="px-1 text-subhead text-ink-2">
+                    {t("exports.indicative")}
+                  </p>
+                </section>
+              </>
+            )}
+          </ListResults>
+          <ListMore countKey="meer" max={MAX_PAGES} hasMore={hasMore} />
+        </ListNav>
       </div>
     </PageContent>
   );

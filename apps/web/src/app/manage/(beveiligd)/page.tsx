@@ -26,11 +26,12 @@ import {
 } from "@/components/manage/RequestsPanelState";
 import { SiteFilter } from "@/components/manage/SiteFilter";
 import { TodayBoard } from "@/components/manage/TodayBoard";
+import { TodayFilters } from "@/components/manage/TodayFilters";
 import type { PersonBlock, TodayPerson } from "@/components/manage/today-types";
 import { Notice } from "@/components/ui/Notice";
 import { NavBar, NavBarButton } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
-import { StatBlock } from "@/components/ui/StatBlock";
+import { ListNav } from "@/components/ui/ListToolbar";
 import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { addDays } from "@/lib/corrections/days";
@@ -46,12 +47,18 @@ import {
   type ScheduledStart,
 } from "@/lib/manage/attention";
 import { loadBoardEventRows } from "@/lib/manage/board-events";
-import { boardCounts, type BoardPerson } from "@/lib/manage/board-counts";
 import { GROUP_LABEL_KEY } from "@/lib/manage/labels";
 import { decideErrorKey } from "@/lib/manage/errors";
 import { loadPendingCount } from "@/lib/manage/pending-count";
 import { loadRequests } from "@/lib/manage/requests";
-import { hasLiveAttention, statusGroup, trackTone } from "@/lib/manage/today-board";
+import {
+  hasLiveAttention,
+  matchesTodayFilter,
+  statusGroup,
+  todayCounts,
+  TODAY_FILTERS,
+  trackTone,
+} from "@/lib/manage/today-board";
 import {
   boardWindow,
   nightLookbackStart,
@@ -72,6 +79,7 @@ import {
   correctionHref,
   employeeHref,
 } from "@/lib/manage/correction-link";
+import { parseListParams, type ListSpec } from "@/lib/list/filter-state";
 import { previewHold } from "@/lib/preview";
 import { loadSchedules } from "@/lib/schedule/batch";
 import { createClient } from "@/lib/supabase/server";
@@ -85,6 +93,12 @@ const EVENTS_LOOKBACK_MS = 3 * 24 * 3600 * 1000;
 // offline read on `occurred_at` too, so it stays a small index range.
 const OFFLINE_BACKDATE_MS = 72 * 3600 * 1000;
 const PANEL_REQUESTS = 20;
+
+/** `?site=` and `?toon=`: both ids and words from a fixed list, nothing typed. */
+const TODAY_SPEC = {
+  site: { kind: "id" },
+  toon: { kind: "enum", values: TODAY_FILTERS },
+} as const satisfies ListSpec;
 
 const time = (at: number) => formatBrusselsTime(new Date(at));
 
@@ -179,7 +193,10 @@ export default async function ManagePage({
   const now = nowMs();
   const todayKey = brusselsDayKey(now);
   const params = await searchParams;
-  const siteRaw = Array.isArray(params.site) ? params.site[0] : params.site;
+  const listValues = parseListParams(TODAY_SPEC, params);
+  const siteRaw = listValues.site;
+  const statusFilter = (listValues.toon ?? null) as
+    (typeof TODAY_FILTERS)[number] | null;
   const errorRaw = Array.isArray(params.error) ? params.error[0] : params.error;
   const errorKey = decideErrorKey(errorRaw);
   const correctedId = correctedEmployeeId(params.gecorrigeerd);
@@ -354,7 +371,6 @@ export default async function ManagePage({
   const weekPlannedByEmployee = new Map<string, number>();
   const effectiveByEmployee = new Map<string, readonly ClockEvent[]>();
   const blocksByEmployee = new Map<string, PlannedBlock[]>();
-  const boardPeople: BoardPerson[] = [];
 
   for (const employee of visibleEmployees) {
     const effective = effectiveEvents(eventsByEmployee.get(employee.id) ?? []);
@@ -428,11 +444,6 @@ export default async function ManagePage({
         startAt: firstBlock.start,
       });
     }
-    boardPeople.push({
-      open: open ? { onBreak: open.openBreak } : null,
-      clockedToday,
-      firstStartToday: firstBlock?.start ?? null,
-    });
 
     if (open) {
       openShifts.push({
@@ -444,10 +455,6 @@ export default async function ManagePage({
       });
     }
   }
-  const { working: workingCount, onBreak: onBreakCount } = boardCounts(
-    boardPeople,
-    now,
-  );
 
   const day = boardWindow({
     dayKey: todayKey,
@@ -575,7 +582,6 @@ export default async function ManagePage({
     const group = statusGroup({
       open: open !== undefined,
       onBreak: open?.openBreak ?? false,
-      hasAttention: liveAttention,
     });
 
     // The ring measures against today's plan, or an 8-hour day without one.
@@ -661,6 +667,7 @@ export default async function ManagePage({
       id: employee.id,
       name: employee.display_name,
       group,
+      hasAttention: attentionItemsOfPerson.length > 0,
       tone: trackTone({
         open: open !== undefined,
         hasAttention: liveAttention,
@@ -701,7 +708,11 @@ export default async function ManagePage({
   const subtitle = [formatBrusselsLongDay(new Date(now)), siteName]
     .filter(Boolean)
     .join(" · ");
-  const idleCount = Math.max(0, visibleEmployees.length - workingCount - onBreakCount);
+  // All four numbers come from the same people the filters show.
+  const counts = todayCounts(people);
+  const shownPeople = people.filter((person) =>
+    matchesTodayFilter(person, statusFilter),
+  );
 
   return (
     <PageContent>
@@ -715,7 +726,11 @@ export default async function ManagePage({
             trailing={
               <>
                 {siteRows.length > 1 ? (
-                  <SiteFilter sites={siteRows} selectedSiteId={selectedSiteId} />
+                  <SiteFilter
+                    sites={siteRows}
+                    selectedSiteId={selectedSiteId}
+                    keep={statusFilter ? { toon: statusFilter } : {}}
+                  />
                 ) : null}
                 <RequestsPanelButton
                   count={Math.max(pendingCount, pendingRequests.length)}
@@ -731,58 +746,41 @@ export default async function ManagePage({
               </>
             }
           />
-          <div className="@container flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
-            <div
-              role="group"
-              aria-label={t("manage.numbersLabel")}
-              aria-live="polite"
-              className="grid grid-cols-2 gap-3 @xl:grid-cols-4"
-            >
-              <StatBlock
-                tone="forest"
-                value={workingCount}
-                label={t("manageToday.statWorking")}
-              />
-              <StatBlock
-                tone="break"
-                value={onBreakCount}
-                label={t("manageToday.statBreak")}
-              />
-              <StatBlock
-                tone="idle"
-                value={idleCount}
-                label={t("manageToday.statIdle")}
-              />
-              <StatBlock
-                tone="danger"
-                value={attentionByPerson.size}
-                label={t("manageToday.statAttention")}
+          <ListNav
+            basePath="/manage"
+            spec={TODAY_SPEC}
+            values={{ ...listValues, site: selectedSiteId }}
+            filterKeys={["toon"]}
+          >
+            <div className="@container flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
+              <TodayFilters counts={counts} />
+              {errorKey ? <Notice tone="error">{t(errorKey)}</Notice> : null}
+              {correctedName ? (
+                <Notice tone="success">
+                  {t("manageCorrection.saved", { name: correctedName })}
+                </Notice>
+              ) : null}
+              <TodayBoard
+                people={shownPeople}
+                allPeople={people}
+                siteScoped={selectedSiteId !== null}
+                nowPct={nowPct(now, day)}
+                ticks={windowTicks(day)}
+                nowLabel={time(now)}
+                windowLabel={
+                  brusselsDayKey(day.start) === brusselsDayKey(day.end)
+                    ? `${time(day.start)} – ${time(day.end)}`
+                    : // The window reaches back into yesterday (an open shift from
+                      // then): name both days, or "18:00 – 22:00" reads as 4 hours.
+                      `${formatBrusselsShortDate(new Date(day.start))} ${time(day.start)} – ${formatBrusselsShortDate(new Date(day.end))} ${time(day.end)}`
+                }
+                requests={pendingRequests}
+                totalRequests={Math.max(pendingCount, pendingRequests.length)}
+                approveAction={approveCorrectionAction}
+                rejectAction={rejectCorrectionAction}
               />
             </div>
-            {errorKey ? <Notice tone="error">{t(errorKey)}</Notice> : null}
-            {correctedName ? (
-              <Notice tone="success">
-                {t("manageCorrection.saved", { name: correctedName })}
-              </Notice>
-            ) : null}
-            <TodayBoard
-              people={people}
-              nowPct={nowPct(now, day)}
-              ticks={windowTicks(day)}
-              nowLabel={time(now)}
-              windowLabel={
-                brusselsDayKey(day.start) === brusselsDayKey(day.end)
-                  ? `${time(day.start)} – ${time(day.end)}`
-                  : // The window reaches back into yesterday (an open shift from
-                    // then): name both days, or "18:00 – 22:00" reads as 4 hours.
-                    `${formatBrusselsShortDate(new Date(day.start))} ${time(day.start)} – ${formatBrusselsShortDate(new Date(day.end))} ${time(day.end)}`
-              }
-              requests={pendingRequests}
-              totalRequests={Math.max(pendingCount, pendingRequests.length)}
-              approveAction={approveCorrectionAction}
-              rejectAction={rejectCorrectionAction}
-            />
-          </div>
+          </ListNav>
         </RequestsPanelProvider>
       </>
     </PageContent>

@@ -36,7 +36,6 @@ const COLUMNS = "@xl:grid-cols-[minmax(8rem,11.5rem)_minmax(0,1fr)_minmax(8rem,1
 const GROUP_TONE: Record<StatusGroup, StatTone> = {
   working: "forest",
   break: "break",
-  attention: "danger",
   idle: "idle",
 };
 

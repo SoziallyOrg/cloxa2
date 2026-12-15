@@ -35,14 +35,18 @@ export function Th({
   children,
   align = "left",
   className,
+  sort,
 }: {
   children: ReactNode;
   align?: "left" | "right";
-  className?: string;
+  className?: string | undefined;
+  /** Sortable column (its content is a button): which way it sorts now. */
+  sort?: "ascending" | "descending" | "none";
 }) {
   return (
     <th
       scope="col"
+      aria-sort={sort}
       className={cx(
         "px-4 py-3 text-caption whitespace-nowrap text-ink-2",
         align === "right" ? "text-right" : "text-left",

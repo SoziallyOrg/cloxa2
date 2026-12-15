@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { ScrollText, X } from "lucide-react";
+import { ScrollText } from "lucide-react";
 
 import { brusselsDayKey } from "@cloxa/domain";
 import {
@@ -11,12 +11,18 @@ import {
   t,
 } from "@cloxa/i18n";
 
-import { AuditFilterSheet } from "@/components/manage/AuditFilterSheet";
 import { AuditPager } from "@/components/manage/AuditPager";
 import { AuditVerifyButton } from "@/components/manage/AuditVerifyButton";
 import { DataHead, DataTable, Td, Th, Tr } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Row, Section } from "@/components/ui/List";
+import {
+  ListNav,
+  ListResults,
+  ListToolbar,
+  NoResults,
+  type ToolbarFilter,
+} from "@/components/ui/ListToolbar";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
@@ -31,7 +37,7 @@ import {
   describeAuditEntry,
   entityLabelKey,
 } from "@/lib/audit/describe";
-import { parseAuditFilters } from "@/lib/audit/filters";
+import { AUDIT_FILTER_KEYS, AUDIT_SPEC, parseAuditFilters } from "@/lib/audit/filters";
 import {
   auditKeysetFilter,
   decodeAuditCursor,
@@ -268,24 +274,37 @@ export default async function ManageAuditPage({
     });
   }
 
+  const toolbarFilters: ToolbarFilter[] = [
+    {
+      kind: "select",
+      key: "category",
+      label: t("audit.filterCategory"),
+      allLabel: t("audit.filterCategoryAll"),
+      options: AUDIT_CATEGORIES.map((category) => {
+        const key = categoryLabelKey(category);
+        return { value: category, label: key ? t(key) : category };
+      }),
+      primary: true,
+    },
+    { kind: "date", key: "from", label: t("audit.filterFrom") },
+    { kind: "date", key: "to", label: t("audit.filterTo") },
+    {
+      kind: "select",
+      key: "actor",
+      label: t("audit.filterActor"),
+      allLabel: t("audit.filterActorAll"),
+      options: actorOptions.map((option) => ({
+        value: option.userId,
+        label: option.name,
+      })),
+    },
+  ];
+
   return (
     <PageContent>
       <NavBar
         title={t("audit.heading")}
         back={{ href: "/manage/meer", label: t("manageMore.heading") }}
-        trailing={
-          <AuditFilterSheet
-            from={filters.from ?? ""}
-            to={filters.to ?? ""}
-            category={filters.category ?? ""}
-            actor={filters.actor ?? ""}
-            actors={actorOptions}
-            categories={AUDIT_CATEGORIES.map((category) => {
-              const key = categoryLabelKey(category);
-              return [category, key ? t(key) : category] as const;
-            })}
-          />
-        }
       />
       <div className="flex flex-col gap-7 px-gutter pb-10 md:px-gutter-desktop">
         <p className="-mt-2 max-w-readable text-subhead text-ink-2">
@@ -297,82 +316,102 @@ export default async function ManageAuditPage({
           action={verifyChainsAction}
         />
 
-        {filtered ? (
-          <Section footer={t("audit.filterActiveNote")}>
-            <Row
-              href="/manage/meer/audit"
-              icon={X}
-              title={t("audit.filterClear")}
-              chevron={false}
-            />
-          </Section>
-        ) : null}
-
-        {days.length === 0 ? (
-          <div className="rounded-card bg-card shadow-card">
-            <EmptyState
-              icon={ScrollText}
-              title={t("audit.empty")}
-              body={t("audit.intro")}
-            />
-          </div>
-        ) : (
-          <>
-            <div className="hidden lg:block">
-              <DataTable label={t("audit.heading")}>
-                <DataHead>
-                  <Th>{t("audit.timeColumn")}</Th>
-                  <Th>{t("audit.actorColumn")}</Th>
-                  <Th>{t("audit.actionColumn")}</Th>
-                  <Th>{t("audit.entityColumn")}</Th>
-                </DataHead>
-                <tbody>
-                  {page.items.map((row) => {
-                    const entityKey = entityLabelKey(row.entity);
-                    const at = new Date(row.created_at);
-                    return (
-                      <Tr key={row.id}>
-                        <Td className="whitespace-nowrap tabular-nums">
-                          {formatBrusselsShortDate(at)} {formatBrusselsTime(at)}
-                        </Td>
-                        <Td>{actorText(row)}</Td>
-                        <Td className="font-semibold">{actionText(row)}</Td>
-                        <Td className="text-ink-2">
-                          {entityKey ? t(entityKey) : row.entity}{" "}
-                          {shortId(row.entity_id)}
-                        </Td>
-                      </Tr>
-                    );
-                  })}
-                </tbody>
-              </DataTable>
-            </div>
-            <div className="flex flex-col gap-7 lg:hidden">
-              {days.map((day) => (
-                <Section key={day.key} header={day.label}>
-                  {day.rows.map((row) => {
-                    const entityKey = entityLabelKey(row.entity);
-                    return (
-                      <Row
-                        key={row.id}
-                        title={actionText(row)}
-                        subtitle={[
-                          t("audit.rowDetail", {
-                            time: formatBrusselsTime(new Date(row.created_at)),
-                            actor: actorText(row),
-                          }),
-                          t("audit.entityLabel", {
-                            entity: `${entityKey ? t(entityKey) : row.entity} ${shortId(row.entity_id)}`,
-                          }),
-                        ].join(" · ")}
-                      />
-                    );
-                  })}
-                </Section>
-              ))}
-            </div>
-          </>
-        )}
+        <ListNav
+          basePath="/manage/meer/audit"
+          spec={AUDIT_SPEC}
+          values={{
+            from: filters.from,
+            to: filters.to,
+            category: filters.category,
+            actor: filters.actor,
+          }}
+          filterKeys={AUDIT_FILTER_KEYS}
+        >
+          <ListToolbar
+            filters={toolbarFilters}
+            count={
+              page.items.length === 0
+                ? null
+                : [
+                    t("list.countEvents", { count: page.items.length }),
+                    page.nextCursor ? t("list.hasMore") : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+            }
+          />
+          <ListResults>
+            {days.length === 0 ? (
+              filtered ? (
+                <NoResults kind="items" />
+              ) : (
+                <div className="rounded-card bg-card shadow-card">
+                  <EmptyState
+                    icon={ScrollText}
+                    title={t("audit.empty")}
+                    body={t("audit.intro")}
+                  />
+                </div>
+              )
+            ) : (
+              <>
+                <div className="hidden lg:block">
+                  <DataTable label={t("audit.heading")}>
+                    <DataHead>
+                      <Th>{t("audit.timeColumn")}</Th>
+                      <Th>{t("audit.actorColumn")}</Th>
+                      <Th>{t("audit.actionColumn")}</Th>
+                      <Th>{t("audit.entityColumn")}</Th>
+                    </DataHead>
+                    <tbody>
+                      {page.items.map((row) => {
+                        const entityKey = entityLabelKey(row.entity);
+                        const at = new Date(row.created_at);
+                        return (
+                          <Tr key={row.id}>
+                            <Td className="whitespace-nowrap tabular-nums">
+                              {formatBrusselsShortDate(at)} {formatBrusselsTime(at)}
+                            </Td>
+                            <Td>{actorText(row)}</Td>
+                            <Td className="font-semibold">{actionText(row)}</Td>
+                            <Td className="text-ink-2">
+                              {entityKey ? t(entityKey) : row.entity}{" "}
+                              {shortId(row.entity_id)}
+                            </Td>
+                          </Tr>
+                        );
+                      })}
+                    </tbody>
+                  </DataTable>
+                </div>
+                <div className="flex flex-col gap-7 lg:hidden">
+                  {days.map((day) => (
+                    <Section key={day.key} header={day.label}>
+                      {day.rows.map((row) => {
+                        const entityKey = entityLabelKey(row.entity);
+                        return (
+                          <Row
+                            key={row.id}
+                            title={actionText(row)}
+                            subtitle={[
+                              t("audit.rowDetail", {
+                                time: formatBrusselsTime(new Date(row.created_at)),
+                                actor: actorText(row),
+                              }),
+                              t("audit.entityLabel", {
+                                entity: `${entityKey ? t(entityKey) : row.entity} ${shortId(row.entity_id)}`,
+                              }),
+                            ].join(" · ")}
+                          />
+                        );
+                      })}
+                    </Section>
+                  ))}
+                </div>
+              </>
+            )}
+          </ListResults>
+        </ListNav>
 
         <div className="max-w-readable">
           <AuditPager hasPrevious={cursor !== null} nextHref={nextHref} />
