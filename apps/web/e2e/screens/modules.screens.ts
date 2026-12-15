@@ -141,13 +141,10 @@ test("modules for the student: the counter in Uren and the question at Start wer
   ).toBeVisible(SETTLED);
   await capture(page, "uren-student");
 
-  // "Waar werk je vandaag?", closed without an answer: nothing is recorded.
+  // "Waar werk je vandaag?": two inline buttons instead of "Start werk".
   await page.goto("/app");
-  await button(page, "Start werk").click();
-  const ask = page.getByRole("dialog", { name: "Waar werk je vandaag?" });
+  const ask = page.getByRole("group", { name: "Waar werk je vandaag?" });
   await expect(ask).toBeVisible(SETTLED);
+  await expect(ask.getByRole("button", { name: "Thuis", exact: true })).toBeEnabled();
   await capture(page, "klok-thuiswerk", false);
-  await page.keyboard.press("Escape");
-  await expect(ask).toHaveCount(0);
-  await expect(button(page, "Start werk")).toBeEnabled(SETTLED);
 });

@@ -54,9 +54,13 @@ async function switchOn(page: Page, label: string): Promise<void> {
   await expect(group.getByRole("status")).toHaveText("Opgeslagen.", SETTLED);
 }
 
+/** With telework on, "Start werk" is the question itself: one button per answer. */
+const startAction = (page: Page) =>
+  button(page, "Start werk").or(button(page, "Thuis"));
+
 /** Brings the student to "off", whatever an earlier run left behind. */
 async function ensureOff(page: Page): Promise<void> {
-  const start = button(page, "Start werk");
+  const start = startAction(page);
   const stop = button(page, "Stop werk");
   const endBreak = button(page, "Verder werken");
   await expect(start.or(stop).or(endBreak)).toBeVisible(SETTLED);
@@ -125,9 +129,9 @@ test("owner turns on modules; a student's hours and a shift at home show up", as
   // 4. Start werk asks where: at home.
   await student.goto("/app");
   await ensureOff(student);
-  await button(student, "Start werk").click();
-  const ask = student.getByRole("dialog", { name: "Waar werk je vandaag?" });
+  const ask = student.getByRole("group", { name: "Waar werk je vandaag?" });
   await expect(ask).toBeVisible(SETTLED);
+  await expect(button(student, "Start werk")).toHaveCount(0);
   await ask.getByRole("button", { name: "Thuis", exact: true }).click();
   await expect(
     student.getByRole("status").filter({ hasText: /^Gestart om \d/ }),
@@ -144,7 +148,7 @@ test("owner turns on modules; a student's hours and a shift at home show up", as
   // 6. Clean up: the student stops work (no question on the way out).
   await button(student, "Stop werk").click();
   await button(student, "Ja, stop werk").click();
-  await expect(button(student, "Start werk")).toBeVisible(SETTLED);
+  await expect(startAction(student)).toBeVisible(SETTLED);
 
   expect(ownerErrors).toEqual([]);
   expect(studentErrors).toEqual([]);

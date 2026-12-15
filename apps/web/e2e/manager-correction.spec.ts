@@ -133,7 +133,9 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
   // 3. The employee's page shows the corrected shift, with an "Aanpassen" link.
   await manager.goto("/manage/team");
   await manager.getByRole("link", { name: EMPLOYEE_NAME }).click();
-  await expect(manager).toHaveURL(/\/manage\/medewerker\/[0-9a-f-]{36}$/);
+  await expect(manager).toHaveURL(
+    /\/manage\/medewerker\/[0-9a-f-]{36}(\?van=[a-z]+)?$/,
+  );
   await expect(manager.getByText("aangepast").first()).toBeVisible();
   await expect(
     manager.getByRole("link", { name: "Correctie toevoegen" }),
