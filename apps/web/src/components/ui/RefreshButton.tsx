@@ -73,7 +73,9 @@ export function RefreshButton({ autoIntervalMs, className }: RefreshButtonProps)
         <RefreshCw aria-hidden="true" className="size-5" strokeWidth={2.25} />
         {t("ui.refresh")}
       </button>
-      <p role="status" className="min-h-5 text-subhead text-ink-2">
+      {/* Not a live region: Vandaag refreshes every minute, and announcing that
+          each time would drown out the page for screen-reader users. */}
+      <p className="min-h-5 text-subhead text-ink-2">
         {pending
           ? t("ui.refreshing")
           : updatedAt !== null

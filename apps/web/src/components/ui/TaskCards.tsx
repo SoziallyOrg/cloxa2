@@ -38,9 +38,15 @@ export interface TaskCardProps {
  * link; it navigates, so it needs no chevron.
  */
 export function TaskCard({ href, icon: Icon, title, description }: TaskCardProps) {
+  // The title alone is the link's name ("Kiosks"); the line under it is its
+  // description, so a screen reader doesn't read one long name. Ids come from the
+  // href, which is unique on a page of task cards.
+  const base = `taak-${href.replace(/[^a-z0-9]+/gi, "-")}`;
   return (
     <Link
       href={href as Route}
+      aria-labelledby={`${base}-titel`}
+      aria-describedby={description ? `${base}-uitleg` : undefined}
       className="focus-ring flex min-h-[4.5rem] items-start gap-4 rounded-card bg-card p-4 shadow-card transition-colors duration-(--duration-feedback) active:bg-pressed"
     >
       <span
@@ -50,9 +56,13 @@ export function TaskCard({ href, icon: Icon, title, description }: TaskCardProps
         <Icon className="size-6" strokeWidth={1.75} />
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-body font-bold break-words">{title}</span>
+        <span id={`${base}-titel`} className="text-body font-bold break-words">
+          {title}
+        </span>
         {description ? (
-          <span className="text-subhead break-words text-ink-2">{description}</span>
+          <span id={`${base}-uitleg`} className="text-subhead break-words text-ink-2">
+            {description}
+          </span>
         ) : null}
       </span>
     </Link>
