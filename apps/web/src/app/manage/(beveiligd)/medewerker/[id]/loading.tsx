@@ -1,18 +1,28 @@
-import { Skeleton, SkeletonList, SkeletonTitle } from "@/components/ui/Skeleton";
+import { PageContent } from "@/components/ui/PageContent";
+import { SkeletonList, SkeletonRegion, SkeletonTitle } from "@/components/ui/Skeleton";
 
-/** An employee while it loads: name and details, the 14 days, the schedule. */
+/**
+ * An employee while it loads: name and status, then the two columns of the
+ * page (from 1280px; hours and plan first on a phone, facts and actions after).
+ */
 export default function EmployeeLoading() {
   return (
-    <div className="flex flex-col pb-10">
-      <SkeletonTitle />
-      <div className="flex flex-col gap-8 px-gutter md:px-gutter-desktop">
-        <div aria-hidden="true" className="-mt-2 flex flex-col gap-3 px-4">
-          <Skeleton className="h-4 w-56" />
-          <Skeleton className="h-4 w-24" />
+    <PageContent>
+      <SkeletonRegion>
+        <SkeletonTitle back subtitle />
+        <div className="grid gap-7 px-gutter pb-10 md:px-gutter-desktop xl:grid-cols-2 xl:items-start">
+          <div className="order-1 flex flex-col gap-7 xl:order-2">
+            <SkeletonList rows={7} header subtitle value />
+            <SkeletonList rows={3} header />
+          </div>
+          <div className="order-2 flex flex-col gap-7 xl:order-1">
+            <SkeletonList rows={3} subtitle />
+            <SkeletonList rows={2} icon />
+            <SkeletonList rows={2} subtitle />
+            <SkeletonList rows={1} icon />
+          </div>
         </div>
-        <SkeletonList rows={6} header subtitle value />
-        <SkeletonList rows={4} header value />
-      </div>
-    </div>
+      </SkeletonRegion>
+    </PageContent>
   );
 }

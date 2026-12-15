@@ -1,13 +1,12 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { CircleCheck } from "lucide-react";
 
 import { t } from "@cloxa/i18n";
 
-import type { RequestModel } from "@/lib/manage/requests";
 import { activePanelTab, type PanelTabId } from "@/lib/manage/today-board";
 
 import { buttonClassName } from "../ui/Button";
@@ -17,7 +16,6 @@ import { NoResults } from "../ui/ListToolbar";
 import { DayOffButton } from "./DayOverrideSheet";
 import { DayTimeline, type DayTimelineProps } from "./DayTimeline";
 import { PersonPanel } from "./PersonPanel";
-import { RequestCard } from "./RequestCard";
 import { useRequestsPanel } from "./RequestsPanelState";
 import type { TodayPerson } from "./today-types";
 
@@ -29,12 +27,10 @@ export interface TodayBoardProps extends Omit<
   allPeople: readonly TodayPerson[];
   /** A site is chosen: the open requests are still the whole organization's. */
   siteScoped: boolean;
-  /** Open correction requests, worded for the panel. */
-  requests: readonly RequestModel[];
-  /** All open requests; more than `requests` when the panel shows only the oldest. */
+  /** All open requests (the cached count): the tab's badge and its empty state. */
   totalRequests: number;
-  approveAction: (formData: FormData) => Promise<void>;
-  rejectAction: (formData: FormData) => Promise<void>;
+  /** The oldest open requests as cards, streamed in by the page under its own Suspense. */
+  requestsSlot: ReactNode;
 }
 
 /**
@@ -46,10 +42,8 @@ export interface TodayBoardProps extends Omit<
 export function TodayBoard({
   allPeople,
   siteScoped,
-  requests,
   totalRequests,
-  approveAction,
-  rejectAction,
+  requestsSlot,
   ...timeline
 }: TodayBoardProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -119,12 +113,10 @@ export function TodayBoard({
               )
             ) : (
               <RequestsTab
-                requests={requests}
                 totalRequests={totalRequests}
+                requestsSlot={requestsSlot}
                 flagged={flagged}
                 siteScoped={siteScoped}
-                approveAction={approveAction}
-                rejectAction={rejectAction}
               />
             )}
           </div>
@@ -135,21 +127,17 @@ export function TodayBoard({
 }
 
 function RequestsTab({
-  requests,
   totalRequests,
+  requestsSlot,
   flagged,
   siteScoped,
-  approveAction,
-  rejectAction,
 }: {
-  requests: readonly RequestModel[];
   totalRequests: number;
+  requestsSlot: ReactNode;
   flagged: readonly TodayPerson[];
   siteScoped: boolean;
-  approveAction: (formData: FormData) => Promise<void>;
-  rejectAction: (formData: FormData) => Promise<void>;
 }) {
-  if (requests.length === 0 && flagged.length === 0) {
+  if (totalRequests === 0 && flagged.length === 0) {
     return (
       <div className="flex flex-col items-start gap-2 py-4">
         <CircleCheck
@@ -168,32 +156,7 @@ function RequestsTab({
       {siteScoped ? (
         <p className="text-subhead text-ink-2">{t("manageToday.requestsScopeNote")}</p>
       ) : null}
-      {requests.map((request) => (
-        <RequestCard
-          key={request.id}
-          request={request}
-          surface="soft"
-          approveAction={approveAction}
-          rejectAction={rejectAction}
-          returnTo="vandaag"
-        />
-      ))}
-      {totalRequests > requests.length ? (
-        <p className="text-subhead text-ink-2">
-          {t("manageToday.requestsCapped", {
-            shown: requests.length,
-            total: totalRequests,
-          })}
-        </p>
-      ) : null}
-      {requests.length > 0 ? (
-        <Link
-          href={"/manage/vragen" as Route}
-          className={buttonClassName("plain", "md", true)}
-        >
-          {t("manageToday.allRequests")}
-        </Link>
-      ) : null}
+      {totalRequests > 0 ? requestsSlot : null}
       {flagged.map((person) => (
         <div
           key={person.id}

@@ -28,6 +28,7 @@ import {
   type ToolbarSort,
 } from "../ui/ListToolbar";
 import { SidePanel } from "../ui/SidePanel";
+import { TEAM_COLUMN_CLASS } from "./team-columns";
 
 export interface TeamListRow {
   id: string;
@@ -299,14 +300,14 @@ function TeamListInner({
                 <DataHead>
                   <SortHeader column="naam" label={t("manageTeam.nameLabel")} />
                   {showRoles ? (
-                    <Th className="hidden @3xl:table-cell">
+                    <Th className={TEAM_COLUMN_CLASS.role}>
                       {t("manageTeam.roleLabel")}
                     </Th>
                   ) : null}
-                  <Th className="hidden @xl:table-cell">
+                  <Th className={TEAM_COLUMN_CLASS.statute}>
                     {t("manageTeam.statuteLabel")}
                   </Th>
-                  <Th className="hidden @4xl:table-cell">
+                  <Th className={TEAM_COLUMN_CLASS.site}>
                     {t("manageTeam.siteColumn")}
                   </Th>
                   {segment === "uit-dienst" ? (
@@ -323,10 +324,10 @@ function TeamListInner({
                       column="klok"
                       label={t("manageTeam.lastClockColumn")}
                       defaultDir="desc"
-                      className="hidden @3xl:table-cell"
+                      className={TEAM_COLUMN_CLASS.lastClock}
                     />
                   ) : (
-                    <Th className="hidden @3xl:table-cell">
+                    <Th className={TEAM_COLUMN_CLASS.lastClock}>
                       {t("manageTeam.lastClockColumn")}
                     </Th>
                   )}
@@ -362,24 +363,29 @@ function TeamListInner({
                           )}
                         </Td>
                         {showRoles ? (
-                          <Td className="hidden @3xl:table-cell">
+                          <Td className={TEAM_COLUMN_CLASS.role}>
                             {row.role ?? t("common.none")}
                           </Td>
                         ) : null}
-                        <Td className="hidden @xl:table-cell">
+                        <Td className={TEAM_COLUMN_CLASS.statute}>
                           {row.statute ? (
                             <Badge>{row.statute}</Badge>
                           ) : (
                             t("common.none")
                           )}
                         </Td>
-                        <Td className="hidden @4xl:table-cell">
+                        <Td className={TEAM_COLUMN_CLASS.site}>
                           {row.sites.length > 0
                             ? row.sites.join(", ")
                             : t("common.none")}
                         </Td>
                         <Td>{statusBadge(row)}</Td>
-                        <Td className="hidden text-ink-2 tabular-nums @3xl:table-cell">
+                        <Td
+                          className={cx(
+                            "text-ink-2 tabular-nums",
+                            TEAM_COLUMN_CLASS.lastClock,
+                          )}
+                        >
                           {row.lastClock ?? t("common.none")}
                         </Td>
                         <Td align="right">

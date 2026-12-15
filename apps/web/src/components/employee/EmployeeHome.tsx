@@ -17,6 +17,7 @@ import { type PendingClockAction, type PlannedDay } from "../clock/clock-face";
 import { formatBarTime } from "../clock/clock-bar";
 import { klokHero, type HeroRow } from "../clock/klok-hero";
 import { ForgottenClockOut } from "./ForgottenClockOut";
+import { GROUP_LABEL, WHITE_ROW } from "./home-layout";
 import { StatusHero } from "./StatusHero";
 
 /** One registration in "Laatste registraties", formatted on the server. */
@@ -64,11 +65,6 @@ export interface EmployeeHomeProps {
   /** Disables the clock buttons, e.g. while offline. */
   actionsDisabled?: boolean;
 }
-
-const GROUP_LABEL =
-  "px-1 pb-2 text-caption font-bold tracking-wide text-ink-2 uppercase";
-const WHITE_ROW =
-  "flex min-h-12 items-center justify-between gap-4 rounded-control bg-card px-4 py-2 shadow-card";
 
 function FactRows({ rows }: { rows: readonly HeroRow[] }) {
   return (

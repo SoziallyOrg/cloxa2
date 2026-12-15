@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Route } from "next";
+import { Suspense } from "react";
+
 import { CalendarDays, Download, Mail, PencilLine, UserRoundCog } from "lucide-react";
 
 import { scheduleFor } from "@cloxa/db";
@@ -37,6 +39,7 @@ import {
 import { buttonClassName } from "@/components/ui/Button";
 import { nextCount, pageLimit, parseListParams } from "@/lib/list/filter-state";
 import { ListItem, Row, Section } from "@/components/ui/List";
+import { SkeletonList, SkeletonRegion } from "@/components/ui/Skeleton";
 import { Notice } from "@/components/ui/Notice";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
@@ -153,6 +156,75 @@ function moreCorrectionsHref(
   return `/manage/medewerker/${id}?${params.toString()}` as Route;
 }
 
+/** The next 7 days of the plan, with the day overrides and the way to the editor. */
+async function EmployeeSchedule({
+  schedule,
+  employeeId,
+  employeeName,
+  now,
+}: {
+  schedule: ReturnType<typeof scheduleFor>;
+  employeeId: string;
+  employeeName: string;
+  now: number;
+}) {
+  const scheduleRows = await schedule;
+  // The next 7 days, each with its blocks or "Vrij".
+  const upcoming = Array.from({ length: SCHEDULE_DAYS_AHEAD + 1 }, (_, offset) => {
+    const at = now + offset * DAY_MS;
+    const key = brusselsDayKey(at);
+    const blocks = scheduleRows.filter(
+      (row) => brusselsDayKey(Date.parse(row.start_at)) === key,
+    );
+    return {
+      key,
+      label: formatBrusselsShortDate(new Date(at)),
+      blocks: blocks.map((row) => ({
+        start: formatBrusselsTime(new Date(row.start_at)),
+        end: formatBrusselsTime(new Date(row.end_at)),
+      })),
+      value:
+        blocks.length === 0
+          ? t("manageEmployee.dayOff")
+          : blocks.map((row) => range(row.start_at, row.end_at)).join(", "),
+    };
+  });
+  const plannedMinutes = scheduleRows.reduce(
+    (total, row) =>
+      total + (Date.parse(row.end_at) - Date.parse(row.start_at)) / 60_000,
+    0,
+  );
+  return (
+    <Section
+      header={t("manageEmployee.upcomingHeading")}
+      footer={
+        scheduleRows.length > 0
+          ? t("manageEmployee.scheduleSummaryHours", {
+              hours: formatWeeklyHours(plannedMinutes),
+            })
+          : t("manageEmployee.noSchedule")
+      }
+    >
+      {upcoming.map((day) => (
+        <DayOverrideSheet
+          key={day.key}
+          employeeId={employeeId}
+          employeeName={employeeName}
+          date={day.key}
+          label={day.label}
+          value={day.value}
+          blocks={day.blocks}
+        />
+      ))}
+      <Row
+        href={`/manage/medewerker/${employeeId}/rooster`}
+        icon={CalendarDays}
+        title={t("manageEmployee.scheduleEditLink")}
+      />
+    </Section>
+  );
+}
+
 export default async function ManageEmployeeDetailPage({
   params,
   searchParams,
@@ -186,6 +258,16 @@ export default async function ManageEmployeeDetailPage({
   const query = await searchParams;
   const corrections = parseListParams({ meer: CORRECTIONS_MORE }, query);
 
+  // The plan of the next days has its own section: the read starts now but
+  // nothing waits for it here; the section streams in under its own Suspense
+  // (a failure still reaches the error page from there).
+  const schedule = scheduleFor(supabase, {
+    employeeId: employee.id,
+    from: todayKey,
+    to: toKey,
+  });
+  schedule.catch(() => undefined);
+
   // Everything about this person that needs only their id and the caller's
   // scope, started together. The events window waits for the retention
   // setting (further down); the module facts wait for the enabled modules.
@@ -198,7 +280,6 @@ export default async function ManageEmployeeDetailPage({
     { data: pinRow, error: pinError },
     { data: openInvitation, error: invitationError },
     appAccess,
-    scheduleRows,
     assignmentsResult,
     sitesResult,
     managedByCallerResult,
@@ -248,7 +329,6 @@ export default async function ManageEmployeeDetailPage({
     isOrgAdmin
       ? loadAppAccess(supabase, context.membership.organizationId, employee.id)
       : null,
-    scheduleFor(supabase, { employeeId: employee.id, from: todayKey, to: toKey }),
     supabase
       .from("site_assignments")
       .select("site_id")
@@ -458,31 +538,6 @@ export default async function ManageEmployeeDetailPage({
     .filter(Boolean)
     .join(" · ");
 
-  // The next 7 days, each with its blocks or "Vrij".
-  const upcoming = Array.from({ length: SCHEDULE_DAYS_AHEAD + 1 }, (_, offset) => {
-    const at = now + offset * DAY_MS;
-    const key = brusselsDayKey(at);
-    const blocks = scheduleRows.filter(
-      (row) => brusselsDayKey(Date.parse(row.start_at)) === key,
-    );
-    return {
-      key,
-      label: formatBrusselsShortDate(new Date(at)),
-      blocks: blocks.map((row) => ({
-        start: formatBrusselsTime(new Date(row.start_at)),
-        end: formatBrusselsTime(new Date(row.end_at)),
-      })),
-      value:
-        blocks.length === 0
-          ? t("manageEmployee.dayOff")
-          : blocks.map((row) => range(row.start_at, row.end_at)).join(", "),
-    };
-  });
-  const plannedMinutes = scheduleRows.reduce(
-    (total, row) =>
-      total + (Date.parse(row.end_at) - Date.parse(row.start_at)) / 60_000,
-    0,
-  );
   // Modules (ADR 008): only the enabled ones that apply to this statute.
   const applicable = modulesFor(enabledModules, employee.statute);
   const [facts, moduleData] =
@@ -727,33 +782,20 @@ export default async function ManageEmployeeDetailPage({
             </Link>
           ) : null}
 
-          <Section
-            header={t("manageEmployee.upcomingHeading")}
-            footer={
-              scheduleRows.length > 0
-                ? t("manageEmployee.scheduleSummaryHours", {
-                    hours: formatWeeklyHours(plannedMinutes),
-                  })
-                : t("manageEmployee.noSchedule")
+          <Suspense
+            fallback={
+              <SkeletonRegion>
+                <SkeletonList rows={8} header value />
+              </SkeletonRegion>
             }
           >
-            {upcoming.map((day) => (
-              <DayOverrideSheet
-                key={day.key}
-                employeeId={employee.id}
-                employeeName={employee.display_name}
-                date={day.key}
-                label={day.label}
-                value={day.value}
-                blocks={day.blocks}
-              />
-            ))}
-            <Row
-              href={`/manage/medewerker/${employee.id}/rooster`}
-              icon={CalendarDays}
-              title={t("manageEmployee.scheduleEditLink")}
+            <EmployeeSchedule
+              schedule={schedule}
+              employeeId={employee.id}
+              employeeName={employee.display_name}
+              now={now}
             />
-          </Section>
+          </Suspense>
         </div>
         <div className="order-2 flex flex-col gap-7 xl:order-1">
           {moduleSections.map(({ module, data, view }) => (

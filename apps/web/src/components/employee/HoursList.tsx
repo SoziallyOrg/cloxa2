@@ -11,6 +11,7 @@ import { cx } from "../ui/cx";
 import { SidePanel } from "../ui/SidePanel";
 import { ShiftTags } from "../clock/ShiftTags";
 import { DayBar } from "./DayBar";
+import { HOURS_HEAD_CELL, HOURS_LG_COLUMNS, HOURS_ROW_GRID } from "./hours-layout";
 import type { HoursDay } from "./hours-week";
 
 export interface HoursListProps {
@@ -30,17 +31,6 @@ function detailNotes(day: HoursDay): string | null {
   return notes.length > 0 ? notes.join(" · ") : null;
 }
 
-// One grid serves both layouts: two columns per day on a phone, the table's
-// seven columns from 1024px (Dag, Start, Einde, Pauze, Gewerkt, Gepland, Status).
-const LG_COLUMNS =
-  "lg:grid-cols-[minmax(5.5rem,1.1fr)_minmax(4rem,.8fr)_minmax(5rem,1fr)_minmax(4rem,.8fr)_minmax(6rem,1.1fr)_minmax(7rem,1.2fr)_minmax(4.5rem,1fr)]";
-const ROW_GRID = cx(
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 lg:gap-x-3",
-  LG_COLUMNS,
-);
-
-const HEAD_CELL = "text-caption font-bold tracking-wide text-ink-2 uppercase";
-
 /**
  * The week's days: white rows with a mini day bar on a phone, a real table
  * (columns, header, selected row) on desktop. Choosing a day shows its detail
@@ -54,15 +44,15 @@ export function HoursList({ days }: HoursListProps) {
     <>
       <div
         aria-hidden="true"
-        className={cx("hidden px-4 pb-2 lg:grid lg:gap-x-3", LG_COLUMNS)}
+        className={cx("hidden px-4 pb-2 lg:grid lg:gap-x-3", HOURS_LG_COLUMNS)}
       >
-        <span className={HEAD_CELL}>{t("hours.colDay")}</span>
-        <span className={HEAD_CELL}>{t("hours.colStart")}</span>
-        <span className={HEAD_CELL}>{t("hours.colEnd")}</span>
-        <span className={HEAD_CELL}>{t("hours.colPause")}</span>
-        <span className={HEAD_CELL}>{t("hours.colWorked")}</span>
-        <span className={HEAD_CELL}>{t("hours.colPlanned")}</span>
-        <span className={HEAD_CELL}>{t("hours.colStatus")}</span>
+        <span className={HOURS_HEAD_CELL}>{t("hours.colDay")}</span>
+        <span className={HOURS_HEAD_CELL}>{t("hours.colStart")}</span>
+        <span className={HOURS_HEAD_CELL}>{t("hours.colEnd")}</span>
+        <span className={HOURS_HEAD_CELL}>{t("hours.colPause")}</span>
+        <span className={HOURS_HEAD_CELL}>{t("hours.colWorked")}</span>
+        <span className={HOURS_HEAD_CELL}>{t("hours.colPlanned")}</span>
+        <span className={HOURS_HEAD_CELL}>{t("hours.colStatus")}</span>
       </div>
       <ul aria-label={t("hours.tableLabel")} className="flex flex-col gap-2 lg:gap-1">
         {days.map((day) => {
@@ -125,7 +115,7 @@ export function HoursList({ days }: HoursListProps) {
               <li
                 key={day.key}
                 className={cx(
-                  ROW_GRID,
+                  HOURS_ROW_GRID,
                   "rounded-control bg-card px-4 py-3 shadow-card lg:rounded-none lg:bg-transparent lg:shadow-none",
                 )}
               >
@@ -141,7 +131,7 @@ export function HoursList({ days }: HoursListProps) {
                 aria-pressed={selectedKey === day.key}
                 onClick={() => setSelectedKey(day.key)}
                 className={cx(
-                  ROW_GRID,
+                  HOURS_ROW_GRID,
                   "focus-ring w-full rounded-control bg-card px-4 py-3 text-left pressable shadow-card",
                   selectedKey === day.key && "lg:ring-2 lg:ring-forest lg:ring-inset",
                 )}
