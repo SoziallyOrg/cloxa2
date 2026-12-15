@@ -7,7 +7,7 @@ import {
   type ClockEventType,
   type ShiftState,
 } from "@cloxa/domain";
-import { myStatus, scheduleFor } from "@cloxa/db";
+import { scheduleFor } from "@cloxa/db";
 import {
   formatBrusselsShortDate,
   formatBrusselsTime,
@@ -39,7 +39,7 @@ import {
   SITE_PICKER_VALUE,
 } from "@/lib/clock/site-choice";
 import { readChosenSiteId } from "@/lib/clock/site-cookie";
-import { loadClockingSites } from "@/lib/clock/sites";
+import { loadClockingSitesOnce, loadMyStatusOnce } from "@/lib/clock/request-reads";
 import { statusForEmployee } from "@/lib/clock/status";
 import { loadEnabledModules } from "@/lib/modules/load";
 import { loadManagerChanges } from "@/lib/employee/manager-changes-load";
@@ -87,8 +87,8 @@ export default async function EmployeeAppPage({
   const now = nowMs();
 
   const [sites, statusRows, params] = await Promise.all([
-    loadClockingSites(supabase, context.employeeId),
-    myStatus(supabase),
+    loadClockingSitesOnce(context.employeeId),
+    loadMyStatusOnce(),
     searchParams,
   ]);
 

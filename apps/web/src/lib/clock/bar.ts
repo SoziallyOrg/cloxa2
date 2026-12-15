@@ -9,14 +9,13 @@ import {
   type Shift,
   type ShiftState,
 } from "@cloxa/domain";
-import { myStatus } from "@cloxa/db";
 
 import { createClient } from "@/lib/supabase/server";
 
 import { nowMs } from "./now";
+import { loadClockingSitesOnce, loadMyStatusOnce } from "./request-reads";
 import { clockingSiteId } from "./site-choice";
 import { readChosenSiteId } from "./site-cookie";
-import { loadClockingSites } from "./sites";
 import { statusForEmployee } from "./status";
 
 const RECENT_EVENTS_WINDOW_MS = 3 * 24 * 3600 * 1000;
@@ -41,7 +40,7 @@ export interface ClockBarData {
 export async function loadClockBar(employeeId: string): Promise<ClockBarData | null> {
   try {
     const supabase = await createClient();
-    const statusRows = await myStatus(supabase);
+    const statusRows = await loadMyStatusOnce();
     const status = statusForEmployee(statusRows, employeeId);
     const state = status?.state as ShiftState | undefined;
     if (
@@ -53,7 +52,7 @@ export async function loadClockBar(employeeId: string): Promise<ClockBarData | n
     const since = Date.parse(status.open_shift_started_at);
     const now = nowMs();
 
-    const sites = await loadClockingSites(supabase, employeeId);
+    const sites = await loadClockingSitesOnce(employeeId);
     if (sites.length === 0) return null;
 
     // The same site as Klok: the open shift's own (see `clockingSiteId`).

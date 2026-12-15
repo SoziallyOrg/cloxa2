@@ -1,4 +1,3 @@
-import { scheduleFor } from "@cloxa/db";
 import {
   brusselsDayKey,
   deriveShifts,
@@ -72,6 +71,7 @@ import {
 import { loadTargetRoles, mayCorrect } from "@/lib/manage/correct-access";
 import { correctedEmployeeId, correctionHref } from "@/lib/manage/correction-link";
 import { previewHold } from "@/lib/preview";
+import { loadSchedules } from "@/lib/schedule/batch";
 import { createClient } from "@/lib/supabase/server";
 
 import { approveCorrectionAction, rejectCorrectionAction } from "./vragen/actions";
@@ -82,9 +82,6 @@ const EVENTS_LOOKBACK_MS = 3 * 24 * 3600 * 1000;
 // An offline event may be backdated up to 72 hours (ADR 006): bounds the
 // offline read on `occurred_at` too, so it stays a small index range.
 const OFFLINE_BACKDATE_MS = 72 * 3600 * 1000;
-// Schedule reads run in batches: one RPC per person, never 100 at once.
-const PARALLEL = 20;
-
 const PANEL_REQUESTS = 20;
 
 const time = (at: number) => formatBrusselsTime(new Date(at));
@@ -185,33 +182,53 @@ export default async function ManagePage({
   const errorKey = decideErrorKey(errorRaw);
   const correctedId = correctedEmployeeId(params.gecorrigeerd);
 
-  const { data: siteRows, error: sitesError } = await supabase
-    .from("sites")
-    .select("id, name")
-    .eq("organization_id", organizationId)
-    .eq("active", true)
-    .order("name");
+  // Everything that only needs the organization starts together: the pending
+  // count and correction window (the same cached count as the frame's badge),
+  // and the panel's oldest few requests (Aanvragen has the rest).
+  const [
+    { data: siteRows, error: sitesError },
+    { data: employeeRows, error: employeesError },
+    { data: assignmentRows, error: assignmentsError },
+    pending,
+    correctionWindowDays,
+    pendingRequests,
+  ] = await Promise.all([
+    supabase
+      .from("sites")
+      .select("id, name")
+      .eq("organization_id", organizationId)
+      .eq("active", true)
+      .order("name"),
+    supabase
+      .from("employees")
+      .select("id, display_name, user_id")
+      .eq("organization_id", organizationId)
+      .eq("active", true)
+      .order("display_name"),
+    supabase
+      .from("site_assignments")
+      .select("employee_id, site_id")
+      .eq("organization_id", organizationId)
+      .not("employee_id", "is", null),
+    loadPendingCount(organizationId),
+    loadCorrectionWindowDays(supabase, organizationId),
+    loadRequests(supabase, organizationId, "pending", { limit: PANEL_REQUESTS }),
+  ]);
   if (sitesError) throw new Error(`sites_unavailable:${sitesError.code}`);
+  if (employeesError) throw new Error(`employees_unavailable:${employeesError.code}`);
+  if (assignmentsError) {
+    throw new Error(`site_assignments_unavailable:${assignmentsError.code}`);
+  }
+  if (pending.errorCode !== null) {
+    throw new Error(`correction_requests_unavailable:${pending.errorCode}`);
+  }
+  const pendingCount = pending.count;
+  // The oldest day a manager's correction is still accepted (the picker's days).
+  const oldestCorrectableDay = addDays(todayKey, -(correctionWindowDays - 1));
 
   const selectedSiteId =
     siteRaw && siteRows.some((site) => site.id === siteRaw) ? siteRaw : null;
 
-  const { data: employeeRows, error: employeesError } = await supabase
-    .from("employees")
-    .select("id, display_name, user_id")
-    .eq("organization_id", organizationId)
-    .eq("active", true)
-    .order("display_name");
-  if (employeesError) throw new Error(`employees_unavailable:${employeesError.code}`);
-
-  const { data: assignmentRows, error: assignmentsError } = await supabase
-    .from("site_assignments")
-    .select("employee_id, site_id")
-    .eq("organization_id", organizationId)
-    .not("employee_id", "is", null);
-  if (assignmentsError) {
-    throw new Error(`site_assignments_unavailable:${assignmentsError.code}`);
-  }
   const sitesByEmployee = new Map<string, Set<string>>();
   for (const row of assignmentRows) {
     if (row.employee_id === null) continue;
@@ -226,28 +243,6 @@ export default async function ManagePage({
       )
     : employeeRows;
 
-  // Who may be offered "Correctie toevoegen" (the database enforces it anyway).
-  const targetRoles = await loadTargetRoles(
-    supabase,
-    context.membership.role,
-    context.membership.organizationId,
-    visibleEmployees.flatMap((employee) =>
-      employee.user_id ? [employee.user_id] : [],
-    ),
-  );
-
-  // The same cached read as the frame's badge: one count per request.
-  const [pending, correctionWindowDays] = await Promise.all([
-    loadPendingCount(organizationId),
-    loadCorrectionWindowDays(supabase, organizationId),
-  ]);
-  if (pending.errorCode !== null) {
-    throw new Error(`correction_requests_unavailable:${pending.errorCode}`);
-  }
-  const pendingCount = pending.count;
-  // The oldest day a manager's correction is still accepted (the picker's days).
-  const oldestCorrectableDay = addDays(todayKey, -(correctionWindowDays - 1));
-
   const week = brusselsWeekRange(now);
   const employeeIds = visibleEmployees.map((employee) => employee.id);
   // Closed shifts of the last 7 Brussels days are checked for "Nakijken".
@@ -255,22 +250,38 @@ export default async function ManagePage({
     addDays(todayKey, -(REVIEW_DAYS - 1)),
     "00:00",
   ).getTime();
-  // Everything this week and the last 7 days (all pages), plus the open shift
-  // of anyone clocked in since before the window: the database still counts
-  // them as clocked in.
-  const eventRows = await loadBoardEventRows(
-    supabase,
-    organizationId,
-    employeeIds,
-    Math.min(now - EVENTS_LOOKBACK_MS, week.start, reviewSince),
-  );
+  // From the day before the "Nakijken" window (an overnight block that
+  // started then), which is also before yesterday and the start of the week,
+  // to Sunday: the panel's "gepland".
+  const scheduleFrom = [
+    addDays(todayKey, -REVIEW_DAYS),
+    brusselsDayKey(nightLookbackStart(todayKey)),
+    brusselsDayKey(week.start),
+  ].sort()[0]!;
+  const scheduleTo = brusselsDayKey(week.end - 1);
 
-  // This week's offline events by sync time: an event backdated up to 72
-  // hours still counts on the day it arrived (ADR 006).
-  const { data: offlineRows, error: offlineError } =
+  // Four independent reads once the people are known. Events: everything this
+  // week and the last 7 days (all pages), plus the open shift of anyone clocked
+  // in since before the window: the database still counts them as clocked in.
+  // Offline: this week's offline events by sync time: an event backdated up to
+  // 72 hours still counts on the day it arrived (ADR 006). Plan: one batched
+  // read. Roles: who may be offered "Correctie toevoegen" (the database
+  // enforces it anyway).
+  const [
+    eventRows,
+    { data: offlineRows, error: offlineError },
+    scheduleByEmployee,
+    targetRoles,
+  ] = await Promise.all([
+    loadBoardEventRows(
+      supabase,
+      organizationId,
+      employeeIds,
+      Math.min(now - EVENTS_LOOKBACK_MS, week.start, reviewSince),
+    ),
     employeeIds.length === 0
-      ? { data: [], error: null }
-      : await supabase
+      ? Promise.resolve({ data: [], error: null })
+      : supabase
           .from("clock_events")
           .select("employee_id, occurred_at, server_at, client_captured_at")
           .eq("organization_id", organizationId)
@@ -278,7 +289,22 @@ export default async function ManagePage({
           .in("employee_id", employeeIds)
           .gte("server_at", new Date(week.start).toISOString())
           .gte("occurred_at", new Date(week.start - OFFLINE_BACKDATE_MS).toISOString())
-          .order("server_at");
+          .order("server_at"),
+    loadSchedules(supabase, {
+      organizationId,
+      employeeIds,
+      from: scheduleFrom,
+      to: scheduleTo,
+    }),
+    loadTargetRoles(
+      supabase,
+      context.membership.role,
+      context.membership.organizationId,
+      visibleEmployees.flatMap((employee) =>
+        employee.user_id ? [employee.user_id] : [],
+      ),
+    ),
+  ]);
   if (offlineError) throw new Error(`clock_events_unavailable:${offlineError.code}`);
   const employeeNames = new Map(
     visibleEmployees.map((employee) => [employee.id, employee.display_name]),
@@ -310,34 +336,6 @@ export default async function ManagePage({
     list.push(event);
     eventsByEmployee.set(row.employee_id, list);
   }
-
-  // From the day before the "Nakijken" window (an overnight block that
-  // started then), which is also before yesterday and the start of the week,
-  // to Sunday: the panel's "gepland".
-  const scheduleFrom = [
-    addDays(todayKey, -REVIEW_DAYS),
-    brusselsDayKey(nightLookbackStart(todayKey)),
-    brusselsDayKey(week.start),
-  ].sort()[0]!;
-  const scheduleTo = brusselsDayKey(week.end - 1);
-  const scheduleResults: Awaited<ReturnType<typeof scheduleFor>>[] = [];
-  for (let index = 0; index < visibleEmployees.length; index += PARALLEL) {
-    const batch = visibleEmployees.slice(index, index + PARALLEL);
-    scheduleResults.push(
-      ...(await Promise.all(
-        batch.map((employee) =>
-          scheduleFor(supabase, {
-            employeeId: employee.id,
-            from: scheduleFrom,
-            to: scheduleTo,
-          }),
-        ),
-      )),
-    );
-  }
-  const scheduleByEmployee = new Map(
-    visibleEmployees.map((employee, index) => [employee.id, scheduleResults[index]!]),
-  );
 
   const baseWindow = timelineWindow(todayKey);
   // The board is the current state plus today's plan: whatever is open now,
@@ -678,11 +676,6 @@ export default async function ManagePage({
       weekWorked: weekWorked > 0 ? formatBarTime(weekWorked) : null,
       weekPlanned: weekPlanned > 0 ? formatBarTime(weekPlanned) : null,
     };
-  });
-
-  // The panel shows the oldest few; Aanvragen has the rest.
-  const pendingRequests = await loadRequests(supabase, organizationId, "pending", {
-    limit: PANEL_REQUESTS,
   });
 
   const correctedName = correctedId

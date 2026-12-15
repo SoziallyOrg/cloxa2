@@ -26,6 +26,7 @@ import {
   kioskStatus,
   managerCorrect,
   managerCorrectInput,
+  lastClockEvents,
   managerCorrectionAuthors,
   myClosedOrganizations,
   myPendingInvitations,
@@ -45,6 +46,7 @@ import {
   updateOrgSettings,
   updateSite,
   scheduleForInput,
+  schedulesFor,
   signOutEverywhere,
   submitPilotRequest,
   recordExportDownloadInput,
@@ -1400,6 +1402,86 @@ describe("staff, employees, sites and invitations (ADR 012)", () => {
     await expect(
       managerCorrectionAuthors(client, { ids: Array.from({ length: 21 }, () => ID_A) }),
     ).rejects.toThrow();
+  });
+
+  it("schedulesFor sends one call for many employees and maps the rows", async () => {
+    const { client, calls } = fakeClient({
+      data: [
+        {
+          employee_id: ID_A,
+          day: "2027-03-22",
+          start_at: "2027-03-22T07:00:00+00:00",
+          end_at: "2027-03-22T15:00:00+00:00",
+        },
+      ],
+      error: null,
+    });
+    await expect(
+      schedulesFor(client, {
+        organizationId: ID_B,
+        employeeIds: [ID_A],
+        from: "2027-03-22",
+        to: "2027-03-28",
+      }),
+    ).resolves.toEqual([
+      {
+        employeeId: ID_A,
+        day: "2027-03-22",
+        startAt: "2027-03-22T07:00:00+00:00",
+        endAt: "2027-03-22T15:00:00+00:00",
+      },
+    ]);
+    expect(calls[0]).toEqual({
+      fn: "rpc_schedules_for",
+      args: {
+        p_organization_id: ID_B,
+        p_employee_ids: [ID_A],
+        p_from: "2027-03-22",
+        p_to: "2027-03-28",
+      },
+    });
+  });
+
+  it("schedulesFor refuses more than 500 ids and ranges over 93 days", async () => {
+    const { client } = fakeClient({ data: [], error: null });
+    await expect(
+      schedulesFor(client, {
+        organizationId: ID_B,
+        employeeIds: Array.from({ length: 501 }, () => ID_A),
+        from: "2027-03-22",
+        to: "2027-03-28",
+      }),
+    ).rejects.toThrow();
+    await expect(
+      schedulesFor(client, {
+        organizationId: ID_B,
+        employeeIds: [ID_A],
+        from: "2027-01-01",
+        to: "2027-04-04",
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("lastClockEvents maps the rows", async () => {
+    const { client, calls } = fakeClient({
+      data: [{ employee_id: ID_A, occurred_at: "2027-03-22T07:00:00+00:00" }],
+      error: null,
+    });
+    await expect(
+      lastClockEvents(client, {
+        organizationId: ID_B,
+        employeeIds: [ID_A],
+        since: "2027-03-08T00:00:00Z",
+      }),
+    ).resolves.toEqual([{ employeeId: ID_A, occurredAt: "2027-03-22T07:00:00+00:00" }]);
+    expect(calls[0]).toEqual({
+      fn: "rpc_last_clock_events",
+      args: {
+        p_organization_id: ID_B,
+        p_employee_ids: [ID_A],
+        p_since: "2027-03-08T00:00:00Z",
+      },
+    });
   });
 
   it("myPendingInvitations returns the rows", async () => {

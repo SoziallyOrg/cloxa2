@@ -14,7 +14,12 @@ import {
 import type { StatusTone } from "@/components/ui/StatusLine";
 import type { createClient } from "@/lib/supabase/server";
 
-import { eventsInWindow, earliestTargetMs, windowsByEmployee } from "./request-batch";
+import {
+  eventsInWindow,
+  earliestTargetMs,
+  mapWithLimit,
+  windowSpans,
+} from "./request-batch";
 import { buildCorrectionDiff, type CorrectionRequestLike } from "./correction-diff";
 import { resultingShiftLabel } from "./shift-label";
 import { requestTiles } from "./today-board";
@@ -41,6 +46,8 @@ const DECISION_TONE: Record<string, StatusTone> = {
 
 /** Ids per `in(...)` query: keeps the request URL short. */
 const ID_CHUNK = 100;
+/** Event reads in flight at once for one list: a long queue must not fan out into the database. */
+const READ_CONCURRENCY = 4;
 
 /** One correction request, fully worded: the board only has to draw it. */
 export interface RequestModel {
@@ -183,19 +190,6 @@ export async function loadRequests(
   const requests = requestRows as CorrectionRow[];
 
   const employeeIds = [...new Set(requests.map((request) => request.employee_id))];
-  const { data: employeeRows, error: employeesError } =
-    employeeIds.length === 0
-      ? { data: [], error: null }
-      : await supabase
-          .from("employees")
-          .select("id, display_name")
-          .eq("organization_id", organizationId)
-          .in("id", employeeIds);
-  if (employeesError) throw new Error(`employees_unavailable:${employeesError.code}`);
-  const employeeNames = new Map(
-    employeeRows.map((employee) => [employee.id, employee.display_name]),
-  );
-
   // Requester and decider are user ids; they only resolve to a name when that
   // user is also an employee here (best-effort, like the schedule history).
   const actorIds = [
@@ -207,22 +201,8 @@ export async function loadRequests(
       ),
     ),
   ];
-  const { data: actorRows } =
-    actorIds.length === 0
-      ? { data: [] }
-      : await supabase
-          .from("employees")
-          .select("user_id, display_name")
-          .eq("organization_id", organizationId)
-          .in("user_id", actorIds);
-  const actorNames = new Map(
-    (actorRows ?? []).flatMap((row) =>
-      row.user_id === null ? [] : [[row.user_id, row.display_name] as const],
-    ),
-  );
-
   // Batched: one query for every target, then one events window per employee
-  // (the span of that employee's requests); each request filters its own
+  // (per stretch of days; see windowSpans); each request filters its own
   // ±1 day out of that in memory.
   const proposedOf = (request: CorrectionRow) =>
     (request.proposed ?? {}) as {
@@ -235,14 +215,55 @@ export async function loadRequests(
         .flatMap((request) => request.target_event_ids),
     ),
   ];
-  const targetTimes = new Map<string, string>();
+  const idChunks: string[][] = [];
   for (let i = 0; i < targetIds.length; i += ID_CHUNK) {
-    const { data: targetRows } = await supabase
-      .from("clock_events")
-      .select("id, occurred_at")
-      .eq("organization_id", organizationId)
-      .in("id", targetIds.slice(i, i + ID_CHUNK));
-    for (const row of targetRows ?? []) targetTimes.set(row.id, row.occurred_at);
+    idChunks.push(targetIds.slice(i, i + ID_CHUNK));
+  }
+
+  // The names and the targets need nothing from each other.
+  const [
+    { data: employeeRows, error: employeesError },
+    { data: actorRows },
+    targetResults,
+  ] = await Promise.all([
+    employeeIds.length === 0
+      ? Promise.resolve({ data: [], error: null })
+      : supabase
+          .from("employees")
+          .select("id, display_name")
+          .eq("organization_id", organizationId)
+          .in("id", employeeIds),
+    actorIds.length === 0
+      ? Promise.resolve({ data: [] })
+      : supabase
+          .from("employees")
+          .select("user_id, display_name")
+          .eq("organization_id", organizationId)
+          .in("user_id", actorIds),
+    mapWithLimit(idChunks, READ_CONCURRENCY, (ids) =>
+      supabase
+        .from("clock_events")
+        .select("id, occurred_at")
+        .eq("organization_id", organizationId)
+        .in("id", ids),
+    ),
+  ]);
+  if (employeesError) throw new Error(`employees_unavailable:${employeesError.code}`);
+  const employeeNames = new Map(
+    employeeRows.map((employee) => [employee.id, employee.display_name]),
+  );
+  const actorNames = new Map(
+    (actorRows ?? []).flatMap((row) =>
+      row.user_id === null ? [] : [[row.user_id, row.display_name] as const],
+    ),
+  );
+  // A target that is not returned (gone, or not visible) falls back to the
+  // request's creation time below. A read that failed does not: the preview
+  // would anchor on the wrong day, so the page errors instead.
+  const targetTimes = new Map<string, string>();
+  for (const { data, error } of targetResults) {
+    if (error) throw new Error(`clock_events_unavailable:${error.code}`);
+    for (const row of data ?? []) targetTimes.set(row.id, row.occurred_at);
   }
 
   const anchors = requests.map((request) => {
@@ -258,29 +279,27 @@ export async function loadRequests(
     return anchorMs ?? Date.parse(request.created_at);
   });
 
-  const spans = windowsByEmployee(
+  const spans = windowSpans(
     requests.map((request, index) => ({
       id: request.id,
       employeeId: request.employee_id,
       anchorMs: anchors[index]!,
     })),
   );
-  const windowResults = await Promise.all(
-    [...spans].map(async ([employeeId, span]) => {
-      const { data, error } = await supabase
-        .from("clock_events")
-        .select(
-          "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id",
-        )
-        .eq("organization_id", organizationId)
-        .eq("employee_id", employeeId)
-        .gte("occurred_at", new Date(span.fromMs).toISOString())
-        .lte("occurred_at", new Date(span.toMs).toISOString())
-        .order("occurred_at");
-      if (error) throw new Error(`clock_events_unavailable:${error.code}`);
-      return data;
-    }),
-  );
+  const windowResults = await mapWithLimit(spans, READ_CONCURRENCY, async (span) => {
+    const { data, error } = await supabase
+      .from("clock_events")
+      .select(
+        "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id",
+      )
+      .eq("organization_id", organizationId)
+      .eq("employee_id", span.employeeId)
+      .gte("occurred_at", new Date(span.fromMs).toISOString())
+      .lte("occurred_at", new Date(span.toMs).toISOString())
+      .order("occurred_at");
+    if (error) throw new Error(`clock_events_unavailable:${error.code}`);
+    return data;
+  });
   const windowEvents = windowResults.flat();
 
   return requests.map((request, index): RequestModel => {

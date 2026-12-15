@@ -1,6 +1,6 @@
 import "server-only";
 
-import { exportCorrections, scheduleFor, type CloxaClient } from "@cloxa/db";
+import { exportCorrections, type CloxaClient } from "@cloxa/db";
 import type { ClockEvent } from "@cloxa/domain";
 import { brusselsLocalToInstant } from "@cloxa/i18n";
 import { appliesTo, interimAgency, isModuleId, type ModuleId } from "@cloxa/modules";
@@ -8,6 +8,7 @@ import { appliesTo, interimAgency, isModuleId, type ModuleId } from "@cloxa/modu
 import type { ActiveMembership } from "@/lib/auth/routing";
 import { clockEventFromRow, type ClockEventRow } from "@/lib/modules/events";
 import { loadEnabledModules } from "@/lib/modules/load";
+import { loadSchedules } from "@/lib/schedule/batch";
 
 import { addDays, brusselsDayStart, type ExportPeriod } from "./brussels";
 import { rawCorrectionsSchema, type RawCorrection } from "./corrections";
@@ -25,7 +26,6 @@ const MAX_PAGES = 200;
 /** A shift that starts on the last day may end the next day. */
 const LOOKAHEAD_MS = 48 * 3600_000;
 const IN_CHUNK = 100;
-const SCHEDULE_CONCURRENCY = 6;
 
 const EVENT_COLUMNS =
   "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, work_location";
@@ -272,26 +272,22 @@ export async function loadSnapshotInput(
     };
   }
 
+  // One batched read for everyone (the database only returns people the caller may see).
+  const plans = await loadSchedules(supabase, {
+    organizationId,
+    employeeIds: employees.map((employee) => employee.id),
+    from: period.from,
+    to: period.to,
+  });
   const planned: SnapshotPlannedBlock[] = [];
-  for (const batch of chunks(employees, SCHEDULE_CONCURRENCY)) {
-    const results = await Promise.all(
-      batch.map((employee) =>
-        scheduleFor(supabase, {
-          employeeId: employee.id,
-          from: period.from,
-          to: period.to,
-        }).then((rows) => ({ employeeId: employee.id, rows })),
-      ),
-    );
-    for (const { employeeId, rows } of results) {
-      for (const row of rows) {
-        planned.push({
-          employeeId,
-          day: row.day,
-          start: Date.parse(row.start_at),
-          end: Date.parse(row.end_at),
-        });
-      }
+  for (const [employeeId, rows] of plans) {
+    for (const row of rows) {
+      planned.push({
+        employeeId,
+        day: row.day,
+        start: Date.parse(row.start_at),
+        end: Date.parse(row.end_at),
+      });
     }
   }
 
