@@ -183,6 +183,23 @@ Privacy: the URL carries structured values only (site id, status word, segment, 
 dates, category), parsed through `lib/list/filter-state.ts`. There is no free-text field
 kind: names, e-mails, codes and reasons stay in client state.
 
+## Loading
+
+- A skeleton has the geometry of the page it becomes: same wrappers, columns,
+  breakpoints, row heights, toolbar and side panel, so nothing shifts when data arrives.
+  Rows fill the first viewport and never pretend to be a count.
+- Placeholders are `bg-line` blocks shaped like what they replace; real surfaces (cards,
+  table headers, field outlines) and static headings render as themselves, from the same
+  class constants.
+- One pulse per loading region (`SkeletonRegion`), not per element. It fades in after
+  150ms so a fast navigation never flashes it; under reduced motion it just shows.
+- Neutral only: no status colours, no numbers, no clock button (reserve its 72px box).
+  No side stripes.
+- One `role="status"` with "Bezig met laden" per independently loading region; the rest
+  is `aria-hidden`. A list that refetches stays visible with `aria-busy`.
+- `loading.tsx` per route; a page streams a part under its own `Suspense` only when that
+  part owns its read. Auth and permission gates always come first.
+
 ## Accessibility (non-negotiable)
 
 Text contrast ≥4.5:1 (lime is only a background with `forest-deep` text, or a non-text

@@ -1,14 +1,44 @@
-import { SkeletonList, SkeletonTitle } from "@/components/ui/Skeleton";
+import { t } from "@cloxa/i18n";
 
-/** Kiosks while they load: the tablets, grouped by site. */
+import { NavBar } from "@/components/ui/NavBar";
+import { PageContent } from "@/components/ui/PageContent";
+import {
+  SkeletonAction,
+  SkeletonList,
+  SkeletonRegion,
+  SkeletonTable,
+  SkeletonText,
+} from "@/components/ui/Skeleton";
+
+/** Kiosks while they load: the intro, then the five-column table (groups per location below 1024px). */
 export default function KiosksLoading() {
   return (
-    <div className="flex flex-col pb-10">
-      <SkeletonTitle />
-      <div className="flex flex-col gap-8 px-gutter md:px-gutter-desktop">
-        <SkeletonList rows={2} header subtitle value />
-        <SkeletonList rows={1} header subtitle value />
-      </div>
-    </div>
+    <PageContent>
+      <NavBar
+        title={t("manageKiosks.heading")}
+        back={{ href: "/manage/meer", label: t("manageMore.heading") }}
+        trailing={<SkeletonAction />}
+      />
+      <SkeletonRegion className="flex flex-col gap-7 px-gutter pb-10 md:px-gutter-desktop">
+        <SkeletonText lines={2} className="-mt-2 max-w-readable" />
+        <div className="hidden lg:block">
+          <SkeletonTable
+            label={t("manageKiosks.heading")}
+            rows={5}
+            columns={[
+              { header: t("manageKiosks.nameColumn") },
+              { header: t("manageKiosks.siteLabel") },
+              { header: t("manageKiosks.statusColumn"), chip: true },
+              { header: t("manageKiosks.lastSeenColumn") },
+              { empty: true },
+            ]}
+          />
+        </div>
+        <div className="flex flex-col gap-7 lg:hidden">
+          <SkeletonList rows={2} header subtitle value />
+          <SkeletonList rows={1} header subtitle value />
+        </div>
+      </SkeletonRegion>
+    </PageContent>
   );
 }

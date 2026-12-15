@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 import {
   brusselsDayKey,
   deriveShifts,
@@ -20,6 +22,7 @@ import { DEFAULT_RING_MS, formatBarTime } from "@/components/clock/clock-bar";
 import { formatDurationMs } from "@/components/clock/format";
 import { formatShiftRange } from "@/components/clock/shift-row";
 import { brusselsWeekRange, workedMs } from "@/components/clock/week-total";
+import { PendingRequestCards } from "@/components/manage/PendingRequestCards";
 import {
   RequestsPanelButton,
   RequestsPanelProvider,
@@ -29,6 +32,7 @@ import { TodayBoard } from "@/components/manage/TodayBoard";
 import { TodayFilters } from "@/components/manage/TodayFilters";
 import type { PersonBlock, TodayPerson } from "@/components/manage/today-types";
 import { Notice } from "@/components/ui/Notice";
+import { SkeletonPanel, SkeletonRegion } from "@/components/ui/Skeleton";
 import { NavBar, NavBarButton } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
 import { ListNav } from "@/components/ui/ListToolbar";
@@ -50,7 +54,6 @@ import { loadBoardEventRows } from "@/lib/manage/board-events";
 import { GROUP_LABEL_KEY } from "@/lib/manage/labels";
 import { decideErrorKey } from "@/lib/manage/errors";
 import { loadPendingCount } from "@/lib/manage/pending-count";
-import { loadRequests } from "@/lib/manage/requests";
 import {
   hasLiveAttention,
   matchesTodayFilter,
@@ -202,15 +205,15 @@ export default async function ManagePage({
   const correctedId = correctedEmployeeId(params.gecorrigeerd);
 
   // Everything that only needs the organization starts together: the pending
-  // count and correction window (the same cached count as the frame's badge),
-  // and the panel's oldest few requests (Aanvragen has the rest).
+  // count and correction window (the same cached count as the frame's badge).
+  // The panel's oldest few requests (Aanvragen has the rest) stream in later,
+  // from their own component.
   const [
     { data: siteRows, error: sitesError },
     { data: employeeRows, error: employeesError },
     { data: assignmentRows, error: assignmentsError },
     pending,
     correctionWindowDays,
-    pendingRequests,
   ] = await Promise.all([
     supabase
       .from("sites")
@@ -231,7 +234,6 @@ export default async function ManagePage({
       .not("employee_id", "is", null),
     loadPendingCount(organizationId),
     loadCorrectionWindowDays(supabase, organizationId),
-    loadRequests(supabase, organizationId, "pending", { limit: PANEL_REQUESTS }),
   ]);
   if (sitesError) throw new Error(`sites_unavailable:${sitesError.code}`);
   if (employeesError) throw new Error(`employees_unavailable:${employeesError.code}`);
@@ -732,9 +734,7 @@ export default async function ManagePage({
                     keep={statusFilter ? { toon: statusFilter } : {}}
                   />
                 ) : null}
-                <RequestsPanelButton
-                  count={Math.max(pendingCount, pendingRequests.length)}
-                />
+                <RequestsPanelButton count={pendingCount} />
                 <span className="hidden items-center gap-2 md:flex">
                   <NavBarButton href="/manage/meer/exports">
                     {t("manageToday.exportAction")}
@@ -774,10 +774,25 @@ export default async function ManagePage({
                       // then): name both days, or "18:00 – 22:00" reads as 4 hours.
                       `${formatBrusselsShortDate(new Date(day.start))} ${time(day.start)} – ${formatBrusselsShortDate(new Date(day.end))} ${time(day.end)}`
                 }
-                requests={pendingRequests}
-                totalRequests={Math.max(pendingCount, pendingRequests.length)}
-                approveAction={approveCorrectionAction}
-                rejectAction={rejectCorrectionAction}
+                totalRequests={pendingCount}
+                requestsSlot={
+                  <Suspense
+                    fallback={
+                      <SkeletonRegion>
+                        <SkeletonPanel tabs={false} cards={Math.min(pendingCount, 2)} />
+                      </SkeletonRegion>
+                    }
+                  >
+                    <PendingRequestCards
+                      supabase={supabase}
+                      organizationId={organizationId}
+                      limit={PANEL_REQUESTS}
+                      total={pendingCount}
+                      approveAction={approveCorrectionAction}
+                      rejectAction={rejectCorrectionAction}
+                    />
+                  </Suspense>
+                }
               />
             </div>
           </ListNav>

@@ -1,19 +1,90 @@
+import type { ReactNode } from "react";
+
 import { t } from "@cloxa/i18n";
 
+import { DAY_COLUMNS } from "../manage/day-columns";
 import { cx } from "./cx";
+import { DataHead, DataTable, Td, Th, Tr } from "./DataTable";
+import { FIELD } from "./field-styles";
+
+/*
+ * Loading skeletons (docs/design.md, "Loading"). A skeleton has the geometry
+ * of the page it becomes: the same wrappers, columns and breakpoints, built
+ * from the real class constants where a component exports them. Only content
+ * is a placeholder; real surfaces (cards, table headers, field outlines) and
+ * static headings render as themselves. Neutral only: no status colours.
+ */
 
 export interface SkeletonProps {
   /** Size and shape only, e.g. "h-4 w-32" or "size-6 rounded-full". */
   className?: string;
 }
 
-/** A quiet placeholder block that gently pulses (still under reduced motion). */
+/** A quiet, static placeholder block. The region around it does the pulsing. */
 export function Skeleton({ className }: SkeletonProps) {
   return (
-    <span
-      aria-hidden="true"
-      className={cx("block rounded-md bg-line motion-safe:animate-shimmer", className)}
-    />
+    <span aria-hidden="true" className={cx("block rounded-md bg-line", className)} />
+  );
+}
+
+export interface SkeletonRegionProps {
+  children: ReactNode;
+  /** Layout of the content, e.g. "flex flex-col gap-5 px-gutter". */
+  className?: string;
+  /** The region fills the page's height (Klok, the kiosk). */
+  fill?: boolean;
+}
+
+/**
+ * One independently loading region: one "Bezig met laden" for screen readers,
+ * one pulse for the whole block, and a short delay before it fades in so a
+ * fast navigation never flashes it. Under reduced motion it simply shows.
+ */
+export function SkeletonRegion({
+  children,
+  className,
+  fill = false,
+}: SkeletonRegionProps) {
+  return (
+    <div
+      role="status"
+      className={cx("motion-safe:animate-skeleton", fill && "flex flex-1 flex-col")}
+    >
+      <span className="sr-only">{t("ui.loadingContent")}</span>
+      <div aria-hidden="true" className={cx(fill && "flex flex-1 flex-col", className)}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// Varied widths read as text, not as a grid of bars.
+const TITLE_WIDTHS = ["w-2/5", "w-1/2", "w-1/3", "w-3/5", "w-[45%]"];
+const SUBTITLE_WIDTHS = ["w-1/4", "w-1/3", "w-1/5", "w-2/5", "w-[30%]"];
+const LINE_WIDTHS = ["w-full", "w-11/12", "w-4/5", "w-full", "w-3/5"];
+
+/** Lines of body text; the last one is shorter. */
+export function SkeletonText({
+  lines = 3,
+  className,
+}: {
+  lines?: number;
+  className?: string;
+}) {
+  return (
+    <span className={cx("flex flex-col gap-2", className)}>
+      {Array.from({ length: lines }, (_, line) => (
+        <Skeleton
+          key={line}
+          className={cx(
+            "h-4",
+            line === lines - 1 && lines > 1
+              ? "w-2/3"
+              : LINE_WIDTHS[line % LINE_WIDTHS.length],
+          )}
+        />
+      ))}
+    </span>
   );
 }
 
@@ -30,14 +101,7 @@ export interface SkeletonListProps {
   value?: boolean;
 }
 
-// Varied widths read as text, not as a grid of bars.
-const TITLE_WIDTHS = ["w-2/5", "w-1/2", "w-1/3", "w-3/5", "w-[45%]"];
-const SUBTITLE_WIDTHS = ["w-1/4", "w-1/3", "w-1/5", "w-2/5", "w-[30%]"];
-
-/**
- * The loading shape of a `Section`, for `loading.tsx`. Screen readers hear
- * one "Bezig met laden" instead of empty rows.
- */
+/** The shape of a `Section` of rows. Put it inside a `SkeletonRegion`. */
 export function SkeletonList({
   rows = 5,
   header = false,
@@ -46,10 +110,9 @@ export function SkeletonList({
   value = false,
 }: SkeletonListProps) {
   return (
-    <div role="status" className="flex flex-col">
-      <span className="sr-only">{t("ui.loadingContent")}</span>
+    <div className="flex flex-col">
       {header ? <Skeleton className="mb-3 ml-4 h-3.5 w-24" /> : null}
-      <ul aria-hidden="true" className="overflow-hidden rounded-list bg-surface">
+      <ul className="overflow-hidden rounded-list bg-surface">
         {Array.from({ length: rows }, (_, row) => (
           <li key={row} className="group/row flex items-center">
             {icon ? (
@@ -81,14 +144,388 @@ export function SkeletonList({
   );
 }
 
-/** The loading shape of a `NavBar` large title. */
-export function SkeletonTitle() {
+/**
+ * The header of a page whose title is not known yet (a person, a module):
+ * the same box as `NavBar`. Pages with a static title render the real `NavBar`.
+ */
+export function SkeletonTitle({
+  back = false,
+  subtitle = false,
+}: {
+  back?: boolean;
+  subtitle?: boolean;
+}) {
+  return (
+    <div className="flex w-full flex-col gap-2 px-gutter pt-3 pb-5 md:px-gutter-desktop md:pt-8">
+      {back ? (
+        <div className="-ml-3 flex min-h-bar-button items-center px-3">
+          <Skeleton className="h-4 w-36" />
+        </div>
+      ) : null}
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex h-10 items-center md:h-11">
+          <Skeleton className="h-8 w-56 rounded-lg" />
+        </div>
+        {subtitle ? <Skeleton className="mt-1 h-4 w-40" /> : null}
+      </div>
+    </div>
+  );
+}
+
+/** A page action in the title row (an "Uitnodigen" button): its box, nothing inside. */
+export function SkeletonAction({ className }: SkeletonProps) {
+  return <Skeleton className={cx("h-bar-button w-36 rounded-control", className)} />;
+}
+
+/** A card surface with placeholder content in it; `soft` is the panel's paper tone. */
+export function SkeletonCard({
+  children,
+  className,
+  surface = "card",
+}: {
+  children: ReactNode;
+  className?: string;
+  surface?: "card" | "soft";
+}) {
   return (
     <div
-      aria-hidden="true"
-      className="px-gutter pt-3 pb-5 md:px-gutter-desktop md:pt-8"
+      className={cx(
+        "flex flex-col gap-3 rounded-card p-4",
+        surface === "card" ? "bg-card shadow-card" : "bg-paper",
+        className,
+      )}
     >
-      <Skeleton className="h-9 w-48 rounded-lg" />
+      {children}
+    </div>
+  );
+}
+
+export interface SkeletonToolbarProps {
+  /** The search field (default on). */
+  search?: boolean;
+  /** Selects next to the search (the primary filter). */
+  selects?: number;
+  /** The "Filters" button. */
+  filters?: boolean;
+  /** The result count line. */
+  count?: boolean;
+  /** A sort select next to the count, below 1024px only (`sort.mobileOnly`). */
+  sort?: boolean;
+}
+
+/** The first row of `ListToolbar` with the same fields and height, and the count line. */
+export function SkeletonToolbar({
+  search = true,
+  selects = 1,
+  filters = true,
+  count = true,
+  sort = false,
+}: SkeletonToolbarProps) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end gap-3">
+        {search ? (
+          <span className={cx(FIELD, "block min-w-56 flex-1 md:max-w-md")} />
+        ) : null}
+        {Array.from({ length: selects }, (_, select) => (
+          <span key={select} className={cx(FIELD, "block min-w-48")} />
+        ))}
+        {filters ? (
+          <span className={cx(FIELD, "flex items-center gap-2 px-4")}>
+            <Skeleton className="size-5" />
+            <Skeleton className="h-4 w-14" />
+          </span>
+        ) : null}
+      </div>
+      {count ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="flex h-[22px] items-center">
+            <Skeleton className="h-4 w-28" />
+          </span>
+          {sort ? <span className={cx(FIELD, "block w-44 lg:hidden")} /> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export interface SkeletonColumn {
+  /** The real column label (static copy); leave out for an actions column. */
+  header?: string;
+  /** The label is a sort button in the real table: same 48px header height. */
+  sortable?: boolean;
+  /** Visibility classes of the real column (`hidden @3xl:table-cell`). */
+  className?: string | undefined;
+  align?: "left" | "right";
+  /** Width of the placeholder, e.g. "w-32". */
+  width?: string;
+  /** A second, shorter line (name over detail). */
+  twoLines?: boolean;
+  /** A chip (status, statute) instead of text. */
+  chip?: boolean;
+  /** No placeholder in the body cells (an actions column keeps only its box). */
+  empty?: boolean;
+}
+
+/**
+ * A real table card with the real column headers and placeholder rows. Cells
+ * are 48px of content like a name link, so rows have the final row height.
+ */
+export function SkeletonTable({
+  label,
+  columns,
+  rows = 8,
+  className,
+}: {
+  label: string;
+  columns: readonly SkeletonColumn[];
+  rows?: number;
+  className?: string;
+}) {
+  return (
+    <DataTable label={label} {...(className ? { className } : {})}>
+      <DataHead>
+        {columns.map((column, index) => (
+          <Th key={index} align={column.align ?? "left"} className={column.className}>
+            {column.sortable ? (
+              <span className="flex min-h-touch-target items-center">
+                {column.header}
+              </span>
+            ) : (
+              column.header
+            )}
+          </Th>
+        ))}
+      </DataHead>
+      <tbody>
+        {Array.from({ length: rows }, (_, row) => (
+          <Tr key={row}>
+            {columns.map((column, index) => (
+              <Td
+                key={index}
+                align={column.align ?? "left"}
+                {...(column.className ? { className: column.className } : {})}
+              >
+                <span
+                  className={cx(
+                    "flex min-h-touch-target flex-col justify-center gap-1.5",
+                    column.align === "right" && "items-end",
+                  )}
+                >
+                  {column.empty ? null : (
+                    <Skeleton
+                      className={cx(
+                        column.chip ? "h-6 rounded-control" : "h-4",
+                        column.width ??
+                          (column.chip
+                            ? "w-20"
+                            : TITLE_WIDTHS[(row + index) % TITLE_WIDTHS.length]),
+                      )}
+                    />
+                  )}
+                  {column.twoLines ? (
+                    <Skeleton
+                      className={cx(
+                        "h-3",
+                        SUBTITLE_WIDTHS[row % SUBTITLE_WIDTHS.length],
+                      )}
+                    />
+                  ) : null}
+                </span>
+              </Td>
+            ))}
+          </Tr>
+        ))}
+      </tbody>
+    </DataTable>
+  );
+}
+
+/** A segmented control ("Actief / Uitgenodigd"): its real soft strip with a neutral thumb. */
+export function SkeletonSegments({ className }: SkeletonProps) {
+  return (
+    <span
+      className={cx("flex min-h-touch-target rounded-[14px] bg-toggle p-1", className)}
+    >
+      <Skeleton className="w-1/2 rounded-[10px]" />
+    </span>
+  );
+}
+
+/** The four status blocks above the Vandaag timeline (neutral: no status colour). */
+export function SkeletonStatBlocks() {
+  return (
+    <div className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
+      {[0, 1, 2, 3].map((block) => (
+        <Skeleton key={block} className="min-h-14 rounded-card" />
+      ))}
+    </div>
+  );
+}
+
+// Bars suggest "a day's track", never a real shift.
+const TRACK_BARS = [
+  "ml-[10%] w-[30%]",
+  "ml-[14%] w-[22%]",
+  "ml-[20%] w-[18%]",
+  "ml-[8%] w-[34%]",
+  "ml-[44%] w-[40%]",
+  "ml-[12%] w-[26%]",
+  "ml-[30%] w-[24%]",
+  "ml-[16%] w-[30%]",
+];
+
+/**
+ * The Vandaag day timeline: the card with its real heading and an axis from
+ * 768px (container `@xl`), grouped person cards with a mini bar below that.
+ * Needs an `@container` ancestor.
+ */
+export function SkeletonTimeline({
+  title,
+  rows = 8,
+}: {
+  /** The real timeline heading. */
+  title: string;
+  rows?: number;
+}) {
+  return (
+    <>
+      <section className="hidden rounded-card bg-card p-5 shadow-card @xl:block">
+        <header className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <h2 className="text-section">{title}</h2>
+          <Skeleton className="h-4 w-28" />
+        </header>
+        <div className={cx("mt-2 grid gap-x-4 px-3.5 pb-1", DAY_COLUMNS)}>
+          <span />
+          <span className="flex h-8 items-end">
+            <Skeleton className="h-3 w-full" />
+          </span>
+          <span />
+        </div>
+        <ul>
+          {Array.from({ length: rows }, (_, row) => (
+            <li key={row} className="group/row">
+              <span
+                className={cx(
+                  "grid min-h-16 w-full items-center gap-x-4 rounded-card border-2 border-transparent px-3 py-2.5 group-not-first/row:border-t-line",
+                  DAY_COLUMNS,
+                )}
+              >
+                <Skeleton
+                  className={cx("h-4", TITLE_WIDTHS[row % TITLE_WIDTHS.length])}
+                />
+                <span className="block h-6 rounded-md bg-track">
+                  <Skeleton
+                    className={cx(
+                      "h-full rounded-[inherit]",
+                      TRACK_BARS[row % TRACK_BARS.length],
+                    )}
+                  />
+                </span>
+                <span className="flex flex-col items-end gap-1.5">
+                  <Skeleton className="h-4 w-14" />
+                  <Skeleton className="h-3 w-24" />
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="flex flex-col gap-5 @xl:hidden">
+        {[0, 1].map((group) => (
+          <div key={group} className="flex flex-col gap-2">
+            <Skeleton className="h-6 w-32 rounded-control" />
+            <ul className="flex flex-col gap-2">
+              {Array.from({ length: group === 0 ? 3 : 2 }, (_, row) => (
+                <li
+                  key={row}
+                  className="flex min-h-touch-target w-full flex-col gap-2 rounded-card border-2 border-transparent bg-card px-4 py-3 shadow-card"
+                >
+                  <span className="flex items-baseline justify-between gap-x-3">
+                    <Skeleton
+                      className={cx(
+                        "h-4",
+                        TITLE_WIDTHS[(row + group) % TITLE_WIDTHS.length],
+                      )}
+                    />
+                    <Skeleton className="h-3.5 w-24" />
+                  </span>
+                  <span className="block h-2 rounded-full bg-track">
+                    <Skeleton
+                      className={cx(
+                        "h-full rounded-[inherit]",
+                        TRACK_BARS[(row + group * 3) % TRACK_BARS.length],
+                      )}
+                    />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
+    </>
+  );
+}
+
+/**
+ * The docked detail column's content: the tab strip (its real soft strip) and
+ * soft cards. Used inside `SkeletonSidePanel` and as the fallback of a
+ * streamed requests tab.
+ */
+export function SkeletonPanel({
+  cards = 2,
+  tabs = true,
+}: {
+  cards?: number;
+  tabs?: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-5">
+      {tabs ? (
+        <div className="flex min-h-touch-target gap-1 rounded-[14px] bg-toggle p-1">
+          <Skeleton className="flex-1 rounded-[10px]" />
+          <span className="flex-1" />
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-4">
+        {Array.from({ length: cards }, (_, card) => (
+          <SkeletonCard key={card} surface="soft">
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-3.5 w-1/2" />
+            <div className="grid grid-cols-2 gap-2">
+              <Skeleton className="h-16 rounded-control" />
+              <Skeleton className="h-16 rounded-control" />
+            </div>
+            <Skeleton className="h-touch-target w-full rounded-control" />
+          </SkeletonCard>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Label and field pairs like `Field` with a `TextInput`, and an optional submit. */
+export function SkeletonForm({
+  fields = 3,
+  submit = true,
+  className,
+}: {
+  fields?: number;
+  submit?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={cx("flex flex-col gap-6", className)}>
+      {Array.from({ length: fields }, (_, field) => (
+        <div key={field} className="flex flex-col gap-2">
+          <span className="flex h-[25px] items-center">
+            <Skeleton className="h-4 w-32" />
+          </span>
+          <span className="block min-h-row w-full rounded-control border border-field bg-card" />
+        </div>
+      ))}
+      {submit ? <Skeleton className="h-control w-40 rounded-control" /> : null}
     </div>
   );
 }

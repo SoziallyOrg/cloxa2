@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 import { CalendarDays } from "lucide-react";
 
 import { scheduleFor } from "@cloxa/db";
@@ -66,6 +68,17 @@ async function moduleViews(
   );
 }
 
+type ModuleViews = Awaited<ReturnType<typeof moduleViews>>;
+
+/**
+ * The module counters, streamed in after the week: they wait on their own
+ * reads (started with the page's, so nothing runs later than before) and no
+ * module applies to most people, so there is no placeholder to flash.
+ */
+async function ModuleSections({ views }: { views: Promise<ModuleViews> }) {
+  return (await views).map((view) => <ModuleSection key={view.id} view={view} />);
+}
+
 export default async function HoursPage({
   searchParams,
 }: {
@@ -87,8 +100,12 @@ export default async function HoursPage({
   const nextWeek = nextWeekRange(todayKey);
   const viewedTo = addDays(mondayKey, 6);
   // Events, module counters (ADR 008, current week only) and the plan are
-  // independent: one round of reads.
-  const [{ data: eventRows, error }, modules, scheduleRows] = await Promise.all([
+  // independent: one round of reads. The counters are not awaited here: they
+  // stream in under their own Suspense (a failure still reaches the error
+  // page from there).
+  const modules = moduleViews(context, supabase, now, isCurrent);
+  modules.catch(() => undefined);
+  const [{ data: eventRows, error }, scheduleRows] = await Promise.all([
     // A day's buffer on both sides: a night shift from the Sunday before still
     // derives right, and a Sunday-night shift keeps its Monday clock-out.
     supabase
@@ -106,7 +123,6 @@ export default async function HoursPage({
         brusselsLocalToInstant(addDays(mondayKey, 8), "00:00").toISOString(),
       )
       .order("occurred_at"),
-    moduleViews(context, supabase, now, isCurrent),
     scheduleFor(supabase, {
       employeeId: context.employeeId,
       from: mondayKey < thisWeek.from ? mondayKey : thisWeek.from,
@@ -208,9 +224,9 @@ export default async function HoursPage({
             </div>
           </section>
 
-          {modules.map((view) => (
-            <ModuleSection key={view.id} view={view} />
-          ))}
+          <Suspense fallback={null}>
+            <ModuleSections views={modules} />
+          </Suspense>
 
           {hasHours ? (
             <HoursList days={week.days} />

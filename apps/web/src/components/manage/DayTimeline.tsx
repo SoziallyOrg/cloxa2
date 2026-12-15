@@ -13,6 +13,7 @@ import { cx } from "../ui/cx";
 import { EmptyState } from "../ui/EmptyState";
 import type { StatTone } from "../ui/StatBlock";
 import { StatusGroupHeader } from "../ui/StatusGroupHeader";
+import { DAY_COLUMNS } from "./day-columns";
 import { DayAxis, DayNowLine, TimelineTrack } from "./Timeline";
 import type { TodayPerson } from "./today-types";
 
@@ -31,7 +32,7 @@ export interface DayTimelineProps {
 // Name, the track and hours + status. The axis, the rows and the now line all
 // use this grid, so the three always line up. Container queries (`@xl`), not
 // viewport ones: beside the 330px panel the main column can be narrow.
-const COLUMNS = "@xl:grid-cols-[minmax(8rem,11.5rem)_minmax(0,1fr)_minmax(8rem,13rem)]";
+const COLUMNS = DAY_COLUMNS;
 
 const GROUP_TONE: Record<StatusGroup, StatTone> = {
   working: "forest",
