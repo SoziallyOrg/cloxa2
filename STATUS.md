@@ -71,8 +71,8 @@ Updated 2026-12-15.
 2. UX pass (plan: `docs/plans/ux-pass.md`, from the Codex review of 2026-12-15 and the
    owner's notes): phases 0–5 run back to back without asking the owner. Merged: P51
    fixes, P52 calm shell + own navigation, P53 popovers/edit panels, P54 list filters,
-   P55 batched reads. Running: P57 e2e/screens update (RAM queue), P56 skeletons.
-   Not pushed since 265c7f3.
+   P55 batched reads. Running: P57 e2e/screens update (RAM queue), P56 skeletons. Not
+   pushed since 265c7f3.
 3. Owner: merge + deploy HQ PR #66, HQ and Cloxa event secrets; one external pinger.
 4. Owner feedback on test round 2 (https://claude.ai/artifact/WcYEVDxX4dkViwnXfJDAxt).
 5. Lawyer review of privacy, voorwaarden, verwerkersovereenkomst; company details.
