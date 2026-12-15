@@ -1530,11 +1530,11 @@ export const catalog = {
     dayOff: "Vrij",
     accessHeading: "Toegang",
     pinRow: "Kiosk-pincode",
-    editRow: "Gegevens wijzigen",
+    editRow: "Gegevens",
     editTitle: "Gegevens wijzigen",
     editSubmit: "Bewaren",
     editSitesHint: "Op welke locaties klokt deze persoon?",
-    statuteRow: "Statuut wijzigen",
+    statuteRow: "Statuut",
     statuteTitle: "Statuut wijzigen",
     statuteWarning:
       "De wijziging geldt voor het hele dossier, ook voor vorige periodes. Tellers zijn indicatief en volgen het nieuwe statuut.",
