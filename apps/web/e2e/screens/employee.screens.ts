@@ -6,6 +6,7 @@ import { clearMailbox, latestCode, loginWithEmailCode } from "../support";
 import {
   button,
   capture,
+  captureAt,
   captureScrolled,
   closeSheet,
   previewState,
@@ -96,8 +97,8 @@ test("login, and the employee app while working", async ({ page, context }) => {
   // The account lives in the sidebar: desktop only.
   await page.setViewportSize(VIEWPORTS.desktop);
   await button(page, "Sanne P.").click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await capture(page, "account", false);
+  await expect(page.locator("[popover]:popover-open")).toBeVisible();
+  await captureAt(page, "account", { desktop: VIEWPORTS.desktop }, false, true);
   await closeSheet(page);
   await page.setViewportSize(VIEWPORTS.phone);
 
@@ -218,8 +219,8 @@ test("a fresh start: no hours, no questions, nothing planned", async ({ page }) 
   await capture(page, "leeg-klok");
   await page.setViewportSize(VIEWPORTS.desktop);
   await button(page, "Maximiliaan B.").click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await capture(page, "leeg-account", false);
+  await expect(page.locator("[popover]:popover-open")).toBeVisible();
+  await captureAt(page, "leeg-account", { desktop: VIEWPORTS.desktop }, false, true);
   await closeSheet(page);
   await page.setViewportSize(VIEWPORTS.phone);
 
