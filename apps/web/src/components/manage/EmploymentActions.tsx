@@ -18,8 +18,8 @@ import { ErrorNotice } from "../ui/ActionError";
 import { Alert } from "../ui/Alert";
 import { Button, buttonClassName } from "../ui/Button";
 import { Row, Section } from "../ui/List";
+import { Modal } from "../ui/Modal";
 import { Notice } from "../ui/Notice";
-import { Sheet } from "../ui/Sheet";
 
 type ActionResult = { readonly ok: boolean; readonly errorKey?: CatalogKey };
 
@@ -32,7 +32,7 @@ export interface PinSectionProps {
   action: (input: { pin: string; confirmation: string }) => Promise<PinActionResult>;
 }
 
-/** The kiosk PIN for staff without a login: a row, the form in a sheet. */
+/** The kiosk PIN for staff without a login: a row, the form in a small dialog. */
 export function PinSection({
   employeeName,
   stateLabel,
@@ -54,7 +54,7 @@ export function PinSection({
           onClick={() => setOpen(true)}
         />
       </Section>
-      <Sheet
+      <Modal
         open={open}
         onClose={() => {
           setOpen(false);
@@ -72,7 +72,7 @@ export function PinSection({
           savedMessage={t("kiosk.managerPinSaved")}
           action={action}
         />
-      </Sheet>
+      </Modal>
     </>
   );
 }
@@ -164,7 +164,7 @@ export interface OffboardSectionProps {
 }
 
 /**
- * "Uit dienst", at the bottom of the page. The row only opens a sheet that
+ * "Uit dienst", at the bottom of the page. The row only opens a dialog that
  * explains what will happen; nothing changes until "Ja, zet uit dienst".
  */
 export function OffboardSection({
@@ -209,7 +209,7 @@ export function OffboardSection({
           onClick={() => setOpen(true)}
         />
       </Section>
-      <Sheet
+      <Modal
         open={open}
         onClose={() => setOpen(false)}
         title={t("manageEmployee.offboardConfirmTitle", { name: employeeName })}
@@ -237,7 +237,7 @@ export function OffboardSection({
         <Button variant="danger" wide loading={pending} onClick={confirm}>
           {t("manageEmployee.offboardConfirm")}
         </Button>
-      </Sheet>
+      </Modal>
     </>
   );
 }

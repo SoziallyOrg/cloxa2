@@ -86,28 +86,13 @@ export function SessionActions({
   );
 }
 
-export interface SessionRowsProps {
-  /** Reads how many actions are still queued, right when a row is pressed. */
-  queuedCount: () => Promise<number>;
-  /**
-   * `buttons`: a headed section with two labelled buttons (Meer and
-   * Instellingen). `rows` (the default): two rows in the account sheet.
-   */
-  variant?: "rows" | "buttons";
-  /** The section heading for `buttons`. */
-  heading?: string;
-}
-
 /**
- * "Afmelden" and "Overal afmelden" as rows (the account sheet) or buttons
- * (Meer and Instellingen). With actions still queued on the device, an alert
- * warns first.
+ * Signing out as a decision: `press(scope)` signs out at once, or first asks
+ * in an alert (always for "everywhere"; for "here" when clock actions are
+ * still queued on the device). Render `alert` outside any popover or panel
+ * the press came from: that one is closed first, so the alert never stacks.
  */
-export function SessionRows({
-  queuedCount,
-  variant = "rows",
-  heading,
-}: SessionRowsProps) {
+export function useSignOut(queuedCount: () => Promise<number>) {
   const [warning, setWarning] = useState<{ scope: Scope; count: number } | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -134,6 +119,57 @@ export function SessionRows({
         .filter(Boolean)
         .join(" ")
     : "";
+
+  const alert = (
+    <Alert
+      open={warning !== null}
+      onClose={() => setWarning(null)}
+      title={
+        warning?.scope === "global"
+          ? t("session.logoutEverywhere")
+          : t("session.logout")
+      }
+      message={message}
+      confirmLabel={
+        warning?.scope === "global"
+          ? t("session.logoutEverywhere")
+          : t("offline.signOutAnyway")
+      }
+      cancelLabel={t("offline.signOutCancel")}
+      destructive
+      onConfirm={() => {
+        const scope = warning?.scope ?? "local";
+        startTransition(() => signOutNow(scope));
+      }}
+    />
+  );
+
+  return { pending, press, alert };
+}
+
+export interface SessionRowsProps {
+  /** Reads how many actions are still queued, right when a row is pressed. */
+  queuedCount: () => Promise<number>;
+  /**
+   * `buttons`: a headed section with two labelled buttons (Meer and
+   * Instellingen). `rows` (the default): two rows in a list.
+   */
+  variant?: "rows" | "buttons";
+  /** The section heading for `buttons`. */
+  heading?: string;
+}
+
+/**
+ * "Afmelden" and "Overal afmelden" as rows (the account menu) or buttons
+ * (Meer and Instellingen). With actions still queued on the device, an alert
+ * warns first.
+ */
+export function SessionRows({
+  queuedCount,
+  variant = "rows",
+  heading,
+}: SessionRowsProps) {
+  const { pending, press, alert } = useSignOut(queuedCount);
 
   return (
     <>
@@ -174,27 +210,7 @@ export function SessionRows({
           />
         </Section>
       )}
-      <Alert
-        open={warning !== null}
-        onClose={() => setWarning(null)}
-        title={
-          warning?.scope === "global"
-            ? t("session.logoutEverywhere")
-            : t("session.logout")
-        }
-        message={message}
-        confirmLabel={
-          warning?.scope === "global"
-            ? t("session.logoutEverywhere")
-            : t("offline.signOutAnyway")
-        }
-        cancelLabel={t("offline.signOutCancel")}
-        destructive
-        onConfirm={() => {
-          const scope = warning?.scope ?? "local";
-          startTransition(() => signOutNow(scope));
-        }}
-      />
+      {alert}
     </>
   );
 }

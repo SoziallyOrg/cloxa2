@@ -14,7 +14,7 @@ import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { Row, Section } from "../ui/List";
-import { Sheet } from "../ui/Sheet";
+import { EditPanel } from "../ui/EditPanel";
 import { inputClassName, TextInput } from "../ui/TextInput";
 
 export interface InviteExistingProps {
@@ -91,7 +91,7 @@ export function InviteExisting({
           onClick={openSheet}
         />
       </Section>
-      <Sheet
+      <EditPanel
         open={open}
         onClose={() => {
           setOpen(false);
@@ -160,7 +160,7 @@ export function InviteExisting({
             </Button>
           </form>
         ) : null}
-      </Sheet>
+      </EditPanel>
     </>
   );
 }

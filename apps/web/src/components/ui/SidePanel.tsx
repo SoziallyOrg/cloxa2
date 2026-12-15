@@ -14,7 +14,7 @@ import { createPortal } from "react-dom";
 import { t } from "@cloxa/i18n";
 
 import { cx } from "./cx";
-import { Sheet } from "./Sheet";
+import { EditPanel } from "./EditPanel";
 
 interface SidePanelContextValue {
   target: HTMLElement | null;
@@ -84,9 +84,9 @@ export function SidePanelHost({
 }
 
 export interface SidePanelProps {
-  /** The sheet's title when the panel is a sheet (below 1280px). */
+  /** The panel's title when it is a drawer or full screen (below 1280px). */
   title: string;
-  /** Sheet only: whether it is open (e.g. a person is selected). Ignored on desktop. */
+  /** Below 1280px only: whether the panel is open (e.g. a person is selected). Ignored on desktop. */
   sheetOpen?: boolean;
   onSheetClose?: () => void;
   children: ReactNode;
@@ -94,7 +94,8 @@ export interface SidePanelProps {
 
 /**
  * Context for the current selection. Wide desktop (>= 1280px): rendered in the
- * side panel. Below that: the same content in a `Sheet`, opened by the page.
+ * side panel. Below that: the same content in an `EditPanel` (a drawer, or a full screen
+ * on phones), opened by the page.
  * Rendered in one place only, so ids and form fields never double up.
  */
 export function SidePanel({
@@ -112,9 +113,9 @@ export function SidePanel({
 
   if (desktop) return target ? createPortal(children, target) : null;
   return (
-    <Sheet open={sheetOpen} onClose={onSheetClose ?? noop} title={title}>
+    <EditPanel open={sheetOpen} onClose={onSheetClose ?? noop} title={title}>
       {children}
-    </Sheet>
+    </EditPanel>
   );
 }
 

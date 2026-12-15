@@ -8,7 +8,11 @@ import { t } from "@cloxa/i18n";
 
 import { cx } from "../ui/cx";
 import { EmptyState } from "../ui/EmptyState";
-import { ClockActions, type ClockActionCallback } from "../clock/ClockActions";
+import {
+  ClockActions,
+  type ClockActionCallback,
+  type StartChoice,
+} from "../clock/ClockActions";
 import { type PendingClockAction, type PlannedDay } from "../clock/clock-face";
 import { formatBarTime } from "../clock/clock-bar";
 import { klokHero, type HeroRow } from "../clock/klok-hero";
@@ -46,6 +50,8 @@ export interface EmployeeHomeProps {
   week?: WeekFacts | null;
   latest?: readonly LatestEvent[];
   onStartWork: ClockActionCallback;
+  /** Telework: the answers to "Waar werk je vandaag?", instead of one "Start werk". */
+  startChoices?: readonly StartChoice[];
   onStopWork: ClockActionCallback;
   onStartBreak: ClockActionCallback;
   onStopBreak: ClockActionCallback;
@@ -130,6 +136,7 @@ export function EmployeeHome({
   week = null,
   latest = [],
   onStartWork,
+  startChoices,
   onStopWork,
   onStartBreak,
   onStopBreak,
@@ -169,6 +176,9 @@ export function EmployeeHome({
               state={shiftState}
               surface={hero.surface}
               onStartWork={onStartWork}
+              {...(startChoices
+                ? { startChoices, startQuestion: t("modules.telework.askTitle") }
+                : {})}
               onStopWork={onStopWork}
               onStartBreak={onStartBreak}
               onStopBreak={onStopBreak}

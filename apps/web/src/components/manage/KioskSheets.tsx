@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { ChevronDown } from "lucide-react";
 
 import { t, type CatalogKey } from "@cloxa/i18n";
 
@@ -9,14 +10,16 @@ import type { PairingCodeResult } from "@/app/manage/(beveiligd)/meer/kiosks/act
 import { APP_UPDATED_KEY, callAction } from "@/lib/actions/call";
 
 import { ErrorNotice, ReloadButton, ReloadIfUpdated } from "../ui/ActionError";
-import { ActionSheet } from "../ui/ActionSheet";
 import { Alert } from "../ui/Alert";
-import { Button } from "../ui/Button";
+import { Button, buttonClassName } from "../ui/Button";
+import { cx } from "../ui/cx";
 import { Badge, Td, Tr } from "../ui/DataTable";
+import { EditPanel } from "../ui/EditPanel";
 import { Field } from "../ui/Field";
 import { Row } from "../ui/List";
 import { NavBarButton } from "../ui/NavBar";
-import { Sheet } from "../ui/Sheet";
+import { Popover, PopoverButton, PopoverHeading } from "../ui/Popover";
+import { Modal } from "../ui/Modal";
 import { inputClassName, TextInput } from "../ui/TextInput";
 import { PairingCodeCard } from "./PairingCodeCard";
 
@@ -33,8 +36,8 @@ export interface NewKioskProps {
 }
 
 /**
- * "Nieuwe kiosk" in the navigation bar. The sheet asks for a site and a
- * name; its answer is the pairing code, shown once, in the same sheet.
+ * "Nieuwe kiosk" in the navigation bar. The panel asks for a site and a
+ * name; its answer is the pairing code, shown once, in the same panel.
  */
 export function NewKiosk({ sites, pairUrl, action }: NewKioskProps) {
   const router = useRouter();
@@ -77,10 +80,10 @@ export function NewKiosk({ sites, pairUrl, action }: NewKioskProps) {
       >
         {t("manageKiosks.newAction")}
       </NavBarButton>
-      <Sheet
+      <EditPanel
         open={open}
         onClose={() => {
-          // The code is shown once: nothing of it stays in the closed sheet.
+          // The code is shown once: nothing of it stays in the closed panel.
           setOpen(false);
           setCreated(null);
           setName("");
@@ -129,7 +132,7 @@ export function NewKiosk({ sites, pairUrl, action }: NewKioskProps) {
             </Button>
           </form>
         )}
-      </Sheet>
+      </EditPanel>
     </>
   );
 }
@@ -169,7 +172,6 @@ function useKioskDevice({
   unpauseAction,
   revokeAction,
 }: KioskRowProps) {
-  const [choosing, setChoosing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [code, setCode] = useState<ShownCode | null>(null);
   const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
@@ -218,34 +220,30 @@ function useKioskDevice({
     });
   }
 
+  /** The choices for this tablet, as a popover under `trigger`. */
+  const menu = (trigger: ReactNode, triggerClassName: string) => (
+    <Popover
+      trigger={trigger}
+      triggerClassName={triggerClassName}
+      disabled={pending}
+      label={deviceName}
+      align="end"
+    >
+      <PopoverHeading>{deviceName}</PopoverHeading>
+      {paused ? (
+        <PopoverButton onClick={unpause}>{t("manageKiosks.unpause")}</PopoverButton>
+      ) : null}
+      {siteActive ? (
+        <PopoverButton onClick={newCode}>{t("manageKiosks.newCode")}</PopoverButton>
+      ) : null}
+      <PopoverButton destructive onClick={() => setConfirming(true)}>
+        {t("manageKiosks.revoke")}
+      </PopoverButton>
+    </Popover>
+  );
+
   const dialogs = (
     <>
-      <ActionSheet
-        open={choosing}
-        onClose={() => setChoosing(false)}
-        title={deviceName}
-        actions={[
-          ...(paused
-            ? [
-                {
-                  key: "unpause",
-                  label: t("manageKiosks.unpause"),
-                  preferred: true,
-                  onSelect: unpause,
-                },
-              ]
-            : []),
-          ...(siteActive
-            ? [{ key: "code", label: t("manageKiosks.newCode"), onSelect: newCode }]
-            : []),
-          {
-            key: "revoke",
-            label: t("manageKiosks.revoke"),
-            destructive: true,
-            onSelect: () => setConfirming(true),
-          },
-        ]}
-      />
       <Alert
         open={confirming}
         onClose={() => setConfirming(false)}
@@ -255,7 +253,7 @@ function useKioskDevice({
         destructive
         onConfirm={revoke}
       />
-      <Sheet
+      <Modal
         open={code !== null}
         onClose={() => setCode(null)}
         title={t("manageKiosks.newCode")}
@@ -270,17 +268,17 @@ function useKioskDevice({
             replacesTablet
           />
         ) : null}
-      </Sheet>
+      </Modal>
     </>
   );
 
-  return { setChoosing, pending, errorKey, dialogs };
+  return { menu, pending, errorKey, dialogs };
 }
 
-/** One tablet on a phone: a row. Tapping it offers the choices. */
+/** One tablet on a phone: a row with "Wijzigen", which offers the choices. */
 export function KioskRow(props: KioskRowProps) {
   const { deviceName, subtitle, statusLabel, active } = props;
-  const { setChoosing, pending, errorKey, dialogs } = useKioskDevice(props);
+  const { menu, pending, errorKey, dialogs } = useKioskDevice(props);
 
   if (!active) {
     return <Row title={deviceName} subtitle={subtitle} value={statusLabel} />;
@@ -292,11 +290,14 @@ export function KioskRow(props: KioskRowProps) {
         title={deviceName}
         subtitle={errorKey ? t(errorKey) : subtitle}
         value={statusLabel}
-        action={t("ui.change")}
-        aria-haspopup="dialog"
+        accessory={menu(
+          <>
+            {t("ui.change")}
+            <ChevronDown aria-hidden="true" className="size-4" strokeWidth={2.25} />
+          </>,
+          "focus-ring mr-2 inline-flex min-h-touch-target shrink-0 items-center gap-1 rounded-control px-3 text-body font-semibold text-forest pressable disabled:opacity-60",
+        )}
         aria-busy={pending || undefined}
-        disabled={pending}
-        onClick={() => setChoosing(true)}
       />
       {/* The dialogs sit in a presentational item: a <ul> only holds <li>s. */}
       <li role="presentation" className="contents">
@@ -315,7 +316,7 @@ export function KioskRow(props: KioskRowProps) {
 export function KioskTableRow(props: KioskRowProps & { siteName: string }) {
   const { deviceName, subtitle, statusLabel, active, siteActive, paused, siteName } =
     props;
-  const { setChoosing, pending, errorKey, dialogs } = useKioskDevice(props);
+  const { menu, pending, errorKey, dialogs } = useKioskDevice(props);
 
   return (
     <Tr>
@@ -339,15 +340,13 @@ export function KioskTableRow(props: KioskRowProps & { siteName: string }) {
       <Td align="right">
         {active ? (
           <>
-            <Button
-              variant="secondary"
-              size="sm"
-              aria-haspopup="dialog"
-              loading={pending}
-              onClick={() => setChoosing(true)}
-            >
-              {t("manageKiosks.manage")}
-            </Button>
+            {menu(
+              <>
+                {t("manageKiosks.manage")}
+                <ChevronDown aria-hidden="true" className="size-4" strokeWidth={2.25} />
+              </>,
+              cx(buttonClassName("secondary", "sm"), pending && "opacity-60"),
+            )}
             {dialogs}
           </>
         ) : null}

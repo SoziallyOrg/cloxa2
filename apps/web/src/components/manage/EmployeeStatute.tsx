@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Briefcase } from "lucide-react";
 
@@ -14,7 +14,6 @@ import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { Row, Section } from "../ui/List";
 import { Notice } from "../ui/Notice";
-import { Sheet } from "../ui/Sheet";
 import { StatuteSelect } from "./StatuteSelect";
 
 export interface EmployeeStatuteProps {
@@ -27,8 +26,9 @@ export interface EmployeeStatuteProps {
 }
 
 /**
- * "Statuut wijzigen": one action in a sheet. The note under the choice says it
- * applies to the whole record (ADR 013); the button is the confirmation.
+ * "Statuut wijzigen": one action, edited inline right under its row (no
+ * overlay for one choice). The note under the choice says it applies to the
+ * whole record (ADR 013); the button is the confirmation.
  */
 export function EmployeeStatute({
   employeeName,
@@ -42,8 +42,20 @@ export function EmployeeStatute({
   const [submitting, setSubmitting] = useState(false);
   const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
   const [statuteError, setStatuteError] = useState(false);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(false);
 
-  function openSheet() {
+  // Focus follows the editor: into it when it opens, back to the row when it closes.
+  useEffect(() => {
+    if (open) {
+      wrapper.current?.querySelector<HTMLElement>("form select, form input")?.focus();
+    } else if (wasOpen.current) {
+      wrapper.current?.querySelector<HTMLElement>("button")?.focus();
+    }
+    wasOpen.current = open;
+  }, [open]);
+
+  function openEditor() {
     setStatute(current);
     setErrorKey(null);
     setStatuteError(false);
@@ -77,48 +89,47 @@ export function EmployeeStatute({
   }
 
   return (
-    <>
+    <div ref={wrapper} className="flex flex-col gap-3">
       <Section>
         <Row
           icon={Briefcase}
           title={t("manageEmployee.statuteRow")}
           value={currentLabel}
           action={t("ui.change")}
-          aria-haspopup="dialog"
-          onClick={openSheet}
+          aria-expanded={open}
+          onClick={openEditor}
         />
       </Section>
-      <Sheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title={t("manageEmployee.statuteTitle")}
-        description={employeeName}
-        closeLabel={t("ui.cancel")}
-      >
-        {open ? (
-          <form
-            onSubmit={(event) => void handleSubmit(event)}
-            noValidate
-            className="flex flex-col gap-6"
-          >
-            {errorKey ? (
-              <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
-            ) : null}
-            <StatuteSelect
-              id="edit-statute"
-              value={statute}
-              onChange={setStatute}
-              {...(statuteError ? { error: t("manageTeam.errorStatuteInvalid") } : {})}
-            />
-            <Notice tone="info" autoFocus={false}>
-              {t("manageEmployee.statuteWarning")} {t("manageEmployee.statuteKept")}
-            </Notice>
-            <Button type="submit" wide loading={submitting}>
+      {open ? (
+        <form
+          onSubmit={(event) => void handleSubmit(event)}
+          noValidate
+          className="flex flex-col gap-4 rounded-card bg-card p-4 shadow-card"
+        >
+          <h3 className="text-headline">{t("manageEmployee.statuteTitle")}</h3>
+          <p className="text-body text-ink-2">{employeeName}</p>
+          {errorKey ? (
+            <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
+          ) : null}
+          <StatuteSelect
+            id="edit-statute"
+            value={statute}
+            onChange={setStatute}
+            {...(statuteError ? { error: t("manageTeam.errorStatuteInvalid") } : {})}
+          />
+          <Notice tone="info" autoFocus={false}>
+            {t("manageEmployee.statuteWarning")} {t("manageEmployee.statuteKept")}
+          </Notice>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              {t("ui.cancel")}
+            </Button>
+            <Button type="submit" loading={submitting}>
               {t("manageEmployee.statuteSubmit")}
             </Button>
-          </form>
-        ) : null}
-      </Sheet>
-    </>
+          </div>
+        </form>
+      ) : null}
+    </div>
   );
 }

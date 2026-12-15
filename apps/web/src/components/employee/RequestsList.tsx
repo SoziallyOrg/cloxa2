@@ -11,7 +11,7 @@ import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { Notice } from "../ui/Notice";
-import { Sheet } from "../ui/Sheet";
+import { EditPanel } from "../ui/EditPanel";
 import type { StatusTone } from "../ui/StatusLine";
 import { ChangeTiles } from "./ChangeTiles";
 import type { RequestChange } from "./request-changes";
@@ -121,7 +121,7 @@ export function RequestsList({ rows, withdrawAction }: RequestsListProps) {
           </li>
         ))}
       </ul>
-      <Sheet
+      <EditPanel
         open={selected !== null}
         onClose={() => select(null)}
         title={selected?.title ?? ""}
@@ -179,7 +179,7 @@ export function RequestsList({ rows, withdrawAction }: RequestsListProps) {
             ) : null}
           </>
         ) : null}
-      </Sheet>
+      </EditPanel>
     </>
   );
 }

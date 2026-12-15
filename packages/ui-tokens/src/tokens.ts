@@ -106,6 +106,8 @@ export const sizing = {
   sidebarPx: 244,
   sidebarIconsPx: 76,
   sidePanelPx: 330,
+  editPanelPx: 400,
+  editPanelWidePx: 440,
   readableColumnPx: 720,
   mainMaxPx: 1200,
   kioskTilePx: 120,

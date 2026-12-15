@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -10,11 +10,10 @@ import { t } from "@cloxa/i18n";
 
 import { displayedState } from "@/lib/offline/queue";
 
-import { ActionSheet } from "../ui/ActionSheet";
 import { Notice } from "../ui/Notice";
 import { StatusLine } from "../ui/StatusLine";
 import { OfflineBanner } from "../clock/OfflineBanner";
-import type { ClockActionResult } from "../clock/ClockActions";
+import type { ClockActionResult, StartChoice } from "../clock/ClockActions";
 import { useClockRunner } from "../clock/use-clock-runner";
 import type { PlannedDay } from "../clock/clock-face";
 import { isLongOpenShift } from "../clock/klok-hero";
@@ -37,8 +36,9 @@ export interface EmployeeHomeContainerProps {
   /** The employee's site to clock at, once chosen (`SitePicker` handles `null`). */
   siteId: string;
   /**
-   * Telework is on (ADR 008): "Start werk" first asks "Waar werk je vandaag?",
-   * with the last answer on this device as the preferred choice.
+   * Telework is on (ADR 008): instead of "Start werk" the screen asks "Waar
+   * werk je vandaag?" with one button per answer, the last answer on this
+   * device filled in. The answer comes first; progress shows after it.
    */
   askWorkLocation?: boolean;
   /** Start of an open shift from an earlier day ("vrijdag 3 dec. 08:00"), if any. */
@@ -57,6 +57,9 @@ function rememberedLocation(employeeId: string): WorkLocation {
     return "site";
   }
 }
+
+const noRememberedOnServer = (): WorkLocation => "site";
+const subscribeNothing = () => () => {};
 
 function rememberLocation(employeeId: string, location: WorkLocation): void {
   try {
@@ -97,47 +100,38 @@ export function EmployeeHomeContainer({
     run,
     lastEventIdRef,
   } = useClockRunner({ employeeId, siteId, initialNow });
-  const [asking, setAsking] = useState(false);
-  const [preferred, setPreferred] = useState<WorkLocation>("site");
-  // Who is waiting for the answer: the pending "Start werk" press.
-  const [waiting, setWaiting] = useState<{
-    resolve: (location: WorkLocation | null) => void;
-  } | null>(null);
+  // Read on the client only; the server (and hydration) assume "Op de werkplek".
+  const preferred = useSyncExternalStore(
+    subscribeNothing,
+    () => rememberedLocation(employeeId),
+    noRememberedOnServer,
+  );
 
-  /** Resolves with the answer, or null when the sheet is closed without one. */
-  const askLocation = useCallback((): Promise<WorkLocation | null> => {
-    setPreferred(rememberedLocation(employeeId));
-    setAsking(true);
-    return new Promise((resolve) => setWaiting({ resolve }));
-  }, [employeeId]);
-
-  function answer(location: WorkLocation | null) {
-    setWaiting(null);
-    waiting?.resolve(location);
-  }
-
-  const startWork = useCallback(async (): Promise<ClockActionResult> => {
-    if (!askWorkLocation) return run("clock_in");
-    const location = await askLocation();
-    if (location === null) return "cancelled";
-    rememberLocation(employeeId, location);
-    return run("clock_in", location);
-  }, [askLocation, askWorkLocation, employeeId, run]);
-
-  const locationChoices = [
-    {
-      key: "site",
-      label: t("modules.telework.askSite"),
-      onSelect: () => answer("site"),
-      preferred: preferred === "site",
+  const startAt = useCallback(
+    async (location: WorkLocation): Promise<ClockActionResult> => {
+      rememberLocation(employeeId, location);
+      return run("clock_in", location);
     },
-    {
-      key: "home",
-      label: t("modules.telework.askHome"),
-      onSelect: () => answer("home"),
-      preferred: preferred === "home",
-    },
-  ];
+    [employeeId, run],
+  );
+
+  // Always "Op de werkplek" first, then "Thuis": the order never follows the last answer.
+  const startChoices: readonly StartChoice[] | undefined = askWorkLocation
+    ? [
+        {
+          key: "site",
+          label: t("modules.telework.startSite"),
+          onSelect: () => startAt("site"),
+          preferred: preferred === "site",
+        },
+        {
+          key: "home",
+          label: t("modules.telework.startHome"),
+          onSelect: () => startAt("home"),
+          preferred: preferred === "home",
+        },
+      ]
+    : undefined;
 
   const displayed = displayedState(
     { state: initialShiftState, since: initialSince },
@@ -185,7 +179,8 @@ export function EmployeeHomeContainer({
         week={week}
         latest={latest}
         actionsDisabled={!online && !queue.supported}
-        onStartWork={startWork}
+        onStartWork={() => run("clock_in")}
+        {...(startChoices ? { startChoices } : {})}
         onStopWork={() => run("clock_out")}
         onForgottenStop={stopForgotten}
         onStartBreak={() => run("break_start")}
@@ -243,20 +238,6 @@ export function EmployeeHomeContainer({
           ) : null
         }
       />
-      {askWorkLocation ? (
-        <ActionSheet
-          open={asking}
-          onClose={() => {
-            setAsking(false);
-            answer(null);
-          }}
-          title={t("modules.telework.askTitle")}
-          // The last answer first, in bold: one tap on a normal day.
-          actions={
-            preferred === "home" ? [...locationChoices].reverse() : locationChoices
-          }
-        />
-      ) : null}
     </>
   );
 }

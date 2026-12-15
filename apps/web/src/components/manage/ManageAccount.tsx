@@ -1,29 +1,19 @@
 "use client";
 
-import {
-  createContext,
-  use,
-  useCallback,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
-import { usePathname } from "next/navigation";
-import { ChevronRight, Clock, ShieldCheck } from "lucide-react";
+import { createContext, use, useMemo, type ReactNode } from "react";
+import { Clock, ShieldCheck } from "lucide-react";
 
 import { t } from "@cloxa/i18n";
 
 import { queuedCountFor } from "@/lib/offline/browser";
 
+import { AccountMenu } from "../auth/AccountMenu";
 import { SessionRows } from "../auth/SessionActions";
-import { initials } from "../employee/account-name";
-import { Row, Section } from "../ui/List";
-import { Sheet } from "../ui/Sheet";
 
 export interface ManageAccount {
   /** "Mia T.": the sidebar trigger. */
   shortName: string;
-  /** "Mia Testmanager" (or the email when there is no employee row): the sheet title. */
+  /** "Mia Testmanager" (or the email when there is no employee row): the menu heading. */
   fullName: string;
   /** A manager who also clocks gets "Naar mijn klok". */
   canClock: boolean;
@@ -32,7 +22,6 @@ export interface ManageAccount {
 }
 
 interface AccountContextValue {
-  openSheet: () => void;
   employeeId: string | null;
 }
 
@@ -47,11 +36,7 @@ function useQueuedCount(): () => Promise<number> {
   return employeeId === null ? NOTHING_QUEUED : () => queuedCountFor(employeeId);
 }
 
-/**
- * The manager's account sheet: back to the own clock, security, and signing
- * out. One sheet for the whole `/manage` frame; it closes when a row
- * navigates away.
- */
+/** Tells the sign-out rows of the `/manage` frame which clock actions to warn about. */
 export function ManageAccountProvider({
   account,
   children,
@@ -59,69 +44,33 @@ export function ManageAccountProvider({
   account: ManageAccount;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const pathname = usePathname();
-  const [openedOn, setOpenedOn] = useState(pathname);
-
-  if (open && openedOn !== pathname) setOpen(false);
-
-  const openSheet = useCallback(() => {
-    setOpenedOn(pathname);
-    setOpen(true);
-  }, [pathname]);
-
   const value = useMemo(
-    () => ({ openSheet, employeeId: account.employeeId }),
-    [openSheet, account.employeeId],
+    () => ({ employeeId: account.employeeId }),
+    [account.employeeId],
   );
-
-  return (
-    <AccountContext value={value}>
-      {children}
-      <Sheet open={open} onClose={() => setOpen(false)} title={account.fullName}>
-        <Section>
-          {account.canClock ? (
-            <Row href="/app" icon={Clock} title={t("manageNav.switchToEmployee")} />
-          ) : null}
-          <Row
-            href="/manage/beveiliging/instellen"
-            icon={ShieldCheck}
-            title={t("manageNav.security")}
-          />
-        </Section>
-        <SheetSessionRows />
-      </Sheet>
-    </AccountContext>
-  );
+  return <AccountContext value={value}>{children}</AccountContext>;
 }
 
-/** Initials and name at the bottom of the desktop sidebar; opens the account sheet. */
+/** Avatar, name and arrow at the bottom of the desktop sidebar; opens the account menu. */
 export function ManageAccountButton({ account }: { account: ManageAccount }) {
-  const openSheet = use(AccountContext)?.openSheet;
-  if (!openSheet) throw new Error("ManageAccountButton needs a ManageAccountProvider");
-
+  const queuedCount = useQueuedCount();
   return (
-    <button
-      type="button"
-      aria-haspopup="dialog"
-      onClick={openSheet}
-      className="focus-ring flex min-h-touch-target w-full items-center justify-center gap-3 rounded-control px-2 text-left text-body font-semibold text-ink pressable lg:justify-start"
-    >
-      <span
-        aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-fill text-footnote font-bold text-forest"
-      >
-        {initials(account.fullName)}
-      </span>
-      <span className="sr-only min-w-0 flex-1 truncate lg:not-sr-only">
-        {account.shortName}
-      </span>
-      <ChevronRight
-        aria-hidden="true"
-        className="hidden size-5 shrink-0 text-ink-3 lg:block"
-        strokeWidth={2.5}
-      />
-    </button>
+    <AccountMenu
+      placement="sidebar"
+      shortName={account.shortName}
+      fullName={account.fullName}
+      links={[
+        ...(account.canClock
+          ? [{ href: "/app", icon: Clock, label: t("manageNav.switchToEmployee") }]
+          : []),
+        {
+          href: "/manage/beveiliging/instellen",
+          icon: ShieldCheck,
+          label: t("manageNav.security"),
+        },
+      ]}
+      queuedCount={queuedCount}
+    />
   );
 }
 
@@ -133,8 +82,4 @@ export function ManageSessionRows({ heading }: { heading?: string } = {}) {
       {...(heading ? { variant: "buttons" as const, heading } : {})}
     />
   );
-}
-
-function SheetSessionRows() {
-  return <SessionRows queuedCount={useQueuedCount()} />;
 }

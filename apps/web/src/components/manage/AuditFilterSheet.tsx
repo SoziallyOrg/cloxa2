@@ -7,7 +7,7 @@ import { t } from "@cloxa/i18n";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { NavBarButton } from "../ui/NavBar";
-import { Sheet } from "../ui/Sheet";
+import { EditPanel } from "../ui/EditPanel";
 import { inputClassName, TextInput } from "../ui/TextInput";
 
 export interface AuditFilterSheetProps {
@@ -41,7 +41,7 @@ export function AuditFilterSheet({
       <NavBarButton aria-haspopup="dialog" onClick={() => setOpen(true)}>
         {t("audit.filterAction")}
       </NavBarButton>
-      <Sheet
+      <EditPanel
         open={open}
         onClose={() => setOpen(false)}
         title={t("audit.filtersHeading")}
@@ -80,7 +80,7 @@ export function AuditFilterSheet({
             {t("audit.filterApply")}
           </Button>
         </form>
-      </Sheet>
+      </EditPanel>
     </>
   );
 }

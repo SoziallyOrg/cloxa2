@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Check } from "lucide-react";
 
 import { formatBrusselsTime, t } from "@cloxa/i18n";
@@ -57,11 +57,27 @@ export type ClockActionCallback = () => ClockActionResult | Promise<ClockActionR
 /** The colour of the block the buttons sit on: it decides which variants read well. */
 export type ClockSurface = "light" | "forest" | "amber";
 
+/** One place to start work from ("Op de werkplek", "Thuis"), asked before anything is pending. */
+export interface StartChoice {
+  key: string;
+  label: string;
+  onSelect: ClockActionCallback;
+  /** The usual answer: the filled button. The order never changes. */
+  preferred?: boolean;
+}
+
 export interface ClockActionsProps {
   state: ShiftState;
   /** `forest` (Klok working, kiosk): lime main action, glass secondary. `amber` (on pause) and `light`: forest main action. */
   surface?: ClockSurface;
   onStartWork: ClockActionCallback;
+  /**
+   * Telework: instead of one "Start werk", the question "Waar werk je
+   * vandaag?" with one big button per answer. The person answers first;
+   * the busy state only starts after that.
+   */
+  startChoices?: readonly StartChoice[];
+  startQuestion?: string;
   onStopWork: ClockActionCallback;
   onStartBreak: ClockActionCallback;
   onStopBreak: ClockActionCallback;
@@ -93,6 +109,8 @@ export function ClockActions({
   state,
   surface = "light",
   onStartWork,
+  startChoices,
+  startQuestion,
   onStopWork,
   onStartBreak,
   onStopBreak,
@@ -106,6 +124,8 @@ export function ClockActions({
   const mainVariant = surface === "forest" ? "action" : "primary";
   const sideVariant = surface === "forest" ? "ghost-on-forest" : "secondary";
   const [pending, setPending] = useState<ActionKind | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const questionId = useId();
   const [success, setSuccess] = useState<Success | null>(previewSuccess ?? null);
 
   useEffect(() => {
@@ -172,6 +192,31 @@ export function ClockActions({
   }
 
   const busy = disabled || pending !== null;
+
+  if (state === "off" && startChoices && startChoices.length > 0) {
+    return (
+      <div role="group" aria-labelledby={questionId} className="flex flex-col gap-3">
+        <p id={questionId} className="text-center text-headline">
+          {startQuestion}
+        </p>
+        {startChoices.map((choice) => (
+          <Button
+            key={choice.key}
+            size="xl"
+            variant={choice.preferred ? mainVariant : sideVariant}
+            loading={pending === "startWork" && chosen === choice.key}
+            disabled={busy}
+            onClick={() => {
+              setChosen(choice.key);
+              void run("startWork", choice.onSelect);
+            }}
+          >
+            {choice.label}
+          </Button>
+        ))}
+      </div>
+    );
+  }
 
   if (state === "off") {
     return (

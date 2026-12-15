@@ -7,7 +7,7 @@ import { useState } from "react";
 import { t } from "@cloxa/i18n";
 
 import { NavBarButton } from "../ui/NavBar";
-import { Sheet } from "../ui/Sheet";
+import { EditPanel } from "../ui/EditPanel";
 import { InviteForm, type InviteFormProps } from "./InviteForm";
 
 /**
@@ -26,14 +26,13 @@ export function InviteSheet(props: Omit<InviteFormProps, "onSent">) {
       <NavBarButton strong aria-haspopup="dialog" onClick={() => setOpen(true)}>
         {t("manageTeam.inviteAction")}
       </NavBarButton>
-      <Sheet
+      <EditPanel
         open={open}
         onClose={() => {
           setOpen(false);
           setFormKey((key) => key + 1);
         }}
         title={t("manageTeam.inviteHeading")}
-        detent="large"
         closeLabel={t("ui.cancel")}
       >
         <InviteForm
@@ -44,7 +43,7 @@ export function InviteSheet(props: Omit<InviteFormProps, "onSent">) {
             router.push("/manage/team?toon=uitgenodigd&verstuurd=1" as Route);
           }}
         />
-      </Sheet>
+      </EditPanel>
     </>
   );
 }

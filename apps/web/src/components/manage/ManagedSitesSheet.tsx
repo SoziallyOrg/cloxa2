@@ -13,7 +13,7 @@ import type { ManagerSitesFormInput } from "@/lib/manage/people-form";
 import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { Row } from "../ui/List";
-import { Sheet } from "../ui/Sheet";
+import { EditPanel } from "../ui/EditPanel";
 import { SitePicker, type SitePickerSite } from "./SitePicker";
 
 export interface ManagedSitesSheetProps {
@@ -94,7 +94,7 @@ export function ManagedSitesSheet({
         aria-haspopup="dialog"
         onClick={openSheet}
       />
-      <Sheet
+      <EditPanel
         open={open}
         onClose={() => setOpen(false)}
         title={t("manageEmployee.managedSitesTitle")}
@@ -123,7 +123,7 @@ export function ManagedSitesSheet({
             </Button>
           </form>
         ) : null}
-      </Sheet>
+      </EditPanel>
     </>
   );
 }
