@@ -17,6 +17,29 @@ export function correctionReturn(value: unknown): CorrectionReturn {
 
 const dateSchema = z.iso.date();
 
+/**
+ * Where a manager came from when opening an employee's page, so "back" leads
+ * there again. A fixed choice, like `CORRECTION_RETURNS`: the URL only carries
+ * these words plus a validated week, site id or team filter, never a name,
+ * free text or a URL.
+ */
+export const EMPLOYEE_ORIGINS = ["vandaag", "week", "team"] as const;
+export type EmployeeOrigin = (typeof EMPLOYEE_ORIGINS)[number];
+
+/** The filters of the Team page (`?toon=`). `actief` is the default. */
+export const TEAM_FILTERS = ["actief", "uitgenodigd", "uit-dienst"] as const;
+export type TeamFilter = (typeof TEAM_FILTERS)[number];
+
+export interface EmployeeReturn {
+  readonly from: EmployeeOrigin | null;
+  /** Week origin: the ISO week (`manageWeek` label), validated. */
+  readonly week: string | null;
+  /** Vandaag and Week origin: the site filter (uuid). */
+  readonly site: string | null;
+  /** Team origin: the filter that was on. */
+  readonly team: TeamFilter | null;
+}
+
 export interface CorrectionPrefill {
   /** `YYYY-MM-DD`: the day to fix; `null` when none (or an invalid one) came along. */
   readonly date: string | null;
@@ -26,6 +49,8 @@ export interface CorrectionPrefill {
   /** `?week=` (ISO week of the day, validated) and `?site=` (uuid): where the week view returns to. */
   readonly week: string | null;
   readonly site: string | null;
+  /** The employee page's own origin (`?van=`), kept when the correction returns there. */
+  readonly origin: EmployeeReturn;
 }
 
 const first = (value: string | string[] | undefined): string | undefined =>
@@ -49,7 +74,71 @@ export function parseCorrectionPrefill(
     forgotClockOut: date !== null && first(params.soort) === "einde",
     returnTo: correctionReturn(first(params.terug)),
     ...weekReturn(params),
+    origin: parseEmployeeReturn(params),
   };
+}
+
+/** `?van=`, `?week=`, `?site=` and `?toon=`: each only when it is valid, else `null`. */
+export function parseEmployeeReturn(
+  params: Readonly<Record<string, string | string[] | undefined>>,
+): EmployeeReturn {
+  const from = EMPLOYEE_ORIGINS.find((origin) => origin === first(params.van)) ?? null;
+  const team = TEAM_FILTERS.find((filter) => filter === first(params.toon)) ?? null;
+  return { from, ...weekReturn(params), team };
+}
+
+/** `/manage` (Vandaag), keeping the site filter. */
+export function vandaagHref(
+  site: string | null | undefined,
+  extra: Readonly<Record<string, string>> = {},
+): string {
+  const query = new URLSearchParams(extra);
+  if (site) query.set("site", site);
+  return query.size > 0 ? `/manage?${query.toString()}` : "/manage";
+}
+
+/** `/manage/team`, keeping a non-default filter. */
+export function teamHref(filter: TeamFilter | null | undefined): string {
+  return filter && filter !== "actief" ? `/manage/team?toon=${filter}` : "/manage/team";
+}
+
+/** The origin's own query parameters: only those that belong to it. */
+function originQuery(origin: Partial<EmployeeReturn>): URLSearchParams {
+  const query = new URLSearchParams();
+  if (!origin.from) return query;
+  query.set("van", origin.from);
+  if (origin.from === "week" && origin.week) query.set("week", origin.week);
+  if (origin.from !== "team" && origin.site) query.set("site", origin.site);
+  if (origin.from === "team" && origin.team && origin.team !== "actief") {
+    query.set("toon", origin.team);
+  }
+  return query;
+}
+
+/** An employee's page, remembering where it was opened from. */
+export function employeeHref(
+  employeeId: string,
+  origin: Partial<EmployeeReturn> = {},
+  extra: Readonly<Record<string, string>> = {},
+): string {
+  const query = originQuery(origin);
+  for (const [key, value] of Object.entries(extra)) query.set(key, value);
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  return `/manage/medewerker/${employeeId}${suffix}`;
+}
+
+/** Where "back" on an employee's page goes, and which place it names. */
+export function employeeBackTarget(origin: Partial<EmployeeReturn>): {
+  href: string;
+  place: EmployeeOrigin;
+} {
+  if (origin.from === "vandaag") {
+    return { href: vandaagHref(origin.site), place: "vandaag" };
+  }
+  if (origin.from === "week") {
+    return { href: weekHref(origin.week, origin.site), place: "week" };
+  }
+  return { href: teamHref(origin.team), place: "team" };
 }
 
 /** The week view's `?week=` and `?site=`, only when they are valid. */
@@ -80,14 +169,23 @@ export interface CorrectionHrefOptions {
   readonly date?: string;
   readonly forgotClockOut?: boolean;
   readonly returnTo?: CorrectionReturn;
-  /** Week view only: the week and site to come back to. */
+  /** Week and Vandaag: the week and site to come back to. */
   readonly week?: string | null;
   readonly site?: string | null;
+  /** Back to the employee's page: where that page itself was opened from. */
+  readonly origin?: Partial<EmployeeReturn>;
 }
 
 export function correctionHref(
   employeeId: string,
-  { date, forgotClockOut = false, returnTo, week, site }: CorrectionHrefOptions = {},
+  {
+    date,
+    forgotClockOut = false,
+    returnTo,
+    week,
+    site,
+    origin,
+  }: CorrectionHrefOptions = {},
 ): string {
   const query = new URLSearchParams();
   if (forgotClockOut && date) query.set("soort", "einde");
@@ -97,6 +195,11 @@ export function correctionHref(
     if (week) query.set("week", week);
     if (site) query.set("site", site);
   }
+  // Vandaag keeps its site filter.
+  if (returnTo === "vandaag" && site) query.set("site", site);
+  if (returnTo === "medewerker" && origin) {
+    for (const [key, value] of originQuery(origin)) query.set(key, value);
+  }
   const suffix = query.size > 0 ? `?${query.toString()}` : "";
   return `/manage/medewerker/${employeeId}/correctie${suffix}`;
 }
@@ -105,15 +208,16 @@ export function correctionHref(
 export function correctionDoneHref(
   returnTo: CorrectionReturn,
   employeeId: string,
-  back: { week?: string | null; site?: string | null } = {},
+  back: Partial<EmployeeReturn> = {},
 ): string {
-  const query = `gecorrigeerd=${encodeURIComponent(employeeId)}`;
-  if (returnTo === "vandaag") return `/manage?${query}`;
-  if (returnTo === "week") {
-    const base = weekHref(back.week, back.site);
-    return `${base}${base.includes("?") ? "&" : "?"}${query}`;
-  }
-  return `/manage/medewerker/${employeeId}?${query}`;
+  const done = `gecorrigeerd=${encodeURIComponent(employeeId)}`;
+  const base =
+    returnTo === "vandaag"
+      ? vandaagHref(back.site)
+      : returnTo === "week"
+        ? weekHref(back.week, back.site)
+        : employeeHref(employeeId, back);
+  return `${base}${base.includes("?") ? "&" : "?"}${done}`;
 }
 
 /** `?gecorrigeerd=` as an employee id, or `null`. */

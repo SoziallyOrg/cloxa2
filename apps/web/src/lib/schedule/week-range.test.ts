@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { mondayOfWeek, nextWeekRange, thisWeekRange } from "./week-range";
+import {
+  hoursWeekHref,
+  mondayOfWeek,
+  nextWeekRange,
+  thisWeekRange,
+} from "./week-range";
 
 describe("mondayOfWeek", () => {
   it("is itself on a Monday", () => {
@@ -31,5 +36,19 @@ describe("nextWeekRange", () => {
       from: "2026-10-05",
       to: "2026-10-11",
     });
+  });
+});
+
+describe("hoursWeekHref", () => {
+  it("returns to the Monday of the day's week", () => {
+    expect(hoursWeekHref("2026-10-01")).toBe("/app/uren?week=2026-09-28");
+    expect(hoursWeekHref("2026-09-28")).toBe("/app/uren?week=2026-09-28");
+    expect(hoursWeekHref("2026-10-04")).toBe("/app/uren?week=2026-09-28");
+  });
+
+  it("falls back to the current week for anything that is not a real day", () => {
+    expect(hoursWeekHref(null)).toBe("/app/uren");
+    expect(hoursWeekHref("morgen")).toBe("/app/uren");
+    expect(hoursWeekHref("2026-02-30")).toBe("/app/uren");
   });
 });
