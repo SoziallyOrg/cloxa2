@@ -276,6 +276,15 @@
   overscroll-behavior: contain;
 }
 
+/*
+ * Closed means gone. The panel's own `display: flex` (a utility) would
+ * otherwise beat the browser's `[popover]:not(:popover-open) { display: none }`,
+ * leaving every closed popover painted and in the accessibility tree.
+ */
+.popover-panel:not(:popover-open) {
+  display: none;
+}
+
 /* Without anchor positioning: hidden for the one frame before it is placed. */
 .popover-panel[data-placing] {
   visibility: hidden;
