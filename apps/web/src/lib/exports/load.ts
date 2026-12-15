@@ -1,6 +1,6 @@
 import "server-only";
 
-import { exportCorrections, type CloxaClient } from "@cloxa/db";
+import { exportCorrections, scheduleFor, type CloxaClient } from "@cloxa/db";
 import type { ClockEvent } from "@cloxa/domain";
 import { brusselsLocalToInstant } from "@cloxa/i18n";
 import { appliesTo, interimAgency, isModuleId, type ModuleId } from "@cloxa/modules";
@@ -272,13 +272,32 @@ export async function loadSnapshotInput(
     };
   }
 
-  // One batched read for everyone (the database only returns people the caller may see).
-  const plans = await loadSchedules(supabase, {
-    organizationId,
-    employeeIds: employees.map((employee) => employee.id),
-    from: period.from,
-    to: period.to,
-  });
+  // A self export (explicit employeeIds, from /app) uses the single read: it
+  // works without manager MFA, which the batch read requires of privileged
+  // callers. Manager exports use one batched read (the database only returns
+  // people the caller may see).
+  const plans = employeeIds
+    ? new Map(
+        await Promise.all(
+          employees.map(
+            async (employee) =>
+              [
+                employee.id,
+                await scheduleFor(supabase, {
+                  employeeId: employee.id,
+                  from: period.from,
+                  to: period.to,
+                }),
+              ] as const,
+          ),
+        ),
+      )
+    : await loadSchedules(supabase, {
+        organizationId,
+        employeeIds: employees.map((employee) => employee.id),
+        from: period.from,
+        to: period.to,
+      });
   const planned: SnapshotPlannedBlock[] = [];
   for (const [employeeId, rows] of plans) {
     for (const row of rows) {

@@ -25,10 +25,12 @@ export async function loadSchedules(
   const byEmployee = new Map<string, PlannedRow[]>();
   const ids = [...new Set(input.employeeIds)];
   for (const id of ids) byEmployee.set(id, []);
-  const requests: Promise<Awaited<ReturnType<typeof schedulesFor>>>[] = [];
+  // Chunks one after the other: a very large org must not fire every 500-id
+  // chunk at the database at once.
+  const results: Awaited<ReturnType<typeof schedulesFor>>[] = [];
   for (let index = 0; index < ids.length; index += SCHEDULES_FOR_MAX_EMPLOYEES) {
-    requests.push(
-      schedulesFor(supabase, {
+    results.push(
+      await schedulesFor(supabase, {
         organizationId: input.organizationId,
         employeeIds: ids.slice(index, index + SCHEDULES_FOR_MAX_EMPLOYEES),
         from: input.from,
@@ -36,7 +38,7 @@ export async function loadSchedules(
       }),
     );
   }
-  for (const rows of await Promise.all(requests)) {
+  for (const rows of results) {
     for (const row of rows) {
       byEmployee.get(row.employeeId)?.push({
         day: row.day,
