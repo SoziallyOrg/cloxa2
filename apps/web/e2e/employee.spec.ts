@@ -23,7 +23,16 @@ async function ensureOff(page: Page): Promise<void> {
   const start = button(page, "Start werk");
   const stop = button(page, "Stop werk");
   const endBreak = button(page, "Verder werken");
-  await expect(start.or(stop).or(endBreak)).toBeVisible();
+  const forgotten = button(page, "Stop nu en geef eindtijd door");
+  await expect(start.or(stop).or(endBreak).or(forgotten)).toBeVisible();
+  if (await forgotten.isVisible()) {
+    // A crashed run left the shift open for days. Stopping is live at once;
+    // the form for the real end time that follows is not needed here.
+    await forgotten.click();
+    await expect(page).toHaveURL(/\/app\/vragen\/nieuw/, SETTLED);
+    await page.goto("/app");
+    await expect(start).toBeVisible(SETTLED);
+  }
   if (await endBreak.isVisible()) {
     await endBreak.click();
     await expect(stop).toBeVisible(SETTLED);
@@ -165,7 +174,10 @@ test("employee clocks a shift with a break, sees it in Mijn uren and asks for a 
   await expect(sheet).toContainText(reason);
   await sheet.getByRole("button", { name: "Intrekken", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("status")).toContainText("Je vraag is ingetrokken.");
+  // The list toolbar has a status line of its own (the count).
+  await expect(
+    page.getByRole("status").filter({ hasText: "Je vraag is ingetrokken." }),
+  ).toBeVisible();
   await expect(request).toContainText("Ingetrokken");
 
   expect(consoleErrors).toEqual([]);

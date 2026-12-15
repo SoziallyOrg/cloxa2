@@ -24,6 +24,8 @@ test("employee logs in with an email code, cannot enter /manage, and logs out", 
 
   // Logout lives in the account popover, opened from the name in the sidebar.
   const account = page.getByRole("button", { name: "Jan J.", exact: true });
+  // Closed popovers are gone, not just out of sight.
+  await expect(page.locator("[popover]:not(:popover-open)").first()).toBeHidden();
   await account.click();
 
   // The popover is anchored to its trigger. The account sits at the bottom of

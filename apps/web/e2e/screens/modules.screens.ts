@@ -145,6 +145,8 @@ test("modules for the student: the counter in Uren and the question at Start wer
   await page.goto("/app");
   const ask = page.getByRole("group", { name: "Waar werk je vandaag?" });
   await expect(ask).toBeVisible(SETTLED);
-  await expect(ask.getByRole("button", { name: "Thuis", exact: true })).toBeEnabled();
+  await expect(
+    ask.getByRole("button", { name: "Start werk thuis", exact: true }),
+  ).toBeEnabled();
   await capture(page, "klok-thuiswerk", false);
 });

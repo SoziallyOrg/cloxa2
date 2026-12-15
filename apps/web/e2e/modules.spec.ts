@@ -56,7 +56,7 @@ async function switchOn(page: Page, label: string): Promise<void> {
 
 /** With telework on, "Start werk" is the question itself: one button per answer. */
 const startAction = (page: Page) =>
-  button(page, "Start werk").or(button(page, "Thuis"));
+  button(page, "Start werk").or(button(page, "Start werk thuis"));
 
 /** Brings the student to "off", whatever an earlier run left behind. */
 async function ensureOff(page: Page): Promise<void> {
@@ -132,7 +132,7 @@ test("owner turns on modules; a student's hours and a shift at home show up", as
   const ask = student.getByRole("group", { name: "Waar werk je vandaag?" });
   await expect(ask).toBeVisible(SETTLED);
   await expect(button(student, "Start werk")).toHaveCount(0);
-  await ask.getByRole("button", { name: "Thuis", exact: true }).click();
+  await ask.getByRole("button", { name: "Start werk thuis", exact: true }).click();
   await expect(
     student.getByRole("status").filter({ hasText: /^Gestart om \d/ }),
   ).toBeVisible(SETTLED);

@@ -31,7 +31,16 @@ async function ensureOff(page: Page): Promise<void> {
   const start = button(page, "Start werk");
   const stop = button(page, "Stop werk");
   const endBreak = button(page, "Verder werken");
-  await expect(start.or(stop).or(endBreak)).toBeVisible();
+  const forgotten = button(page, "Stop nu en geef eindtijd door");
+  await expect(start.or(stop).or(endBreak).or(forgotten)).toBeVisible();
+  if (await forgotten.isVisible()) {
+    // A crashed run left the shift open for days. Stopping is live at once;
+    // the form for the real end time that follows is not needed here.
+    await forgotten.click();
+    await expect(page).toHaveURL(/\/app\/vragen\/nieuw/, { timeout: 15_000 });
+    await page.goto("/app");
+    await expect(start).toBeVisible({ timeout: 15_000 });
+  }
   if (await endBreak.isVisible()) {
     await endBreak.click();
     await expect(stop).toBeVisible({ timeout: 15_000 });
