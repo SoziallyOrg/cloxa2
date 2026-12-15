@@ -159,7 +159,7 @@ export function useClockRunner({
           lastEventIdRef.current = result.eventId;
           delete keysRef.current[type];
           setError(null);
-          return true;
+          return { recordedAt: result.serverAt };
         } else {
           errorKey = result.errorKey;
         }

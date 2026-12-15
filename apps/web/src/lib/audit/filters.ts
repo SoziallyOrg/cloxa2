@@ -16,7 +16,8 @@ export interface AuditFilters {
 }
 
 const dateSchema = z.iso.date();
-const actorSchema = z.string().trim().min(1).max(100);
+// An opaque user id, never a name: the filter lives in the URL and browser history.
+const actorSchema = z.uuid();
 const cursorSchema = z.string().trim().min(1).max(500);
 
 function first(value: string | readonly string[] | undefined): string | undefined {
@@ -39,8 +40,8 @@ function parseCategory(value: string | undefined): AuditCategory | null {
 
 function parseActor(value: string | undefined): string | null {
   if (value === undefined) return null;
-  const parsed = actorSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
+  const parsed = actorSchema.safeParse(value.trim());
+  return parsed.success ? parsed.data.toLowerCase() : null;
 }
 
 function parseCursor(value: string | undefined): string | null {

@@ -48,10 +48,14 @@ function shortHash(bytea: string): string {
 /** Distinct agency names, sorted, from the interim data the caller can read. */
 async function loadAgencies(
   supabase: Awaited<ReturnType<typeof createClient>>,
+  organizationId: string,
 ): Promise<string[]> {
+  // Explicit organisation: someone in two organisations is allowed to read both
+  // (RLS), but must only be offered the agencies of the active one.
   const { data, error } = await supabase
     .from("employee_module_data")
     .select("data")
+    .eq("organization_id", organizationId)
     .eq("module", "interim");
   if (error) throw new Error(`employee_module_data_unavailable:${error.code}`);
   const names = new Set<string>();
@@ -85,7 +89,9 @@ export default async function ManageExportsPage() {
   const interimOn = (
     await loadEnabledModules(supabase, context.membership.organizationId)
   ).some(({ module }) => module.id === "interim");
-  const agencies = interimOn ? await loadAgencies(supabase) : [];
+  const agencies = interimOn
+    ? await loadAgencies(supabase, context.membership.organizationId)
+    : [];
 
   const creatorIds = [...new Set(exportRows.map((row) => row.created_by))];
   const { data: creatorRows, error: creatorsError } =

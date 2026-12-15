@@ -16,6 +16,7 @@ import type { createClient } from "@/lib/supabase/server";
 
 import { eventsInWindow, earliestTargetMs, windowsByEmployee } from "./request-batch";
 import { buildCorrectionDiff, type CorrectionRequestLike } from "./correction-diff";
+import { resultingShiftLabel } from "./shift-label";
 import { requestTiles } from "./today-board";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -38,7 +39,6 @@ const DECISION_TONE: Record<string, StatusTone> = {
   rejected: "danger",
 };
 
-const DAY_MS = 24 * 3600 * 1000;
 /** Ids per `in(...)` query: keeps the request URL short. */
 const ID_CHUNK = 100;
 
@@ -308,11 +308,6 @@ export async function loadRequests(
         : null,
     }));
     const tiles = requestTiles(changes);
-    const resultingShift = diff.afterShifts.find(
-      (shift) =>
-        Math.abs(shift.start - anchor) < DAY_MS ||
-        (shift.end !== null && Math.abs(shift.end - anchor) < DAY_MS),
-    );
 
     const employeeName = employeeNames.get(request.employee_id) ?? "?";
     const requestedByName = resolveActorName(actorNames, request.requested_by);
@@ -346,9 +341,7 @@ export async function loadRequests(
       touches: [...new Set(changes.map((change) => change.typeLabel))].join(", "),
       was: tiles.was,
       wordt: tiles.wordt,
-      resultingShiftLabel: resultingShift
-        ? `${formatBrusselsTime(new Date(resultingShift.start))}–${resultingShift.end ? formatBrusselsTime(new Date(resultingShift.end)) : t("shifts.openEnd")}`
-        : null,
+      resultingShiftLabel: resultingShiftLabel(diff.affectedShifts),
       reason: request.reason,
     };
     return tab === "pending"

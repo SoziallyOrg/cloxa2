@@ -134,6 +134,7 @@ export function RequestsBoard({
               {t("manageVragen.detailHeading")}
             </h2>
             <RequestCard
+              key={selected.id}
               request={selected}
               surface="soft"
               {...actions}

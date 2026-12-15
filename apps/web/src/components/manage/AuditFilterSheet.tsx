@@ -14,7 +14,10 @@ export interface AuditFilterSheetProps {
   from: string;
   to: string;
   category: string;
+  /** The user id of the chosen person (never a name: it ends up in the URL). */
   actor: string;
+  /** Who can be chosen; the form submits only the id. */
+  actors: readonly { readonly userId: string; readonly name: string }[];
   /** `[value, label]` pairs. */
   categories: readonly (readonly [string, string])[];
 }
@@ -28,6 +31,7 @@ export function AuditFilterSheet({
   to,
   category,
   actor,
+  actors,
   categories,
 }: AuditFilterSheetProps) {
   const [open, setOpen] = useState(false);
@@ -63,12 +67,14 @@ export function AuditFilterSheet({
             </select>
           </Field>
           <Field id="audit-actor" label={t("audit.filterActor")}>
-            <TextInput
-              type="text"
-              name="actor"
-              defaultValue={actor}
-              placeholder={t("audit.filterActorHint")}
-            />
+            <select name="actor" defaultValue={actor} className={inputClassName}>
+              <option value="">{t("audit.filterActorAll")}</option>
+              {actors.map((option) => (
+                <option key={option.userId} value={option.userId}>
+                  {option.name}
+                </option>
+              ))}
+            </select>
           </Field>
           <Button type="submit" wide>
             {t("audit.filterApply")}

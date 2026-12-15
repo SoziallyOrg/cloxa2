@@ -45,6 +45,37 @@ export interface CorrectionDiff {
   readonly changes: readonly EventChange[];
   readonly beforeShifts: readonly Shift[];
   readonly afterShifts: readonly Shift[];
+  /**
+   * The resulting shifts that contain the changed events (by membership, not
+   * by distance in time). Empty when that is unclear: a changed event that is
+   * in no shift or on the border of two. Better no range than a wrong one.
+   */
+  readonly affectedShifts: readonly Shift[];
+}
+
+/** Whether `at` lies in the shift, borders included; an open shift has no end yet. */
+function shiftHolds(shift: Shift, at: number): boolean {
+  return at >= shift.start && (shift.end === null || at <= shift.end);
+}
+
+/**
+ * The shifts that hold the given instants. `strict` (add, adjust): every
+ * instant must sit in exactly one shift, or the answer is "unclear". Not
+ * strict (remove): an instant in no shift is fine (the event is gone); only
+ * a border shared by two shifts is unclear.
+ */
+function shiftsHolding(
+  shifts: readonly Shift[],
+  instants: readonly number[],
+  strict: boolean,
+): Shift[] {
+  const found = new Set<Shift>();
+  for (const at of instants) {
+    const holders = shifts.filter((shift) => shiftHolds(shift, at));
+    if (holders.length > 1 || (strict && holders.length === 0)) return [];
+    for (const holder of holders) found.add(holder);
+  }
+  return shifts.filter((shift) => found.has(shift));
 }
 
 let addCounter = 0;
@@ -64,6 +95,8 @@ export function buildCorrectionDiff(
 
   const changes: EventChange[] = [];
   let after: ClockEvent[];
+  /** Where the changed events sit once the proposal is applied (or were, if removed). */
+  const touchedInstants: number[] = [];
 
   if (request.kind === "add") {
     const additions = (request.proposed.events ?? []) as ProposedAddEvent[];
@@ -78,6 +111,7 @@ export function buildCorrectionDiff(
     }));
     after = [...before, ...added];
     for (const event of additions) {
+      touchedInstants.push(Date.parse(event.occurred_at));
       changes.push({ type: event.type, beforeIso: null, afterIso: event.occurred_at });
     }
   } else if (request.kind === "adjust") {
@@ -93,6 +127,7 @@ export function buildCorrectionDiff(
     for (const [targetId, newIso] of byTarget) {
       const original = beforeById.get(targetId);
       if (original === undefined) continue;
+      touchedInstants.push(Date.parse(newIso));
       changes.push({
         type: original.type,
         beforeIso: new Date(original.occurredAt).toISOString(),
@@ -105,6 +140,7 @@ export function buildCorrectionDiff(
     for (const targetId of targets) {
       const original = beforeById.get(targetId);
       if (original === undefined) continue;
+      touchedInstants.push(original.occurredAt);
       changes.push({
         type: original.type,
         beforeIso: new Date(original.occurredAt).toISOString(),
@@ -118,5 +154,10 @@ export function buildCorrectionDiff(
     .sort((a, b) => a.occurredAt - b.occurredAt || a.id.localeCompare(b.id));
   const afterShifts = deriveShifts(effectiveEvents(sortedAfter));
 
-  return { changes, beforeShifts, afterShifts };
+  const affectedShifts =
+    touchedInstants.length === 0
+      ? []
+      : shiftsHolding(afterShifts, touchedInstants, request.kind !== "remove");
+
+  return { changes, beforeShifts, afterShifts, affectedShifts };
 }
