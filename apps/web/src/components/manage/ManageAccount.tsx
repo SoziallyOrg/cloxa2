@@ -105,7 +105,7 @@ export function ManageAccountButton({ account }: { account: ManageAccount }) {
       type="button"
       aria-haspopup="dialog"
       onClick={openSheet}
-      className="focus-ring flex min-h-touch-target w-full pressable items-center justify-center gap-3 rounded-control px-2 text-left text-body font-semibold text-ink lg:justify-start"
+      className="focus-ring flex min-h-touch-target w-full items-center justify-center gap-3 rounded-control px-2 text-left text-body font-semibold text-ink pressable lg:justify-start"
     >
       <span
         aria-hidden="true"
@@ -126,8 +126,13 @@ export function ManageAccountButton({ account }: { account: ManageAccount }) {
 }
 
 /** "Afmelden" and "Overal afmelden" for `/manage` pages. */
-export function ManageSessionRows() {
-  return <SessionRows queuedCount={useQueuedCount()} />;
+export function ManageSessionRows({ heading }: { heading?: string } = {}) {
+  return (
+    <SessionRows
+      queuedCount={useQueuedCount()}
+      {...(heading ? { variant: "buttons" as const, heading } : {})}
+    />
+  );
 }
 
 function SheetSessionRows() {

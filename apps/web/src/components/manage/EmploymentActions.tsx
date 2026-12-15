@@ -47,7 +47,7 @@ export function PinSection({
           icon={KeyRound}
           title={t("manageEmployee.pinRow")}
           value={stateLabel}
-          chevron
+          action={t("ui.change")}
           aria-haspopup="dialog"
           onClick={() => setOpen(true)}
         />

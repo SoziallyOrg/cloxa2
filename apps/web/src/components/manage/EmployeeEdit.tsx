@@ -101,7 +101,7 @@ export function EmployeeEdit({
         <Row
           icon={PencilLine}
           title={t("manageEmployee.editRow")}
-          chevron
+          action={t("ui.change")}
           aria-haspopup="dialog"
           onClick={openSheet}
         />

@@ -1,10 +1,9 @@
 import Link from "next/link";
 import type { Route } from "next";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { t } from "@cloxa/i18n";
 
-import { cx } from "../ui/cx";
+import { buttonClassName } from "../ui/Button";
 
 export interface WeekSwitcherProps {
   /** The range being shown, e.g. "28 sep – 4 okt". */
@@ -16,10 +15,10 @@ export interface WeekSwitcherProps {
   currentHref: string | null;
 }
 
-const SIDE =
-  "focus-ring flex min-h-12 min-w-12 pressable items-center justify-center gap-1 rounded-[10px] px-3 text-subhead font-semibold text-ink";
-
-/** The D toggle: previous week, the week shown (a white tile), next week. */
+/**
+ * The week shown with plain buttons: "Vorige week", the date range, "Volgende
+ * week" and "Deze week". Same look as the manager's Week page.
+ */
 export function WeekSwitcher({
   label,
   previousHref,
@@ -31,33 +30,19 @@ export function WeekSwitcher({
       aria-label={t("hours.weekSwitcherLabel")}
       className="flex flex-wrap items-center gap-3"
     >
-      <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 rounded-[14px] bg-toggle p-1 lg:max-w-md">
-        <Link href={previousHref as Route} className={SIDE}>
-          <ChevronLeft aria-hidden="true" className="size-5" strokeWidth={2.5} />
-          <span className="sr-only">{t("hours.weekPrevious")}</span>
+      <Link href={previousHref as Route} className={buttonClassName("secondary", "sm")}>
+        {t("hours.weekPrevious")}
+      </Link>
+      <p className="text-headline tabular-nums" aria-live="polite">
+        {label}
+      </p>
+      {nextHref ? (
+        <Link href={nextHref as Route} className={buttonClassName("secondary", "sm")}>
+          {t("hours.weekNext")}
         </Link>
-        <p
-          aria-live="polite"
-          className="flex min-h-12 items-center justify-center truncate rounded-[10px] bg-thumb px-3 text-center text-subhead font-bold shadow-card"
-        >
-          {label}
-        </p>
-        {nextHref ? (
-          <Link href={nextHref as Route} className={SIDE}>
-            <ChevronRight aria-hidden="true" className="size-5" strokeWidth={2.5} />
-            <span className="sr-only">{t("hours.weekNext")}</span>
-          </Link>
-        ) : (
-          <span aria-hidden="true" className={cx(SIDE, "opacity-30")}>
-            <ChevronRight className="size-5" strokeWidth={2.5} />
-          </span>
-        )}
-      </div>
+      ) : null}
       {currentHref ? (
-        <Link
-          href={currentHref as Route}
-          className="focus-ring flex min-h-12 pressable items-center rounded-control border-[1.5px] border-line bg-card px-4 text-subhead font-bold"
-        >
+        <Link href={currentHref as Route} className={buttonClassName("plain", "sm")}>
           {t("hours.weekCurrent")}
         </Link>
       ) : null}

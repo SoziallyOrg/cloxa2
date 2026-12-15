@@ -83,7 +83,7 @@ export function EmployeeStatute({
           icon={Briefcase}
           title={t("manageEmployee.statuteRow")}
           value={currentLabel}
-          chevron
+          action={t("ui.change")}
           aria-haspopup="dialog"
           onClick={openSheet}
         />

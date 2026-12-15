@@ -115,7 +115,7 @@ export function DayOverrideSheet({
       <Row
         title={label}
         value={value}
-        chevron
+        action={t("ui.change")}
         aria-haspopup="dialog"
         aria-label={`${t("dayOverride.sheetTitle")}: ${label}, ${value}`}
         onClick={openSheet}
@@ -198,7 +198,7 @@ export function DayOverrideSheet({
                       onClick={() =>
                         setBlocks((current) => current.filter((_, i) => i !== index))
                       }
-                      className="focus-ring col-span-2 min-h-touch-target pressable justify-self-start rounded-control px-1 text-body text-danger"
+                      className="focus-ring col-span-2 min-h-touch-target justify-self-start rounded-control px-1 text-body text-danger pressable"
                     >
                       {t("dayOverride.removeBlock")}
                     </button>

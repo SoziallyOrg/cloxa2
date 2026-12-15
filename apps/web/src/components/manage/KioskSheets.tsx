@@ -286,7 +286,7 @@ export function KioskRow(props: KioskRowProps) {
         title={deviceName}
         subtitle={errorKey ? t(errorKey) : subtitle}
         value={statusLabel}
-        chevron
+        action={t("ui.change")}
         aria-haspopup="dialog"
         aria-busy={pending || undefined}
         disabled={pending}
