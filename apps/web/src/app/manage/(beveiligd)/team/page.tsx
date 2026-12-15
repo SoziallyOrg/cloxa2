@@ -280,8 +280,6 @@ export default async function ManageTeamPage({
     return [sites, statute].filter(Boolean).join(" · ");
   }
 
-  const employeeNames = new Map(employeeRows.map((row) => [row.id, row.display_name]));
-
   const ACCESS_OF = {
     active: "actief",
     invited: "uitgenodigd",

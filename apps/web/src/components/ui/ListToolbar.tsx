@@ -229,10 +229,15 @@ function DateField({ filter }: { filter: ToolbarDate }) {
   const id = useId();
   const current = values[filter.key] ?? "";
   const [draft, setDraft] = useState(current);
+  const [seen, setSeen] = useState(current);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // The URL is the truth: follow it when it changes (a chip was removed).
-  useEffect(() => setDraft(current), [current]);
+  // Adjusting state during render avoids an extra effect pass.
+  if (seen !== current) {
+    setSeen(current);
+    setDraft(current);
+  }
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);

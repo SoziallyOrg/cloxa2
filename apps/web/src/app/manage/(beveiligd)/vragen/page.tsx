@@ -18,12 +18,7 @@ import { Notice } from "@/components/ui/Notice";
 import { PageContent } from "@/components/ui/PageContent";
 import { SegmentNav } from "@/components/ui/SegmentNav";
 import { requireManager } from "@/lib/auth/context";
-import {
-  nextCount,
-  pageLimit,
-  parseListParams,
-  type ListSpec,
-} from "@/lib/list/filter-state";
+import { pageLimit, parseListParams, type ListSpec } from "@/lib/list/filter-state";
 import { decideErrorKey } from "@/lib/manage/errors";
 import { loadRequests } from "@/lib/manage/requests";
 import { previewHold } from "@/lib/preview";

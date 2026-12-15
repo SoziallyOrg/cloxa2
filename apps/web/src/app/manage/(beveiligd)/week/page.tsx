@@ -63,9 +63,6 @@ const WEEK_SPEC = {
   toon: { kind: "enum", values: WEEK_SHOWS },
 } as const satisfies ListSpec;
 
-const first = (value: string | string[] | undefined) =>
-  Array.isArray(value) ? value[0] : value;
-
 const noon = (key: string) => brusselsLocalToInstant(key, "12:00");
 
 const TAG =
