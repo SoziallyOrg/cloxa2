@@ -146,7 +146,10 @@ test("the manager area of a bakery with a team", async ({ page }) => {
   // The toolbar: "Filters" opens statute and access; a chosen filter is a chip.
   await open(page, "/manage/team", "Team");
   await button(page, "Filters").click();
-  await page.getByLabel("Statuut", { exact: true }).selectOption({ index: 1 });
+  await page
+    .getByRole("group", { name: "Meer filters" })
+    .getByLabel("Statuut")
+    .selectOption({ index: 1 });
   await expect(page).toHaveURL(/statuut=/, SETTLED);
   await capture(page, "beheer-team-filter");
   await open(page, "/manage/team?toon=uitgenodigd", "Team");

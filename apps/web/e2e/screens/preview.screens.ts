@@ -25,11 +25,12 @@ const SECTIONS = [
   "status",
   "formulieren",
 ] as const;
+/** Panel and modal are dialogs, the menu is a popover, the alert is an alert dialog. */
 const OVERLAYS = [
-  ["blad-half", "Open blad (half)"],
-  ["blad-groot", "Open blad (groot)"],
-  ["actieblad", "Open actieblad"],
-  ["waarschuwing", "Open waarschuwing"],
+  ["paneel", "Open paneel", "dialog[open]"],
+  ["dialoog", "Open dialoog", "dialog[open]"],
+  ["menu", "Open menu", "[popover]:popover-open"],
+  ["waarschuwing", "Open waarschuwing", "dialog[open]"],
 ] as const;
 
 async function shot(page: Page, name: string): Promise<void> {
@@ -78,12 +79,12 @@ test("every primitive, in both form factors", async ({ page }) => {
         await page.setViewportSize(size);
       }
 
-      for (const [name, opener] of OVERLAYS) {
+      for (const [name, opener, open] of OVERLAYS) {
         await page.getByRole("button", { name: opener, exact: true }).click();
-        await expect(page.locator("dialog[open]")).toHaveCount(1);
+        await expect(page.locator(open)).toHaveCount(1);
         await shot(page, `preview-${name}-${suffix}`);
         await page.keyboard.press("Escape");
-        await expect(page.locator("dialog[open]")).toHaveCount(0);
+        await expect(page.locator(open)).toHaveCount(0);
       }
 
       await page.getByRole("link", { name: /^Doorklikken/ }).click();
