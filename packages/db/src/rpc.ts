@@ -356,6 +356,91 @@ export async function scheduleFor(
   );
 }
 
+/** At most this many employees per rpc_schedules_for call (the database refuses more). */
+export const SCHEDULES_FOR_MAX_EMPLOYEES = 500;
+
+export const schedulesForInput = z
+  .strictObject({
+    organizationId: uuid,
+    employeeIds: z.array(uuid).max(SCHEDULES_FOR_MAX_EMPLOYEES),
+    from: localDate,
+    to: localDate,
+  })
+  .refine(
+    ({ from, to }) => {
+      const days =
+        (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS;
+      return days >= 0 && days <= 92;
+    },
+    { message: "range must be 1 to 93 days", path: ["to"] },
+  );
+export type SchedulesForInput = z.input<typeof schedulesForInput>;
+
+export interface EmployeePlannedBlock {
+  employeeId: string;
+  day: string;
+  startAt: string;
+  endAt: string;
+}
+
+/**
+ * Planned blocks of many employees in one call (same expansion as scheduleFor).
+ * The database only returns employees the caller may see and drops the rest
+ * silently; rows come back per employee, ordered by start.
+ */
+export async function schedulesFor(
+  client: CloxaClient,
+  input: SchedulesForInput,
+): Promise<EmployeePlannedBlock[]> {
+  const parsed = schedulesForInput.parse(input);
+  const rows = unwrap(
+    "rpc_schedules_for",
+    await client.rpc("rpc_schedules_for", {
+      p_organization_id: parsed.organizationId,
+      p_employee_ids: parsed.employeeIds,
+      p_from: parsed.from,
+      p_to: parsed.to,
+    }),
+  );
+  return rows.map((row) => ({
+    employeeId: row.employee_id,
+    day: row.day,
+    startAt: row.start_at,
+    endAt: row.end_at,
+  }));
+}
+
+export const lastClockEventsInput = z.strictObject({
+  organizationId: uuid,
+  employeeIds: z.array(uuid).max(SCHEDULES_FOR_MAX_EMPLOYEES),
+  since: instant,
+});
+export type LastClockEventsInput = z.input<typeof lastClockEventsInput>;
+
+/**
+ * The newest clock event time per visible employee since `since` (one row each,
+ * none for people without an event since then). The database drops employees
+ * the caller may not see silently.
+ */
+export async function lastClockEvents(
+  client: CloxaClient,
+  input: LastClockEventsInput,
+): Promise<{ employeeId: string; occurredAt: string }[]> {
+  const parsed = lastClockEventsInput.parse(input);
+  const rows = unwrap(
+    "rpc_last_clock_events",
+    await client.rpc("rpc_last_clock_events", {
+      p_organization_id: parsed.organizationId,
+      p_employee_ids: parsed.employeeIds,
+      p_since: parsed.since,
+    }),
+  );
+  return rows.map((row) => ({
+    employeeId: row.employee_id,
+    occurredAt: row.occurred_at,
+  }));
+}
+
 // Corrections ------------------------------------------------------------------------------
 
 /** Free text for the decider only. UI warns: no medical details. */

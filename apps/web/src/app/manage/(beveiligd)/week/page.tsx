@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { Route } from "next";
 
-import { scheduleFor } from "@cloxa/db";
 import { brusselsDayKey, effectiveEvents, type ClockEvent } from "@cloxa/domain";
 import {
   brusselsLocalToInstant,
@@ -44,11 +43,10 @@ import {
   type WeekCell,
 } from "@/lib/manage/week";
 import { previewHold } from "@/lib/preview";
+import { loadSchedules } from "@/lib/schedule/batch";
 import { createClient } from "@/lib/supabase/server";
 
 const DAY_MS = 24 * 3600 * 1000;
-// Schedule reads run in batches: one RPC per person, never 100 at once.
-const PARALLEL = 20;
 
 const first = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value;
@@ -151,13 +149,35 @@ export default async function ManageWeekPage({
   const siteRaw = first(params.site);
   const correctedId = correctedEmployeeId(params.gecorrigeerd);
 
-  const { data: organization, error: organizationError } = await supabase
-    .from("organizations")
-    .select("settings")
-    .eq("id", organizationId)
-    .maybeSingle();
+  // The organization, sites and site assignments need nothing from each other.
+  const [
+    { data: organization, error: organizationError },
+    { data: siteRows, error: sitesError },
+    { data: assignmentRows, error: assignmentsError },
+  ] = await Promise.all([
+    supabase
+      .from("organizations")
+      .select("settings")
+      .eq("id", organizationId)
+      .maybeSingle(),
+    supabase
+      .from("sites")
+      .select("id, name")
+      .eq("organization_id", organizationId)
+      .eq("active", true)
+      .order("name"),
+    supabase
+      .from("site_assignments")
+      .select("employee_id, site_id")
+      .eq("organization_id", organizationId)
+      .not("employee_id", "is", null),
+  ]);
   if (organizationError) {
     throw new Error(`organization_unavailable:${organizationError.code}`);
+  }
+  if (sitesError) throw new Error(`sites_unavailable:${sitesError.code}`);
+  if (assignmentsError) {
+    throw new Error(`site_assignments_unavailable:${assignmentsError.code}`);
   }
   const retentionYears = effectiveRetentionYears(organization?.settings);
   // The oldest day a manager's correction is still accepted (the picker's days).
@@ -173,13 +193,6 @@ export default async function ManageWeekPage({
   const { previous, next } = adjacentWeeks(monday, todayKey, retentionYears);
   const currentMonday = resolveWeek(undefined, todayKey, retentionYears);
 
-  const { data: siteRows, error: sitesError } = await supabase
-    .from("sites")
-    .select("id, name")
-    .eq("organization_id", organizationId)
-    .eq("active", true)
-    .order("name");
-  if (sitesError) throw new Error(`sites_unavailable:${sitesError.code}`);
   const selectedSiteId =
     siteRaw && siteRows.some((site) => site.id === siteRaw) ? siteRaw : null;
 
@@ -194,14 +207,6 @@ export default async function ManageWeekPage({
     .order("display_name");
   if (employeesError) throw new Error(`employees_unavailable:${employeesError.code}`);
 
-  const { data: assignmentRows, error: assignmentsError } = await supabase
-    .from("site_assignments")
-    .select("employee_id, site_id")
-    .eq("organization_id", organizationId)
-    .not("employee_id", "is", null);
-  if (assignmentsError) {
-    throw new Error(`site_assignments_unavailable:${assignmentsError.code}`);
-  }
   const sitesByEmployee = new Map<string, Set<string>>();
   for (const row of assignmentRows) {
     if (row.employee_id === null) continue;
@@ -216,9 +221,9 @@ export default async function ManageWeekPage({
     : employeeRows;
   const employeeIds = people.map((employee) => employee.id);
 
-  // One events read for the whole team (all pages), and the plan per person in
-  // batches. A day after the week catches the clock-out of a night shift.
-  const [eventRows, targetRoles] = await Promise.all([
+  // One events read for the whole team (all pages) and one batched plan read,
+  // started together. A day after the week catches the clock-out of a night shift.
+  const [eventRows, targetRoles, plans] = await Promise.all([
     loadBoardEventRows(
       supabase,
       organizationId,
@@ -233,6 +238,12 @@ export default async function ManageWeekPage({
       organizationId,
       people.flatMap((employee) => (employee.user_id ? [employee.user_id] : [])),
     ),
+    loadSchedules(supabase, {
+      organizationId,
+      employeeIds,
+      from: days[0]!,
+      to: days[6]!,
+    }),
   ]);
   const eventsByEmployee = new Map<string, ClockEvent[]>();
   for (const row of eventRows) {
@@ -240,23 +251,8 @@ export default async function ManageWeekPage({
     list.push(toEvent(row));
     eventsByEmployee.set(row.employee_id, list);
   }
-  const plans: Awaited<ReturnType<typeof scheduleFor>>[] = [];
-  for (let index = 0; index < people.length; index += PARALLEL) {
-    plans.push(
-      ...(await Promise.all(
-        people.slice(index, index + PARALLEL).map((employee) =>
-          scheduleFor(supabase, {
-            employeeId: employee.id,
-            from: days[0]!,
-            to: days[6]!,
-          }),
-        ),
-      )),
-    );
-  }
-
-  const rows = people.map((employee, index) => {
-    const blocks: PlannedSpan[] = (plans[index] ?? []).map((block) => ({
+  const rows = people.map((employee) => {
+    const blocks: PlannedSpan[] = (plans.get(employee.id) ?? []).map((block) => ({
       start: Date.parse(block.start_at),
       end: Date.parse(block.end_at),
     }));

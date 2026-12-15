@@ -4,7 +4,8 @@ import {
   DAY_MS,
   earliestTargetMs,
   eventsInWindow,
-  windowsByEmployee,
+  mapWithLimit,
+  windowSpans,
 } from "./request-batch";
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -26,18 +27,48 @@ describe("earliestTargetMs", () => {
   });
 });
 
-describe("windowsByEmployee", () => {
-  it("covers every request of one employee and keeps employees apart", () => {
-    const spans = windowsByEmployee([
+describe("windowSpans", () => {
+  it("merges overlapping windows of one employee and keeps employees apart", () => {
+    const spans = windowSpans([
       { id: "1", employeeId: "e1", anchorMs: BASE },
-      { id: "2", employeeId: "e1", anchorMs: BASE + 5 * DAY_MS },
+      { id: "2", employeeId: "e1", anchorMs: BASE + 1.5 * DAY_MS },
       { id: "3", employeeId: "e2", anchorMs: BASE + 9 * DAY_MS },
     ]);
-    expect(spans.get("e1")).toEqual({ fromMs: BASE - DAY_MS, toMs: BASE + 6 * DAY_MS });
-    expect(spans.get("e2")).toEqual({
-      fromMs: BASE + 8 * DAY_MS,
-      toMs: BASE + 10 * DAY_MS,
+    expect(spans).toEqual([
+      { employeeId: "e1", fromMs: BASE - DAY_MS, toMs: BASE + 2.5 * DAY_MS },
+      { employeeId: "e2", fromMs: BASE + 8 * DAY_MS, toMs: BASE + 10 * DAY_MS },
+    ]);
+  });
+
+  it("does not read the weeks between requests that are far apart", () => {
+    const spans = windowSpans([
+      { id: "1", employeeId: "e1", anchorMs: BASE + 60 * DAY_MS },
+      { id: "2", employeeId: "e1", anchorMs: BASE },
+    ]);
+    expect(spans).toEqual([
+      { employeeId: "e1", fromMs: BASE - DAY_MS, toMs: BASE + DAY_MS },
+      { employeeId: "e1", fromMs: BASE + 59 * DAY_MS, toMs: BASE + 61 * DAY_MS },
+    ]);
+  });
+});
+
+describe("mapWithLimit", () => {
+  it("keeps the order and never runs more than the limit at once", async () => {
+    let running = 0;
+    let peak = 0;
+    const out = await mapWithLimit([1, 2, 3, 4, 5, 6, 7], 3, async (n) => {
+      running += 1;
+      peak = Math.max(peak, running);
+      await new Promise((resolve) => setTimeout(resolve, 5 - n));
+      running -= 1;
+      return n * 2;
     });
+    expect(out).toEqual([2, 4, 6, 8, 10, 12, 14]);
+    expect(peak).toBe(3);
+  });
+
+  it("handles no items", async () => {
+    expect(await mapWithLimit([], 3, async (n: number) => n)).toEqual([]);
   });
 });
 

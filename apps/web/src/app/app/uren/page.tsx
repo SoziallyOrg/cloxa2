@@ -83,38 +83,39 @@ export default async function HoursPage({
   const isCurrent = mondayKey === currentMonday;
 
   const supabase = await createClient();
-  // A day's buffer on both sides: a night shift from the Sunday before still
-  // derives right, and a Sunday-night shift keeps its Monday clock-out.
-  const { data: eventRows, error } = await supabase
-    .from("clock_events")
-    .select(
-      "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline, work_location, server_at, client_captured_at",
-    )
-    .eq("employee_id", context.employeeId)
-    .gte(
-      "occurred_at",
-      brusselsLocalToInstant(addDays(mondayKey, -1), "00:00").toISOString(),
-    )
-    .lt(
-      "occurred_at",
-      brusselsLocalToInstant(addDays(mondayKey, 8), "00:00").toISOString(),
-    )
-    .order("occurred_at");
-  if (error) throw new Error(`clock_events_unavailable:${error.code}`);
-
-  const shifts = deriveShifts(effectiveEvents(eventRows.map(clockEventFromRow)));
-
-  // Module counters (ADR 008) that apply to this employee, on the current week only.
-  const modules = await moduleViews(context, supabase, now, isCurrent);
-
   const thisWeek = thisWeekRange(todayKey);
   const nextWeek = nextWeekRange(todayKey);
   const viewedTo = addDays(mondayKey, 6);
-  const scheduleRows = await scheduleFor(supabase, {
-    employeeId: context.employeeId,
-    from: mondayKey < thisWeek.from ? mondayKey : thisWeek.from,
-    to: viewedTo > nextWeek.to ? viewedTo : nextWeek.to,
-  });
+  // Events, module counters (ADR 008, current week only) and the plan are
+  // independent: one round of reads.
+  const [{ data: eventRows, error }, modules, scheduleRows] = await Promise.all([
+    // A day's buffer on both sides: a night shift from the Sunday before still
+    // derives right, and a Sunday-night shift keeps its Monday clock-out.
+    supabase
+      .from("clock_events")
+      .select(
+        "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline, work_location, server_at, client_captured_at",
+      )
+      .eq("employee_id", context.employeeId)
+      .gte(
+        "occurred_at",
+        brusselsLocalToInstant(addDays(mondayKey, -1), "00:00").toISOString(),
+      )
+      .lt(
+        "occurred_at",
+        brusselsLocalToInstant(addDays(mondayKey, 8), "00:00").toISOString(),
+      )
+      .order("occurred_at"),
+    moduleViews(context, supabase, now, isCurrent),
+    scheduleFor(supabase, {
+      employeeId: context.employeeId,
+      from: mondayKey < thisWeek.from ? mondayKey : thisWeek.from,
+      to: viewedTo > nextWeek.to ? viewedTo : nextWeek.to,
+    }),
+  ]);
+  if (error) throw new Error(`clock_events_unavailable:${error.code}`);
+
+  const shifts = deriveShifts(effectiveEvents(eventRows.map(clockEventFromRow)));
   const thisWeekRows = scheduleRows.filter(
     (row) => row.day >= thisWeek.from && row.day <= thisWeek.to,
   );

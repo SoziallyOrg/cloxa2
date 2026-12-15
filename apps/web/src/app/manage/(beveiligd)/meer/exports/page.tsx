@@ -71,37 +71,41 @@ export default async function ManageExportsPage() {
   await previewHold();
   const supabase = await createClient();
 
-  const sites = await loadExportableSites(supabase, context.membership);
+  // Exportable sites, the export history and the enabled modules need nothing
+  // from each other. Never select content here: it is only served through the
+  // audited download.
+  const [sites, { data: exportRows, error: exportsError }, enabledModules] =
+    await Promise.all([
+      loadExportableSites(supabase, context.membership),
+      supabase
+        .from("exports")
+        .select(
+          "id, period_from, period_to, format_version, site_ids, row_count, created_by, created_at, content_sha256, signing_key_id, interim_agency",
+        )
+        .eq("organization_id", context.membership.organizationId)
+        .order("created_at", { ascending: false })
+        .limit(LIST_LIMIT),
+      loadEnabledModules(supabase, context.membership.organizationId),
+    ]);
+  if (exportsError) throw new Error(`exports_unavailable:${exportsError.code}`);
   const siteNames = new Map(sites.map((site) => [site.id, site.name]));
 
-  // Never select content here: it is only served through the audited download.
-  const { data: exportRows, error: exportsError } = await supabase
-    .from("exports")
-    .select(
-      "id, period_from, period_to, format_version, site_ids, row_count, created_by, created_at, content_sha256, signing_key_id, interim_agency",
-    )
-    .eq("organization_id", context.membership.organizationId)
-    .order("created_at", { ascending: false })
-    .limit(LIST_LIMIT);
-  if (exportsError) throw new Error(`exports_unavailable:${exportsError.code}`);
-
   // With the interim module on: the agencies of the workers this manager sees.
-  const interimOn = (
-    await loadEnabledModules(supabase, context.membership.organizationId)
-  ).some(({ module }) => module.id === "interim");
-  const agencies = interimOn
-    ? await loadAgencies(supabase, context.membership.organizationId)
-    : [];
-
+  // The creators' names wait for the history; the agencies for the modules.
+  const interimOn = enabledModules.some(({ module }) => module.id === "interim");
   const creatorIds = [...new Set(exportRows.map((row) => row.created_by))];
-  const { data: creatorRows, error: creatorsError } =
+  const [agencies, { data: creatorRows, error: creatorsError }] = await Promise.all([
+    interimOn
+      ? loadAgencies(supabase, context.membership.organizationId)
+      : Promise.resolve<string[]>([]),
     creatorIds.length === 0
-      ? { data: [], error: null }
-      : await supabase
+      ? Promise.resolve({ data: [], error: null })
+      : supabase
           .from("employees")
           .select("user_id, display_name")
           .eq("organization_id", context.membership.organizationId)
-          .in("user_id", creatorIds);
+          .in("user_id", creatorIds),
+  ]);
   if (creatorsError) throw new Error(`employees_unavailable:${creatorsError.code}`);
   const creatorNames = new Map(
     creatorRows.map((row) => [row.user_id, row.display_name] as const),

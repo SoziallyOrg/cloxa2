@@ -1,3 +1,4 @@
+import { SCHEDULES_FOR_MAX_EMPLOYEES, lastClockEvents } from "@cloxa/db";
 import {
   formatBrusselsDate,
   formatBrusselsShortDate,
@@ -70,6 +71,40 @@ async function managedSites(
   return sites.filter((site) => managed.has(site.id));
 }
 
+/** "Laatste klok" per person, formatted for the list; people without an event since `since` have no entry. */
+async function loadLastClocks(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  organizationId: string,
+  employeeIds: readonly string[],
+  since: string,
+): Promise<Map<string, string>> {
+  const requests: ReturnType<typeof lastClockEvents>[] = [];
+  for (
+    let index = 0;
+    index < employeeIds.length;
+    index += SCHEDULES_FOR_MAX_EMPLOYEES
+  ) {
+    requests.push(
+      lastClockEvents(supabase, {
+        organizationId,
+        employeeIds: employeeIds.slice(index, index + SCHEDULES_FOR_MAX_EMPLOYEES),
+        since,
+      }),
+    );
+  }
+  const lastClocks = new Map<string, string>();
+  for (const rows of await Promise.all(requests)) {
+    for (const row of rows) {
+      const at = new Date(row.occurredAt);
+      lastClocks.set(
+        row.employeeId,
+        `${formatBrusselsShortDate(at)} ${formatBrusselsTime(at)}`,
+      );
+    }
+  }
+  return lastClocks;
+}
+
 export default async function ManageTeamPage({
   searchParams,
 }: {
@@ -86,32 +121,46 @@ export default async function ManageTeamPage({
   // every query is scoped to the active one.
   const organizationId = context.membership.organizationId;
 
-  const { data: employeeRows, error: employeesError } = await supabase
-    .from("employees")
-    .select("id, display_name, employee_code, statute, user_id, active, left_at")
-    .eq("organization_id", organizationId)
-    .order("display_name");
+  // The four organization reads need nothing from each other.
+  const [
+    { data: employeeRows, error: employeesError },
+    { data: siteRows, error: sitesError },
+    { data: assignmentRows, error: assignmentsError },
+    // "linked" invitations (the auth user exists but hasn't accepted yet) are
+    // still outstanding, exactly like "pending" ones elsewhere in the schema
+    // (see the invitations' own uniqueness checks).
+    { data: invitationRows, error: invitationsError },
+  ] = await Promise.all([
+    supabase
+      .from("employees")
+      .select("id, display_name, employee_code, statute, user_id, active, left_at")
+      .eq("organization_id", organizationId)
+      .order("display_name"),
+    supabase
+      .from("sites")
+      .select("id, name")
+      .eq("organization_id", organizationId)
+      .eq("active", true)
+      .order("name"),
+    supabase
+      .from("site_assignments")
+      .select("employee_id, site_id")
+      .eq("organization_id", organizationId)
+      .not("employee_id", "is", null),
+    supabase
+      .from("invitations")
+      .select("id, employee_id, email, role, created_at, expires_at")
+      .eq("organization_id", organizationId)
+      .in("status", ["pending", "linked"])
+      .order("created_at", { ascending: true }),
+  ]);
   if (employeesError) throw new Error(`employees_unavailable:${employeesError.code}`);
-
-  const { data: siteRows, error: sitesError } = await supabase
-    .from("sites")
-    .select("id, name")
-    .eq("organization_id", organizationId)
-    .eq("active", true)
-    .order("name");
   if (sitesError) throw new Error(`sites_unavailable:${sitesError.code}`);
-
-  // A manager can only put new staff on the sites they manage (the database
-  // checks it again), so only those are offered.
-  const staffSites = await managedSites(supabase, context, siteRows);
-
-  const { data: assignmentRows, error: assignmentsError } = await supabase
-    .from("site_assignments")
-    .select("employee_id, site_id")
-    .eq("organization_id", organizationId)
-    .not("employee_id", "is", null);
   if (assignmentsError) {
     throw new Error(`site_assignments_unavailable:${assignmentsError.code}`);
+  }
+  if (invitationsError) {
+    throw new Error(`invitations_unavailable:${invitationsError.code}`);
   }
   const siteNames = new Map(siteRows.map((site) => [site.id, site.name]));
   const sitesByEmployee = new Map<string, string[]>();
@@ -122,18 +171,60 @@ export default async function ManageTeamPage({
     if (name) list.push(name);
     sitesByEmployee.set(row.employee_id, list);
   }
+  const invitationByEmployee = new Map(
+    invitationRows.map((invitation) => [invitation.employee_id, invitation]),
+  );
+  const now = nowMs();
 
-  const userIds = employeeRows
+  // Only the people on screen need logins, last clock and PIN status: the
+  // invitations segment shows none of them.
+  const showsPeople = segment !== "uitgenodigd";
+  const shown = showsPeople
+    ? employeeRows.filter((employee) =>
+        segment === "uit-dienst"
+          ? employee.left_at !== null
+          : employee.left_at === null,
+      )
+    : [];
+  const shownUserIds = shown
     .map((employee) => employee.user_id)
     .filter((id): id is string => id !== null);
-  const { data: membershipRows, error: membershipsError } =
-    userIds.length === 0
-      ? { data: [], error: null }
-      : await supabase
+
+  // Independent reads, started together. A manager can only put new staff on
+  // the sites they manage (the database checks it again), so only those are
+  // offered. Last clock: the newest event of the last two weeks per person
+  // (one row each, RLS-like visibility in the database); older than that the
+  // list shows a dash, not "never". PINs: who has one (never the hash); RLS
+  // limits this to people the caller sees. Only the in-service list needs them.
+  const [staffSites, membershipResult, lastClocks, pinRows] = await Promise.all([
+    managedSites(supabase, context, siteRows),
+    shownUserIds.length === 0
+      ? Promise.resolve({ data: [], error: null })
+      : supabase
           .from("memberships")
           .select("user_id, status, role")
           .eq("organization_id", organizationId)
-          .in("user_id", userIds);
+          .in("user_id", shownUserIds),
+    showsPeople
+      ? loadLastClocks(
+          supabase,
+          organizationId,
+          shown.map((employee) => employee.id),
+          new Date(now - LAST_CLOCK_DAYS * 24 * 3600 * 1000).toISOString(),
+        )
+      : Promise.resolve(new Map<string, string>()),
+    segment === "actief"
+      ? allPages<{ employee_id: string }>("employee_pins", (from, to) =>
+          supabase
+            .from("employee_pins")
+            .select("employee_id")
+            .eq("organization_id", organizationId)
+            .order("employee_id")
+            .range(from, to),
+        )
+      : Promise.resolve<{ employee_id: string }[]>([]),
+  ]);
+  const { data: membershipRows, error: membershipsError } = membershipResult;
   if (membershipsError) {
     throw new Error(`memberships_unavailable:${membershipsError.code}`);
   }
@@ -145,59 +236,7 @@ export default async function ManageTeamPage({
   const canSeeRoles =
     context.membership.role === "owner" || context.membership.role === "admin";
   const roleByUser = new Map(membershipRows.map((row) => [row.user_id, row.role]));
-
-  // The latest event per person, from the last two weeks (RLS-scoped read).
-  const now = nowMs();
-  const clockRows = await allPages<{ employee_id: string; occurred_at: string }>(
-    "clock_events",
-    (from, to) =>
-      supabase
-        .from("clock_events")
-        .select("employee_id, occurred_at")
-        .eq("organization_id", organizationId)
-        .gte(
-          "occurred_at",
-          new Date(now - LAST_CLOCK_DAYS * 24 * 3600 * 1000).toISOString(),
-        )
-        .order("occurred_at", { ascending: false })
-        .order("id", { ascending: false })
-        .range(from, to),
-  );
-  const lastClockByEmployee = new Map<string, string>();
-  for (const row of clockRows) {
-    if (lastClockByEmployee.has(row.employee_id)) continue;
-    const at = new Date(row.occurred_at);
-    lastClockByEmployee.set(
-      row.employee_id,
-      `${formatBrusselsShortDate(at)} ${formatBrusselsTime(at)}`,
-    );
-  }
-
-  // "linked" invitations (the auth user exists but hasn't accepted yet) are
-  // still outstanding, exactly like "pending" ones elsewhere in the schema
-  // (see the invitations' own uniqueness checks).
-  const { data: invitationRows, error: invitationsError } = await supabase
-    .from("invitations")
-    .select("id, employee_id, email, role, created_at, expires_at")
-    .eq("organization_id", organizationId)
-    .in("status", ["pending", "linked"])
-    .order("created_at", { ascending: true });
-  if (invitationsError) {
-    throw new Error(`invitations_unavailable:${invitationsError.code}`);
-  }
-  const invitationByEmployee = new Map(
-    invitationRows.map((invitation) => [invitation.employee_id, invitation]),
-  );
-
-  // Who has a kiosk PIN (never the hash). RLS limits this to people the caller sees.
-  const pinRows = await allPages<{ employee_id: string }>("employee_pins", (from, to) =>
-    supabase
-      .from("employee_pins")
-      .select("employee_id")
-      .eq("organization_id", organizationId)
-      .order("employee_id")
-      .range(from, to),
-  );
+  const lastClockByEmployee = lastClocks;
   const employeesWithPin = new Set(pinRows.map((row) => row.employee_id));
 
   function statusOf(employee: {

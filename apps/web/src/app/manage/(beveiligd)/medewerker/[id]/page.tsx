@@ -101,6 +101,39 @@ const STATUS_LABEL_KEY: Record<string, CatalogKey> = {
 const range = (from: string, to: string) =>
   `${formatBrusselsTime(new Date(from))}–${formatBrusselsTime(new Date(to))}`;
 
+/**
+ * Owner/admin: who gave this record an app login, and when, so a login that
+ * should not be there can be spotted (and removed). Read through RLS.
+ */
+async function loadAppAccess(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  organizationId: string,
+  employeeId: string,
+): Promise<{ by: string | null; date: string } | null> {
+  const { data: given, error: givenError } = await supabase
+    .from("invitations")
+    .select("invited_by, created_at")
+    .eq("organization_id", organizationId)
+    .eq("employee_id", employeeId)
+    .eq("for_existing_employee", true)
+    .in("status", ["pending", "linked", "accepted"])
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (givenError) throw new Error(`invitations_unavailable:${givenError.code}`);
+  if (!given) return null;
+  const { data: inviter } = await supabase
+    .from("employees")
+    .select("display_name")
+    .eq("organization_id", organizationId)
+    .eq("user_id", given.invited_by)
+    .maybeSingle();
+  return {
+    by: inviter?.display_name ?? null,
+    date: formatBrusselsDate(new Date(given.created_at)),
+  };
+}
+
 export default async function ManageEmployeeDetailPage({
   params,
   searchParams,
@@ -128,26 +161,105 @@ export default async function ManageEmployeeDetailPage({
     context.membership.role === "owner" || context.membership.role === "admin";
   const isSelf = context.employeeId === employee.id;
 
-  const { data: organization, error: organizationError } = await supabase
-    .from("organizations")
-    .select("settings")
-    .eq("id", context.membership.organizationId)
-    .maybeSingle();
-  if (organizationError) {
-    throw new Error(`organization_unavailable:${organizationError.code}`);
-  }
+  const now = nowMs();
+  const todayKey = brusselsDayKey(now);
+  const toKey = brusselsDayKey(now + SCHEDULE_DAYS_AHEAD * DAY_MS);
+  const query = await searchParams;
 
-  // Owners and admins can read the role (managers cannot, and the database
-  // refuses for them anyway): an owner is never offered "Uit dienst".
-  const { data: targetMembership } =
+  // Everything about this person that needs only their id and the caller's
+  // scope, started together. The events window waits for the retention
+  // setting (further down); the module facts wait for the enabled modules.
+  const [
+    { data: organization, error: organizationError },
+    // Owners and admins can read the role (managers cannot, and the database
+    // refuses for them anyway): an owner is never offered "Uit dienst".
+    { data: targetMembership },
+    { data: correctionRows, error: correctionsError },
+    { data: pinRow, error: pinError },
+    { data: openInvitation, error: invitationError },
+    appAccess,
+    scheduleRows,
+    assignmentsResult,
+    sitesResult,
+    managedByCallerResult,
+    enabledModules,
+  ] = await Promise.all([
+    supabase
+      .from("organizations")
+      .select("settings")
+      .eq("id", context.membership.organizationId)
+      .maybeSingle(),
     isOrgAdmin && employee.user_id
-      ? await supabase
+      ? supabase
           .from("memberships")
           .select("id, role, status")
           .eq("organization_id", context.membership.organizationId)
           .eq("user_id", employee.user_id)
           .maybeSingle()
-      : { data: null };
+      : Promise.resolve({ data: null }),
+    supabase
+      .from("correction_requests")
+      .select(
+        "id, kind, status, origin, requested_by, decided_by, reason, decision_note, created_at",
+      )
+      .eq("organization_id", context.membership.organizationId)
+      .eq("employee_id", employee.id)
+      .order("created_at", { ascending: false })
+      .limit(30),
+    supabase
+      .from("employee_pins")
+      .select("set_at")
+      .eq("organization_id", context.membership.organizationId)
+      .eq("employee_id", employee.id)
+      .maybeSingle(),
+    // An open invitation (RLS shows the caller the ones in their scope).
+    // Someone without a login and without one can be invited for the app; with
+    // one, the row says it is waiting.
+    supabase
+      .from("invitations")
+      .select("id")
+      .eq("organization_id", context.membership.organizationId)
+      .eq("employee_id", employee.id)
+      .in("status", ["pending", "linked"])
+      .limit(1)
+      .maybeSingle(),
+    isOrgAdmin
+      ? loadAppAccess(supabase, context.membership.organizationId, employee.id)
+      : null,
+    scheduleFor(supabase, { employeeId: employee.id, from: todayKey, to: toKey }),
+    supabase
+      .from("site_assignments")
+      .select("site_id")
+      .eq("organization_id", context.membership.organizationId)
+      .eq("employee_id", employee.id),
+    supabase
+      .from("sites")
+      .select("id, name, active")
+      .eq("organization_id", context.membership.organizationId)
+      .order("name"),
+    // The sites the caller manages ("Gegevens wijzigen" offers only those to a manager).
+    isOrgAdmin
+      ? Promise.resolve(null)
+      : supabase
+          .from("site_assignments")
+          .select("site_id")
+          .eq("organization_id", context.membership.organizationId)
+          .eq("membership_id", context.membership.id),
+    loadEnabledModules(supabase, context.membership.organizationId),
+  ]);
+  if (organizationError) {
+    throw new Error(`organization_unavailable:${organizationError.code}`);
+  }
+  if (correctionsError) {
+    throw new Error(`correction_requests_unavailable:${correctionsError.code}`);
+  }
+  if (pinError) throw new Error(`employee_pins_unavailable:${pinError.code}`);
+  if (invitationError) {
+    throw new Error(`invitations_unavailable:${invitationError.code}`);
+  }
+  if (managedByCallerResult?.error) {
+    throw new Error(`managed_sites_unavailable:${managedByCallerResult.error.code}`);
+  }
   const canOffboard = !isSelf && targetMembership?.role !== "owner";
   // Someone who left: hours up to the last working day stay correctable for
   // 30 days (the database enforces the window and the date).
@@ -168,7 +280,6 @@ export default async function ManageEmployeeDetailPage({
         (employee.left_at !== null && graceEnd === null),
     },
   );
-  const query = await searchParams;
   const justCorrected = correctedEmployeeId(query.gecorrigeerd) === employee.id;
   const justInvited = query.uitgenodigd === "1";
   // Where this page was opened from (Vandaag, Week or Team, with its site,
@@ -176,8 +287,6 @@ export default async function ManageEmployeeDetailPage({
   const origin = parseEmployeeReturn(query);
   const backTarget = employeeBackTarget(origin);
 
-  const now = nowMs();
-  const todayKey = brusselsDayKey(now);
   const retentionYears = effectiveRetentionYears(organization?.settings);
   // The oldest day a manager's correction is still accepted (the picker's days).
   const oldestCorrectableDay = addDays(
@@ -192,6 +301,14 @@ export default async function ManageEmployeeDetailPage({
   const windowStart = brusselsLocalToInstant(range14.from, "00:00").getTime();
   const windowEnd = brusselsLocalToInstant(addDays(endKey, 1), "00:00").getTime();
 
+  const isManagerTarget =
+    isOrgAdmin &&
+    !isSelf &&
+    targetMembership?.status === "active" &&
+    targetMembership.role === "manager" &&
+    employee.active &&
+    !employee.left_at &&
+    !employee.anonymised_at;
   // Brussels day keys bound the window (gte/lt on their midnights); a day on
   // either side catches a night shift's other half.
   const windowQuery = supabase
@@ -200,49 +317,6 @@ export default async function ManageEmployeeDetailPage({
     .eq("organization_id", context.membership.organizationId)
     .eq("employee_id", employee.id)
     .gte("occurred_at", new Date(windowStart - FETCH_BUFFER_MS).toISOString());
-  const { data: eventRows, error: eventsError } = await (
-    onLatestPage
-      ? windowQuery
-      : windowQuery.lt(
-          "occurred_at",
-          new Date(windowEnd + FETCH_BUFFER_MS).toISOString(),
-        )
-  ).order("occurred_at");
-  if (eventsError) throw new Error(`clock_events_unavailable:${eventsError.code}`);
-
-  const shifts = deriveShifts(effectiveEvents(eventRows.map(clockEventFromRow)))
-    .filter((shift) => shift.start >= windowStart && shift.start < windowEnd)
-    .sort((a, b) => b.start - a.start);
-
-  // A shift still open in the last 14 days: where "Uit dienst" sends the
-  // manager to close it, whichever page is shown.
-  let openShift = shifts.find((shift) => shift.open);
-  if (!onLatestPage) {
-    const { data: recentRows, error: recentError } = await supabase
-      .from("clock_events")
-      .select(CLOCK_EVENT_COLUMNS)
-      .eq("organization_id", context.membership.organizationId)
-      .eq("employee_id", employee.id)
-      .gte("occurred_at", new Date(now - WINDOW_MS - FETCH_BUFFER_MS).toISOString())
-      .order("occurred_at");
-    if (recentError) throw new Error(`clock_events_unavailable:${recentError.code}`);
-    openShift = deriveShifts(effectiveEvents(recentRows.map(clockEventFromRow))).find(
-      (shift) => shift.open && shift.start >= now - WINDOW_MS,
-    );
-  }
-
-  const { data: correctionRows, error: correctionsError } = await supabase
-    .from("correction_requests")
-    .select(
-      "id, kind, status, origin, requested_by, decided_by, reason, decision_note, created_at",
-    )
-    .eq("organization_id", context.membership.organizationId)
-    .eq("employee_id", employee.id)
-    .order("created_at", { ascending: false })
-    .limit(30);
-  if (correctionsError) {
-    throw new Error(`correction_requests_unavailable:${correctionsError.code}`);
-  }
 
   // Who asked and who decided: user ids, shown by name when that user is also
   // an employee here (one query for all rows).
@@ -253,70 +327,67 @@ export default async function ManageEmployeeDetailPage({
       ),
     ),
   ];
-  const { data: actorRows, error: actorsError } =
+  // A shift still open in the last 14 days: where "Uit dienst" sends the
+  // manager to close it, whichever page is shown. On the latest page the
+  // window itself covers it.
+  const [
+    { data: eventRows, error: eventsError },
+    recent,
+    { data: actorRows, error: actorsError },
+    managedTargetResult,
+  ] = await Promise.all([
+    onLatestPage
+      ? windowQuery.order("occurred_at")
+      : windowQuery
+          .lt("occurred_at", new Date(windowEnd + FETCH_BUFFER_MS).toISOString())
+          .order("occurred_at"),
+    onLatestPage
+      ? Promise.resolve(null)
+      : supabase
+          .from("clock_events")
+          .select(CLOCK_EVENT_COLUMNS)
+          .eq("organization_id", context.membership.organizationId)
+          .eq("employee_id", employee.id)
+          .gte("occurred_at", new Date(now - WINDOW_MS - FETCH_BUFFER_MS).toISOString())
+          .order("occurred_at"),
     actorIds.length === 0
-      ? { data: [], error: null }
-      : await supabase
+      ? Promise.resolve({ data: [], error: null })
+      : supabase
           .from("employees")
           .select("user_id, display_name")
           .eq("organization_id", context.membership.organizationId)
-          .in("user_id", actorIds);
+          .in("user_id", actorIds),
+    // The sites this manager manages (shown to owners and admins).
+    isManagerTarget && targetMembership
+      ? supabase
+          .from("site_assignments")
+          .select("site_id")
+          .eq("organization_id", context.membership.organizationId)
+          .eq("membership_id", targetMembership.id)
+      : Promise.resolve(null),
+  ]);
+  if (managedTargetResult?.error) {
+    throw new Error(`managed_sites_unavailable:${managedTargetResult.error.code}`);
+  }
+  if (eventsError) throw new Error(`clock_events_unavailable:${eventsError.code}`);
+  if (recent?.error) throw new Error(`clock_events_unavailable:${recent.error.code}`);
   if (actorsError) throw new Error(`employees_unavailable:${actorsError.code}`);
+
+  const shifts = deriveShifts(effectiveEvents(eventRows.map(clockEventFromRow)))
+    .filter((shift) => shift.start >= windowStart && shift.start < windowEnd)
+    .sort((a, b) => b.start - a.start);
+  let openShift = shifts.find((shift) => shift.open);
+  if (recent) {
+    openShift = deriveShifts(effectiveEvents(recent.data.map(clockEventFromRow))).find(
+      (shift) => shift.open && shift.start >= now - WINDOW_MS,
+    );
+  }
   const actorNames = new Map(
     (actorRows ?? []).flatMap((row) =>
       row.user_id === null ? [] : [[row.user_id, row.display_name] as const],
     ),
   );
 
-  const { data: pinRow, error: pinError } = await supabase
-    .from("employee_pins")
-    .select("set_at")
-    .eq("organization_id", context.membership.organizationId)
-    .eq("employee_id", employee.id)
-    .maybeSingle();
-  if (pinError) throw new Error(`employee_pins_unavailable:${pinError.code}`);
-
-  // An open invitation (RLS shows the caller the ones in their scope). Someone
-  // without a login and without one can be invited for the app; with one, the row
-  // says it is waiting.
-  const { data: openInvitation, error: invitationError } = await supabase
-    .from("invitations")
-    .select("id")
-    .eq("organization_id", context.membership.organizationId)
-    .eq("employee_id", employee.id)
-    .in("status", ["pending", "linked"])
-    .limit(1)
-    .maybeSingle();
-  if (invitationError)
-    throw new Error(`invitations_unavailable:${invitationError.code}`);
-  // Owner/admin: who gave this record an app login, and when, so a login that
-  // should not be there can be spotted (and removed). Read through RLS.
-  let appAccess: { by: string | null; date: string } | null = null;
-  if (isOrgAdmin) {
-    const { data: given, error: givenError } = await supabase
-      .from("invitations")
-      .select("invited_by, created_at")
-      .eq("organization_id", context.membership.organizationId)
-      .eq("employee_id", employee.id)
-      .eq("for_existing_employee", true)
-      .in("status", ["pending", "linked", "accepted"])
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (givenError) throw new Error(`invitations_unavailable:${givenError.code}`);
-    if (given) {
-      const { data: inviter } = await supabase
-        .from("employees")
-        .select("display_name")
-        .eq("organization_id", context.membership.organizationId)
-        .eq("user_id", given.invited_by)
-        .maybeSingle();
-      appAccess = {
-        by: inviter?.display_name ?? null,
-        date: formatBrusselsDate(new Date(given.created_at)),
-      };
-    }
-  }
   const canInviteToApp =
     employee.user_id === null &&
     openInvitation === null &&
@@ -324,20 +395,6 @@ export default async function ManageEmployeeDetailPage({
     !employee.left_at &&
     !employee.anonymised_at;
 
-  const toKey = brusselsDayKey(now + SCHEDULE_DAYS_AHEAD * DAY_MS);
-  const [scheduleRows, assignmentsResult, sitesResult] = await Promise.all([
-    scheduleFor(supabase, { employeeId: employee.id, from: todayKey, to: toKey }),
-    supabase
-      .from("site_assignments")
-      .select("site_id")
-      .eq("organization_id", context.membership.organizationId)
-      .eq("employee_id", employee.id),
-    supabase
-      .from("sites")
-      .select("id, name, active")
-      .eq("organization_id", context.membership.organizationId)
-      .order("name"),
-  ]);
   // The header is a nicety: unreadable sites leave the names out.
   const assigned = new Set((assignmentsResult.data ?? []).map((row) => row.site_id));
   const siteNames = (sitesResult.data ?? [])
@@ -347,17 +404,11 @@ export default async function ManageEmployeeDetailPage({
   // "Gegevens wijzigen" offers the active sites; a manager only those they manage
   // (the database checks it again).
   const activeSites = (sitesResult.data ?? []).filter((site) => site.active);
-  let editableSites = activeSites;
-  if (!isOrgAdmin) {
-    const { data: managedRows, error: managedError } = await supabase
-      .from("site_assignments")
-      .select("site_id")
-      .eq("organization_id", context.membership.organizationId)
-      .eq("membership_id", context.membership.id);
-    if (managedError) throw new Error(`managed_sites_unavailable:${managedError.code}`);
-    const managed = new Set(managedRows.map((row) => row.site_id));
-    editableSites = activeSites.filter((site) => managed.has(site.id));
-  }
+  const editableSites = managedByCallerResult
+    ? activeSites.filter((site) =>
+        managedByCallerResult.data.some((row) => row.site_id === site.id),
+      )
+    : activeSites;
 
   // "Rol" and "Beheert locaties": owner/admin only, for someone with an active
   // login who has not left. Only buttons: the database enforces the hierarchy.
@@ -369,24 +420,7 @@ export default async function ManageEmployeeDetailPage({
     !employee.anonymised_at
       ? assignableRolesFor(context.membership.role, targetMembership.role, isSelf)
       : [];
-  const isManagerTarget =
-    isOrgAdmin &&
-    !isSelf &&
-    targetMembership?.status === "active" &&
-    targetMembership.role === "manager" &&
-    employee.active &&
-    !employee.left_at &&
-    !employee.anonymised_at;
-  let managedSiteIds: string[] = [];
-  if (isManagerTarget && targetMembership) {
-    const { data: managedRows, error: managedError } = await supabase
-      .from("site_assignments")
-      .select("site_id")
-      .eq("organization_id", context.membership.organizationId)
-      .eq("membership_id", targetMembership.id);
-    if (managedError) throw new Error(`managed_sites_unavailable:${managedError.code}`);
-    managedSiteIds = managedRows.map((row) => row.site_id);
-  }
+  const managedSiteIds = (managedTargetResult?.data ?? []).map((row) => row.site_id);
   const managedSiteNames = (sitesResult.data ?? [])
     .filter((site) => managedSiteIds.includes(site.id))
     .map((site) => site.name);
@@ -425,10 +459,7 @@ export default async function ManageEmployeeDetailPage({
     0,
   );
   // Modules (ADR 008): only the enabled ones that apply to this statute.
-  const applicable = modulesFor(
-    await loadEnabledModules(supabase, context.membership.organizationId),
-    employee.statute,
-  );
+  const applicable = modulesFor(enabledModules, employee.statute);
   const [facts, moduleData] =
     applicable.length === 0
       ? [null, new Map<ModuleId, unknown>()]

@@ -1191,6 +1191,13 @@ export type Database = {
         Args: { p_invitation_id: string; p_user_id: string };
         Returns: string;
       };
+      rpc_last_clock_events: {
+        Args: { p_employee_ids: string[]; p_organization_id: string; p_since: string };
+        Returns: {
+          employee_id: string;
+          occurred_at: string;
+        }[];
+      };
       rpc_manager_correct: {
         Args: {
           p_employee_id: string;
@@ -1333,6 +1340,20 @@ export type Database = {
         Args: { p_employee_id: string; p_from: string; p_to: string };
         Returns: {
           day: string;
+          end_at: string;
+          start_at: string;
+        }[];
+      };
+      rpc_schedules_for: {
+        Args: {
+          p_employee_ids: string[];
+          p_from: string;
+          p_organization_id: string;
+          p_to: string;
+        };
+        Returns: {
+          day: string;
+          employee_id: string;
           end_at: string;
           start_at: string;
         }[];

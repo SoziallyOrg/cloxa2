@@ -899,7 +899,7 @@ export const catalog = {
       "Medewerker: klokt en ziet de eigen uren. Leidinggevende: ziet en corrigeert het team. Beheerder: ook instellingen, locaties en kiosks. Leidinggevenden en beheerders loggen in met een extra code uit een app op hun telefoon.",
     siteColumn: "Locatie",
     statusColumn: "Status",
-    lastClockColumn: "Laatste klok",
+    lastClockColumn: "Laatste klok (2 weken)",
     openDetail: "Alle gegevens bekijken",
     showSummary: "Samenvatting van {name}",
     summaryColumn: "Samenvatting",
