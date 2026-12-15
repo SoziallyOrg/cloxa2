@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+    # Not live yet: don't spend runner time on docs-only changes.
+    paths-ignore: ["docs/**", "**/*.md"]
   push:
     branches: [main]
 

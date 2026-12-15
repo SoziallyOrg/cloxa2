@@ -1,12 +1,11 @@
-# Dependabot configuration (grouped, weekly). Routine: one grouped PR per ecosystem per week;
+# Dependabot configuration (grouped, monthly until go-live, then weekly). Routine: one grouped PR per ecosystem per month;
 # security updates stay separate. Major versions come as their own PRs so they can be decided one by one.
 version: 2
 updates:
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
     open-pull-requests-limit: 5
     commit-message:
       prefix: "deps"
@@ -24,8 +23,7 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
     open-pull-requests-limit: 5
     commit-message:
       prefix: "ci"
