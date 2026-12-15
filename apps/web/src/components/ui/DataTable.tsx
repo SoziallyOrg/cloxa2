@@ -62,11 +62,36 @@ export interface TrProps {
   onSelect?: () => void;
 }
 
+const INTERACTIVE =
+  "a[href], button, input, select, textarea, label, summary, [role='button'], [role='link'], [role='checkbox'], [role='switch']";
+
+/**
+ * Whether a click came from a control inside the row (a link, a button, a
+ * field). Those do their own job and must not also select the row.
+ */
+export function isRowControl(
+  target: EventTarget | null,
+  row: { contains(node: unknown): boolean },
+): boolean {
+  const closest = (target as { closest?: (selector: string) => unknown } | null)
+    ?.closest;
+  if (typeof closest !== "function") return false;
+  const control = closest.call(target, INTERACTIVE);
+  return control !== null && control !== undefined && row.contains(control);
+}
+
 export function Tr({ children, selected = false, onSelect }: TrProps) {
   return (
     <tr
       data-selected={selected || undefined}
-      onClick={onSelect}
+      onClick={
+        onSelect
+          ? (event) => {
+              if (isRowControl(event.target, event.currentTarget)) return;
+              onSelect();
+            }
+          : undefined
+      }
       className={cx(
         "border-t border-line first:border-t-0",
         selected && "bg-working-tint",

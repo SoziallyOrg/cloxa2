@@ -98,6 +98,8 @@ export function InviteForm({
     setDisplayName("");
     setEmail("");
     setEmployeeCode("");
+    setStatute("bediende");
+    setRole("employee");
     setSiteIds(initialSiteIds());
     onSent();
   }

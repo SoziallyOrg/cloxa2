@@ -40,6 +40,8 @@ export function PinSection({
   action,
 }: PinSectionProps) {
   const [open, setOpen] = useState(false);
+  // New key after every close: half-typed PINs never wait in the closed sheet.
+  const [formKey, setFormKey] = useState(0);
   return (
     <>
       <Section footer={footer}>
@@ -54,12 +56,16 @@ export function PinSection({
       </Section>
       <Sheet
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setOpen(false);
+          setFormKey((key) => key + 1);
+        }}
         title={t("manageEmployee.pinRow")}
         description={employeeName}
         closeLabel={t("ui.done")}
       >
         <PinForm
+          key={formKey}
           id="employee-pin"
           variant="list"
           submitLabel={t("kiosk.managerPinSubmit")}

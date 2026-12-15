@@ -42,11 +42,16 @@ const SUCCESS_BLOCK: Record<ActionKind, { block: string; check: string }> = {
 
 const SUCCESS_DISPLAY_MS = 4000;
 
-/** `true` on success; `"queued"` when kept on the device to send later (offline);
+/** Success with the time the server recorded (what the confirmation shows). */
+export interface RecordedClock {
+  readonly recordedAt: string;
+}
+
+/** `true` on success; a `RecordedClock` on success with the server's time; `"queued"` when kept on the device to send later (offline);
  * `false` leaves the button idle without celebrating (the caller is expected to
  * show its own error); `"cancelled"` when the person backed out of a question
  * (nothing happened, so no error either). */
-export type ClockActionResult = boolean | "queued" | "cancelled";
+export type ClockActionResult = boolean | "queued" | "cancelled" | RecordedClock;
 export type ClockActionCallback = () => ClockActionResult | Promise<ClockActionResult>;
 
 /** The colour of the block the buttons sit on: it decides which variants read well. */
@@ -122,9 +127,16 @@ export function ClockActions({
       return;
     }
 
+    // The recorded fact, not this device's clock: a slow answer or a wrong
+    // device clock must not change the time the person is shown. Queued presses
+    // have no server time yet, so they show the press time with the offline note.
+    const recorded =
+      typeof result === "object" ? new Date(result.recordedAt) : new Date();
     setSuccess({
       action,
-      time: formatBrusselsTime(new Date()),
+      time: formatBrusselsTime(
+        Number.isNaN(recorded.getTime()) ? new Date() : recorded,
+      ),
       queued: result === "queued",
     });
     tap();

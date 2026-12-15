@@ -93,7 +93,13 @@ export function InviteExisting({
       </Section>
       <Sheet
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setOpen(false);
+          setEmail("");
+          setRole("employee");
+          setErrorKey(null);
+          setEmailError(false);
+        }}
         title={t("manageEmployee.inviteTitle")}
         description={employeeName}
         closeLabel={t("ui.cancel")}

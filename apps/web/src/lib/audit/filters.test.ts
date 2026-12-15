@@ -19,14 +19,14 @@ describe("parseAuditFilters", () => {
         from: "2026-01-01",
         to: "2026-01-31",
         category: "kiosk",
-        actor: " Olivia ",
+        actor: " 0B0A6D2C-6C3B-4A3D-9C5E-2E8F5B7A1D10 ",
         cursor: "abc123",
       }),
     ).toEqual({
       from: "2026-01-01",
       to: "2026-01-31",
       category: "kiosk",
-      actor: "Olivia",
+      actor: "0b0a6d2c-6c3b-4a3d-9c5e-2e8f5b7a1d10",
       cursor: "abc123",
     });
   });
@@ -39,17 +39,29 @@ describe("parseAuditFilters", () => {
   });
 
   it("takes the first value when a param repeats", () => {
-    expect(parseAuditFilters({ actor: ["Olivia", "Els"] })).toMatchObject({
-      actor: "Olivia",
+    expect(
+      parseAuditFilters({
+        actor: [
+          "0b0a6d2c-6c3b-4a3d-9c5e-2e8f5b7a1d10",
+          "5f2c9e41-7d3a-4b86-8a10-3c9d4e6f7a21",
+        ],
+      }),
+    ).toMatchObject({
+      actor: "0b0a6d2c-6c3b-4a3d-9c5e-2e8f5b7a1d10",
     });
   });
 
   it("drops an invalid date rather than failing the whole filter set", () => {
-    expect(parseAuditFilters({ from: "not-a-date", actor: "Olivia" })).toEqual({
+    expect(
+      parseAuditFilters({
+        from: "not-a-date",
+        actor: "0b0a6d2c-6c3b-4a3d-9c5e-2e8f5b7a1d10",
+      }),
+    ).toEqual({
       from: null,
       to: null,
       category: null,
-      actor: "Olivia",
+      actor: "0b0a6d2c-6c3b-4a3d-9c5e-2e8f5b7a1d10",
       cursor: null,
     });
   });
@@ -60,8 +72,9 @@ describe("parseAuditFilters", () => {
     });
   });
 
-  it("drops an empty or over-long actor search", () => {
+  it("drops an actor that is not an id (names must never be filter values)", () => {
     expect(parseAuditFilters({ actor: "" })).toMatchObject({ actor: null });
+    expect(parseAuditFilters({ actor: "Olivia" })).toMatchObject({ actor: null });
     expect(parseAuditFilters({ actor: "a".repeat(101) })).toMatchObject({
       actor: null,
     });

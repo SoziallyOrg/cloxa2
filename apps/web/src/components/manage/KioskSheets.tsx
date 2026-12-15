@@ -79,7 +79,13 @@ export function NewKiosk({ sites, pairUrl, action }: NewKioskProps) {
       </NavBarButton>
       <Sheet
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          // The code is shown once: nothing of it stays in the closed sheet.
+          setOpen(false);
+          setCreated(null);
+          setName("");
+          setErrorKey(null);
+        }}
         title={t("manageKiosks.newSheetTitle")}
         closeLabel={created ? t("ui.done") : t("ui.cancel")}
       >

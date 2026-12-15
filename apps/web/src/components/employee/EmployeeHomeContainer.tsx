@@ -162,7 +162,7 @@ export function EmployeeHomeContainer({
         { tone: "info", key: "offline.forgottenQueued", values: {} },
       ]);
     }
-    if (result === true && shiftQuery !== null) {
+    if (typeof result === "object" && shiftQuery !== null) {
       const target = lastEventIdRef.current;
       router.push(
         `/app/vragen/nieuw?${shiftQuery}${target ? `&target=${encodeURIComponent(target)}` : ""}`,

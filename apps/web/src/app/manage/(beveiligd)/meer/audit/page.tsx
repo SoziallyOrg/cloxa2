@@ -59,6 +59,9 @@ function deviceIdFromMetadata(metadata: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
+/** People offered in the actor filter. */
+const ACTOR_OPTIONS_MAX = 500;
+
 /** Short, non-sensitive reference: the first 8 characters of the id. */
 function shortId(id: string | null): string {
   return id ? id.slice(0, 8) : "—";
@@ -85,6 +88,20 @@ export default async function ManageAuditPage({
   const rawParams = await searchParams;
   const filters = parseAuditFilters(rawParams);
   const cursor = decodeAuditCursor(filters.cursor);
+
+  const { data: actorRows, error: actorOptionsError } = await supabase
+    .from("employees")
+    .select("user_id, display_name")
+    .eq("organization_id", organizationId)
+    .not("user_id", "is", null)
+    .order("display_name")
+    .limit(ACTOR_OPTIONS_MAX);
+  if (actorOptionsError) {
+    throw new Error(`employees_unavailable:${actorOptionsError.code}`);
+  }
+  const actorOptions = actorRows.flatMap((row) =>
+    row.user_id === null ? [] : [{ userId: row.user_id, name: row.display_name }],
+  );
 
   let query = supabase
     .from("audit_log")
@@ -113,19 +130,14 @@ export default async function ManageAuditPage({
     query = query.in("action", actionsInCategory);
   }
   if (filters.actor) {
-    const { data: matches, error: matchesError } = await supabase
-      .from("employees")
-      .select("user_id")
-      .eq("organization_id", organizationId)
-      .ilike("display_name", `%${filters.actor}%`);
-    if (matchesError) throw new Error(`employees_unavailable:${matchesError.code}`);
-    const actorIds = matches
-      .map((row) => row.user_id)
-      .filter((id): id is string => id !== null);
-    // No match at all: force an empty result rather than dropping the filter.
-    query = query.in(
+    // The URL carries an id, never a name. Only an id that belongs to someone
+    // this manager can see (RLS) filters; any other id gives an empty result
+    // rather than dropping the filter.
+    query = query.eq(
       "actor_user_id",
-      actorIds.length > 0 ? actorIds : ["00000000-0000-0000-0000-000000000000"],
+      actorOptions.some((option) => option.userId === filters.actor)
+        ? filters.actor
+        : "00000000-0000-0000-0000-000000000000",
     );
   }
   if (cursor) {
@@ -267,6 +279,7 @@ export default async function ManageAuditPage({
             to={filters.to ?? ""}
             category={filters.category ?? ""}
             actor={filters.actor ?? ""}
+            actors={actorOptions}
             categories={AUDIT_CATEGORIES.map((category) => {
               const key = categoryLabelKey(category);
               return [category, key ? t(key) : category] as const;

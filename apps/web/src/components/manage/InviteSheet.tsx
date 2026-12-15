@@ -17,6 +17,9 @@ import { InviteForm, type InviteFormProps } from "./InviteForm";
 export function InviteSheet(props: Omit<InviteFormProps, "onSent">) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  // Remounting the form after every close drops what was typed or picked
+  // (role and statute included): each invitation starts as "Medewerker".
+  const [formKey, setFormKey] = useState(0);
 
   return (
     <>
@@ -25,12 +28,16 @@ export function InviteSheet(props: Omit<InviteFormProps, "onSent">) {
       </NavBarButton>
       <Sheet
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setOpen(false);
+          setFormKey((key) => key + 1);
+        }}
         title={t("manageTeam.inviteHeading")}
         detent="large"
         closeLabel={t("ui.cancel")}
       >
         <InviteForm
+          key={formKey}
           {...props}
           onSent={() => {
             setOpen(false);

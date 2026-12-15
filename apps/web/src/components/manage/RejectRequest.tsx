@@ -39,6 +39,14 @@ export function RejectRequest({
   const [missing, setMissing] = useState(false);
   const fieldId = useId();
 
+  // A cancelled note must never be offered again, least of all for another
+  // person's request.
+  const close = () => {
+    setOpen(false);
+    setNote("");
+    setMissing(false);
+  };
+
   return (
     <>
       <Button
@@ -52,7 +60,7 @@ export function RejectRequest({
       </Button>
       <Sheet
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={close}
         title={t("manageVragen.rejectTitle", { name: employeeName })}
         description={t("manageVragen.rejectBody", { name: employeeName })}
         closeLabel={t("ui.cancel")}
