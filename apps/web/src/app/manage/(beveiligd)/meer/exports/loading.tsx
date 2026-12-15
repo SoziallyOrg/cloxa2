@@ -1,18 +1,21 @@
-import { Skeleton, SkeletonList, SkeletonTitle } from "@/components/ui/Skeleton";
+import { t } from "@cloxa/i18n";
 
-/** Exports while they load: the period, the sites and the earlier exports. */
+import {
+  ExportFormSkeleton,
+  ExportHistorySkeleton,
+} from "@/components/exports/ExportSkeletons";
+import { NavBar } from "@/components/ui/NavBar";
+import { PageContent } from "@/components/ui/PageContent";
+
+/** Exports while they load: the same two blocks the page streams in. */
 export default function ExportsLoading() {
   return (
-    <div className="flex flex-col pb-10">
-      <SkeletonTitle />
-      <div className="flex flex-col gap-8 px-gutter md:px-gutter-desktop">
-        <div aria-hidden="true" className="flex flex-col gap-3">
-          <Skeleton className="h-touch-target w-full rounded-[10px]" />
-          <Skeleton className="h-row w-full rounded-list" />
-        </div>
-        <SkeletonList rows={2} />
-        <SkeletonList rows={3} header subtitle />
+    <PageContent>
+      <NavBar title={t("exports.heading")} subtitle={t("exports.intro")} />
+      <div className="flex flex-col gap-7 px-gutter pb-10 md:px-gutter-desktop">
+        <ExportFormSkeleton />
+        <ExportHistorySkeleton />
       </div>
-    </div>
+    </PageContent>
   );
 }

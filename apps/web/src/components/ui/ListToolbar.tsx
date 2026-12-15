@@ -36,6 +36,7 @@ import { Button } from "./Button";
 import { cx } from "./cx";
 import { Th } from "./DataTable";
 import { EmptyState } from "./EmptyState";
+import { FIELD } from "./field-styles";
 
 /**
  * The one toolbar for lists (docs/design.md, "Lists"): search, the main
@@ -133,9 +134,6 @@ export function ListResults({
     </div>
   );
 }
-
-const FIELD =
-  "min-h-touch-target rounded-control border border-field bg-card text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest";
 
 export interface ToolbarSelect {
   kind: "select";

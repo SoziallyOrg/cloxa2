@@ -1,26 +1,30 @@
 import { t } from "@cloxa/i18n";
 
-import { Skeleton, SkeletonTitle } from "@/components/ui/Skeleton";
+import { NavBar } from "@/components/ui/NavBar";
+import { PageContent } from "@/components/ui/PageContent";
+import { Skeleton, SkeletonList, SkeletonRegion } from "@/components/ui/Skeleton";
 
-/** The correction wizard while it loads: the steps and three choices. */
+/** The correction wizard while it loads: the steps, three choices and the action space. */
 export default function NewQuestionLoading() {
   return (
-    <div role="status" className="flex flex-col gap-6 pb-10">
-      <span className="sr-only">{t("ui.loadingContent")}</span>
-      <SkeletonTitle />
-      <div
-        aria-hidden="true"
-        className="flex flex-col gap-4 px-gutter md:px-gutter-desktop lg:max-w-readable"
-      >
-        <div className="flex gap-2">
-          <Skeleton className="h-2 w-12 rounded-full" />
-          <Skeleton className="h-2 w-12 rounded-full" />
-          <Skeleton className="h-2 w-12 rounded-full" />
+    <PageContent className="flex flex-1 flex-col">
+      <NavBar
+        title={t("correctionForm.step1Title")}
+        back={{ href: "/app/vragen", label: t("questions.heading") }}
+      />
+      <SkeletonRegion fill className="px-gutter md:px-gutter-desktop lg:max-w-readable">
+        <div className="flex flex-col gap-7 pb-6">
+          <span className="flex gap-1.5 px-1">
+            {[0, 1, 2].map((bar) => (
+              <Skeleton key={bar} className="h-2 w-10 rounded-full" />
+            ))}
+          </span>
+          <SkeletonList rows={3} />
         </div>
-        <Skeleton className="h-16 w-full rounded-card" />
-        <Skeleton className="h-16 w-full rounded-card" />
-        <Skeleton className="h-16 w-full rounded-card" />
-      </div>
-    </div>
+        <div className="mt-auto pt-2 pb-4 md:pb-10">
+          <Skeleton className="h-control w-full rounded-control" />
+        </div>
+      </SkeletonRegion>
+    </PageContent>
   );
 }

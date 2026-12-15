@@ -30,7 +30,7 @@ import { OtpInput } from "@/components/ui/OtpInput";
 import { ProgressTrack } from "@/components/ui/ProgressTrack";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SidebarNav } from "@/components/ui/SidebarLayout";
-import { SkeletonList, SkeletonTitle } from "@/components/ui/Skeleton";
+import { SkeletonList, SkeletonRegion, SkeletonTitle } from "@/components/ui/Skeleton";
 import { StatusLine, type StatusTone } from "@/components/ui/StatusLine";
 import { Switch } from "@/components/ui/Switch";
 import { TabBar, type NavItem } from "@/components/ui/TabBar";
@@ -257,11 +257,13 @@ export function PreviewContent() {
 
       <section id="laden" className="flex scroll-mt-24 flex-col gap-4">
         <h2 className="px-4 text-subhead text-ink-2">{t("preview.sectionLoading")}</h2>
-        <div className="-mx-inset">
-          <SkeletonTitle />
-        </div>
-        <SkeletonList header icon rows={3} />
-        <SkeletonList subtitle value rows={3} />
+        <SkeletonRegion className="flex flex-col gap-4">
+          <div className="-mx-inset">
+            <SkeletonTitle />
+          </div>
+          <SkeletonList header icon rows={3} />
+          <SkeletonList subtitle value rows={3} />
+        </SkeletonRegion>
         <div className="flex items-center gap-3 px-4 text-subhead text-ink-2">
           <ActivityIndicator label={t("ui.loadingContent")} />
         </div>

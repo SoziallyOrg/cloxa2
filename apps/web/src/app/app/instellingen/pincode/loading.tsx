@@ -1,17 +1,26 @@
-import { Skeleton, SkeletonList, SkeletonTitle } from "@/components/ui/Skeleton";
+import { t } from "@cloxa/i18n";
 
-/** Kiosk-pincode while it loads: the intro and the two fields. */
+import { NavBar } from "@/components/ui/NavBar";
+import { PageContent } from "@/components/ui/PageContent";
+import { SkeletonForm, SkeletonRegion, SkeletonText } from "@/components/ui/Skeleton";
+
+/** Kiosk-pincode while it loads: the back link, the intro box and the two fields. */
 export default function PinLoading() {
   return (
-    <div className="flex flex-col gap-8 pb-10">
-      <SkeletonTitle />
-      <div className="flex flex-col gap-8 px-gutter md:px-gutter-desktop">
-        <div aria-hidden="true" className="flex flex-col gap-2 px-4">
-          <Skeleton className="h-3.5 w-4/5" />
-          <Skeleton className="h-3.5 w-3/5" />
+    <PageContent className="flex flex-1 flex-col">
+      <NavBar
+        title={t("kiosk.pinSettingsHeading")}
+        back={{ href: "/app/instellingen", label: t("kiosk.settingsTitle") }}
+      />
+      <SkeletonRegion
+        fill
+        className="gap-7 px-gutter pb-10 md:px-gutter-desktop lg:max-w-readable"
+      >
+        <div className="rounded-card bg-fill p-4">
+          <SkeletonText lines={2} />
         </div>
-        <SkeletonList rows={2} value />
-      </div>
-    </div>
+        <SkeletonForm fields={2} />
+      </SkeletonRegion>
+    </PageContent>
   );
 }
