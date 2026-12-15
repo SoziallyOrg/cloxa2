@@ -1,6 +1,6 @@
 # Cloxa — status
 
-Updated 2026-12-11.
+Updated 2026-12-15.
 
 ## Goal & direction
 
@@ -34,6 +34,8 @@ Updated 2026-12-11.
   must accept an invitation itself; sign-out-everywhere only for active members; 60
   invites/hour per actor.
 
+- 2026-12-15: owner wants agreed work done phase after phase without asking him to
+  start; respect the RAM queue. CI trimmed (docs-only PRs skip, Dependabot monthly).
 - Owner decisions 2026-12-10: employees get an in-app notice of a manager's change to
   their hours (who, reason) with a "Klopt niet" button that sends a question back, no
   e-mail; managers may correct hours from before the leave date for 30 days after
@@ -66,12 +68,15 @@ Updated 2026-12-11.
    `pilot/integration`, merged into `rewrite/foundation`. All 46 packages (3 phone-only
    dropped) + final cross-package security review fixes. Green: 1266 unit, 2039 pgTAP,
    integration, 42 e2e, 14 screens. Left: owner walkthrough on the web, push.
-2. Owner: merge + deploy HQ PR #66, HQ and Cloxa event secrets; one external pinger.
-3. Owner feedback on test round 2 (https://claude.ai/artifact/WcYEVDxX4dkViwnXfJDAxt).
-4. Lawyer review of privacy, voorwaarden, verwerkersovereenkomst; company details.
-5. Infra per `docs/deploy.md` (owner): VPS, DNS, Supabase Pro, SMTP, secrets, deploy.
-6. External pentest before real customer data.
-7. Pilot with 1–2 real companies, incl. a senior user test. Phone work after that.
+2. UX pass (plan: `docs/plans/ux-pass.md`, from the Codex review of 2026-12-15 and the
+   owner's notes): phases 0–5 run back to back without asking the owner. Running: P51
+   review bug fixes and P52 calm shell + own navigation.
+3. Owner: merge + deploy HQ PR #66, HQ and Cloxa event secrets; one external pinger.
+4. Owner feedback on test round 2 (https://claude.ai/artifact/WcYEVDxX4dkViwnXfJDAxt).
+5. Lawyer review of privacy, voorwaarden, verwerkersovereenkomst; company details.
+6. Infra per `docs/deploy.md` (owner): VPS, DNS, Supabase Pro, SMTP, secrets, deploy.
+7. External pentest before real customer data.
+8. Pilot with 1–2 real companies, incl. a senior user test. Phone work after that.
 
 ## Open questions (owner)
 
