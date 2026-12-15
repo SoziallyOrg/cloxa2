@@ -278,3 +278,15 @@ export function weekTotals(cells: readonly WeekCell[]): {
     plannedMs: cells.reduce((sum, cell) => sum + cell.plannedMs, 0),
   };
 }
+
+/** `?toon=` on Week: only people with a day that has this mark. */
+export const WEEK_SHOWS = ["open", "missing", "edited", "long"] as const;
+export type WeekShow = (typeof WEEK_SHOWS)[number];
+
+/** Whether any of a person's days carries the mark (the cell flags already exist). */
+export function hasWeekMark(
+  cells: readonly WeekCell[],
+  show: WeekShow | null,
+): boolean {
+  return show === null || cells.some((cell) => cell[show]);
+}

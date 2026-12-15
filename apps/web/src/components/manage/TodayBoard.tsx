@@ -13,6 +13,7 @@ import { activePanelTab, type PanelTabId } from "@/lib/manage/today-board";
 import { buttonClassName } from "../ui/Button";
 import { PanelTabs } from "../ui/PanelTabs";
 import { SidePanel } from "../ui/SidePanel";
+import { NoResults } from "../ui/ListToolbar";
 import { DayOffButton } from "./DayOverrideSheet";
 import { DayTimeline, type DayTimelineProps } from "./DayTimeline";
 import { PersonPanel } from "./PersonPanel";
@@ -24,6 +25,10 @@ export interface TodayBoardProps extends Omit<
   DayTimelineProps,
   "selectedId" | "onSelect"
 > {
+  /** Everybody on the board, also those a status filter hides: the panel's attention cards need them. */
+  allPeople: readonly TodayPerson[];
+  /** A site is chosen: the open requests are still the whole organization's. */
+  siteScoped: boolean;
   /** Open correction requests, worded for the panel. */
   requests: readonly RequestModel[];
   /** All open requests; more than `requests` when the panel shows only the oldest. */
@@ -39,6 +44,8 @@ export interface TodayBoardProps extends Omit<
  * or by the "Aanvragen" button in the title row.
  */
 export function TodayBoard({
+  allPeople,
+  siteScoped,
   requests,
   totalRequests,
   approveAction,
@@ -51,7 +58,7 @@ export function TodayBoard({
   const requestsPanel = useRequestsPanel();
 
   const selected = timeline.people.find((person) => person.id === selectedId) ?? null;
-  const flagged = timeline.people.filter((person) => person.attentionItems.length > 0);
+  const flagged = allPeople.filter((person) => person.attentionItems.length > 0);
   const tab = activePanelTab({
     choice,
     selectedId: selected?.id ?? null,
@@ -67,7 +74,15 @@ export function TodayBoard({
 
   return (
     <>
-      <DayTimeline {...timeline} selectedId={selected?.id ?? null} onSelect={select} />
+      {allPeople.length > 0 && timeline.people.length === 0 ? (
+        <NoResults />
+      ) : (
+        <DayTimeline
+          {...timeline}
+          selectedId={selected?.id ?? null}
+          onSelect={select}
+        />
+      )}
       <SidePanel
         title={selected?.name ?? t("manageToday.panelTitle")}
         sheetOpen={selected !== null || requestsPanel.open}
@@ -107,6 +122,7 @@ export function TodayBoard({
                 requests={requests}
                 totalRequests={totalRequests}
                 flagged={flagged}
+                siteScoped={siteScoped}
                 approveAction={approveAction}
                 rejectAction={rejectAction}
               />
@@ -122,12 +138,14 @@ function RequestsTab({
   requests,
   totalRequests,
   flagged,
+  siteScoped,
   approveAction,
   rejectAction,
 }: {
   requests: readonly RequestModel[];
   totalRequests: number;
   flagged: readonly TodayPerson[];
+  siteScoped: boolean;
   approveAction: (formData: FormData) => Promise<void>;
   rejectAction: (formData: FormData) => Promise<void>;
 }) {
@@ -147,6 +165,9 @@ function RequestsTab({
 
   return (
     <div className="flex flex-col gap-4">
+      {siteScoped ? (
+        <p className="text-subhead text-ink-2">{t("manageToday.requestsScopeNote")}</p>
+      ) : null}
       {requests.map((request) => (
         <RequestCard
           key={request.id}

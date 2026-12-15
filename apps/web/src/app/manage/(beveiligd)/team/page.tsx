@@ -10,14 +10,27 @@ import {
 import { InviteSheet } from "@/components/manage/InviteSheet";
 import { StaffSheet } from "@/components/manage/StaffSheet";
 import { TeamList, type TeamListRow } from "@/components/manage/TeamList";
+import type { ToolbarFilter, ToolbarSort } from "@/components/ui/ListToolbar";
 import { NavBar } from "@/components/ui/NavBar";
 import { Notice } from "@/components/ui/Notice";
 import { PageContent } from "@/components/ui/PageContent";
 import { SegmentNav } from "@/components/ui/SegmentNav";
 import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
-import { employeeHref, TEAM_FILTERS } from "@/lib/manage/correction-link";
-import { STATUTE_LABEL_KEY } from "@/lib/manage/labels";
+import { parseListParams } from "@/lib/list/filter-state";
+import { employeeHref } from "@/lib/manage/correction-link";
+import { STATUTE_LABEL_KEY, STATUTE_OPTIONS } from "@/lib/manage/labels";
+import {
+  effectiveSort,
+  filterTeam,
+  sortTeam,
+  SEGMENT_SORTS,
+  TEAM_FILTER_KEYS,
+  TEAM_SPEC,
+  type TeamAccess,
+  type TeamFilterRow,
+  type TeamSegment,
+} from "@/lib/manage/team-filters";
 import { previewHold } from "@/lib/preview";
 import { allPages } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
@@ -48,9 +61,8 @@ const STATUS_LABEL_KEY: Record<string, CatalogKey> = {
   noPin: "manageTeam.statusNoPin",
 };
 
-/** `?toon=`: the segment. In service (the default), open invitations, or left. */
-const SEGMENTS = TEAM_FILTERS;
-type Segment = (typeof SEGMENTS)[number];
+/** What the list needs per person: the filter facts, plus the row as drawn. */
+type BuiltRow = TeamFilterRow & { readonly view: TeamListRow };
 
 /** All active sites for owners and admins; the managed ones for a manager. */
 async function managedSites(
@@ -71,13 +83,13 @@ async function managedSites(
   return sites.filter((site) => managed.has(site.id));
 }
 
-/** "Laatste klok" per person, formatted for the list; people without an event since `since` have no entry. */
+/** "Laatste klok" per person (text for the list, instant for sorting); people without an event since `since` have no entry. */
 async function loadLastClocks(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
   employeeIds: readonly string[],
   since: string,
-): Promise<Map<string, string>> {
+): Promise<Map<string, { text: string; ms: number }>> {
   const requests: ReturnType<typeof lastClockEvents>[] = [];
   for (
     let index = 0;
@@ -92,14 +104,14 @@ async function loadLastClocks(
       }),
     );
   }
-  const lastClocks = new Map<string, string>();
+  const lastClocks = new Map<string, { text: string; ms: number }>();
   for (const rows of await Promise.all(requests)) {
     for (const row of rows) {
       const at = new Date(row.occurredAt);
-      lastClocks.set(
-        row.employeeId,
-        `${formatBrusselsShortDate(at)} ${formatBrusselsTime(at)}`,
-      );
+      lastClocks.set(row.employeeId, {
+        text: `${formatBrusselsShortDate(at)} ${formatBrusselsTime(at)}`,
+        ms: at.getTime(),
+      });
     }
   }
   return lastClocks;
@@ -113,8 +125,8 @@ export default async function ManageTeamPage({
   const context = await requireManager();
   await previewHold();
   const params = await searchParams;
-  const segment: Segment =
-    SEGMENTS.find((candidate) => candidate === params["toon"]) ?? "actief";
+  const listValues = parseListParams(TEAM_SPEC, params);
+  const segment = (listValues.toon ?? "actief") as TeamSegment;
   const justInvited = params["verstuurd"] === "1";
   const supabase = await createClient();
   // A manager of several organizations can read all of them through RLS:
@@ -149,7 +161,7 @@ export default async function ManageTeamPage({
       .not("employee_id", "is", null),
     supabase
       .from("invitations")
-      .select("id, employee_id, email, role, created_at, expires_at")
+      .select("id, employee_id, email, role, created_at, expires_at, site_ids")
       .eq("organization_id", organizationId)
       .in("status", ["pending", "linked"])
       .order("created_at", { ascending: true }),
@@ -164,12 +176,17 @@ export default async function ManageTeamPage({
   }
   const siteNames = new Map(siteRows.map((site) => [site.id, site.name]));
   const sitesByEmployee = new Map<string, string[]>();
+  const siteIdsByEmployee = new Map<string, string[]>();
   for (const row of assignmentRows) {
     if (row.employee_id === null) continue;
     const list = sitesByEmployee.get(row.employee_id) ?? [];
     const name = siteNames.get(row.site_id);
     if (name) list.push(name);
     sitesByEmployee.set(row.employee_id, list);
+    siteIdsByEmployee.set(row.employee_id, [
+      ...(siteIdsByEmployee.get(row.employee_id) ?? []),
+      row.site_id,
+    ]);
   }
   const invitationByEmployee = new Map(
     invitationRows.map((invitation) => [invitation.employee_id, invitation]),
@@ -212,7 +229,7 @@ export default async function ManageTeamPage({
           shown.map((employee) => employee.id),
           new Date(now - LAST_CLOCK_DAYS * 24 * 3600 * 1000).toISOString(),
         )
-      : Promise.resolve(new Map<string, string>()),
+      : Promise.resolve(new Map<string, { text: string; ms: number }>()),
     segment === "actief"
       ? allPages<{ employee_id: string }>("employee_pins", (from, to) =>
           supabase
@@ -265,65 +282,102 @@ export default async function ManageTeamPage({
 
   const employeeNames = new Map(employeeRows.map((row) => [row.id, row.display_name]));
 
-  let rows: TeamListRow[];
+  const ACCESS_OF = {
+    active: "actief",
+    invited: "uitgenodigd",
+    suspended: "geschorst",
+    noPin: "geen-pincode",
+    left: "actief",
+  } as const satisfies Record<ReturnType<typeof statusOf>, TeamAccess>;
+
+  let built: BuiltRow[];
   let empty: { title: string; body: string };
   if (segment === "uitgenodigd") {
-    rows = invitationRows.map((invitation) => {
+    const employeeById = new Map(employeeRows.map((row) => [row.id, row]));
+    built = invitationRows.map((invitation) => {
       // An open invitation past its date can still be sent again (that renews it).
       const expired = Date.parse(invitation.expires_at) <= now;
       const date = formatBrusselsDate(new Date(invitation.expires_at));
+      const employee = employeeById.get(invitation.employee_id);
+      // The sites chosen in the invitation: a person who has not accepted yet
+      // has no assignments, so the site filter works on these.
+      const siteIds = invitation.site_ids;
       return {
-        id: invitation.id,
-        name: employeeNames.get(invitation.employee_id) ?? invitation.email,
-        code: null,
-        subtitle: t(
-          expired ? "manageTeam.invitedEmailExpired" : "manageTeam.invitedEmailUntil",
-          {
-            email: invitation.email,
-            date,
-          },
-        ),
-        status: t(expired ? "manageTeam.statusExpired" : "manageTeam.statusInvited"),
-        href: null,
-        invitationId: invitation.id,
-        role: ROLE_LABEL_KEY[invitation.role]
-          ? t(ROLE_LABEL_KEY[invitation.role]!)
-          : null,
-        statute: null,
-        sites: [],
-        lastClock: null,
+        name: employee?.display_name ?? invitation.email,
+        statute: employee?.statute ?? null,
+        access: "uitgenodigd",
+        siteIds,
+        lastClockMs: null,
+        leftAt: null,
+        view: {
+          id: invitation.id,
+          name: employee?.display_name ?? invitation.email,
+          code: null,
+          subtitle: t(
+            expired ? "manageTeam.invitedEmailExpired" : "manageTeam.invitedEmailUntil",
+            {
+              email: invitation.email,
+              date,
+            },
+          ),
+          status: t(expired ? "manageTeam.statusExpired" : "manageTeam.statusInvited"),
+          href: null,
+          invitationId: invitation.id,
+          role: ROLE_LABEL_KEY[invitation.role]
+            ? t(ROLE_LABEL_KEY[invitation.role]!)
+            : null,
+          statute: employee
+            ? t(STATUTE_LABEL_KEY[employee.statute] ?? "manageTeam.statuteOther")
+            : null,
+          sites: siteIds.flatMap((id) => siteNames.get(id) ?? []),
+          lastClock: null,
+        },
       };
     });
     empty = { title: t("manageTeam.noInvited"), body: t("manageTeam.noInvitedBody") };
   } else {
     const left = segment === "uit-dienst";
-    rows = employeeRows
+    built = employeeRows
       .filter((employee) =>
         left ? employee.left_at !== null : employee.left_at === null,
       )
-      .map((employee) => ({
-        id: employee.id,
-        name: employee.display_name,
-        code: employee.employee_code,
-        subtitle: subtitleOf(employee),
-        status:
-          left && employee.left_at
-            ? formatBrusselsDate(new Date(`${employee.left_at}T12:00:00Z`))
-            : statusOf(employee) === "active"
-              ? null
-              : t(STATUS_LABEL_KEY[statusOf(employee)] ?? "manageTeam.statusActive"),
-        href: employeeHref(employee.id, { from: "team", team: segment }),
-        role:
-          canSeeRoles && employee.user_id && roleByUser.has(employee.user_id)
-            ? t(
-                ROLE_LABEL_KEY[roleByUser.get(employee.user_id)!] ??
-                  "manageTeam.roleEmployee",
-              )
-            : null,
-        statute: t(STATUTE_LABEL_KEY[employee.statute] ?? "manageTeam.statuteOther"),
-        sites: sitesByEmployee.get(employee.id) ?? [],
-        lastClock: lastClockByEmployee.get(employee.id) ?? null,
-      }));
+      .map((employee) => {
+        const status = statusOf(employee);
+        const lastClock = lastClockByEmployee.get(employee.id) ?? null;
+        return {
+          name: employee.display_name,
+          statute: employee.statute,
+          access: ACCESS_OF[status],
+          siteIds: siteIdsByEmployee.get(employee.id) ?? [],
+          lastClockMs: lastClock?.ms ?? null,
+          leftAt: employee.left_at,
+          view: {
+            id: employee.id,
+            name: employee.display_name,
+            code: employee.employee_code,
+            subtitle: subtitleOf(employee),
+            status:
+              left && employee.left_at
+                ? formatBrusselsDate(new Date(`${employee.left_at}T12:00:00Z`))
+                : status === "active"
+                  ? null
+                  : t(STATUS_LABEL_KEY[status] ?? "manageTeam.statusActive"),
+            href: employeeHref(employee.id, { from: "team", team: segment }),
+            role:
+              canSeeRoles && employee.user_id && roleByUser.has(employee.user_id)
+                ? t(
+                    ROLE_LABEL_KEY[roleByUser.get(employee.user_id)!] ??
+                      "manageTeam.roleEmployee",
+                  )
+                : null,
+            statute: t(
+              STATUTE_LABEL_KEY[employee.statute] ?? "manageTeam.statuteOther",
+            ),
+            sites: sitesByEmployee.get(employee.id) ?? [],
+            lastClock: lastClock?.text ?? null,
+          },
+        };
+      });
     empty = left
       ? { title: t("manageTeam.noLeftEmployees"), body: t("manageTeam.noLeftBody") }
       : {
@@ -331,6 +385,75 @@ export default async function ManageTeamPage({
           body: t("manageTeam.noActiveBody"),
         };
   }
+
+  // Filters and sort run here, so the URL alone decides the list; the name
+  // and code search is the list's own (it never reaches the URL).
+  const sorting = effectiveSort(segment, listValues);
+  const rows: TeamListRow[] = sortTeam(
+    filterTeam(built, segment, listValues),
+    sorting.sort,
+    sorting.dir,
+  ).map((row) => row.view);
+  // The nav state shows what really applies (a sort that does not exist on this segment is dropped).
+  const navValues = { ...listValues, sort: sorting.sort, dir: sorting.dir };
+
+  const filters: ToolbarFilter[] = [
+    ...(siteRows.length > 1
+      ? [
+          {
+            kind: "select" as const,
+            key: "site",
+            label: t("manage.siteFilterLabel"),
+            allLabel: t("manage.siteFilterAll"),
+            options: siteRows.map((site) => ({ value: site.id, label: site.name })),
+            primary: true,
+          },
+        ]
+      : []),
+    {
+      kind: "select",
+      key: "statuut",
+      label: t("manageTeam.filterStatute"),
+      allLabel: t("manageTeam.filterStatuteAll"),
+      options: STATUTE_OPTIONS.map((option) => ({
+        value: option.value,
+        label: t(option.labelKey),
+      })),
+    },
+    ...(segment === "actief"
+      ? [
+          {
+            kind: "select" as const,
+            key: "toegang",
+            label: t("manageTeam.filterAccess"),
+            allLabel: t("manageTeam.filterAccessAll"),
+            options: [
+              { value: "actief", label: t("manageTeam.accessActive") },
+              { value: "uitgenodigd", label: t("manageTeam.accessInvited") },
+              { value: "geschorst", label: t("manageTeam.accessSuspended") },
+              { value: "geen-pincode", label: t("manageTeam.accessNoPin") },
+            ],
+          },
+        ]
+      : []),
+  ];
+
+  const SORT_OPTIONS = {
+    "naam:asc": t("manageTeam.sortNameAsc"),
+    "naam:desc": t("manageTeam.sortNameDesc"),
+    "klok:desc": t("manageTeam.sortLastClockDesc"),
+    "klok:asc": t("manageTeam.sortLastClockAsc"),
+    "vertrek:desc": t("manageTeam.sortLeftDesc"),
+    "vertrek:asc": t("manageTeam.sortLeftAsc"),
+  } as const;
+  const sort: ToolbarSort = {
+    mobileOnly: true,
+    options: Object.entries(SORT_OPTIONS)
+      .filter(([value]) =>
+        SEGMENT_SORTS[segment].some((allowed) => value.startsWith(`${allowed}:`)),
+      )
+      .map(([value, label]) => ({ value, label })),
+  };
 
   const canInvitePrivilegedRoles =
     context.membership.role === "owner" || context.membership.role === "admin";
@@ -385,10 +508,19 @@ export default async function ManageTeamPage({
           </div>
           <TeamList
             key={segment}
+            segment={segment}
             rows={rows}
+            segmentIsEmpty={built.length === 0}
+            nav={{
+              basePath: "/manage/team",
+              spec: TEAM_SPEC,
+              values: navValues,
+              filterKeys: TEAM_FILTER_KEYS,
+            }}
+            filters={filters}
+            sort={sort}
             empty={empty}
             showRoles={canSeeRoles}
-            siteNames={siteRows.map((site) => site.name)}
             revokeAction={revokeInvitationAction}
             resendAction={resendInvitationAction}
           />

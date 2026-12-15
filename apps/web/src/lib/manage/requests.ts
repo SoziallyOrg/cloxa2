@@ -156,34 +156,56 @@ function toClockEvent(row: {
 const COLUMNS =
   "id, employee_id, kind, status, target_event_ids, proposed, reason, decision_note, created_at, offline, origin, requested_by, decided_by";
 
+export interface LoadRequestsOptions {
+  /** Rows to read: all open ones (default 1000), or one page of decided ones (default 30). */
+  limit?: number;
+  employeeId?: string;
+  /** Only these people (a site's staff). An empty list means nobody. */
+  employeeIds?: readonly string[];
+  /** `add`, `adjust` or `remove`. */
+  kind?: string;
+  /** "Behandeld" only: the decision. */
+  decision?: "approved" | "rejected";
+}
+
 /**
- * Open requests (oldest first) or the last 30 decided ones, each replayed
- * against the employee's events so the manager sees was and wordt. RLS-scoped
+ * Open requests (oldest first) or the latest decided ones (newest first), each
+ * replayed against the employee's events so the manager sees was and wordt.
+ * Filters are applied in the query, before the limit, and the order always
+ * ends in the id so a page boundary never repeats or skips a row. RLS-scoped
  * reads only; the decisions themselves stay in `vragen/actions.ts`.
  */
 export async function loadRequests(
   supabase: Supabase,
   organizationId: string,
   tab: "pending" | "decided",
-  options: { limit?: number; employeeId?: string } = {},
+  options: LoadRequestsOptions = {},
 ): Promise<RequestModel[]> {
-  const base = supabase
+  if (options.employeeIds && options.employeeIds.length === 0) return [];
+  let base = supabase
     .from("correction_requests")
     .select(COLUMNS)
     .eq("organization_id", organizationId);
-  const scoped = options.employeeId ? base.eq("employee_id", options.employeeId) : base;
+  if (options.employeeId) base = base.eq("employee_id", options.employeeId);
+  if (options.employeeIds) base = base.in("employee_id", [...options.employeeIds]);
+  if (options.kind) base = base.eq("kind", options.kind);
   const { data: requestRows, error: requestsError } =
     tab === "pending"
-      ? await scoped
+      ? await base
           .eq("status", "pending")
           .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
           .limit(options.limit ?? 1000)
-      : await scoped
-          .in("status", ["approved", "rejected"])
+      : await base
+          .in(
+            "status",
+            options.decision ? [options.decision] : ["approved", "rejected"],
+          )
           // Manager corrections are not employee requests: they stay out of "Behandeld".
           .neq("origin", "manager")
           .order("decided_at", { ascending: false })
-          .limit(30);
+          .order("id", { ascending: false })
+          .limit(options.limit ?? 30);
   if (requestsError) {
     throw new Error(`correction_requests_unavailable:${requestsError.code}`);
   }

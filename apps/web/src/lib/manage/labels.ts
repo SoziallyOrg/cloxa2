@@ -24,6 +24,5 @@ export const STATUTE_OPTIONS = [
 export const GROUP_LABEL_KEY = {
   working: "manageToday.groupWorking",
   break: "manageToday.groupBreak",
-  attention: "manageToday.groupAttention",
   idle: "manageToday.groupIdle",
-} as const satisfies Record<"working" | "break" | "attention" | "idle", CatalogKey>;
+} as const satisfies Record<"working" | "break" | "idle", CatalogKey>;

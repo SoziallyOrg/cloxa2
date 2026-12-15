@@ -10,14 +10,21 @@ import {
 } from "@cloxa/i18n";
 
 import { formatDurationMs } from "@/components/clock/format";
-import { SiteFilter } from "@/components/manage/SiteFilter";
 import { buttonClassName } from "@/components/ui/Button";
+import {
+  ListNav,
+  ListResults,
+  ListToolbar,
+  NoResults,
+  type ToolbarFilter,
+} from "@/components/ui/ListToolbar";
 import { NavBar } from "@/components/ui/NavBar";
 import { Notice } from "@/components/ui/Notice";
 import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { addDays, correctionWindowDays } from "@/lib/corrections/days";
+import { parseListParams, type ListSpec } from "@/lib/list/filter-state";
 import { loadBoardEventRows, toEvent } from "@/lib/manage/board-events";
 import {
   leaverGraceEnd,
@@ -32,6 +39,7 @@ import {
 import { effectiveRetentionYears } from "@/lib/manage/offboarding";
 import {
   adjacentWeeks,
+  hasWeekMark,
   isCorrectableDay,
   resolveWeek,
   weekCells,
@@ -39,6 +47,7 @@ import {
   weekNumber,
   weekParam,
   weekTotals,
+  WEEK_SHOWS,
   type PlannedSpan,
   type WeekCell,
 } from "@/lib/manage/week";
@@ -47,6 +56,12 @@ import { loadSchedules } from "@/lib/schedule/batch";
 import { createClient } from "@/lib/supabase/server";
 
 const DAY_MS = 24 * 3600 * 1000;
+
+/** `?site=` and `?toon=`; the week itself (`?week=`) is resolved and carried separately. */
+const WEEK_SPEC = {
+  site: { kind: "id" },
+  toon: { kind: "enum", values: WEEK_SHOWS },
+} as const satisfies ListSpec;
 
 const first = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value;
@@ -146,7 +161,9 @@ export default async function ManageWeekPage({
   const now = nowMs();
   const todayKey = brusselsDayKey(now);
   const params = await searchParams;
-  const siteRaw = first(params.site);
+  const listValues = parseListParams(WEEK_SPEC, params);
+  const siteRaw = listValues.site;
+  const show = (listValues.toon ?? null) as (typeof WEEK_SHOWS)[number] | null;
   const correctedId = correctedEmployeeId(params.gecorrigeerd);
 
   // The organization, sites and site assignments need nothing from each other.
@@ -275,6 +292,8 @@ export default async function ManageWeekPage({
     );
     return { employee, cells, totals: weekTotals(cells), allowed };
   });
+  // The mark filter works on the flags the cells already carry.
+  const shownRows = rows.filter((row) => hasWeekMark(row.cells, show));
 
   const correctedName = correctedId
     ? (employeeRows.find((employee) => employee.id === correctedId)?.display_name ??
@@ -287,10 +306,39 @@ export default async function ManageWeekPage({
     `/manage/week?${new URLSearchParams({
       week: weekParam(week),
       ...(selectedSiteId ? { site: selectedSiteId } : {}),
+      ...(show ? { toon: show } : {}),
     }).toString()}`;
   const siteName = selectedSiteId
     ? siteRows.find((site) => site.id === selectedSiteId)?.name
     : null;
+
+  const filters: ToolbarFilter[] = [
+    ...(siteRows.length > 1
+      ? [
+          {
+            kind: "select" as const,
+            key: "site",
+            label: t("manageWeek.siteScopeLabel"),
+            allLabel: t("manage.siteFilterAll"),
+            options: siteRows.map((site) => ({ value: site.id, label: site.name })),
+            primary: true,
+          },
+        ]
+      : []),
+    {
+      kind: "select",
+      key: "toon",
+      label: t("manageWeek.showLabel"),
+      allLabel: t("manageWeek.showAll"),
+      options: [
+        { value: "open", label: t("manageWeek.showOpen") },
+        { value: "missing", label: t("manageWeek.showMissing") },
+        { value: "edited", label: t("manageWeek.showEdited") },
+        { value: "long", label: t("manageWeek.showLong") },
+      ],
+      primary: true,
+    },
+  ];
 
   return (
     <PageContent>
@@ -299,16 +347,6 @@ export default async function ManageWeekPage({
         subtitle={[t("manageWeek.weekLabel", { week: weekNumber(monday) }), siteName]
           .filter(Boolean)
           .join(" · ")}
-        trailing={
-          siteRows.length > 1 ? (
-            <SiteFilter
-              sites={siteRows}
-              selectedSiteId={selectedSiteId}
-              basePath="/manage/week"
-              keep={monday === currentMonday ? {} : { week: label }}
-            />
-          ) : null
-        }
       />
       <div className="flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
         <nav
@@ -352,144 +390,163 @@ export default async function ManageWeekPage({
           </Notice>
         ) : null}
 
-        {rows.length === 0 ? (
-          <div className="rounded-card bg-card p-6 shadow-card">
-            <p className="text-headline">{t("manageWeek.empty")}</p>
-            <p className="text-body text-ink-2">{t("manageWeek.emptyHint")}</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto rounded-card bg-card shadow-card">
-            <table
-              aria-label={t("manageWeek.tableLabel", { week: label })}
-              className="w-full min-w-[56rem] border-collapse text-left"
-            >
-              <thead>
-                <tr className="border-b border-line">
-                  <th
-                    scope="col"
-                    className="sticky left-0 z-10 bg-card px-4 py-3 text-caption whitespace-nowrap text-ink-2"
-                  >
-                    {t("manageWeek.personColumn")}
-                  </th>
-                  {days.map((key) => (
-                    <th
-                      key={key}
-                      scope="col"
-                      aria-current={key === todayKey ? "date" : undefined}
-                      className={`px-2 py-3 text-caption whitespace-nowrap ${
-                        key === todayKey ? "font-bold text-forest" : "text-ink-2"
-                      }`}
-                    >
-                      {formatBrusselsShortDate(noon(key))}
-                      {key === todayKey ? (
-                        <span className="sr-only"> ({t("manageWeek.today")})</span>
-                      ) : null}
-                    </th>
-                  ))}
-                  <th
-                    scope="col"
-                    className="px-4 py-3 text-caption whitespace-nowrap text-ink-2"
-                  >
-                    {t("manageWeek.totalColumn")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ employee, cells, totals, allowed }) => (
-                  <tr key={employee.id} className="border-t border-line align-top">
-                    <th
-                      scope="row"
-                      className="sticky left-0 z-10 bg-card px-4 py-3 text-body font-bold"
-                    >
-                      <Link
-                        href={
-                          employeeHref(employee.id, {
-                            from: "week",
-                            week: label,
-                            site: selectedSiteId,
-                          }) as Route
-                        }
-                        className="focus-ring inline-flex min-h-touch-target items-center rounded-control"
+        <ListNav
+          basePath="/manage/week"
+          spec={WEEK_SPEC}
+          values={{ ...listValues, site: selectedSiteId }}
+          filterKeys={["site", "toon"]}
+          keep={monday === currentMonday ? {} : { week: label }}
+        >
+          <ListToolbar
+            filters={filters}
+            count={t("list.countPeople", { count: shownRows.length })}
+            {...(selectedSiteId ? { note: t("manageWeek.siteScopeNote") } : {})}
+          />
+          <ListResults>
+            {rows.length === 0 ? (
+              <div className="rounded-card bg-card p-6 shadow-card">
+                <p className="text-headline">{t("manageWeek.empty")}</p>
+                <p className="text-body text-ink-2">{t("manageWeek.emptyHint")}</p>
+              </div>
+            ) : shownRows.length === 0 ? (
+              <NoResults />
+            ) : (
+              <div className="overflow-x-auto rounded-card bg-card shadow-card">
+                <table
+                  aria-label={t("manageWeek.tableLabel", { week: label })}
+                  className="w-full min-w-[56rem] border-collapse text-left"
+                >
+                  <thead>
+                    <tr className="border-b border-line">
+                      <th
+                        scope="col"
+                        className="sticky left-0 z-10 bg-card px-4 py-3 text-caption whitespace-nowrap text-ink-2"
                       >
-                        {employee.display_name}
-                      </Link>
-                    </th>
-                    {cells.map((cell) => {
-                      const insideWindow = isCorrectableDay(
-                        cell.key,
-                        todayKey,
-                        oldestCorrectableDay,
-                        employee.left_at,
-                      );
-                      const day = formatBrusselsShortDate(noon(cell.key));
-                      const link = allowed && insideWindow;
-                      // Past days the correction window no longer reaches are
-                      // shown, but have no link; say why for screen readers.
-                      const locked = cell.key <= todayKey && !insideWindow;
-                      return (
-                        <td
-                          key={cell.key}
-                          className={`p-1 ${cell.key === todayKey ? "bg-working-tint" : ""}`}
+                        {t("manageWeek.personColumn")}
+                      </th>
+                      {days.map((key) => (
+                        <th
+                          key={key}
+                          scope="col"
+                          aria-current={key === todayKey ? "date" : undefined}
+                          className={`px-2 py-3 text-caption whitespace-nowrap ${
+                            key === todayKey ? "font-bold text-forest" : "text-ink-2"
+                          }`}
                         >
-                          {link ? (
-                            <Link
-                              href={
-                                correctionHref(employee.id, {
-                                  date: cell.key,
-                                  returnTo: "week",
-                                  week: label,
-                                  site: selectedSiteId,
-                                }) as Route
-                              }
-                              className="focus-ring block min-h-[4.5rem] rounded-control px-2 py-2 pressable hover:bg-fill"
+                          {formatBrusselsShortDate(noon(key))}
+                          {key === todayKey ? (
+                            <span className="sr-only"> ({t("manageWeek.today")})</span>
+                          ) : null}
+                        </th>
+                      ))}
+                      <th
+                        scope="col"
+                        className="px-4 py-3 text-caption whitespace-nowrap text-ink-2"
+                      >
+                        {t("manageWeek.totalColumn")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shownRows.map(({ employee, cells, totals, allowed }) => (
+                      <tr key={employee.id} className="border-t border-line align-top">
+                        <th
+                          scope="row"
+                          className="sticky left-0 z-10 bg-card px-4 py-3 text-body font-bold"
+                        >
+                          <Link
+                            href={
+                              employeeHref(employee.id, {
+                                from: "week",
+                                week: label,
+                                site: selectedSiteId,
+                              }) as Route
+                            }
+                            className="focus-ring inline-flex min-h-touch-target items-center rounded-control"
+                          >
+                            {employee.display_name}
+                          </Link>
+                        </th>
+                        {cells.map((cell) => {
+                          const insideWindow = isCorrectableDay(
+                            cell.key,
+                            todayKey,
+                            oldestCorrectableDay,
+                            employee.left_at,
+                          );
+                          const day = formatBrusselsShortDate(noon(cell.key));
+                          const link = allowed && insideWindow;
+                          // Past days the correction window no longer reaches are
+                          // shown, but have no link; say why for screen readers.
+                          const locked = cell.key <= todayKey && !insideWindow;
+                          return (
+                            <td
+                              key={cell.key}
+                              className={`p-1 ${cell.key === todayKey ? "bg-working-tint" : ""}`}
                             >
-                              <span className="sr-only">
-                                {t("manageWeek.cellOpenLabel", {
-                                  name: employee.display_name,
-                                  day,
+                              {link ? (
+                                <Link
+                                  href={
+                                    correctionHref(employee.id, {
+                                      date: cell.key,
+                                      returnTo: "week",
+                                      week: label,
+                                      site: selectedSiteId,
+                                    }) as Route
+                                  }
+                                  className="focus-ring block min-h-[4.5rem] rounded-control px-2 py-2 pressable hover:bg-fill"
+                                >
+                                  <span className="sr-only">
+                                    {t("manageWeek.cellOpenLabel", {
+                                      name: employee.display_name,
+                                      day,
+                                    })}
+                                    :{" "}
+                                  </span>
+                                  <CellBody cell={cell} />
+                                </Link>
+                              ) : (
+                                <div
+                                  className={`min-h-[4.5rem] px-2 py-2 ${locked ? "opacity-70" : ""}`}
+                                >
+                                  <CellBody cell={cell} />
+                                  {locked ? (
+                                    <span className="sr-only">
+                                      {t("manageWeek.cellLocked")}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              )}
+                            </td>
+                          );
+                        })}
+                        <td className="px-4 py-3">
+                          <span className="flex flex-col items-start gap-0.5">
+                            <span className="text-body font-bold tabular-nums">
+                              {totals.workedMs > 0
+                                ? formatDurationMs(totals.workedMs)
+                                : t("common.none")}
+                            </span>
+                            {totals.plannedMs > 0 ? (
+                              <span className="text-caption text-ink-2 tabular-nums">
+                                {t("manageWeek.plannedValue", {
+                                  value: formatDurationMs(totals.plannedMs),
                                 })}
-                                :{" "}
                               </span>
-                              <CellBody cell={cell} />
-                            </Link>
-                          ) : (
-                            <div
-                              className={`min-h-[4.5rem] px-2 py-2 ${locked ? "opacity-70" : ""}`}
-                            >
-                              <CellBody cell={cell} />
-                              {locked ? (
-                                <span className="sr-only">
-                                  {t("manageWeek.cellLocked")}
-                                </span>
-                              ) : null}
-                            </div>
-                          )}
-                        </td>
-                      );
-                    })}
-                    <td className="px-4 py-3">
-                      <span className="flex flex-col items-start gap-0.5">
-                        <span className="text-body font-bold tabular-nums">
-                          {totals.workedMs > 0
-                            ? formatDurationMs(totals.workedMs)
-                            : t("common.none")}
-                        </span>
-                        {totals.plannedMs > 0 ? (
-                          <span className="text-caption text-ink-2 tabular-nums">
-                            {t("manageWeek.plannedValue", {
-                              value: formatDurationMs(totals.plannedMs),
-                            })}
+                            ) : null}
+                            <span className="sr-only">
+                              {t("manageWeek.indicative")}
+                            </span>
                           </span>
-                        ) : null}
-                        <span className="sr-only">{t("manageWeek.indicative")}</span>
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </ListResults>
+        </ListNav>
 
         <ul
           aria-label={t("manageWeek.legendLabel")}
