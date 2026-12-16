@@ -5,7 +5,6 @@ import { PageContent } from "@/components/ui/PageContent";
 import {
   Skeleton,
   SkeletonCard,
-  SkeletonPanel,
   SkeletonRegion,
   SkeletonSegments,
   SkeletonTable,
@@ -60,9 +59,7 @@ export default function RequestsLoading() {
         </div>
       </SkeletonRegion>
       <SkeletonSidePanel>
-        <SkeletonRegion>
-          <SkeletonPanel tabs={false} cards={1} />
-        </SkeletonRegion>
+        <p className="text-callout text-ink-2">{t("manageVragen.detailHint")}</p>
       </SkeletonSidePanel>
     </PageContent>
   );

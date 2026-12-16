@@ -174,7 +174,9 @@ export function SkeletonTitle({
 
 /** A page action in the title row (an "Uitnodigen" button): its box, nothing inside. */
 export function SkeletonAction({ className }: SkeletonProps) {
-  return <Skeleton className={cx("h-bar-button w-36 rounded-control", className)} />;
+  // A caller-set width replaces the default one (no two `w-*` classes fight).
+  const width = /(^|\s)(\w+:)?w-/.test(className ?? "") ? "" : "w-36";
+  return <Skeleton className={cx("h-bar-button rounded-control", width, className)} />;
 }
 
 /** A card surface with placeholder content in it; `soft` is the panel's paper tone. */
@@ -223,26 +225,38 @@ export function SkeletonToolbar({
 }: SkeletonToolbarProps) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end">
         {search ? (
-          <span className={cx(FIELD, "block min-w-56 flex-1 md:max-w-md")} />
+          <span
+            className={cx(
+              FIELD,
+              "block w-full md:w-auto md:max-w-md md:min-w-56 md:flex-1",
+            )}
+          />
         ) : null}
-        {Array.from({ length: selects }, (_, select) => (
-          <span key={select} className={cx(FIELD, "block min-w-48")} />
-        ))}
-        {filters ? (
-          <span className={cx(FIELD, "flex items-center gap-2 px-4")}>
-            <Skeleton className="size-5" />
-            <Skeleton className="h-4 w-14" />
-          </span>
-        ) : null}
+        <div className="flex items-end gap-3 md:contents">
+          {Array.from({ length: selects }, (_, select) => (
+            <span
+              key={select}
+              className={cx(FIELD, "block min-w-0 flex-1 md:min-w-48 md:flex-none")}
+            />
+          ))}
+          {filters ? (
+            <span className={cx(FIELD, "flex shrink-0 items-center gap-2 px-4")}>
+              <Skeleton className="size-5" />
+              <Skeleton className="h-4 w-14" />
+            </span>
+          ) : null}
+        </div>
       </div>
       {count ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="flex h-[22px] items-center">
             <Skeleton className="h-4 w-28" />
           </span>
-          {sort ? <span className={cx(FIELD, "block w-44 lg:hidden")} /> : null}
+          {sort ? (
+            <span className={cx(FIELD, "block w-full md:w-44 lg:hidden")} />
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -276,14 +290,17 @@ export function SkeletonTable({
   columns,
   rows = 8,
   className,
+  fixed = false,
 }: {
   label: string;
   columns: readonly SkeletonColumn[];
   rows?: number;
   className?: string;
+  /** The real table is `table-fixed`: the columns carry their widths. */
+  fixed?: boolean;
 }) {
   return (
-    <DataTable label={label} {...(className ? { className } : {})}>
+    <DataTable label={label} fixed={fixed} {...(className ? { className } : {})}>
       <DataHead>
         {columns.map((column, index) => (
           <Th key={index} align={column.align ?? "left"} className={column.className}>
@@ -357,7 +374,7 @@ export function SkeletonStatBlocks() {
   return (
     <div className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
       {[0, 1, 2, 3].map((block) => (
-        <Skeleton key={block} className="min-h-14 rounded-card" />
+        <Skeleton key={block} className="h-16 rounded-card" />
       ))}
     </div>
   );

@@ -7,7 +7,6 @@ import {
   Skeleton,
   SkeletonAction,
   SkeletonList,
-  SkeletonPanel,
   SkeletonRegion,
   SkeletonSegments,
   SkeletonTable,
@@ -39,8 +38,14 @@ export default function TeamLoading() {
             <SkeletonTable
               label={t("manageTeam.heading")}
               rows={8}
+              fixed
               columns={[
-                { header: t("manageTeam.nameLabel"), sortable: true, twoLines: true },
+                {
+                  header: t("manageTeam.nameLabel"),
+                  sortable: true,
+                  twoLines: true,
+                  className: TEAM_COLUMN_CLASS.name,
+                },
                 {
                   header: t("manageTeam.roleLabel"),
                   className: TEAM_COLUMN_CLASS.role,
@@ -54,22 +59,24 @@ export default function TeamLoading() {
                   header: t("manageTeam.siteColumn"),
                   className: TEAM_COLUMN_CLASS.site,
                 },
-                { header: t("manageTeam.statusColumn"), chip: true },
+                {
+                  header: t("manageTeam.statusColumn"),
+                  className: TEAM_COLUMN_CLASS.status,
+                  chip: true,
+                },
                 {
                   header: t("manageTeam.lastClockColumn"),
                   sortable: true,
                   className: TEAM_COLUMN_CLASS.lastClock,
                 },
-                { empty: true },
+                { className: TEAM_COLUMN_CLASS.actions, empty: true },
               ]}
             />
           </div>
         </div>
       </SkeletonRegion>
       <SkeletonSidePanel>
-        <SkeletonRegion>
-          <SkeletonPanel tabs={false} cards={1} />
-        </SkeletonRegion>
+        <p className="text-callout text-ink-2">{t("manageTeam.detailHint")}</p>
       </SkeletonSidePanel>
     </PageContent>
   );

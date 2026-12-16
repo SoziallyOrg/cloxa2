@@ -1288,7 +1288,7 @@ export const catalog = {
       site: "locatie",
     },
     category: {
-      auth: "Beveiliging",
+      auth: "Ondersteuning door Cloxa",
       clock_event: "Tijdregistraties",
       correction_request: "Correcties",
       employee: "Medewerkers",
