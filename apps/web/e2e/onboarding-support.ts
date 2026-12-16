@@ -154,7 +154,7 @@ export function teamRow(page: Page, text: string) {
 export async function openEmployee(page: Page, name: string): Promise<void> {
   await page.goto("/manage/team");
   await page.getByRole("link", { name, exact: true }).click();
-  await expect(page).toHaveURL(/\/manage\/medewerker\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/manage\/medewerker\/[0-9a-f-]{36}(\?van=[a-z]+)?$/);
 }
 
 /** "Uit dienst" for a person made by a spec, so the team list stays tidy. */

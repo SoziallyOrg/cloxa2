@@ -133,7 +133,9 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
   // 3. The employee's page shows the corrected shift, with an "Aanpassen" link.
   await manager.goto("/manage/team");
   await manager.getByRole("link", { name: EMPLOYEE_NAME }).click();
-  await expect(manager).toHaveURL(/\/manage\/medewerker\/[0-9a-f-]{36}$/);
+  await expect(manager).toHaveURL(
+    /\/manage\/medewerker\/[0-9a-f-]{36}(\?van=[a-z]+)?$/,
+  );
   await expect(manager.getByText("aangepast").first()).toBeVisible();
   await expect(
     manager.getByRole("link", { name: "Correctie toevoegen" }),
@@ -144,11 +146,33 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
 
   // 3b. The export of this month lists the correction: who, when, why, what changed.
   await manager.goto("/manage/meer/exports");
+  // Earlier runs left exports signed with another (per-run) key: the new row is the
+  // one whose download link was not there before, never just "the first link".
+  const csvLinks = manager.locator(
+    'a[href^="/manage/meer/exports/"][href$="/csv"]',
+  );
+  const exportBases = () =>
+    csvLinks.evaluateAll((links) =>
+      links.map((link) => (link.getAttribute("href") ?? "").replace(/\/csv$/, "")),
+    );
+  // The history streams in after the form: wait for its rows (or its empty state).
+  await expect(
+    csvLinks.first().or(manager.getByText("Er zijn nog geen exports.")),
+  ).toBeAttached();
+  const earlier = new Set(await exportBases());
   await manager.getByRole("radio", { name: "Deze maand" }).click();
   await button(manager, "Export maken").click();
   await expect(manager.getByText("De export is klaar.")).toBeVisible({
     timeout: 20_000,
   });
+  // The new export appears in the history without a manual reload.
+  let created = "";
+  await expect
+    .poll(async () => {
+      created = (await exportBases()).find((base) => !earlier.has(base)) ?? "";
+      return created;
+    })
+    .toMatch(/^\/manage\/meer\/exports\/[0-9a-f-]{36}$/);
   // The list exists twice (cards below lg, a table from lg): check the one shown.
   await expect(
     manager
@@ -156,10 +180,8 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
       .filter({ visible: true })
       .first(),
   ).toBeVisible();
-  const download = async (name: RegExp): Promise<string> => {
-    const href = await manager.getByRole("link", { name }).first().getAttribute("href");
-    expect(href).toMatch(/^\/manage\/meer\/exports\/[0-9a-f-]{36}\/[a-z]+$/);
-    const response = await manager.request.get(href ?? "");
+  const download = async (segment: string): Promise<string> => {
+    const response = await manager.request.get(`${created}/${segment}`);
     expect(response.status()).toBe(200);
     return response.text();
   };
@@ -171,7 +193,7 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
     .locator("summary:visible", { hasText: "Bestanden voor een controle" })
     .first()
     .click();
-  const json = JSON.parse(await download(/^Download JSON/)) as {
+  const json = JSON.parse(await download("json")) as {
     content: {
       format_version: string;
       corrections: { reason: string | null; origin: string; employee_name: string }[];
@@ -189,10 +211,10 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
       }),
     ]),
   );
-  const corrections = await download(/^Download correcties/);
+  const corrections = await download("correcties");
   expect(corrections).toContain(reason);
   expect(corrections).toContain("Leidinggevende");
-  const manifest = JSON.parse(await download(/^Download controlebestand/)) as {
+  const manifest = JSON.parse(await download("controle")) as {
     manifest: { files: { role: string }[] };
     signature: { keyId: string };
   };

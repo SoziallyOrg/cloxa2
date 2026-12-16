@@ -6,6 +6,7 @@ import { nextTotpStep, totp } from "../support";
 import {
   button,
   capture,
+  captureAt,
   captureMid,
   captureScrolled,
   MID_VIEWPORT,
@@ -88,22 +89,31 @@ test("the manager area of a bakery with a team", async ({ page }) => {
   await page.setViewportSize(VIEWPORTS.phone);
   await page.getByRole("button", { name: new RegExp(`^${FORGOT}`) }).click();
   await expect(dialog(page)).toBeVisible();
-  await capture(page, "beheer-vandaag-aandacht", false);
+  await capture(page, "beheer-vandaag-persoon-telefoon", false);
   await closeSheet(page);
-  await page.getByRole("button", { name: /^Locatie:/ }).click();
-  await expect(dialog(page)).toBeVisible();
-  await capture(page, "beheer-vandaag-locatie", false);
-  await dialog(page).getByRole("button", { name: "Filiaal Station (fictief)" }).click();
+  // The status blocks are filters: attention is a flag on top of the other three.
+  const statusFilter = page.getByRole("group", { name: "Toon alleen wie" });
+  await statusFilter.getByRole("button", { name: /aandacht$/ }).click();
+  await expect(page).toHaveURL(/\?toon=aandacht/, SETTLED);
+  await expect(statusFilter.getByRole("button", { pressed: true })).toHaveCount(1);
+  await capture(page, "beheer-vandaag-filter-aandacht");
+  await statusFilter.getByRole("button", { pressed: true }).click();
+  await expect(statusFilter.getByRole("button", { pressed: true })).toHaveCount(0);
+  // The site filter is a native select.
+  await page
+    .getByRole("combobox", { name: "Locatie" })
+    .selectOption({ label: "Filiaal Station (fictief)" });
   await expect(page).toHaveURL(/\?site=/, SETTLED);
   await expect(visibleText(page, "Mohamed El Idrissi")).toBeVisible(SETTLED);
   await capture(page, "beheer-vandaag-filiaal");
 
-  // The account sheet from the sidebar (desktop only has the sidebar).
+  // The account popover from the sidebar (desktop only has the sidebar): it
+  // sits at the bottom, so it opens upwards.
   await page.setViewportSize(VIEWPORTS.desktop);
   await page.goto("/manage");
-  await page.getByRole("complementary").first().getByRole("button").click();
-  await expect(dialog(page)).toBeVisible();
-  await capture(page, "beheer-account", false);
+  await page.getByRole("complementary").first().getByRole("button").first().click();
+  await expect(page.locator("[popover]:popover-open")).toBeVisible();
+  await captureAt(page, "beheer-account", { desktop: VIEWPORTS.desktop }, false, true);
   await closeSheet(page);
   await page.setViewportSize(VIEWPORTS.phone);
 
@@ -111,9 +121,8 @@ test("the manager area of a bakery with a team", async ({ page }) => {
   await open(page, "/manage/vragen", "Vragen");
   await capture(page, "beheer-aanvragen");
   await page.getByRole("button", { name: "Weigeren", exact: true }).first().click();
-  await expect(dialog(page)).toBeVisible();
+  await expect(button(page, "Annuleer")).toBeVisible();
   await capture(page, "beheer-aanvragen-afwijzen", false);
-  await closeSheet(page);
   await open(page, "/manage/vragen?tab=decided", "Vragen");
   await capture(page, "beheer-aanvragen-behandeld");
 
@@ -134,6 +143,15 @@ test("the manager area of a bakery with a team", async ({ page }) => {
   await expect(dialog(page)).toBeVisible();
   await capture(page, "beheer-team-uitnodigen", false);
   await closeSheet(page);
+  // The toolbar: "Filters" opens statute and access; a chosen filter is a chip.
+  await open(page, "/manage/team", "Team");
+  await button(page, "Filters").click();
+  await page
+    .getByRole("group", { name: "Meer filters" })
+    .getByLabel("Statuut")
+    .selectOption({ index: 1 });
+  await expect(page).toHaveURL(/statuut=/, SETTLED);
+  await capture(page, "beheer-team-filter");
   await open(page, "/manage/team?toon=uitgenodigd", "Team");
   await capture(page, "beheer-team-uitgenodigd");
   await open(page, "/manage/team?toon=uit-dienst", "Team");
@@ -192,9 +210,16 @@ test("the manager area of a bakery with a team", async ({ page }) => {
     .filter({ hasText: "Tablet aan de ingang" })
     .getByRole("button")
     .click();
-  await expect(dialog(page)).toBeVisible();
-  await capture(page, "beheer-kiosks-acties", false);
-  await dialog(page).getByRole("button", { name: "Nieuwe koppelcode" }).click();
+  // A popover under the button; the new code then opens in a modal.
+  await expect(page.locator("[popover]:popover-open")).toBeVisible();
+  await captureAt(
+    page,
+    "beheer-kiosks-acties",
+    { phone: VIEWPORTS.phone },
+    false,
+    true,
+  );
+  await button(page, "Nieuwe koppelcode").click();
   await expect(page.getByTestId("pairing-code")).toBeVisible(SETTLED);
   await capture(page, "beheer-kiosks-code", false);
   await closeSheet(page);
@@ -203,10 +228,12 @@ test("the manager area of a bakery with a team", async ({ page }) => {
   await page.getByRole("button", { name: /^Controleer integriteit/ }).click();
   await expect(page.getByText("Geen breuk gevonden")).toBeVisible(SETTLED);
   await capture(page, "beheer-audit-controle");
-  await button(page, "Filteren").click();
-  await expect(dialog(page)).toBeVisible();
-  await capture(page, "beheer-audit-filter", false);
-  await closeSheet(page);
+  // The list toolbar: a category select, "Filters" for dates and person, chips.
+  await page.getByLabel("Soort gebeurtenis").selectOption({ index: 1 });
+  await expect(page).toHaveURL(/category=/, SETTLED);
+  await button(page, "Filters").click();
+  await expect(page.getByLabel("Vanaf")).toBeVisible();
+  await capture(page, "beheer-audit-filter");
 
   // Loading skeletons: each page's data held back.
   await captureLoading(page, "/manage", "laden-beheer-vandaag");

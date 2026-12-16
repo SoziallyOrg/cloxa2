@@ -42,9 +42,9 @@ test("owner edits a person's name, code, sites and statute; the log shows both",
     statute: "Bediende",
   });
 
-  // 1. "Gegevens wijzigen": name, code, and the site moves from north to south.
+  // 1. "Gegevens" > "Wijzigen": name, code, and the site moves from north to south.
   await openEmployee(page, before);
-  await page.getByRole("button", { name: /^Gegevens wijzigen/ }).click();
+  await page.getByRole("button", { name: /^Gegevens/ }).click();
   const edit = page.getByRole("dialog", { name: "Gegevens wijzigen" });
   await expect(edit.getByRole("checkbox", { name: SITE_NORTH })).toBeChecked();
   await edit.getByLabel("Naam", { exact: true }).fill(after);
@@ -57,16 +57,19 @@ test("owner edits a person's name, code, sites and statute; the log shows both",
     timeout: 15_000,
   });
 
-  // 2. "Statuut wijzigen": bediende to arbeider, after the warning in the sheet.
-  await page.getByRole("button", { name: /^Statuut wijzigen/ }).click();
-  const statute = page.getByRole("dialog", { name: "Statuut wijzigen" });
+  // 2. "Statuut" > "Wijzigen": bediende to arbeider, after the warning, in a form
+  // that opens right under the row (no panel).
+  await page.getByRole("button", { name: /^Statuut/ }).click();
+  const statute = page.locator("form").filter({
+    has: page.getByRole("heading", { name: "Statuut wijzigen" }),
+  });
   await expect(statute).toContainText("De wijziging geldt voor het hele dossier");
   await statute
     .getByLabel("Statuut", { exact: true })
     .selectOption({ label: "Arbeider" });
   await statute.getByRole("button", { name: "Ja, wijzig het statuut" }).click();
   await expect(statute).toBeHidden({ timeout: 15_000 });
-  await expect(page.getByRole("button", { name: /^Statuut wijzigen/ })).toContainText(
+  await expect(page.getByRole("button", { name: /^Statuut/ })).toContainText(
     "Arbeider",
   );
 

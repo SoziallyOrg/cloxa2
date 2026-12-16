@@ -45,10 +45,12 @@ test("owner reads the activity log and verifies the integrity chains", async ({
 
   // 2. Integrity check.
   await page.getByRole("button", { name: "Controleer integriteit" }).click();
-  await expect(page.getByRole("status")).toContainText(
-    "geen breuk in de keten van registraties en logboekregels",
-    { timeout: 15_000 },
-  );
+  // The list toolbar has its own status line (the count): pick the result.
+  await expect(
+    page.getByRole("status").filter({
+      hasText: "geen breuk in de keten van registraties en logboekregels",
+    }),
+  ).toBeVisible({ timeout: 15_000 });
 
   expect(consoleErrors).toEqual([]);
 });

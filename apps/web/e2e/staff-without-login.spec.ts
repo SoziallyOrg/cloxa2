@@ -62,7 +62,7 @@ test("owner adds staff without a login; the PIN clocks them in at the kiosk", as
 
   // The page of the person with a PIN: the statute from the form, and a PIN that is set.
   await openEmployee(admin, withPin);
-  await expect(admin.getByRole("button", { name: /^Statuut wijzigen/ })).toContainText(
+  await expect(admin.getByRole("button", { name: /^Statuut/ })).toContainText(
     "Student",
   );
   await expect(admin.getByRole("button", { name: /^Kiosk-pincode/ })).toContainText(

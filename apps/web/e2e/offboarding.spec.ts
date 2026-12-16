@@ -63,7 +63,7 @@ test("owner offboards and reinstates an employee, and downloads the AVG export",
     await page.goto("/manage/team");
     await page.getByRole("link", { name: EMPLOYEE_NAME }).click();
   }
-  await expect(page).toHaveURL(/\/manage\/medewerker\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/manage\/medewerker\/[0-9a-f-]{36}(\?van=[a-z]+)?$/);
   const detailUrl = page.url();
 
   // 1. "Uit dienst": the row only opens a sheet that explains; its button acts.
