@@ -1,6 +1,6 @@
 # Cloxa — status
 
-Updated 2026-12-15.
+Updated 2026-12-16.
 
 ## Goal & direction
 
@@ -69,10 +69,10 @@ Updated 2026-12-15.
    dropped) + final cross-package security review fixes. Green: 1266 unit, 2039 pgTAP,
    integration, 42 e2e, 14 screens. Left: owner walkthrough on the web, push.
 2. UX pass (plan: `docs/plans/ux-pass.md`, from the Codex review of 2026-12-15 and the
-   owner's notes): phases 0–5 run back to back without asking the owner. Merged: P51
-   fixes, P52 calm shell + own navigation, P53 popovers/edit panels, P54 list filters,
-   P55 batched reads. Running: P57 e2e/screens update (RAM queue), P56 skeletons. Not
-   pushed since 265c7f3.
+   owner's notes): done 2026-12-16. P51 fixes, P52 calm shell + own navigation, P53
+   popovers/edit panels, P54 list filters, P55 batched reads, P56 skeletons per page,
+   P57 e2e/screens (42 e2e, 14 screens green), P58 polish after screenshot review.
+   Not pushed since 265c7f3.
 3. Owner: merge + deploy HQ PR #66, HQ and Cloxa event secrets; one external pinger.
 4. Owner feedback on test round 2 (https://claude.ai/artifact/WcYEVDxX4dkViwnXfJDAxt).
 5. Lawyer review of privacy, voorwaarden, verwerkersovereenkomst; company details.
@@ -86,6 +86,8 @@ Updated 2026-12-15.
   login stays unconfirmed); the invite mail now says to ask for a new invitation. Real
   fix after the pilot?
 - Server Supabase client ignores no-cache headers on cookie writes: fix (needs review)?
+- The shared local DB keeps every e2e kiosk (about 90 rows now); clean up old test
+  kiosks now and then.
 - Known edge cases left: repeated 02:xx times on the autumn DST day in the correction
   form; offset paging can skip a row while events arrive; a few lists still cap at 1000.
 - Later: Expo apps, itsme/eID login, billing, `work_location` corrections, an adjust
