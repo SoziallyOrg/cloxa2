@@ -296,9 +296,13 @@ function TeamListInner({
             </div>
 
             <div className="@container hidden lg:block">
-              <DataTable label={t("manageTeam.heading")}>
+              <DataTable label={t("manageTeam.heading")} fixed>
                 <DataHead>
-                  <SortHeader column="naam" label={t("manageTeam.nameLabel")} />
+                  <SortHeader
+                    column="naam"
+                    label={t("manageTeam.nameLabel")}
+                    className={TEAM_COLUMN_CLASS.name}
+                  />
                   {showRoles ? (
                     <Th className={TEAM_COLUMN_CLASS.role}>
                       {t("manageTeam.roleLabel")}
@@ -315,9 +319,12 @@ function TeamListInner({
                       column="vertrek"
                       label={t("manageTeam.sortLeft")}
                       defaultDir="desc"
+                      className={TEAM_COLUMN_CLASS.status}
                     />
                   ) : (
-                    <Th>{t("manageTeam.statusColumn")}</Th>
+                    <Th className={TEAM_COLUMN_CLASS.status}>
+                      {t("manageTeam.statusColumn")}
+                    </Th>
                   )}
                   {segment === "actief" ? (
                     <SortHeader
@@ -331,7 +338,7 @@ function TeamListInner({
                       {t("manageTeam.lastClockColumn")}
                     </Th>
                   )}
-                  <Th>
+                  <Th className={TEAM_COLUMN_CLASS.actions}>
                     <span className="sr-only">{t("manageTeam.summaryColumn")}</span>
                   </Th>
                 </DataHead>
@@ -349,21 +356,29 @@ function TeamListInner({
                             <Link
                               href={row.href as Route}
                               onClick={(event) => event.stopPropagation()}
-                              className="focus-ring inline-flex min-h-touch-target items-center rounded-control font-bold underline-offset-4 hover:underline"
+                              title={row.name}
+                              className="focus-ring inline-flex min-h-touch-target max-w-full items-center rounded-control font-bold underline-offset-4 hover:underline"
                             >
-                              {row.name}
+                              <span className="line-clamp-2 min-w-0 break-words">
+                                {row.name}
+                              </span>
                             </Link>
                           ) : (
                             <>
-                              <span className="font-bold">{row.name}</span>
-                              <span className="block text-footnote text-ink-2">
+                              <span
+                                title={row.name}
+                                className="line-clamp-2 font-bold break-words"
+                              >
+                                {row.name}
+                              </span>
+                              <span className="block truncate text-footnote text-ink-2">
                                 {row.subtitle}
                               </span>
                             </>
                           )}
                         </Td>
                         {showRoles ? (
-                          <Td className={TEAM_COLUMN_CLASS.role}>
+                          <Td className={cx("truncate", TEAM_COLUMN_CLASS.role)}>
                             {row.role ?? t("common.none")}
                           </Td>
                         ) : null}
@@ -374,12 +389,17 @@ function TeamListInner({
                             t("common.none")
                           )}
                         </Td>
-                        <Td className={TEAM_COLUMN_CLASS.site}>
+                        <Td
+                          title={
+                            row.sites.length > 1 ? row.sites.join(", ") : undefined
+                          }
+                          className={cx("truncate", TEAM_COLUMN_CLASS.site)}
+                        >
                           {row.sites.length > 0
                             ? row.sites.join(", ")
                             : t("common.none")}
                         </Td>
-                        <Td>{statusBadge(row)}</Td>
+                        <Td className={TEAM_COLUMN_CLASS.status}>{statusBadge(row)}</Td>
                         <Td
                           className={cx(
                             "text-ink-2 tabular-nums",

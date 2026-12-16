@@ -8,12 +8,7 @@ import {
 import { cx } from "@/components/ui/cx";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
-import {
-  Skeleton,
-  SkeletonList,
-  SkeletonPanel,
-  SkeletonRegion,
-} from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonList, SkeletonRegion } from "@/components/ui/Skeleton";
 import { SkeletonSidePanel } from "@/components/ui/SkeletonSidePanel";
 
 const DAY_CELLS = ["w-14", "w-16", "w-14", "w-12", "w-16", "w-12"];
@@ -93,9 +88,7 @@ export default function HoursLoading() {
         </div>
       </SkeletonRegion>
       <SkeletonSidePanel>
-        <SkeletonRegion>
-          <SkeletonPanel tabs={false} cards={1} />
-        </SkeletonRegion>
+        <p className="text-body text-ink-2">{t("hours.panelHint")}</p>
       </SkeletonSidePanel>
     </PageContent>
   );

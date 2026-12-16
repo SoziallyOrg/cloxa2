@@ -194,7 +194,13 @@ function SelectField({
   const { values, navigate } = useListNav();
   const id = useId();
   return (
-    <div className={cx("flex flex-col gap-1", hideLabel && "min-w-48")}>
+    <div
+      className={cx(
+        "flex flex-col gap-1",
+        // Phones: the primary select takes the row beside "Filters".
+        hideLabel && "min-w-0 flex-1 md:min-w-48 md:flex-none",
+      )}
+    >
       <label
         htmlFor={id}
         className={hideLabel ? "sr-only" : "text-subhead font-semibold text-ink-2"}
@@ -278,11 +284,13 @@ function SortSelect({ sort }: { sort: ToolbarSort }) {
   const id = useId();
   const current = `${values.sort ?? ""}:${values.dir ?? ""}`;
   return (
-    <div className={cx("flex items-center", sort.mobileOnly && "lg:hidden")}>
+    <div
+      className={cx("flex items-center max-md:w-full", sort.mobileOnly && "lg:hidden")}
+    >
       <label htmlFor={id} className="sr-only">
         {t("list.sortLabel")}
       </label>
-      <div className="relative">
+      <div className="relative max-md:w-full">
         <select
           id={id}
           value={current}
@@ -290,7 +298,7 @@ function SortSelect({ sort }: { sort: ToolbarSort }) {
             const [key, dir] = event.target.value.split(":");
             navigate({ sort: key ?? null, dir: dir ?? null });
           }}
-          className={cx(FIELD, "appearance-none pr-9 pl-3")}
+          className={cx(FIELD, "appearance-none pr-9 pl-3 max-md:w-full")}
         >
           {sort.options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -354,9 +362,9 @@ export function ListToolbar({
   return (
     <div className="flex flex-col gap-3">
       {search || primary.length > 0 || secondary.length > 0 ? (
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end">
           {search ? (
-            <label className="relative block min-w-56 flex-1 md:max-w-md">
+            <label className="relative block w-full md:w-auto md:max-w-md md:min-w-56 md:flex-1">
               <span className="sr-only">{search.label}</span>
               <Search
                 aria-hidden="true"
@@ -374,42 +382,45 @@ export function ListToolbar({
               />
             </label>
           ) : null}
-          {primary.map((filter) => (
-            <SelectField key={filter.key} filter={filter} hideLabel />
-          ))}
-          {secondary.length > 0 ? (
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-controls={panelId}
-              aria-label={
-                secondaryActive > 0
-                  ? t("list.filtersButtonActive", { count: secondaryActive })
-                  : undefined
-              }
-              onClick={() => setOpen((value) => !value)}
-              className={cx(
-                FIELD,
-                "focus-ring inline-flex items-center gap-2 px-4 font-semibold pressable",
-                open && "bg-fill",
-              )}
-            >
-              <SlidersHorizontal
-                aria-hidden="true"
-                className="size-5"
-                strokeWidth={1.75}
-              />
-              {t("list.filtersButton")}
-              {secondaryActive > 0 ? (
-                <span
+          {/* Phones: select and "Filters" share one row; from md they sit in the main row. */}
+          <div className="flex items-end gap-3 md:contents">
+            {primary.map((filter) => (
+              <SelectField key={filter.key} filter={filter} hideLabel />
+            ))}
+            {secondary.length > 0 ? (
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={panelId}
+                aria-label={
+                  secondaryActive > 0
+                    ? t("list.filtersButtonActive", { count: secondaryActive })
+                    : undefined
+                }
+                onClick={() => setOpen((value) => !value)}
+                className={cx(
+                  FIELD,
+                  "focus-ring inline-flex shrink-0 items-center gap-2 px-4 font-semibold pressable",
+                  open && "bg-fill",
+                )}
+              >
+                <SlidersHorizontal
                   aria-hidden="true"
-                  className="inline-flex min-w-6 items-center justify-center rounded-full bg-forest px-1.5 text-footnote font-bold text-white"
-                >
-                  {secondaryActive}
-                </span>
-              ) : null}
-            </button>
-          ) : null}
+                  className="size-5"
+                  strokeWidth={1.75}
+                />
+                {t("list.filtersButton")}
+                {secondaryActive > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex min-w-6 items-center justify-center rounded-full bg-forest px-1.5 text-footnote font-bold text-white"
+                  >
+                    {secondaryActive}
+                  </span>
+                ) : null}
+              </button>
+            ) : null}
+          </div>
         </div>
       ) : null}
 
