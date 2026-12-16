@@ -456,6 +456,7 @@ function TeamListInner({
         title={selected?.name ?? t("manageToday.panelTitle")}
         sheetOpen={selected !== null}
         onSheetClose={() => setSelectedId(null)}
+        empty={selected === null}
       >
         {selected ? (
           <div className="flex flex-col gap-5">
@@ -496,9 +497,7 @@ function TeamListInner({
               />
             ) : null}
           </div>
-        ) : (
-          <p className="text-callout text-ink-2">{t("manageTeam.detailHint")}</p>
-        )}
+        ) : null}
       </SidePanel>
     </div>
   );

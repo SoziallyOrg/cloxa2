@@ -295,7 +295,11 @@ export function KioskRow(props: KioskRowProps) {
             {t("ui.change")}
             <ChevronDown aria-hidden="true" className="size-4" strokeWidth={2.25} />
           </>,
-          "focus-ring mr-2 inline-flex min-h-touch-target shrink-0 items-center gap-1 rounded-control px-3 text-body font-semibold text-forest pressable disabled:opacity-60",
+          cx(
+            "mr-2 shrink-0",
+            buttonClassName("secondary", "sm"),
+            pending && "opacity-60",
+          ),
         )}
         aria-busy={pending || undefined}
       />

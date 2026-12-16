@@ -86,7 +86,7 @@ export function AccountMenu({
         triggerClassName={TRIGGER[placement]}
         label={t("account.open")}
         align={sidebar ? "start" : "end"}
-        {...(sidebar ? { className: "w-64" } : {})}
+        matchTriggerWidth={sidebar}
       >
         <PopoverHeading>{fullName}</PopoverHeading>
         {links.map(({ href, label, icon: Icon }) => (

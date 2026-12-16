@@ -10,7 +10,6 @@ import {
   SkeletonTable,
   SkeletonToolbar,
 } from "@/components/ui/Skeleton";
-import { SkeletonSidePanel } from "@/components/ui/SkeletonSidePanel";
 
 /**
  * Aanvragen while it loads: the segments, the toolbar, complete cards below
@@ -58,9 +57,6 @@ export default function RequestsLoading() {
           />
         </div>
       </SkeletonRegion>
-      <SkeletonSidePanel>
-        <p className="text-callout text-ink-2">{t("manageVragen.detailHint")}</p>
-      </SkeletonSidePanel>
     </PageContent>
   );
 }

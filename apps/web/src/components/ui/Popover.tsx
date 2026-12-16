@@ -43,6 +43,8 @@ export interface PopoverProps {
   label: string;
   /** `start`: the panel's left edge meets the trigger's; `end`: the right edges meet. */
   align?: "start" | "end";
+  /** At least as wide as the trigger, so it reads as one piece with it (the sidebar account button). */
+  matchTriggerWidth?: boolean;
   /** Extra classes on the panel (width). */
   className?: string;
   children: ReactNode;
@@ -74,6 +76,7 @@ export function Popover({
   disabled = false,
   label,
   align = "start",
+  matchTriggerWidth = false,
   className,
   children,
 }: PopoverProps) {
@@ -107,6 +110,9 @@ export function Popover({
     }
 
     const place = () => {
+      if (matchTriggerWidth) {
+        panel.style.setProperty("min-width", `${button.offsetWidth}px`);
+      }
       const result = placePopover({
         trigger: button.getBoundingClientRect(),
         // The natural height: a previous max-height must not shrink the measure.
@@ -143,7 +149,7 @@ export function Popover({
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [id, align]);
+  }, [id, align, matchTriggerWidth]);
 
   return (
     <PopoverContext value={value}>
@@ -163,6 +169,7 @@ export function Popover({
         popover="auto"
         aria-label={label}
         data-align={align}
+        {...(matchTriggerWidth ? { "data-match-width": "" } : {})}
         className={cx(PANEL, className)}
       >
         {children}

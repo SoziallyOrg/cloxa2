@@ -37,7 +37,7 @@ export function placePopover({
   panel,
   viewport,
   align,
-  gap = 6,
+  gap = 4,
   margin = 8,
 }: PopoverPlacementInput): PopoverPlacement {
   const below = viewport.height - trigger.bottom - gap - margin;

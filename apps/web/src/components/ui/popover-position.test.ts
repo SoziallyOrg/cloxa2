@@ -18,7 +18,7 @@ describe("placePopover", () => {
       viewport,
       align: "start",
     });
-    expect(result).toMatchObject({ placement: "below", top: 154, left: 20 });
+    expect(result).toMatchObject({ placement: "below", top: 152, left: 20 });
   });
 
   it("aligns the right edges for align end", () => {
@@ -39,7 +39,7 @@ describe("placePopover", () => {
       align: "start",
     });
     expect(result.placement).toBe("above");
-    expect(result.top).toBe(700 - 6 - 160);
+    expect(result.top).toBe(700 - 4 - 160);
   });
 
   it("stays below when above is no roomier", () => {
@@ -50,7 +50,7 @@ describe("placePopover", () => {
       align: "start",
     });
     expect(result.placement).toBe("below");
-    expect(result.maxHeight).toBe(800 - 78 - 6 - 8);
+    expect(result.maxHeight).toBe(800 - 78 - 4 - 8);
   });
 
   it("places a tall panel above and keeps it inside the width", () => {
@@ -61,8 +61,8 @@ describe("placePopover", () => {
       align: "start",
     });
     expect(result.placement).toBe("above");
-    expect(result.maxHeight).toBe(700 - 6 - 8);
-    expect(result.top).toBe(700 - 6 - 600);
+    expect(result.maxHeight).toBe(700 - 4 - 8);
+    expect(result.top).toBe(700 - 4 - 600);
     expect(result.left).toBe(400 - 240 - 8);
   });
 });

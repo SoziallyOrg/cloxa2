@@ -129,6 +129,7 @@ export function RequestsBoard({
         title={selected?.employeeName ?? t("manageToday.panelTitle")}
         sheetOpen={selected !== null}
         onSheetClose={() => setSelectedId(null)}
+        empty={selected === null}
       >
         {selected ? (
           <div className="flex flex-col gap-3">
@@ -143,9 +144,7 @@ export function RequestsBoard({
               {...rejectNoteFor(selected.id)}
             />
           </div>
-        ) : (
-          <p className="text-callout text-ink-2">{t("manageVragen.detailHint")}</p>
-        )}
+        ) : null}
       </SidePanel>
     </>
   );

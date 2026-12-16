@@ -20,17 +20,12 @@ export function isWideManagePage(pathname: string): boolean {
 }
 
 /**
- * Which pages fill the docked detail column (`SidePanel`): Vandaag, Team and
- * Vragen for managers, Uren for employees. The frame reserves the 330px
- * column from the first render on these, so the page never changes width
- * after hydration.
+ * Pages whose docked detail column (`SidePanel`) always has content: Vandaag.
+ * The frame reserves the 330px column from the first render there, so the
+ * page never changes width after hydration. Team, Vragen and Uren show the
+ * column only once something is chosen (`SidePanel` `empty`).
  */
-const SIDE_PANEL_PATHS = [
-  "/manage",
-  "/manage/team",
-  "/manage/vragen",
-  "/app/uren",
-] as const;
+const SIDE_PANEL_PATHS = ["/manage"] as const;
 
 export function usesSidePanel(pathname: string): boolean {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;

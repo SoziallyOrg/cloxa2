@@ -297,6 +297,11 @@
   display: none;
 }
 
+/* The trigger of an open popover looks pressed, so the two read as one piece. */
+button:has(+ .popover-panel:popover-open) {
+  background-color: var(--color-fill);
+}
+
 /* Without anchor positioning: hidden for the one frame before it is placed. */
 .popover-panel[data-placing] {
   visibility: hidden;
@@ -306,7 +311,10 @@
   .popover-panel[data-anchored] {
     position-area: block-end span-inline-end;
     position-try-fallbacks: flip-block;
-    margin-block: 6px;
+    margin-block: 4px;
+  }
+  .popover-panel[data-anchored][data-match-width] {
+    min-width: anchor-size(width);
   }
   .popover-panel[data-anchored][data-align="end"] {
     position-area: block-end span-inline-start;

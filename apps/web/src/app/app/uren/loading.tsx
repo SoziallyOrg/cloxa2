@@ -9,7 +9,6 @@ import { cx } from "@/components/ui/cx";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
 import { Skeleton, SkeletonList, SkeletonRegion } from "@/components/ui/Skeleton";
-import { SkeletonSidePanel } from "@/components/ui/SkeletonSidePanel";
 
 const DAY_CELLS = ["w-14", "w-16", "w-14", "w-12", "w-16", "w-12"];
 
@@ -87,9 +86,6 @@ export default function HoursLoading() {
           <Skeleton className="h-touch-target w-48 rounded-control" />
         </div>
       </SkeletonRegion>
-      <SkeletonSidePanel>
-        <p className="text-body text-ink-2">{t("hours.panelHint")}</p>
-      </SkeletonSidePanel>
     </PageContent>
   );
 }

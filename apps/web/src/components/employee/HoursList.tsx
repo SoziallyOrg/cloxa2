@@ -147,12 +147,9 @@ export function HoursList({ days }: HoursListProps) {
         title={selected?.longDate ?? t("hours.heading")}
         sheetOpen={selected !== null}
         onSheetClose={() => setSelectedKey(null)}
+        empty={selected === null}
       >
-        {selected ? (
-          <DayDetail day={selected} />
-        ) : (
-          <p className="text-body text-ink-2">{t("hours.panelHint")}</p>
-        )}
+        {selected ? <DayDetail day={selected} /> : null}
       </SidePanel>
     </>
   );

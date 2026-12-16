@@ -33,20 +33,17 @@ describe("isWideManagePage", () => {
 });
 
 describe("usesSidePanel", () => {
-  it("reserves the detail column on Vandaag, Team, Vragen and Uren", () => {
-    for (const path of [
-      "/manage",
-      "/manage/team",
-      "/manage/vragen",
-      "/app/uren",
-      "/manage/team/",
-    ]) {
+  it("reserves the detail column only on Vandaag, where it always has content", () => {
+    for (const path of ["/manage", "/manage/"]) {
       expect(usesSidePanel(path), path).toBe(true);
     }
   });
 
   it("leaves every other page at its full width", () => {
     for (const path of [
+      "/manage/team",
+      "/manage/vragen",
+      "/app/uren",
       "/manage/week",
       "/manage/medewerker/abc",
       "/manage/meer",

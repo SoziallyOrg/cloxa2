@@ -12,7 +12,6 @@ import {
   SkeletonTable,
   SkeletonToolbar,
 } from "@/components/ui/Skeleton";
-import { SkeletonSidePanel } from "@/components/ui/SkeletonSidePanel";
 
 /**
  * Team while it loads: segments, the add-person action, the toolbar and the
@@ -75,9 +74,6 @@ export default function TeamLoading() {
           </div>
         </div>
       </SkeletonRegion>
-      <SkeletonSidePanel>
-        <p className="text-callout text-ink-2">{t("manageTeam.detailHint")}</p>
-      </SkeletonSidePanel>
     </PageContent>
   );
 }

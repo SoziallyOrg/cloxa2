@@ -70,7 +70,11 @@ export function SidePanelHost({
           aria-label={t("shell.sidePanelLabel")}
           className={cx(
             "sticky top-0 h-dvh w-side-panel shrink-0 overflow-y-auto border-l border-line bg-card p-5",
-            reserved || filled > 0 ? "hidden xl:block" : "hidden",
+            reserved
+              ? "hidden xl:block"
+              : filled > 0
+                ? "hidden motion-safe:animate-panel-in xl:block"
+                : "hidden",
           )}
         >
           <div ref={setTarget} className="peer" />
@@ -89,11 +93,16 @@ export interface SidePanelProps {
   /** Below 1280px only: whether the panel is open (e.g. a person is selected). Ignored on desktop. */
   sheetOpen?: boolean;
   onSheetClose?: () => void;
+  /**
+   * Nothing to show yet (no selection). On desktop the column then takes no
+   * space at all, so the list gets the full width; it slides in on a choice.
+   */
+  empty?: boolean;
   children: ReactNode;
 }
 
 /**
- * Context for the current selection. Wide desktop (>= 1280px): rendered in the
+ * Context for the current selection (`empty` while there is none). Wide desktop (>= 1280px): rendered in the
  * side panel. Below that: the same content in an `EditPanel` (a drawer, or a full screen
  * on phones), opened by the page.
  * Rendered in one place only, so ids and form fields never double up.
@@ -102,6 +111,7 @@ export function SidePanel({
   title,
   sheetOpen = false,
   onSheetClose,
+  empty = false,
   children,
 }: SidePanelProps) {
   const context = use(SidePanelContext);
@@ -109,9 +119,10 @@ export function SidePanel({
   const { target, register } = context;
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, noDesktopOnServer);
 
-  useEffect(() => register(), [register]);
+  const shown = desktop && !empty;
+  useEffect(() => (shown ? register() : undefined), [register, shown]);
 
-  if (desktop) return target ? createPortal(children, target) : null;
+  if (desktop) return target && !empty ? createPortal(children, target) : null;
   return (
     <EditPanel open={sheetOpen} onClose={onSheetClose ?? noop} title={title}>
       {children}
