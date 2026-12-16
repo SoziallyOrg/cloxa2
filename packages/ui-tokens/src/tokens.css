@@ -1,0 +1,339 @@
+/*
+ * Tailwind 4 theme tokens: identity D, "Signaal + ring" (docs/design.md).
+ * Keep in sync with `tokens.ts`. Light only: the forest surfaces are the
+ * "dark" of the brand. Colour means status, and every status carries a word.
+ * Where an older token name is still meaningful it stays and is remapped
+ * (`surface` = a white card, `grouped` = the paper page, ...).
+ */
+@theme {
+  --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
+
+  --color-ink: #10231b;
+  /* Secondary text: >= 4.5:1 on paper and on card. */
+  --color-ink-2: #5f6b64;
+  /* Tertiary: only for 18px+ or non-essential text, icons (>= 3:1). */
+  --color-ink-3: #78837c;
+  --color-paper: #f5f6f1;
+  --color-card: #ffffff;
+  --color-line: #e2e5dc;
+  /* Soft fill on paper or card: quiet notices, avatars. */
+  --color-fill: #edefe7;
+
+  /* Legacy names, remapped: row groups are white cards on the paper page. */
+  --color-grouped: #f5f6f1;
+  --color-surface: #ffffff;
+  --color-separator: #e2e5dc;
+  --color-pressed: #edefe7;
+  /* Timeline track and progress track; the toggle container is `toggle`. */
+  --color-track: #edefe7;
+  --color-toggle: #e6e9df;
+  --color-thumb: #ffffff;
+  /* Input borders: >= 3:1 on white and paper. */
+  --color-field: #7f8a83;
+
+  --color-forest: #0e4a33;
+  --color-forest-deep: #0a3626;
+  /* Lime is only ever a background (with forest-deep text) or a dot. */
+  --color-lime: #b5f04e;
+  --color-leaf: #1fa855;
+  --color-on-forest-2: #b7d2c4;
+  --color-idle: #dde1d6;
+  --color-idle-bar: #aeb6ad;
+
+  /* Status: always paired with a word, never colour alone. */
+  --color-working: #0e4a33;
+  --color-break: #f6c453;
+  --color-break-ink: #6b4a00;
+  /* Text and buttons (white on it >= 4.5:1). The brighter bar red is below. */
+  --color-attention: #bf3623;
+  --color-danger: #bf3623;
+  --color-danger-bar: #d8432e;
+  --color-working-tint: rgb(14 74 51 / 0.1);
+  --color-break-tint: rgb(246 196 83 / 0.3);
+  --color-attention-tint: #fce4de;
+  --color-danger-tint: #fce4de;
+  --color-danger-tint-ink: #6f1e12;
+
+  /* Type: bold, tight numbers and titles; calm 18px body. */
+  --text-large-title: 36px;
+  --text-large-title--line-height: 40px;
+  --text-large-title--font-weight: 800;
+  --text-large-title--letter-spacing: -0.03em;
+  --text-title-1: 30px;
+  --text-title-1--line-height: 34px;
+  --text-title-1--font-weight: 700;
+  --text-title-1--letter-spacing: -0.025em;
+  --text-title-2: 24px;
+  --text-title-2--line-height: 28px;
+  --text-title-2--font-weight: 700;
+  --text-title-2--letter-spacing: -0.02em;
+  --text-title-3: 20px;
+  --text-title-3--line-height: 25px;
+  --text-title-3--font-weight: 700;
+  --text-title-3--letter-spacing: -0.01em;
+  --text-section: 18px;
+  --text-section--line-height: 24px;
+  --text-section--font-weight: 700;
+  --text-headline: 18px;
+  --text-headline--line-height: 23px;
+  --text-headline--font-weight: 700;
+  --text-body: 18px;
+  --text-body--line-height: 1.4;
+  --text-callout: 17px;
+  --text-callout--line-height: 22px;
+  --text-subhead: 16px;
+  --text-subhead--line-height: 21px;
+  --text-footnote: 14.5px;
+  --text-footnote--line-height: 19px;
+  --text-caption: 13.5px;
+  --text-caption--line-height: 18px;
+  --text-caption--font-weight: 700;
+  --text-caption-2: 12.5px;
+  --text-caption-2--line-height: 16px;
+  --text-caption-2--font-weight: 600;
+
+  --text-display: 88px;
+  --text-display--line-height: 1;
+  --text-display--font-weight: 800;
+  --text-display--letter-spacing: -0.04em;
+  --text-title: 34px;
+  --text-title--line-height: 1.1;
+  --text-title--font-weight: 800;
+  --text-title--letter-spacing: -0.03em;
+  --text-number: 36px;
+  --text-number--line-height: 1.1;
+  --text-number--font-weight: 700;
+  --text-number--letter-spacing: -0.03em;
+  --text-base: 18px;
+  --text-base--line-height: 1.4;
+  --text-sm: 16px;
+  --text-sm--line-height: 1.4;
+
+  /* Buttons and nav items 12; rows and cards 14-20; clock block 20; hero 32. */
+  --radius-control: 12px;
+  --radius-group: 16px;
+  --radius-list: 16px;
+  --radius-card: 18px;
+  --radius-sheet: 20px;
+  --radius-alert: 20px;
+  --radius-clock: 20px;
+  --radius-hero: 32px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  --shadow-card: 0 1px 2px rgb(16 35 27 / 0.06);
+
+  /* Sizes on the 4px grid. */
+  --spacing-touch-target: 48px;
+  --spacing-bar-button: 48px;
+  --spacing-control: 56px;
+  --spacing-row: 56px;
+  --spacing-row-two-line: 64px;
+  --spacing-primary-action: 72px;
+  --spacing-nav-bar: 48px;
+  --spacing-tab-bar: 68px;
+  --spacing-sidebar: 244px;
+  --spacing-sidebar-icons: 92px;
+  --spacing-side-panel: 330px;
+  --spacing-edit-panel: 400px;
+  --spacing-edit-panel-wide: 440px;
+  --spacing-readable: 720px;
+  --spacing-main: 1200px;
+  --spacing-inset: 16px;
+  --spacing-gutter: 20px;
+  --spacing-gutter-desktop: 32px;
+  --spacing-section: 28px;
+  --spacing-kiosk-tile: 120px;
+  --spacing-pin-key: 88px;
+
+  /*
+   * Motion: four durations and two curves, nothing else. Pages never slide;
+   * only small feedback, popovers, panels and confirmations move.
+   */
+  --duration-feedback: 100ms;
+  --duration-popover: 120ms;
+  --duration-panel: 180ms;
+  --duration-confirmation: 200ms;
+  --ease-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --animate-panel-in: panel-in var(--duration-panel) var(--ease-enter);
+  --animate-panel-out: panel-out var(--duration-popover) var(--ease-exit) forwards;
+  --animate-popover-in: popover-in var(--duration-popover) var(--ease-enter);
+  --animate-alert-in: alert-in var(--duration-popover) var(--ease-enter);
+  --animate-fade-in: fade-in var(--duration-popover) var(--ease-enter);
+  --animate-fade-out: fade-out var(--duration-feedback) var(--ease-exit) forwards;
+  --animate-pop-in: pop-in var(--duration-confirmation) var(--ease-enter);
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+  /* A loading region: fades in after 150ms (no flash on fast navigation), then pulses as one block. */
+  --animate-skeleton:
+    skeleton-in 120ms var(--ease-enter) 150ms both,
+    shimmer 1.4s ease-in-out 270ms infinite;
+  --animate-activity: activity 1.6s linear infinite;
+  --animate-now-pulse: now-pulse 2s ease-in-out infinite;
+
+  /* The edit panel's drawer: a short slide from the right edge, with a fade. */
+  @keyframes panel-in {
+    from {
+      transform: translateX(24px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes panel-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      transform: translateX(24px);
+      opacity: 0;
+    }
+  }
+  /* Popovers: opacity and 4px, nothing more. */
+  @keyframes popover-in {
+    from {
+      transform: translateY(-4px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes alert-in {
+    from {
+      transform: scale(0.96);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes fade-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      transform: scale(0.92);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes activity {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes skeleton-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes shimmer {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.55;
+    }
+  }
+  /* The "now" dot in the logo ring: a gentle glow, never a blink. */
+  @keyframes now-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.45;
+    }
+  }
+}
+
+/*
+ * Popover panel (components/ui/Popover). Positioned by CSS anchor positioning
+ * where it exists: the trigger gets `anchor-name`, the panel `position-anchor`
+ * (both set from JS, never inline markup). Without it the same panel is
+ * `position: fixed` and gets top/left from the trigger's rect (Popover.tsx).
+ */
+.popover-panel {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-height: min(24rem, 70dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/*
+ * Closed means gone. The panel's own `display: flex` (a utility) would
+ * otherwise beat the browser's `[popover]:not(:popover-open) { display: none }`,
+ * leaving every closed popover painted and in the accessibility tree.
+ */
+.popover-panel:not(:popover-open) {
+  display: none;
+}
+
+/* The trigger of an open popover looks pressed, so the two read as one piece. */
+button:has(+ .popover-panel:popover-open) {
+  background-color: var(--color-fill);
+}
+
+/* Without anchor positioning: hidden for the one frame before it is placed. */
+.popover-panel[data-placing] {
+  visibility: hidden;
+}
+
+@supports (position-area: block-end) {
+  .popover-panel[data-anchored] {
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block;
+    margin-block: 4px;
+  }
+  .popover-panel[data-anchored][data-match-width] {
+    min-width: anchor-size(width);
+  }
+  .popover-panel[data-anchored][data-align="end"] {
+    position-area: block-end span-inline-start;
+  }
+}
+
+/* A shared, always-visible focus style applied via a class, never inline
+   styles (the CSP forbids those): 2px forest outline, 2px offset; on forest
+   surfaces (`.on-forest`) it is lime. */
+.focus-ring {
+  outline: none;
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 2px;
+}
+
+.on-forest .focus-ring:focus-visible,
+.focus-ring.on-forest:focus-visible {
+  outline-color: var(--color-lime);
+}
