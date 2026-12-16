@@ -378,7 +378,10 @@ function TeamListInner({
                           )}
                         </Td>
                         {showRoles ? (
-                          <Td className={cx("truncate", TEAM_COLUMN_CLASS.role)}>
+                          <Td
+                            className={cx("truncate", TEAM_COLUMN_CLASS.role)}
+                            title={row.role ?? undefined}
+                          >
                             {row.role ?? t("common.none")}
                           </Td>
                         ) : null}
