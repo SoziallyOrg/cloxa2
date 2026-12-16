@@ -56,7 +56,7 @@ const supportsAnchors = () =>
 
 /**
  * A small anchored panel under its trigger: choices, an account menu, row
- * actions. A native `popover="auto"` opened by `popovertarget`: Esc and a
+ * actions. A native `popover="auto"` opened by its trigger (`popoverTargetElement`): Esc and a
  * tap outside close it, focus returns to the trigger, it sits in the top
  * layer (never clipped). Positioned with CSS anchor positioning (it flips
  * above near the bottom edge); browsers without it get the same placement
@@ -88,12 +88,18 @@ export function Popover({
     const panel = panelRef.current;
     if (!button || !panel) return;
 
+    // The trigger is wired here, not in the markup: a tap before hydration
+    // would open the panel natively, unplaced, and it would jump once the
+    // page went live. Until then the tap does nothing.
+    button.popoverTargetElement = panel;
+
     if (supportsAnchors()) {
       const name = `--pop-${id.replace(/[^a-zA-Z0-9]/g, "")}`;
       button.style.setProperty("anchor-name", name);
       panel.style.setProperty("position-anchor", name);
       panel.setAttribute("data-anchored", "");
       return () => {
+        button.popoverTargetElement = null;
         button.style.removeProperty("anchor-name");
         panel.style.removeProperty("position-anchor");
         panel.removeAttribute("data-anchored");
@@ -131,6 +137,7 @@ export function Popover({
     panel.addEventListener("beforetoggle", onBeforeToggle);
     panel.addEventListener("toggle", onToggle);
     return () => {
+      button.popoverTargetElement = null;
       panel.removeEventListener("beforetoggle", onBeforeToggle);
       panel.removeEventListener("toggle", onToggle);
       window.removeEventListener("resize", place);
@@ -143,7 +150,7 @@ export function Popover({
       <button
         ref={triggerRef}
         type="button"
-        popoverTarget={id}
+        aria-controls={id}
         disabled={disabled}
         {...(triggerLabel ? { "aria-label": triggerLabel } : {})}
         className={triggerClassName}

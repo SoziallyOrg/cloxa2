@@ -129,9 +129,8 @@ export async function revokeKiosk(admin: Page, kioskName: string): Promise<void>
   await admin.reload();
   const item = admin.getByRole("row").filter({ hasText: kioskName });
   // The list only grows (revoked kiosks stay as rows), so the newest row sits far
-  // down. A "Beheren" tap before hydration opens the popover natively, and the
-  // page then resets its scroll and re-anchors the panel under the click. The
-  // popover's own effect sets `data-anchored`: wait for that, then scroll.
+  // down. "Beheren" only opens its popover once the page has hydrated; the
+  // popover's own effect then sets `data-anchored`: wait for that, then scroll.
   await expect(item.locator("[popover]")).toHaveAttribute("data-anchored", "");
   await item.scrollIntoViewIfNeeded();
   await item.getByRole("button", { name: "Beheren" }).click();
