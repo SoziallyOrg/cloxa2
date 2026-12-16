@@ -25,10 +25,14 @@ export default function TodayLoading() {
         refresh
         subtitle={<Skeleton className="h-4 w-44" />}
         trailing={
-          <span className="hidden items-center gap-2 md:flex">
-            <SkeletonAction />
-            <SkeletonAction />
-          </span>
+          <>
+            <SkeletonAction className="w-[172px] md:w-[232px]" />
+            <SkeletonAction className="w-[126px] xl:hidden" />
+            <span className="hidden items-center gap-2 md:flex">
+              <SkeletonAction className="w-[156px]" />
+              <SkeletonAction className="w-[243px]" />
+            </span>
+          </>
         }
       />
       <SkeletonRegion className="@container flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">

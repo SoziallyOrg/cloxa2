@@ -7,16 +7,26 @@ export interface DataTableProps {
   label: string;
   children: ReactNode;
   className?: string;
+  /** Columns have the widths their headers set (`table-fixed`), long text must clamp. */
+  fixed?: boolean;
 }
 
 /**
  * A real table for desktop: a white card, quiet header row, hairlines between
  * rows. It scrolls sideways inside its card instead of breaking the page.
  */
-export function DataTable({ label, children, className }: DataTableProps) {
+export function DataTable({
+  label,
+  children,
+  className,
+  fixed = false,
+}: DataTableProps) {
   return (
     <div className={cx("overflow-x-auto rounded-card bg-card shadow-card", className)}>
-      <table aria-label={label} className="w-full border-collapse text-left">
+      <table
+        aria-label={label}
+        className={cx("w-full border-collapse text-left", fixed && "table-fixed")}
+      >
         {children}
       </table>
     </div>
@@ -111,13 +121,17 @@ export function Td({
   children,
   align = "left",
   className,
+  title,
 }: {
   children: ReactNode;
   align?: "left" | "right";
   className?: string;
+  /** The full text of a cell that clamps or truncates. */
+  title?: string | undefined;
 }) {
   return (
     <td
+      title={title}
       className={cx(
         "min-h-14 px-4 py-3 align-middle text-callout",
         align === "right" && "text-right",
