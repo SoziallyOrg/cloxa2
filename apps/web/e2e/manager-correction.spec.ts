@@ -148,9 +148,7 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
   await manager.goto("/manage/meer/exports");
   // Earlier runs left exports signed with another (per-run) key: the new row is the
   // one whose download link was not there before, never just "the first link".
-  const csvLinks = manager.locator(
-    'a[href^="/manage/meer/exports/"][href$="/csv"]',
-  );
+  const csvLinks = manager.locator('a[href^="/manage/meer/exports/"][href$="/csv"]');
   const exportBases = () =>
     csvLinks.evaluateAll((links) =>
       links.map((link) => (link.getAttribute("href") ?? "").replace(/\/csv$/, "")),
