@@ -129,7 +129,7 @@ export function HoursList({ days }: HoursListProps) {
                 type="button"
                 aria-haspopup="dialog"
                 aria-pressed={selectedKey === day.key}
-                onClick={() => setSelectedKey(day.key)}
+                onClick={() => setSelectedKey(selectedKey === day.key ? null : day.key)}
                 className={cx(
                   HOURS_ROW_GRID,
                   "focus-ring w-full rounded-control bg-card px-4 py-3 text-left pressable shadow-card",
@@ -145,9 +145,8 @@ export function HoursList({ days }: HoursListProps) {
 
       <SidePanel
         title={selected?.longDate ?? t("hours.heading")}
-        sheetOpen={selected !== null}
-        onSheetClose={() => setSelectedKey(null)}
-        empty={selected === null}
+        open={selected !== null}
+        onClose={() => setSelectedKey(null)}
       >
         {selected ? <DayDetail day={selected} /> : null}
       </SidePanel>
@@ -168,7 +167,6 @@ function DayDetail({ day }: { day: HoursDay }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="hidden text-title-2 xl:block">{day.longDate}</h2>
       <DayBar
         work={day.work}
         breaks={day.breaks}

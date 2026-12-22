@@ -126,24 +126,19 @@ export function RequestsBoard({
       </div>
 
       <SidePanel
-        title={selected?.employeeName ?? t("manageToday.panelTitle")}
-        sheetOpen={selected !== null}
-        onSheetClose={() => setSelectedId(null)}
-        empty={selected === null}
+        // The card below already starts with the person's name.
+        title={t("manageVragen.detailHeading")}
+        open={selected !== null}
+        onClose={() => setSelectedId(null)}
       >
         {selected ? (
-          <div className="flex flex-col gap-3">
-            <h2 className="hidden text-title-2 xl:block">
-              {t("manageVragen.detailHeading")}
-            </h2>
-            <RequestCard
-              key={selected.id}
-              request={selected}
-              surface="soft"
-              {...actions}
-              {...rejectNoteFor(selected.id)}
-            />
-          </div>
+          <RequestCard
+            key={selected.id}
+            request={selected}
+            surface="soft"
+            {...actions}
+            {...rejectNoteFor(selected.id)}
+          />
         ) : null}
       </SidePanel>
     </>

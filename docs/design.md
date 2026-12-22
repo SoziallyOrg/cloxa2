@@ -151,7 +151,8 @@ Glossary (one word per concept; `packages/i18n/src/terminology.test.ts` guards i
   only on a row that goes to another screen, an action label ("Wijzigen") otherwise.
 - The detail column never stands empty. Vandaag always fills it and reserves it from the
   first render (`usesSidePanel`); Team, Vragen and Uren show it only once a row is
-  chosen (`SidePanel` `empty`), so the list has the full width until then.
+  chosen, so the list has the full width until then. A chosen column has a heading and
+  "Sluiten", like the drawer on smaller screens; only Vandaag's column is `pinned`.
 - A dropdown (Popover) sits 4px from its trigger, and the trigger looks pressed while it
   is open. Triggers are real buttons with a visible box, never bare text.
 

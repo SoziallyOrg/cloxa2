@@ -79,8 +79,9 @@ export function TodayBoard({
       )}
       <SidePanel
         title={selected?.name ?? t("manageToday.panelTitle")}
-        sheetOpen={selected !== null || requestsPanel.open}
-        onSheetClose={() => {
+        pinned
+        open={selected !== null || requestsPanel.open}
+        onClose={() => {
           select(null);
           requestsPanel.setOpen(false);
         }}

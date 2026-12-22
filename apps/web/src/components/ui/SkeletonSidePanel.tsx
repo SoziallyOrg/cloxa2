@@ -13,5 +13,9 @@ import { SidePanel } from "./SidePanel";
  * The real page's `SidePanel` takes over when it mounts.
  */
 export function SkeletonSidePanel({ children }: { children: ReactNode }) {
-  return <SidePanel title={t("ui.loadingContent")}>{children}</SidePanel>;
+  return (
+    <SidePanel title={t("ui.loadingContent")} pinned>
+      {children}
+    </SidePanel>
+  );
 }

@@ -1813,7 +1813,6 @@ export const catalog = {
     clockBarStopConfirm: "Ja, stop werk",
     clockBarNotSent: "Nog niet verstuurd",
     sidePanelLabel: "Details",
-    sidePanelClose: "Sluiten",
     switchOrganization: "Andere organisatie",
     sidebarAreaLabel: "Zijbalk",
     invitationNotice: "Uitnodiging van {organization} wacht op je antwoord.",

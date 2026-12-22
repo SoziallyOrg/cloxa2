@@ -5,6 +5,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -88,30 +89,31 @@ export function SidePanelHost({
 }
 
 export interface SidePanelProps {
-  /** The panel's title when it is a drawer or full screen (below 1280px). */
+  /** The panel's heading ("Jan Janssens"); `pinned` content on desktop brings its own. */
   title: string;
-  /** Below 1280px only: whether the panel is open (e.g. a person is selected). Ignored on desktop. */
-  sheetOpen?: boolean;
-  onSheetClose?: () => void;
+  /** Whether something is chosen. Without a choice there is no column and no drawer. */
+  open?: boolean;
+  onClose?: () => void;
   /**
-   * Nothing to show yet (no selection). On desktop the column then takes no
-   * space at all, so the list gets the full width; it slides in on a choice.
+   * Wide desktop: the column always has content (Vandaag), so it stays without
+   * a choice and has no close button. Below that, `open` decides as usual.
    */
-  empty?: boolean;
+  pinned?: boolean;
   children: ReactNode;
 }
 
 /**
- * Context for the current selection (`empty` while there is none). Wide desktop (>= 1280px): rendered in the
- * side panel. Below that: the same content in an `EditPanel` (a drawer, or a full screen
- * on phones), opened by the page.
+ * Context for the current choice. Wide desktop (>= 1280px): in the side column,
+ * which takes no space until something is chosen, so the list has the full
+ * width. Below that: the same content in an `EditPanel` (a drawer, or a full
+ * screen on phones). Both have the title and "Sluiten".
  * Rendered in one place only, so ids and form fields never double up.
  */
 export function SidePanel({
   title,
-  sheetOpen = false,
-  onSheetClose,
-  empty = false,
+  open = false,
+  onClose = noop,
+  pinned = false,
   children,
 }: SidePanelProps) {
   const context = use(SidePanelContext);
@@ -119,14 +121,68 @@ export function SidePanel({
   const { target, register } = context;
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, noDesktopOnServer);
 
-  const shown = desktop && !empty;
-  useEffect(() => (shown ? register() : undefined), [register, shown]);
+  const docked = desktop && (pinned || open);
+  useEffect(() => (docked ? register() : undefined), [register, docked]);
 
-  if (desktop) return target && !empty ? createPortal(children, target) : null;
+  if (!desktop) {
+    return (
+      <EditPanel open={open} onClose={onClose} title={title}>
+        {children}
+      </EditPanel>
+    );
+  }
+  if (!docked || !target) return null;
+  return createPortal(
+    pinned ? (
+      children
+    ) : (
+      <DockedPanel title={title} onClose={onClose}>
+        {children}
+      </DockedPanel>
+    ),
+    target,
+  );
+}
+
+/** The chosen row in the side column: its heading, and a way to close it again. */
+function DockedPanel({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  // Closing removes the focused button, so focus returns to where it came from
+  // (the row in the list) instead of falling back to the top of the page.
+  const cameFrom = useRef<HTMLElement | null>(null);
+
   return (
-    <EditPanel open={sheetOpen} onClose={onSheetClose ?? noop} title={title}>
+    <div
+      className="flex flex-col gap-4"
+      onFocus={(event) => {
+        const from = event.relatedTarget;
+        if (from instanceof HTMLElement && !event.currentTarget.contains(from)) {
+          cameFrom.current = from;
+        }
+      }}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="min-w-0 py-2 text-title-3 break-words">{title}</h2>
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            cameFrom.current?.focus({ preventScroll: true });
+          }}
+          className="focus-ring min-h-touch-target shrink-0 rounded-control border-[1.5px] border-line bg-card px-4 text-body font-bold text-ink pressable"
+        >
+          {t("common.close")}
+        </button>
+      </div>
       {children}
-    </EditPanel>
+    </div>
   );
 }
 
