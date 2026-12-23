@@ -57,9 +57,11 @@ up to date. So that screen has to be current: after a press, a change by a manag
 press on the kiosk or another site, the page asks the worker to fetch `/app` again and
 replace its copy. The worker never makes a first copy that way (after sign-out there is
 none, and it stays so), an older answer never replaces a newer one, and an answer that
-sends the person to the login removes the copy. Nothing more is kept on the device. Left
-over: a connection lost in the same second as the press still shows the screen from
-before it. A refresh inside the app first checks that the server answers.
+sends the person to the login removes the copy. The files that copy needs are fetched
+without the login and only from `/_next/static/`, because the page's data also holds
+text people typed. Nothing more is kept on the device. Left over: a connection lost in
+the same second as the press still shows the screen from before it. A refresh inside the
+app first checks that the server answers.
 
 **Consequences.** A determined employee could set their phone clock back while offline.
 Every such event is marked and shows its sync delay, and the manager can correct it. For

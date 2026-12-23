@@ -42,6 +42,12 @@ Updated 2026-12-22. Older decisions and rounds: `docs/history.md`.
   screens have the shape of their page; one week switcher; "Bekijken" on rows that open;
   exports, Vandaag and Week read planned hours in full for larger teams (they were cut
   at 1000 rows since 2026-12-15, before anything was live).
+- 2026-12-22, wide pages (P60): every page uses the whole width of a large screen
+  (`docs/design.md` "Layout"): settings, modules and locations as cards, the weekly
+  schedule as one card, and what helps with a task beside it.
+- 2026-12-22, security review of both rounds: two low findings, both fixed (the offline
+  worker only asks for files and without the login; an open panel no longer keeps names
+  on screen past the 30 minutes without use).
 - 2026-12-16 UX pass (`docs/plans/ux-pass.md`), 2026-12-11 pilot build
   (`docs/plans/pilot-build.md`).
 - Inspection export v2 with the correction history (ADR 011).
