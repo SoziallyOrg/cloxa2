@@ -10,11 +10,19 @@ import {
   employeeHref,
   parseCorrectionPrefill,
   parseEmployeeReturn,
-  teamHref,
-  vandaagHref,
+  parseReturnPlace,
+  returnHref,
+  returnQuery,
+  scheduleHref,
+  type ReturnPlace,
 } from "./correction-link";
+import type { OverviewState } from "./overviews";
 
 const ID = "11111111-1111-4111-8111-111111111111";
+const SITE = "22222222-2222-4222-8222-222222222222";
+
+const params = (href: string) =>
+  Object.fromEntries(new URL(href, "https://x.test").searchParams);
 
 describe("parseCorrectionPrefill", () => {
   it("reads a forgotten clock-out with its day and return", () => {
@@ -78,39 +86,149 @@ describe("correctionReturn", () => {
   });
 });
 
-describe("correctionHref / correctionDoneHref", () => {
-  it("builds the link for a forgotten clock-out", () => {
-    expect(
-      correctionHref(ID, {
-        date: "2026-10-01",
-        forgotClockOut: true,
-        returnTo: "vandaag",
-      }),
-    ).toBe(
-      `/manage/medewerker/${ID}/correctie?soort=einde&datum=2026-10-01&terug=vandaag`,
+describe("correctionHref", () => {
+  it("is plain without options", () => {
+    expect(correctionHref(ID)).toBe(`/manage/medewerker/${ID}/correctie`);
+  });
+
+  it("carries a forgotten clock-out, and the overview it came from with its filters", () => {
+    const href = correctionHref(ID, {
+      date: "2026-10-01",
+      forgotClockOut: true,
+      returnTo: "vandaag",
+      origin: { place: "vandaag", filters: { site: SITE, toon: "aandacht" } },
+    });
+    expect(href).toBe(
+      `/manage/medewerker/${ID}/correctie?soort=einde&datum=2026-10-01&terug=vandaag&site=${SITE}&toon=aandacht`,
+    );
+    const prefill = parseCorrectionPrefill(params(href));
+    expect(prefill).toMatchObject({ date: "2026-10-01", forgotClockOut: true });
+    expect(correctionDoneHref(prefill, ID)).toBe(
+      `/manage?site=${SITE}&toon=aandacht&gecorrigeerd=${ID}`,
     );
   });
+});
 
-  it("is plain without options, and round-trips through the parser", () => {
-    expect(correctionHref(ID)).toBe(`/manage/medewerker/${ID}/correctie`);
-    const href = correctionHref(ID, { date: "2026-10-01", returnTo: "medewerker" });
-    const query = Object.fromEntries(new URL(href, "http://x").searchParams);
-    expect(parseCorrectionPrefill(query)).toMatchObject({
-      date: "2026-10-01",
-      forgotClockOut: false,
+describe("coming back after a correction", () => {
+  const places: ReturnPlace[] = [
+    {
+      returnTo: "week",
+      origin: {
+        place: "week",
+        week: "2026-W40",
+        filters: { site: SITE, toon: "open" },
+      },
+      tot: null,
+    },
+    {
+      returnTo: "vandaag",
+      origin: { place: "vandaag", filters: { site: null, toon: "pauze" } },
+      tot: null,
+    },
+    {
       returnTo: "medewerker",
-    });
+      origin: { place: "team", filters: { toon: "uit-dienst", site: SITE } },
+      tot: "2026-09-01",
+    },
+    { returnTo: "medewerker", origin: null, tot: null },
+  ];
+
+  it("reads back what the link carried, for every place", () => {
+    for (const place of places) {
+      const back = parseReturnPlace(returnQuery(place));
+      expect(returnHref(back, ID)).toBe(returnHref(place, ID));
+    }
+    expect(places.map((place) => returnHref(place, ID))).toEqual([
+      `/manage/week?week=2026-W40&site=${SITE}&toon=open`,
+      "/manage?toon=pauze",
+      `/manage/medewerker/${ID}?van=team&toon=uit-dienst&site=${SITE}&tot=2026-09-01`,
+      `/manage/medewerker/${ID}`,
+    ]);
   });
 
-  it("returns to a fixed place with the corrected employee", () => {
-    expect(correctionDoneHref("vandaag", ID)).toBe(`/manage?gecorrigeerd=${ID}`);
-    expect(correctionDoneHref("medewerker", ID)).toBe(
+  it("names the corrected employee, and nobody else", () => {
+    expect(correctionDoneHref(parseReturnPlace({ terug: "week" }), ID)).toBe(
+      `/manage/week?gecorrigeerd=${ID}`,
+    );
+    expect(correctionDoneHref(parseReturnPlace({}), ID)).toBe(
       `/manage/medewerker/${ID}?gecorrigeerd=${ID}`,
     );
-    expect(correctionDoneHref("week", ID)).toBe(`/manage/week?gecorrigeerd=${ID}`);
     expect(correctedEmployeeId(ID)).toBe(ID);
     expect(correctedEmployeeId("nope")).toBeNull();
     expect(correctedEmployeeId(undefined)).toBeNull();
+  });
+
+  it("never follows a free address or keeps free text", () => {
+    const place = parseReturnPlace({
+      terug: "https://evil.test",
+      van: "//evil.test",
+      week: "../../etc",
+      site: "Amina Peeters",
+      toon: "javascript:alert(1)",
+      tot: "gisteren",
+    });
+    expect(returnHref(place, ID)).toBe(`/manage/medewerker/${ID}`);
+    expect(
+      returnHref(parseReturnPlace({ terug: "week", week: "2026-W99", site: "x" }), ID),
+    ).toBe("/manage/week");
+  });
+});
+
+describe("the overview an employee's page was opened from", () => {
+  const cases: { origin: OverviewState; query: string; back: string }[] = [
+    {
+      origin: { place: "vandaag", filters: { site: SITE, toon: "werkt" } },
+      query: `van=vandaag&site=${SITE}&toon=werkt`,
+      back: `/manage?site=${SITE}&toon=werkt`,
+    },
+    {
+      origin: { place: "week", week: "2026-W40", filters: { toon: "missing" } },
+      query: "van=week&week=2026-W40&toon=missing",
+      back: "/manage/week?week=2026-W40&toon=missing",
+    },
+    {
+      origin: {
+        place: "team",
+        filters: { toon: "actief", statuut: "student", sort: "klok", dir: "desc" },
+      },
+      query: "van=team&statuut=student&sort=klok&dir=desc",
+      back: "/manage/team?statuut=student&sort=klok&dir=desc",
+    },
+    {
+      origin: { place: "vragen", filters: { tab: "decided", type: "add", meer: "3" } },
+      query: "van=vragen&tab=decided&type=add&meer=3",
+      back: "/manage/vragen?tab=decided&type=add&meer=3",
+    },
+  ];
+
+  it("travels along and leads back to the same list", () => {
+    for (const { origin, query, back } of cases) {
+      const href = employeeHref(ID, origin);
+      expect(href).toBe(`/manage/medewerker/${ID}?${query}`);
+      expect(employeeBackTarget(parseEmployeeReturn(params(href))).href).toBe(back);
+      expect(scheduleHref(ID, origin)).toBe(
+        `/manage/medewerker/${ID}/rooster?${query}`,
+      );
+    }
+    expect(employeeHref(ID, cases[2]!.origin, { tot: "2026-09-01" })).toContain(
+      "&tot=2026-09-01",
+    );
+  });
+
+  it("reads `toon` as the list it belongs to", () => {
+    // "uit-dienst" is a list of Team, not a filter of Week.
+    expect(
+      employeeBackTarget(parseEmployeeReturn({ van: "week", toon: "uit-dienst" })).href,
+    ).toBe("/manage/week");
+  });
+
+  it("falls back to Team for a bookmark", () => {
+    expect(parseEmployeeReturn({})).toBeNull();
+    expect(employeeBackTarget(null)).toEqual({
+      href: "/manage/team",
+      label: "manageTeam.heading",
+    });
+    expect(employeeHref(ID)).toBe(`/manage/medewerker/${ID}`);
   });
 });
 
@@ -134,115 +252,5 @@ describe("defaultSiteId", () => {
       "a",
     );
     expect(defaultSiteId([], [], day, null)).toBeNull();
-  });
-});
-
-describe("week return", () => {
-  it("carries a valid week and site through the links", () => {
-    const site = "11111111-1111-4111-8111-111111111111";
-    const href = correctionHref(ID, {
-      date: "2026-10-01",
-      returnTo: "week",
-      week: "2026-W40",
-      site,
-    });
-    const query = Object.fromEntries(new URL(href, "http://x").searchParams);
-    expect(query).toMatchObject({ terug: "week", week: "2026-W40", site });
-    expect(parseCorrectionPrefill(query)).toMatchObject({ week: "2026-W40", site });
-    expect(correctionDoneHref("week", ID, { week: "2026-W40", site })).toBe(
-      `/manage/week?week=2026-W40&site=${site}&gecorrigeerd=${ID}`,
-    );
-  });
-
-  it("drops anything that is not a real week or site", () => {
-    expect(parseCorrectionPrefill({ week: "2026-W99", site: "x" })).toMatchObject({
-      week: null,
-      site: null,
-    });
-  });
-});
-
-describe("employee return context", () => {
-  const SITE = "22222222-2222-4222-8222-222222222222";
-
-  it("reads only allowlisted origins, valid weeks, site ids and filters", () => {
-    expect(
-      parseEmployeeReturn({ van: "week", week: "2026-W40", site: SITE, toon: "x" }),
-    ).toEqual({ from: "week", week: "2026-W40", site: SITE, team: null });
-    expect(parseEmployeeReturn({ van: "team", toon: "uit-dienst" })).toMatchObject({
-      from: "team",
-      team: "uit-dienst",
-    });
-  });
-
-  it("never accepts a free return URL or other free text", () => {
-    expect(
-      parseEmployeeReturn({
-        van: "https://evil.test",
-        week: "../../etc",
-        site: "Amina Peeters",
-        toon: "javascript:alert(1)",
-      }),
-    ).toEqual({ from: null, week: null, site: null, team: null });
-    expect(parseEmployeeReturn({ van: ["vandaag", "team"] }).from).toBe("vandaag");
-    expect(employeeBackTarget({ from: null }).href).toBe("/manage/team");
-  });
-
-  it("builds the employee link with only the parts that belong to the origin", () => {
-    expect(employeeHref(ID)).toBe(`/manage/medewerker/${ID}`);
-    expect(employeeHref(ID, { from: "vandaag", site: SITE, week: "2026-W40" })).toBe(
-      `/manage/medewerker/${ID}?van=vandaag&site=${SITE}`,
-    );
-    expect(employeeHref(ID, { from: "week", week: "2026-W40", site: SITE })).toBe(
-      `/manage/medewerker/${ID}?van=week&week=2026-W40&site=${SITE}`,
-    );
-    expect(employeeHref(ID, { from: "team", team: "uitgenodigd" })).toBe(
-      `/manage/medewerker/${ID}?van=team&toon=uitgenodigd`,
-    );
-    expect(employeeHref(ID, { from: "team", team: "actief" })).toBe(
-      `/manage/medewerker/${ID}?van=team`,
-    );
-    expect(employeeHref(ID, { from: "team" }, { tot: "2026-09-01" })).toBe(
-      `/manage/medewerker/${ID}?van=team&tot=2026-09-01`,
-    );
-  });
-
-  it("sends back to where the page was opened from", () => {
-    expect(employeeBackTarget({ from: "vandaag", site: SITE })).toEqual({
-      href: `/manage?site=${SITE}`,
-      place: "vandaag",
-    });
-    expect(employeeBackTarget({ from: "week", week: "2026-W40", site: null })).toEqual({
-      href: "/manage/week?week=2026-W40",
-      place: "week",
-    });
-    expect(employeeBackTarget({ from: "team", team: "uit-dienst" })).toEqual({
-      href: "/manage/team?toon=uit-dienst",
-      place: "team",
-    });
-    expect(teamHref("actief")).toBe("/manage/team");
-    expect(vandaagHref(null)).toBe("/manage");
-  });
-
-  it("keeps the site and the employee origin through a correction", () => {
-    expect(
-      correctionHref(ID, { date: "2026-10-01", returnTo: "vandaag", site: SITE }),
-    ).toBe(
-      `/manage/medewerker/${ID}/correctie?datum=2026-10-01&terug=vandaag&site=${SITE}`,
-    );
-    const href = correctionHref(ID, {
-      returnTo: "medewerker",
-      origin: { from: "team", team: "uit-dienst" },
-    });
-    const parsed = parseCorrectionPrefill(
-      Object.fromEntries(new URL(href, "https://x.test").searchParams),
-    );
-    expect(parsed.origin).toMatchObject({ from: "team", team: "uit-dienst" });
-    expect(correctionDoneHref("vandaag", ID, { site: SITE })).toBe(
-      `/manage?site=${SITE}&gecorrigeerd=${ID}`,
-    );
-    expect(
-      correctionDoneHref("medewerker", ID, { from: "team", team: "uit-dienst" }),
-    ).toBe(`/manage/medewerker/${ID}?van=team&toon=uit-dienst&gecorrigeerd=${ID}`);
   });
 });

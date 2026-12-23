@@ -19,30 +19,16 @@ import { PageContent } from "@/components/ui/PageContent";
 import { SegmentNav } from "@/components/ui/SegmentNav";
 import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
-import {
-  listHref,
-  pageLimit,
-  parseListParams,
-  type ListSpec,
-} from "@/lib/list/filter-state";
+import { listHref, pageLimit, parseListParams } from "@/lib/list/filter-state";
 import { decideErrorKey } from "@/lib/manage/errors";
 import { loadRequests } from "@/lib/manage/requests";
+import { QUESTIONS_MAX_PAGES, QUESTIONS_SPEC } from "@/lib/manage/overviews";
 import { previewHold } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
 
 import { approveCorrectionAction, rejectCorrectionAction } from "./actions";
 
 const PAGE_SIZE = 30;
-const MAX_PAGES = 10;
-
-/** `?tab=`, the filters, and "meer tonen". Ids and fixed words only; no names. */
-const VRAGEN_SPEC = {
-  tab: { kind: "enum", values: ["pending", "decided"], fallback: "pending" },
-  site: { kind: "id" },
-  type: { kind: "enum", values: ["add", "adjust", "remove"] },
-  besluit: { kind: "enum", values: ["approved", "rejected"] },
-  meer: { kind: "count", max: MAX_PAGES },
-} as const satisfies ListSpec;
 
 export default async function ManageVragenPage({
   searchParams,
@@ -54,7 +40,7 @@ export default async function ManageVragenPage({
   const supabase = await createClient();
   const params = await searchParams;
   const errorRaw = Array.isArray(params.error) ? params.error[0] : params.error;
-  const values = parseListParams(VRAGEN_SPEC, params);
+  const values = parseListParams(QUESTIONS_SPEC, params);
   const tab = values.tab === "decided" ? "decided" : "pending";
   // "Besluit" only exists on the decided tab.
   const decision =
@@ -152,7 +138,7 @@ export default async function ManageVragenPage({
   const tabHref = (next: "pending" | "decided") =>
     listHref(
       "/manage/vragen",
-      VRAGEN_SPEC,
+      QUESTIONS_SPEC,
       { ...values, site: siteId, besluit: null },
       {
         tab: next,
@@ -173,7 +159,7 @@ export default async function ManageVragenPage({
 
             <ListNav
               basePath="/manage/vragen"
-              spec={VRAGEN_SPEC}
+              spec={QUESTIONS_SPEC}
               values={{ ...values, tab, site: siteId, besluit: decision }}
               filterKeys={["site", "type", "besluit"]}
               keep={{}}
@@ -225,7 +211,7 @@ export default async function ManageVragenPage({
               {tab === "decided" ? (
                 <ListMore
                   countKey="meer"
-                  max={MAX_PAGES}
+                  max={QUESTIONS_MAX_PAGES}
                   shown={requests.length}
                   hasMore={hasMore}
                 />

@@ -1,5 +1,10 @@
 import { PageContent } from "@/components/ui/PageContent";
-import { SkeletonList, SkeletonRegion, SkeletonTitle } from "@/components/ui/Skeleton";
+import {
+  Skeleton,
+  SkeletonList,
+  SkeletonRegion,
+  SkeletonTitle,
+} from "@/components/ui/Skeleton";
 
 /**
  * An employee while it loads: name and status, then the two columns of the
@@ -12,7 +17,17 @@ export default function EmployeeLoading() {
         <SkeletonTitle back subtitle />
         <div className="grid gap-7 px-gutter pb-10 md:px-gutter-desktop xl:grid-cols-2 xl:items-start">
           <div className="order-1 flex flex-col gap-7 xl:order-2">
-            <SkeletonList rows={7} header subtitle value />
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-4">
+                <Skeleton className="ml-1 h-4 w-28" />
+                <span className="flex items-center gap-2">
+                  <Skeleton className="size-touch-target rounded-control" />
+                  <Skeleton className="size-touch-target rounded-control" />
+                  <Skeleton className="ml-2 h-5 w-28" />
+                </span>
+              </div>
+              <SkeletonList rows={7} subtitle value />
+            </div>
             <SkeletonList rows={3} header />
           </div>
           <div className="order-2 flex flex-col gap-7 xl:order-1">

@@ -12,6 +12,7 @@ import { requireManager } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
 import { nowMs } from "@/lib/clock/now";
 import { patternToFormState } from "@/lib/schedule/form-state";
+import { employeeHref, parseEmployeeReturn } from "@/lib/manage/correction-link";
 import { formatWeeklyHours, weeklyMinutes } from "@/lib/schedule/hours";
 import { nextMonday } from "@/lib/schedule/lead-time";
 import {
@@ -34,8 +35,10 @@ const HISTORY_GROUPS: readonly {
 
 export default async function ManageEmployeeSchedulePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const context = await requireManager();
   await previewHold();
@@ -98,7 +101,8 @@ export default async function ManageEmployeeSchedulePage({
         title={t("schedule.heading")}
         subtitle={employee.display_name}
         back={{
-          href: `/manage/medewerker/${employee.id}`,
+          // The person's page, which still knows the overview it was opened from.
+          href: employeeHref(employee.id, parseEmployeeReturn(await searchParams)),
           label: employee.display_name,
         }}
       />

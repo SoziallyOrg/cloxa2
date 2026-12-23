@@ -43,7 +43,9 @@ import { SkeletonList, SkeletonRegion } from "@/components/ui/Skeleton";
 import { Notice } from "@/components/ui/Notice";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
+import { PartBoundary } from "@/components/ui/PartBoundary";
 import { StatusLine } from "@/components/ui/StatusLine";
+import { WeekPager } from "@/components/ui/WeekPager";
 import { requireManager } from "@/lib/auth/context";
 import { isRole } from "@/lib/auth/routing";
 import { nowMs } from "@/lib/clock/now";
@@ -55,7 +57,10 @@ import {
   employeeBackTarget,
   employeeHref,
   parseEmployeeReturn,
+  returnQuery,
+  scheduleHref,
 } from "@/lib/manage/correction-link";
+import type { OverviewState } from "@/lib/manage/overviews";
 import { STATUTE_LABEL_KEY } from "@/lib/manage/labels";
 import { assignableRolesFor, ROLE_LABEL_KEY } from "@/lib/manage/member-role";
 import { CLOCK_EVENT_COLUMNS, clockEventFromRow } from "@/lib/modules/events";
@@ -74,6 +79,7 @@ import {
 } from "@/lib/manage/week";
 import { previewHold } from "@/lib/preview";
 import { formatWeeklyHours } from "@/lib/schedule/hours";
+import { dayRangeLabel } from "@/lib/schedule/week-range";
 import { createClient } from "@/lib/supabase/server";
 
 import { signOutEverywhereAction } from "../../../team/actions";
@@ -161,10 +167,13 @@ async function EmployeeSchedule({
   schedule,
   employeeId,
   employeeName,
+  origin,
   now,
 }: {
   schedule: ReturnType<typeof scheduleFor>;
   employeeId: string;
+  /** The overview this page was opened from: the editor carries it along. */
+  origin: OverviewState | null;
   employeeName: string;
   now: number;
 }) {
@@ -217,7 +226,7 @@ async function EmployeeSchedule({
         />
       ))}
       <Row
-        href={`/manage/medewerker/${employeeId}/rooster`}
+        href={scheduleHref(employeeId, origin)}
         icon={CalendarDays}
         title={t("manageEmployee.scheduleEditLink")}
       />
@@ -387,8 +396,8 @@ export default async function ManageEmployeeDetailPage({
   );
   const justCorrected = correctedEmployeeId(query.gecorrigeerd) === employee.id;
   const justInvited = query.uitgenodigd === "1";
-  // Where this page was opened from (Vandaag, Week or Team, with its site,
-  // week or filter), so "back" and the corrections lead there again.
+  // The overview this page was opened from, with its filters, so "back" and
+  // the corrections lead there again.
   const origin = parseEmployeeReturn(query);
   const backTarget = employeeBackTarget(origin);
 
@@ -403,6 +412,12 @@ export default async function ManageEmployeeDetailPage({
   const range14 = pageRange(endKey);
   const pages = adjacentPages(endKey, todayKey, retentionYears);
   const onLatestPage = endKey === todayKey;
+  // A correction made from here comes back to the same 14 days.
+  const toHere = {
+    returnTo: "medewerker",
+    origin,
+    tot: onLatestPage ? null : endKey,
+  } as const;
   const windowStart = brusselsLocalToInstant(range14.from, "00:00").getTime();
   const windowEnd = brusselsLocalToInstant(addDays(endKey, 1), "00:00").getTime();
 
@@ -584,13 +599,7 @@ export default async function ManageEmployeeDetailPage({
         }
         back={{
           href: backTarget.href,
-          label: t(
-            backTarget.place === "vandaag"
-              ? "manageToday.heading"
-              : backTarget.place === "week"
-                ? "manageWeek.heading"
-                : "manageTeam.heading",
-          ),
+          label: t(backTarget.label),
         }}
       />
       {/* Two columns from 1280px: hours and plan right, facts and actions left.
@@ -609,118 +618,119 @@ export default async function ManageEmployeeDetailPage({
       ) : null}
       <div className="grid gap-7 px-gutter pb-10 md:px-gutter-desktop xl:grid-cols-2 xl:items-start">
         <div className="order-1 flex flex-col gap-7 xl:order-2">
-          <Section
-            header={
-              onLatestPage
-                ? t("manageEmployee.shiftsHeading")
-                : t("manageWeek.pageHeading", {
-                    from: formatBrusselsShortDate(
-                      brusselsLocalToInstant(range14.from, "12:00"),
-                    ),
-                    to: formatBrusselsShortDate(
-                      brusselsLocalToInstant(range14.to, "12:00"),
-                    ),
-                  })
-            }
-          >
-            {shifts.length === 0 ? (
-              <ListItem className="text-body text-ink-2">
-                {t("manageEmployee.noShifts")}
-              </ListItem>
-            ) : (
-              shifts.map((shift) => {
-                const row = formatShiftRow(shift);
-                const dayKey = brusselsDayKey(shift.start);
-                // Days the correction window no longer reaches stay visible, marked.
-                const adjustable =
-                  canCorrect &&
-                  isCorrectableDay(
-                    dayKey,
-                    todayKey,
-                    oldestCorrectableDay,
-                    employee.left_at,
+          <section className="flex flex-col">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-2">
+              <h2 className="px-1 text-footnote font-bold text-ink-2">
+                {t(
+                  onLatestPage
+                    ? "manageEmployee.shiftsHeading"
+                    : "manageEmployee.olderShiftsHeading",
+                )}
+              </h2>
+              <WeekPager
+                period="fortnight"
+                compact
+                label={dayRangeLabel(range14.from, range14.to, todayKey)}
+                previousHref={
+                  pages.older
+                    ? employeeHref(employee.id, origin, { tot: pages.older })
+                    : null
+                }
+                nextHref={
+                  pages.newer === null
+                    ? null
+                    : pages.newer === todayKey
+                      ? employeeHref(employee.id, origin)
+                      : employeeHref(employee.id, origin, { tot: pages.newer })
+                }
+                currentHref={onLatestPage ? null : employeeHref(employee.id, origin)}
+              />
+            </div>
+            <Section>
+              {shifts.length === 0 ? (
+                <ListItem className="text-body text-ink-2">
+                  {t("manageEmployee.noShifts")}
+                </ListItem>
+              ) : (
+                shifts.map((shift) => {
+                  const row = formatShiftRow(shift);
+                  const dayKey = brusselsDayKey(shift.start);
+                  // Days the correction window no longer reaches stay visible, marked.
+                  const adjustable =
+                    canCorrect &&
+                    isCorrectableDay(
+                      dayKey,
+                      todayKey,
+                      oldestCorrectableDay,
+                      employee.left_at,
+                    );
+                  const notes = [
+                    row.offlineSkew
+                      ? t("offline.skewLabel", { value: row.offlineSkew })
+                      : null,
+                    canCorrect && !adjustable ? t("manageWeek.pageLocked") : null,
+                  ].filter((note): note is string => note !== null);
+                  return (
+                    <Row
+                      key={shift.start}
+                      title={row.date}
+                      subtitle={
+                        <ShiftTags
+                          range={row.range}
+                          edited={row.edited}
+                          offline={row.offline}
+                          home={shift.workLocation === "home"}
+                          extra={notes.length > 0 ? notes.join(" · ") : null}
+                        />
+                      }
+                      value={
+                        !shift.open
+                          ? row.net
+                          : brusselsDayKey(shift.start) === todayKey
+                            ? formatDurationMs(workedMs(shift, now))
+                            : // Left open since an earlier day: no running total.
+                              t("common.none")
+                      }
+                      accessory={
+                        adjustable ? (
+                          <Link
+                            href={
+                              correctionHref(employee.id, {
+                                date: dayKey,
+                                ...toHere,
+                              }) as Route
+                            }
+                            aria-label={t("manageEmployee.adjustShiftFor", {
+                              date: row.date,
+                            })}
+                            className={buttonClassName("secondary", "sm")}
+                          >
+                            {t("manageEmployee.adjustShift")}
+                          </Link>
+                        ) : undefined
+                      }
+                    />
                   );
-                const notes = [
-                  row.offlineSkew
-                    ? t("offline.skewLabel", { value: row.offlineSkew })
-                    : null,
-                  canCorrect && !adjustable ? t("manageWeek.pageLocked") : null,
-                ].filter((note): note is string => note !== null);
-                return (
-                  <Row
-                    key={shift.start}
-                    title={row.date}
-                    subtitle={
-                      <ShiftTags
-                        range={row.range}
-                        edited={row.edited}
-                        offline={row.offline}
-                        home={shift.workLocation === "home"}
-                        extra={notes.length > 0 ? notes.join(" · ") : null}
-                      />
-                    }
-                    value={
-                      !shift.open
-                        ? row.net
-                        : brusselsDayKey(shift.start) === todayKey
-                          ? formatDurationMs(workedMs(shift, now))
-                          : // Left open since an earlier day: no running total.
-                            t("common.none")
-                    }
-                    accessory={
-                      adjustable ? (
-                        <Link
-                          href={
-                            correctionHref(employee.id, {
-                              date: dayKey,
-                              returnTo: "medewerker",
-                              origin,
-                            }) as Route
-                          }
-                          aria-label={t("manageEmployee.adjustShiftFor", {
-                            date: row.date,
-                          })}
-                          className={buttonClassName("secondary", "sm")}
-                        >
-                          {t("manageEmployee.adjustShift")}
-                        </Link>
-                      ) : undefined
-                    }
-                  />
-                );
-              })
-            )}
-            {pages.older ? (
-              <Row
-                href={employeeHref(employee.id, origin, { tot: pages.older })}
-                title={t("manageWeek.pagePrevious")}
-              />
-            ) : null}
-            {pages.newer ? (
-              <Row
-                href={
-                  pages.newer === todayKey
-                    ? employeeHref(employee.id, origin)
-                    : employeeHref(employee.id, origin, { tot: pages.newer })
-                }
-                title={t("manageWeek.pageNext")}
-              />
-            ) : null}
-            {canCorrect ? (
-              <Row
-                href={correctionHref(employee.id, { returnTo: "medewerker", origin })}
-                icon={PencilLine}
-                title={t("manageEmployee.addCorrection")}
-                subtitle={
-                  graceEnd !== null
-                    ? t("manageEmployee.graceUntil", {
-                        endDate: formatBrusselsDate(new Date(`${graceEnd}T12:00:00Z`)),
-                      })
-                    : undefined
-                }
-              />
-            ) : null}
-          </Section>
+                })
+              )}
+              {canCorrect ? (
+                <Row
+                  href={correctionHref(employee.id, toHere)}
+                  icon={PencilLine}
+                  title={t("manageEmployee.addCorrection")}
+                  subtitle={
+                    graceEnd !== null
+                      ? t("manageEmployee.graceUntil", {
+                          endDate: formatBrusselsDate(
+                            new Date(`${graceEnd}T12:00:00Z`),
+                          ),
+                        })
+                      : undefined
+                  }
+                />
+              ) : null}
+            </Section>
+          </section>
 
           {correctionRows.length > 0 ? (
             <Section header={t("manageEmployee.correctionsHeading")}>
@@ -782,20 +792,23 @@ export default async function ManageEmployeeDetailPage({
             </Link>
           ) : null}
 
-          <Suspense
-            fallback={
-              <SkeletonRegion>
-                <SkeletonList rows={8} header value />
-              </SkeletonRegion>
-            }
-          >
-            <EmployeeSchedule
-              schedule={schedule}
-              employeeId={employee.id}
-              employeeName={employee.display_name}
-              now={now}
-            />
-          </Suspense>
+          <PartBoundary>
+            <Suspense
+              fallback={
+                <SkeletonRegion>
+                  <SkeletonList rows={8} header value />
+                </SkeletonRegion>
+              }
+            >
+              <EmployeeSchedule
+                schedule={schedule}
+                employeeId={employee.id}
+                employeeName={employee.display_name}
+                origin={origin}
+                now={now}
+              />
+            </Suspense>
+          </PartBoundary>
         </div>
         <div className="order-2 flex flex-col gap-7 xl:order-1">
           {moduleSections.map(({ module, data, view }) => (
@@ -908,7 +921,11 @@ export default async function ManageEmployeeDetailPage({
               employeeName={employee.display_name}
               canInvitePrivilegedRoles={isOrgAdmin}
               canInviteAdmins={context.membership.role === "owner"}
-              action={inviteExistingEmployeeAction.bind(null, employee.id)}
+              action={inviteExistingEmployeeAction.bind(
+                null,
+                employee.id,
+                returnQuery(toHere),
+              )}
             />
           ) : openInvitation && employee.active && !leftDate ? (
             <Section footer={t("manageEmployee.inviteOpenHint")}>
@@ -1001,10 +1018,9 @@ export default async function ManageEmployeeDetailPage({
                         ? {
                             date: brusselsDayKey(openShift.start),
                             forgotClockOut: true,
-                            returnTo: "medewerker",
-                            origin,
+                            ...toHere,
                           }
-                        : { returnTo: "medewerker", origin },
+                        : toHere,
                     )
                   : null
               }

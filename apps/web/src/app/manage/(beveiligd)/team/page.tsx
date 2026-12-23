@@ -280,6 +280,11 @@ export default async function ManageTeamPage({
     return [sites, statute].filter(Boolean).join(" · ");
   }
 
+  // The nav state shows what really applies (a sort that does not exist on this
+  // segment is dropped); a person's page leads back to exactly this list.
+  const sorting = effectiveSort(segment, listValues);
+  const navValues = { ...listValues, sort: sorting.sort, dir: sorting.dir };
+
   const ACCESS_OF = {
     active: "actief",
     invited: "uitgenodigd",
@@ -360,7 +365,7 @@ export default async function ManageTeamPage({
                 : status === "active"
                   ? null
                   : t(STATUS_LABEL_KEY[status] ?? "manageTeam.statusActive"),
-            href: employeeHref(employee.id, { from: "team", team: segment }),
+            href: employeeHref(employee.id, { place: "team", filters: navValues }),
             role:
               canSeeRoles && employee.user_id && roleByUser.has(employee.user_id)
                 ? t(
@@ -386,14 +391,11 @@ export default async function ManageTeamPage({
 
   // Filters and sort run here, so the URL alone decides the list; the name
   // and code search is the list's own (it never reaches the URL).
-  const sorting = effectiveSort(segment, listValues);
   const rows: TeamListRow[] = sortTeam(
     filterTeam(built, segment, listValues),
     sorting.sort,
     sorting.dir,
   ).map((row) => row.view);
-  // The nav state shows what really applies (a sort that does not exist on this segment is dropped).
-  const navValues = { ...listValues, sort: sorting.sort, dir: sorting.dir };
 
   const filters: ToolbarFilter[] = [
     ...(siteRows.length > 1

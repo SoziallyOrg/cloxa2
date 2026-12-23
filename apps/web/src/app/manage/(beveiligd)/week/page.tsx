@@ -20,7 +20,7 @@ import { WeekPager } from "@/components/ui/WeekPager";
 import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { addDays, correctionWindowDays } from "@/lib/corrections/days";
-import { parseListParams, type ListSpec } from "@/lib/list/filter-state";
+import { parseListParams } from "@/lib/list/filter-state";
 import { loadBoardEventRows, toEvent } from "@/lib/manage/board-events";
 import {
   leaverGraceEnd,
@@ -33,6 +33,8 @@ import {
   employeeHref,
 } from "@/lib/manage/correction-link";
 import { effectiveRetentionYears } from "@/lib/manage/offboarding";
+import { overviewHref, WEEK_SPEC, type OverviewState } from "@/lib/manage/overviews";
+import { loadSitesByEmployee } from "@/lib/manage/site-assignments";
 import {
   adjacentWeeks,
   hasWeekMark,
@@ -43,22 +45,17 @@ import {
   weekNumber,
   weekParam,
   weekTotals,
-  WEEK_SHOWS,
   type PlannedSpan,
   type WeekCell,
+  type WeekShow,
 } from "@/lib/manage/week";
 import { previewHold } from "@/lib/preview";
 import { loadSchedules } from "@/lib/schedule/batch";
 import { weekRangeLabel } from "@/lib/schedule/week-range";
+import { allPages } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 
 const DAY_MS = 24 * 3600 * 1000;
-
-/** `?site=` and `?toon=`; the week itself (`?week=`) is resolved and carried separately. */
-const WEEK_SPEC = {
-  site: { kind: "id" },
-  toon: { kind: "enum", values: WEEK_SHOWS },
-} as const satisfies ListSpec;
 
 const noon = (key: string) => brusselsLocalToInstant(key, "12:00");
 
@@ -165,14 +162,14 @@ export default async function ManageWeekPage({
   const params = await searchParams;
   const listValues = parseListParams(WEEK_SPEC, params);
   const siteRaw = listValues.site;
-  const show = (listValues.toon ?? null) as (typeof WEEK_SHOWS)[number] | null;
+  const show = (listValues.toon ?? null) as WeekShow | null;
   const correctedId = correctedEmployeeId(params.gecorrigeerd);
 
   // The organization, sites and site assignments need nothing from each other.
   const [
     { data: organization, error: organizationError },
     { data: siteRows, error: sitesError },
-    { data: assignmentRows, error: assignmentsError },
+    sitesByEmployee,
   ] = await Promise.all([
     supabase
       .from("organizations")
@@ -185,19 +182,12 @@ export default async function ManageWeekPage({
       .eq("organization_id", organizationId)
       .eq("active", true)
       .order("name"),
-    supabase
-      .from("site_assignments")
-      .select("employee_id, site_id")
-      .eq("organization_id", organizationId)
-      .not("employee_id", "is", null),
+    loadSitesByEmployee(supabase, organizationId),
   ]);
   if (organizationError) {
     throw new Error(`organization_unavailable:${organizationError.code}`);
   }
   if (sitesError) throw new Error(`sites_unavailable:${sitesError.code}`);
-  if (assignmentsError) {
-    throw new Error(`site_assignments_unavailable:${assignmentsError.code}`);
-  }
   const retentionYears = effectiveRetentionYears(organization?.settings);
   // The oldest day a manager's correction is still accepted (the picker's days).
   const oldestCorrectableDay = addDays(
@@ -217,22 +207,24 @@ export default async function ManageWeekPage({
 
   // Everyone still in service, plus leavers whose last day is in or after this
   // week (they worked here). Anonymised people have no name to show.
-  const { data: employeeRows, error: employeesError } = await supabase
-    .from("employees")
-    .select("id, display_name, user_id, left_at, anonymised_at")
-    .eq("organization_id", organizationId)
-    .is("anonymised_at", null)
-    .or(`active.eq.true,left_at.gte.${monday}`)
-    .order("display_name");
-  if (employeesError) throw new Error(`employees_unavailable:${employeesError.code}`);
+  const employeeRows = await allPages<{
+    id: string;
+    display_name: string;
+    user_id: string | null;
+    left_at: string | null;
+    anonymised_at: string | null;
+  }>("employees", (from, to) =>
+    supabase
+      .from("employees")
+      .select("id, display_name, user_id, left_at, anonymised_at")
+      .eq("organization_id", organizationId)
+      .is("anonymised_at", null)
+      .or(`active.eq.true,left_at.gte.${monday}`)
+      .order("display_name")
+      .order("id")
+      .range(from, to),
+  );
 
-  const sitesByEmployee = new Map<string, Set<string>>();
-  for (const row of assignmentRows) {
-    if (row.employee_id === null) continue;
-    const set = sitesByEmployee.get(row.employee_id) ?? new Set<string>();
-    set.add(row.site_id);
-    sitesByEmployee.set(row.employee_id, set);
-  }
   const people = selectedSiteId
     ? employeeRows.filter((employee) =>
         sitesByEmployee.get(employee.id)?.has(selectedSiteId),
@@ -241,13 +233,14 @@ export default async function ManageWeekPage({
   const employeeIds = people.map((employee) => employee.id);
 
   // One events read for the whole team (all pages) and one batched plan read,
-  // started together. A day after the week catches the clock-out of a night shift.
+  // started together. A day more on both sides: a night shift can start before
+  // this week or end after it.
   const [eventRows, targetRoles, plans] = await Promise.all([
     loadBoardEventRows(
       supabase,
       organizationId,
       employeeIds,
-      weekStart,
+      weekStart - DAY_MS,
       weekEnd + DAY_MS,
       { openShiftLookup: false },
     ),
@@ -302,12 +295,13 @@ export default async function ManageWeekPage({
       null)
     : null;
   const label = weekParam(monday);
-  const hrefFor = (week: string) =>
-    `/manage/week?${new URLSearchParams({
-      week: weekParam(week),
-      ...(selectedSiteId ? { site: selectedSiteId } : {}),
-      ...(show ? { toon: show } : {}),
-    }).toString()}`;
+  // This list as it is now: where a person's page and a correction lead back to.
+  const here: OverviewState = {
+    place: "week",
+    week: label,
+    filters: { ...listValues, site: selectedSiteId },
+  };
+  const hrefFor = (week: string) => overviewHref({ ...here, week: weekParam(week) });
   const siteName = selectedSiteId
     ? siteRows.find((site) => site.id === selectedSiteId)?.name
     : null;
@@ -367,7 +361,7 @@ export default async function ManageWeekPage({
         <ListNav
           basePath="/manage/week"
           spec={WEEK_SPEC}
-          values={{ ...listValues, site: selectedSiteId }}
+          values={here.filters}
           filterKeys={["site", "toon"]}
           keep={monday === currentMonday ? {} : { week: label }}
         >
@@ -429,13 +423,7 @@ export default async function ManageWeekPage({
                           className="sticky left-0 z-10 bg-card px-4 py-3 text-body font-bold"
                         >
                           <Link
-                            href={
-                              employeeHref(employee.id, {
-                                from: "week",
-                                week: label,
-                                site: selectedSiteId,
-                              }) as Route
-                            }
+                            href={employeeHref(employee.id, here) as Route}
                             className="focus-ring inline-flex min-h-touch-target items-center rounded-control"
                           >
                             {employee.display_name}
@@ -464,8 +452,7 @@ export default async function ManageWeekPage({
                                     correctionHref(employee.id, {
                                       date: cell.key,
                                       returnTo: "week",
-                                      week: label,
-                                      site: selectedSiteId,
+                                      origin: here,
                                     }) as Route
                                   }
                                   className="group focus-ring block min-h-[4.5rem] rounded-control px-2 py-2 pressable hover:bg-fill"

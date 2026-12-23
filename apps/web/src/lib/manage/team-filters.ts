@@ -5,10 +5,11 @@
  */
 import type { ListSpec, ListValues } from "@/lib/list/filter-state";
 
-import { TEAM_FILTERS } from "./correction-link";
 import { STATUTE_OPTIONS } from "./labels";
 
-export type TeamSegment = (typeof TEAM_FILTERS)[number];
+/** The three lists of the Team page (`?toon=`). `actief` is the default. */
+export const TEAM_SEGMENTS = ["actief", "uitgenodigd", "uit-dienst"] as const;
+export type TeamSegment = (typeof TEAM_SEGMENTS)[number];
 
 export const TEAM_ACCESS = [
   "actief",
@@ -22,7 +23,7 @@ export const TEAM_SORTS = ["naam", "klok", "vertrek"] as const;
 export type TeamSort = (typeof TEAM_SORTS)[number];
 
 export const TEAM_SPEC = {
-  toon: { kind: "enum", values: TEAM_FILTERS, fallback: "actief" },
+  toon: { kind: "enum", values: TEAM_SEGMENTS, fallback: "actief" },
   site: { kind: "id" },
   statuut: { kind: "enum", values: STATUTE_OPTIONS.map((option) => option.value) },
   toegang: { kind: "enum", values: TEAM_ACCESS },

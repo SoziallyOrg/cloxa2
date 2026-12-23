@@ -29,11 +29,12 @@ import {
 } from "@/lib/manage/correct-access";
 import {
   defaultSiteId,
-  employeeHref,
   parseCorrectionPrefill,
-  vandaagHref,
-  weekHref,
+  returnHref,
+  returnQuery,
+  type ReturnPlace,
 } from "@/lib/manage/correction-link";
+import { overviewLabel } from "@/lib/manage/overviews";
 import { earliestTargetMs } from "@/lib/manage/request-batch";
 import { mondayOf, weekParam } from "@/lib/manage/week";
 import { CLOCK_EVENT_COLUMNS, clockEventFromRow } from "@/lib/modules/events";
@@ -120,22 +121,22 @@ export default async function ManagerCorrectionPage({
   if (employeeError) throw new Error(`employee_unavailable:${employeeError.code}`);
   if (!employee) notFound();
 
-  const back =
-    prefill.returnTo === "vandaag"
-      ? { href: vandaagHref(prefill.site), label: t("manageToday.heading") }
-      : prefill.returnTo === "week"
-        ? {
-            // Back to the week of the day being fixed.
-            href: weekHref(
-              prefill.week ?? (prefill.date ? weekParam(mondayOf(prefill.date)) : null),
-              prefill.site,
-            ),
-            label: t("manageWeek.heading"),
-          }
-        : {
-            href: employeeHref(employee.id, prefill.origin),
-            label: employee.display_name,
-          };
+  // Back to the week of the day being fixed when the link named none.
+  const place: ReturnPlace = {
+    returnTo: prefill.returnTo,
+    tot: prefill.tot,
+    origin:
+      prefill.origin?.place === "week" && !prefill.origin.week && prefill.date
+        ? { ...prefill.origin, week: weekParam(mondayOf(prefill.date)) }
+        : prefill.origin,
+  };
+  const back = {
+    href: returnHref(place, employee.id),
+    label:
+      place.returnTo === "medewerker"
+        ? employee.display_name
+        : t(overviewLabel(place.returnTo)),
+  };
   const title = t("manageCorrection.title", { name: employee.display_name });
 
   // A leaver stays correctable for 30 days, for hours up to left_at only.
@@ -333,12 +334,7 @@ export default async function ManagerCorrectionPage({
       days={days}
       preselectedDate={date}
       back={back}
-      submitAction={managerCorrectAction.bind(null, employee.id, prefill.returnTo, {
-        week: prefill.week,
-        site: prefill.site,
-        from: prefill.origin.from,
-        team: prefill.origin.team,
-      })}
+      submitAction={managerCorrectAction.bind(null, employee.id, returnQuery(place))}
     />
   );
 }

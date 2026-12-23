@@ -2,7 +2,7 @@
 
 import type { Route } from "next";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 
 import {
@@ -28,8 +28,8 @@ import { pinErrorKey } from "@/lib/kiosk/errors";
 import { pinFormProblem, type PinActionResult } from "@/lib/kiosk/pin";
 import {
   correctionDoneHref,
-  correctionReturn,
-  parseEmployeeReturn,
+  parseReturnPlace,
+  returnHref,
 } from "@/lib/manage/correction-link";
 import { parseManagerCorrection } from "@/lib/manage/correct-input";
 import {
@@ -164,6 +164,8 @@ export async function setStatuteAction(
  */
 export async function inviteExistingEmployeeAction(
   employeeId: string,
+  /** `returnQuery` of the page: the overview it was opened from. */
+  back: Readonly<Record<string, string>>,
   input: InviteExistingFormInput,
 ): Promise<EditEmployeeResult> {
   const context = await requireManager();
@@ -196,7 +198,10 @@ export async function inviteExistingEmployeeAction(
   revalidateEmployee(id.data);
   // Back on the person page with a confirmation (the sheet would be gone with the
   // refreshed page); the page now shows "Staat open".
-  redirect(`/manage/medewerker/${id.data}?uitgenodigd=1` as Route);
+  redirect(
+    returnHref(parseReturnPlace(back), id.data, { uitgenodigd: "1" }) as Route,
+    RedirectType.replace,
+  );
 }
 
 /**
@@ -354,13 +359,8 @@ export interface ManagerCorrectResult {
  */
 export async function managerCorrectAction(
   employeeId: string,
-  returnTo: string,
-  back: {
-    week: string | null;
-    site: string | null;
-    from?: string | null;
-    team?: string | null;
-  },
+  /** `returnQuery` of the page: where to go back to, checked again below. */
+  back: Readonly<Record<string, string>>,
   input: RequestCorrectionInput,
 ): Promise<ManagerCorrectResult> {
   await requireManager();
@@ -383,12 +383,9 @@ export async function managerCorrectAction(
   // The employee's own pages (the paths are shared; the data is per person).
   revalidatePath("/app/uren");
   revalidatePath("/app/vragen");
-  // Re-validated here: the bound values come from the page, but are plain data.
-  const checked = parseEmployeeReturn({
-    van: back.from ?? undefined,
-    week: back.week ?? undefined,
-    site: back.site ?? undefined,
-    toon: back.team ?? undefined,
-  });
-  redirect(correctionDoneHref(correctionReturn(returnTo), id.data, checked) as Route);
+  // Replaces the wizard: the browser's own back button never opens a finished form.
+  redirect(
+    correctionDoneHref(parseReturnPlace(back), id.data) as Route,
+    RedirectType.replace,
+  );
 }

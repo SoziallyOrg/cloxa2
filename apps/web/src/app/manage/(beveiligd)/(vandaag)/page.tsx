@@ -35,6 +35,7 @@ import { Notice } from "@/components/ui/Notice";
 import { SkeletonPanel, SkeletonRegion } from "@/components/ui/Skeleton";
 import { NavBar, NavBarButton } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
+import { PartBoundary } from "@/components/ui/PartBoundary";
 import { ListNav } from "@/components/ui/ListToolbar";
 import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
@@ -59,8 +60,8 @@ import {
   matchesTodayFilter,
   statusGroup,
   todayCounts,
-  TODAY_FILTERS,
   trackTone,
+  type TodayFilter,
 } from "@/lib/manage/today-board";
 import {
   boardWindow,
@@ -82,26 +83,24 @@ import {
   correctionHref,
   employeeHref,
 } from "@/lib/manage/correction-link";
-import { parseListParams, type ListSpec } from "@/lib/list/filter-state";
+import { TODAY_SPEC, type OverviewState } from "@/lib/manage/overviews";
+import { loadSitesByEmployee } from "@/lib/manage/site-assignments";
+import { parseListParams } from "@/lib/list/filter-state";
 import { previewHold } from "@/lib/preview";
 import { loadSchedules } from "@/lib/schedule/batch";
+import { allPages } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 
 import { approveCorrectionAction, rejectCorrectionAction } from "../vragen/actions";
 
+const DAY_MS = 24 * 3600 * 1000;
 // Wide enough to still catch a shift forgotten open from the previous
 // Brussels day, without loading unbounded history.
-const EVENTS_LOOKBACK_MS = 3 * 24 * 3600 * 1000;
+const EVENTS_LOOKBACK_MS = 3 * DAY_MS;
 // An offline event may be backdated up to 72 hours (ADR 006): bounds the
 // offline read on `occurred_at` too, so it stays a small index range.
 const OFFLINE_BACKDATE_MS = 72 * 3600 * 1000;
 const PANEL_REQUESTS = 20;
-
-/** `?site=` and `?toon=`: both ids and words from a fixed list, nothing typed. */
-const TODAY_SPEC = {
-  site: { kind: "id" },
-  toon: { kind: "enum", values: TODAY_FILTERS },
-} as const satisfies ListSpec;
 
 const time = (at: number) => formatBrusselsTime(new Date(at));
 
@@ -207,8 +206,7 @@ export default async function ManagePage({
   const params = await searchParams;
   const listValues = parseListParams(TODAY_SPEC, params);
   const siteRaw = listValues.site;
-  const statusFilter = (listValues.toon ?? null) as
-    (typeof TODAY_FILTERS)[number] | null;
+  const statusFilter = (listValues.toon ?? null) as TodayFilter | null;
   const errorRaw = Array.isArray(params.error) ? params.error[0] : params.error;
   const errorKey = decideErrorKey(errorRaw);
   const correctedId = correctedEmployeeId(params.gecorrigeerd);
@@ -219,8 +217,8 @@ export default async function ManagePage({
   // from their own component.
   const [
     { data: siteRows, error: sitesError },
-    { data: employeeRows, error: employeesError },
-    { data: assignmentRows, error: assignmentsError },
+    employeeRows,
+    sitesByEmployee,
     pending,
     correctionWindowDays,
   ] = await Promise.all([
@@ -230,25 +228,23 @@ export default async function ManagePage({
       .eq("organization_id", organizationId)
       .eq("active", true)
       .order("name"),
-    supabase
-      .from("employees")
-      .select("id, display_name, user_id")
-      .eq("organization_id", organizationId)
-      .eq("active", true)
-      .order("display_name"),
-    supabase
-      .from("site_assignments")
-      .select("employee_id, site_id")
-      .eq("organization_id", organizationId)
-      .not("employee_id", "is", null),
+    allPages<{ id: string; display_name: string; user_id: string | null }>(
+      "employees",
+      (from, to) =>
+        supabase
+          .from("employees")
+          .select("id, display_name, user_id")
+          .eq("organization_id", organizationId)
+          .eq("active", true)
+          .order("display_name")
+          .order("id")
+          .range(from, to),
+    ),
+    loadSitesByEmployee(supabase, organizationId),
     loadPendingCount(organizationId),
     loadCorrectionWindowDays(supabase, organizationId),
   ]);
   if (sitesError) throw new Error(`sites_unavailable:${sitesError.code}`);
-  if (employeesError) throw new Error(`employees_unavailable:${employeesError.code}`);
-  if (assignmentsError) {
-    throw new Error(`site_assignments_unavailable:${assignmentsError.code}`);
-  }
   if (pending.errorCode !== null) {
     throw new Error(`correction_requests_unavailable:${pending.errorCode}`);
   }
@@ -259,13 +255,11 @@ export default async function ManagePage({
   const selectedSiteId =
     siteRaw && siteRows.some((site) => site.id === siteRaw) ? siteRaw : null;
 
-  const sitesByEmployee = new Map<string, Set<string>>();
-  for (const row of assignmentRows) {
-    if (row.employee_id === null) continue;
-    const set = sitesByEmployee.get(row.employee_id) ?? new Set<string>();
-    set.add(row.site_id);
-    sitesByEmployee.set(row.employee_id, set);
-  }
+  // This list as it is now: where a person's page and a correction lead back to.
+  const here: OverviewState = {
+    place: "vandaag",
+    filters: { ...listValues, site: selectedSiteId },
+  };
 
   const visibleEmployees = selectedSiteId
     ? employeeRows.filter((employee) =>
@@ -307,7 +301,8 @@ export default async function ManagePage({
       supabase,
       organizationId,
       employeeIds,
-      Math.min(now - EVENTS_LOOKBACK_MS, week.start, reviewSince),
+      // One day more: a night shift that ends inside the window started before it.
+      Math.min(now - EVENTS_LOOKBACK_MS, week.start, reviewSince) - DAY_MS,
     ),
     employeeIds.length === 0
       ? Promise.resolve({ data: [], error: null })
@@ -539,21 +534,14 @@ export default async function ManagePage({
         role: employee.user_id ? targetRoles.get(employee.user_id) : undefined,
       },
     );
-    const personHref = employeeHref(employee.id, {
-      from: "vandaag",
-      site: selectedSiteId,
-    });
+    const personHref = employeeHref(employee.id, here);
     // A long closed shift opens the correction on its day, while that day can
     // still be corrected; else the person's page, to look.
     const reviewHref = (item: AttentionItem): string | null => {
       if (item.reason !== "reviewShift" || item.shiftStart === undefined) return null;
       const date = brusselsDayKey(item.shiftStart);
       return canCorrect && date >= oldestCorrectableDay
-        ? correctionHref(employee.id, {
-            date,
-            returnTo: "vandaag",
-            site: selectedSiteId,
-          })
+        ? correctionHref(employee.id, { date, returnTo: "vandaag", origin: here })
         : null;
     };
     const attentionItemsOfPerson = personAttention
@@ -573,7 +561,7 @@ export default async function ManagePage({
                   date: brusselsDayKey(open.start),
                   forgotClockOut: true,
                   returnTo: "vandaag",
-                  site: selectedSiteId,
+                  origin: here,
                 })
               : (reviewHref(item) ?? personHref),
         }))
@@ -697,7 +685,7 @@ export default async function ManagePage({
       attentionItems: attentionItemsOfPerson,
       href: personHref,
       correctHref: canCorrect
-        ? correctionHref(employee.id, { returnTo: "vandaag", site: selectedSiteId })
+        ? correctionHref(employee.id, { returnTo: "vandaag", origin: here })
         : null,
       block,
       events,
@@ -731,7 +719,7 @@ export default async function ManagePage({
         <ListNav
           basePath="/manage"
           spec={TODAY_SPEC}
-          values={{ ...listValues, site: selectedSiteId }}
+          values={here.filters}
           filterKeys={["toon"]}
         >
           <NavBar
@@ -747,7 +735,7 @@ export default async function ManagePage({
                   <NavBarButton href="/manage/meer/exports">
                     {t("manageToday.exportAction")}
                   </NavBarButton>
-                  <NavBarButton href="/manage/team" strong>
+                  <NavBarButton href="/manage/team?uitnodigen=1" strong>
                     {t("manageTeam.inviteButton")}
                   </NavBarButton>
                 </span>
@@ -755,7 +743,14 @@ export default async function ManagePage({
             }
           />
           <div className="@container flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
-            <TodayFilters counts={counts} />
+            <div className="flex flex-col gap-3">
+              <TodayFilters counts={counts} />
+              {statusFilter === "aandacht" ? (
+                <p className="px-1 text-subhead text-ink-2">
+                  {t("manageToday.attentionHint")}
+                </p>
+              ) : null}
+            </div>
             {errorKey ? <Notice tone="error">{t(errorKey)}</Notice> : null}
             {correctedName ? (
               <Notice tone="success">
@@ -778,22 +773,24 @@ export default async function ManagePage({
               }
               totalRequests={pendingCount}
               requestsSlot={
-                <Suspense
-                  fallback={
-                    <SkeletonRegion instant>
-                      <SkeletonPanel cards={Math.min(pendingCount, 2)} />
-                    </SkeletonRegion>
-                  }
-                >
-                  <PendingRequestCards
-                    supabase={supabase}
-                    organizationId={organizationId}
-                    limit={PANEL_REQUESTS}
-                    total={pendingCount}
-                    approveAction={approveCorrectionAction}
-                    rejectAction={rejectCorrectionAction}
-                  />
-                </Suspense>
+                <PartBoundary>
+                  <Suspense
+                    fallback={
+                      <SkeletonRegion instant>
+                        <SkeletonPanel cards={Math.min(pendingCount, 2)} />
+                      </SkeletonRegion>
+                    }
+                  >
+                    <PendingRequestCards
+                      supabase={supabase}
+                      organizationId={organizationId}
+                      limit={PANEL_REQUESTS}
+                      total={pendingCount}
+                      approveAction={approveCorrectionAction}
+                      rejectAction={rejectCorrectionAction}
+                    />
+                  </Suspense>
+                </PartBoundary>
               }
             />
           </div>

@@ -76,7 +76,10 @@ export function DayTimeline({
           title={t("manage.emptyTeamTitle")}
           body={t("manage.emptyTeamBody")}
           action={
-            <Link href="/manage/team" className={buttonClassName("primary")}>
+            <Link
+              href="/manage/team?uitnodigen=1"
+              className={buttonClassName("primary")}
+            >
               {t("manageToday.inviteAction")}
             </Link>
           }

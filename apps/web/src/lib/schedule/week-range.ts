@@ -56,13 +56,22 @@ function dayParts(dayKey: string): Record<"day" | "month" | "year", string> {
   };
 }
 
+/** The week from `mondayKey`, e.g. "14 – 20 dec". */
+export function weekRangeLabel(mondayKey: string, todayKey: string): string {
+  return dayRangeLabel(mondayKey, addDays(mondayKey, 6), todayKey);
+}
+
 /**
- * The week from `mondayKey` in as few words as it takes: "14 – 20 dec",
+ * First and last day in as few words as it takes: "14 – 20 dec",
  * "28 sep – 4 okt", and with the year only when it is not this year's.
  */
-export function weekRangeLabel(mondayKey: string, todayKey: string): string {
-  const first = dayParts(mondayKey);
-  const last = dayParts(addDays(mondayKey, 6));
+export function dayRangeLabel(
+  fromKey: string,
+  toKey: string,
+  todayKey: string,
+): string {
+  const first = dayParts(fromKey);
+  const last = dayParts(toKey);
   const thisYear = todayKey.slice(0, 4);
   const withYear = first.year !== thisYear || last.year !== thisYear;
   const from = [

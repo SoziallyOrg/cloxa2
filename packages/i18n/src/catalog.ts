@@ -724,7 +724,6 @@ export const catalog = {
     statIdle: "niet bezig",
     statAttention: "aandacht",
     statusFilterLabel: "Toon alleen wie",
-    statusFilterHint: "Kies een status om de lijst te beperken.",
     attentionHint:
       "Aandacht: iedereen met iets om na te kijken, ook van de laatste dagen.",
     requestsScopeNote:
@@ -1531,6 +1530,7 @@ export const catalog = {
   manageEmployee: {
     backLink: "Terug naar team",
     shiftsHeading: "Laatste 14 dagen",
+    olderShiftsHeading: "Uren",
     addCorrection: "Correctie toevoegen",
     graceUntil: "Aanpassen kan tot en met {endDate}",
     adjustShift: "Aanpassen",
@@ -2093,9 +2093,10 @@ export const catalog = {
     empty: "Geen medewerkers om te tonen.",
     emptyHint: "Kies een andere locatie of nodig iemand uit via Team.",
     // Person page paging
-    pageHeading: "{from} tot {to}",
+    pagePagerLabel: "Kies een periode",
     pagePrevious: "Vorige 14 dagen",
     pageNext: "Volgende 14 dagen",
+    pageCurrent: "Laatste 14 dagen",
     pageLabel: "Kies de 14 dagen",
     pageLocked: "Niet meer aan te passen",
     changedValue: "Aangepast",
