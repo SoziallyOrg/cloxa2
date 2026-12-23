@@ -357,6 +357,19 @@ button:has(+ .popover-panel:popover-open) {
       appearance: base-select;
     }
 
+    /* As its own kind of box the browser puts the choice at the top and lets a long
+       one run under the arrow: one line as high as the box, that ends in dots. */
+    .select-box {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 1;
+      white-space: normal;
+      line-height: calc(var(--spacing-touch-target) - 2px);
+    }
+    .select-box-field {
+      line-height: calc(var(--spacing-row) - 2px);
+    }
+
     /* The box draws its own arrow, the same one in every browser. */
     .select-box::picker-icon {
       display: none;
