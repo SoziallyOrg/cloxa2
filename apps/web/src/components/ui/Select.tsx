@@ -33,7 +33,9 @@ export function Select({
       <select
         {...props}
         className={cx(
-          variant === "field" ? cx(inputClassName, "select-box-field pr-12") : cx(FIELD, "pr-10 pl-3.5"),
+          variant === "field"
+            ? cx(inputClassName, "select-box-field pr-12")
+            : cx(FIELD, "pr-10 pl-3.5"),
           "select-box w-full min-w-0 cursor-pointer appearance-none truncate transition-colors duration-(--duration-feedback) hover:border-ink-2 disabled:cursor-not-allowed disabled:opacity-60",
         )}
       >

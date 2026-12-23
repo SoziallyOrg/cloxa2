@@ -124,7 +124,8 @@ function CellBody({ cell, editable = false }: { cell: WeekCell; editable?: boole
         <>
           <span
             className={cx(
-              "text-body font-bold tabular-nums",
+              // Smaller on a laptop, so that "7 u 59 min" stays on one line.
+              "text-subhead font-bold tabular-nums 2xl:text-body",
               editable &&
                 cell.workedMs > 0 &&
                 "underline decoration-ink-3 decoration-1 underline-offset-4 group-hover:decoration-forest",

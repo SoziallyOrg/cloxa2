@@ -109,7 +109,7 @@ export function ModuleSwitchCard({
         {/* Its own line, always there, where it does not fit beside the link. */}
         <span
           role="status"
-          className="min-h-[21px] w-full text-subhead text-ink-2 @sm:w-auto"
+          className="-mb-2 min-h-[21px] w-full text-subhead text-ink-2 @sm:mb-0 @sm:w-auto"
         >
           {pending ? t("modules.saving") : saved ? t("modules.saved") : null}
         </span>

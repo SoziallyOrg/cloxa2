@@ -7,6 +7,5 @@ export const EXPORT_COLUMNS =
 /** The dates in words or as two fields: as high for both, so the page does not jump. */
 export const EXPORT_DATES = "min-h-[4.875rem]";
 
-/** The locations as checkboxes, as many beside each other as fit. */
-export const EXPORT_SITES =
-  "grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-5";
+/** The locations as checkboxes, as many beside each other as fit with their whole name. */
+export const EXPORT_SITES = "flex flex-wrap gap-x-8 [&>*]:max-w-full";
