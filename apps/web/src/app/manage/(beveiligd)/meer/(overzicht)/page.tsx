@@ -13,8 +13,9 @@ import {
 import { t } from "@cloxa/i18n";
 
 import { ManageSessionRows } from "@/components/manage/ManageAccount";
-import { List } from "@/components/ui/List";
+import { cx } from "@/components/ui/cx";
 import { NavBar } from "@/components/ui/NavBar";
+import { SECTION_COLUMNS } from "@/components/ui/page-columns";
 import { PageContent } from "@/components/ui/PageContent";
 import { TaskCard, TaskSection } from "@/components/ui/TaskCards";
 import { requireManager } from "@/lib/auth/context";
@@ -30,7 +31,7 @@ export default async function ManageMeerPage() {
   return (
     <PageContent>
       <NavBar title={t("manageMore.heading")} />
-      <List className="gap-8 pb-10">
+      <div className={cx(SECTION_COLUMNS, "px-gutter pb-10 md:px-gutter-desktop")}>
         <TaskSection heading={t("manageMore.sectionHours")}>
           <TaskCard
             href="/manage/meer/exports"
@@ -103,7 +104,7 @@ export default async function ManageMeerPage() {
           </TaskSection>
         ) : null}
         <ManageSessionRows heading={t("manageMore.sectionSignOut")} />
-      </List>
+      </div>
     </PageContent>
   );
 }

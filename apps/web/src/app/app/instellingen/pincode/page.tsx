@@ -1,8 +1,10 @@
 import { t } from "@cloxa/i18n";
 
+import { PIN_EXPLANATION } from "@/components/kiosk/pin-layout";
 import { PinForm } from "@/components/kiosk/PinForm";
-import { List } from "@/components/ui/List";
+import { cx } from "@/components/ui/cx";
 import { NavBar } from "@/components/ui/NavBar";
+import { TASK_GRID } from "@/components/ui/page-columns";
 import { PageContent } from "@/components/ui/PageContent";
 import { requireEmployeeArea } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
@@ -30,8 +32,10 @@ export default async function KioskPinPage() {
         title={t("kiosk.pinSettingsHeading")}
         back={{ href: "/app/instellingen", label: t("bottomNav.me") }}
       />
-      <List className="flex-1 lg:max-w-readable">
-        <div className="flex flex-col gap-2 rounded-card bg-fill p-4 text-subhead text-ink-2">
+      <div
+        className={cx(TASK_GRID, "flex-1 px-gutter md:px-gutter-desktop xl:flex-none")}
+      >
+        <div className={PIN_EXPLANATION}>
           <p>{t("kiosk.pinSettingsIntro")}</p>
           <p>{t("kiosk.pinAllEmployers")}</p>
           {pin ? <p className="font-medium text-ink">{t("kiosk.pinIsSet")}</p> : null}
@@ -43,7 +47,7 @@ export default async function KioskPinPage() {
           savedMessage={t("kiosk.pinSaved")}
           action={setMyPinAction}
         />
-      </List>
+      </div>
     </PageContent>
   );
 }

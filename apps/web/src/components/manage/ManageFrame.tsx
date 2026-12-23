@@ -15,7 +15,6 @@ import {
 import { t } from "@cloxa/i18n";
 
 import type { ClockBarData } from "@/lib/clock/bar";
-import { isWideManagePage } from "@/lib/manage/layout";
 
 import { ClockBar, ClockBarProvider, ClockBarSpacer } from "../clock/ClockBar";
 import { OrganizationName, PhoneTopBar, SidebarHead } from "../shell/FrameParts";
@@ -133,8 +132,7 @@ export interface ManageFrameProps {
 /**
  * The `/manage` frame, the same shell as the employee app: a white sidebar
  * with the account at the bottom on desktop (icons only on tablets), a tab
- * bar on phones. Pages built for width (timeline, tables) use the full main
- * column; forms keep the readable one (`isWideManagePage`).
+ * bar on phones.
  */
 export function ManageFrame({
   account,
@@ -155,10 +153,9 @@ export function ManageFrame({
   } as const;
 
   return (
-    <ManageAccountProvider account={account}>
+    <ManageAccountProvider account={account} canAdmin={canAdmin}>
       <ClockBarProvider data={clockBar}>
         <SidebarLayout
-          wide={isWideManagePage(pathname)}
           topBar={<PhoneTopBar {...roles} />}
           organization={
             organizationName ? <OrganizationName name={organizationName} /> : null

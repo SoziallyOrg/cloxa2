@@ -413,9 +413,7 @@ export default async function ManageAuditPage({
           </ListResults>
         </ListNav>
 
-        <div className="max-w-readable">
-          <AuditPager hasPrevious={cursor !== null} nextHref={nextHref} />
-        </div>
+        <AuditPager hasPrevious={cursor !== null} nextHref={nextHref} />
       </div>
     </PageContent>
   );

@@ -65,9 +65,9 @@ export function AuditVerifyButton({ isOwner, action }: AuditVerifyButtonProps) {
   }
 
   return (
-    <div className="flex max-w-readable flex-col gap-3">
-      <div className="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
-        <div className="flex items-start gap-3">
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card md:flex-row md:items-center md:justify-between md:gap-8">
+        <div className="flex min-w-0 items-start gap-3">
           <ShieldCheck
             aria-hidden="true"
             className="mt-0.5 size-6 shrink-0 text-forest"
@@ -80,7 +80,7 @@ export function AuditVerifyButton({ isOwner, action }: AuditVerifyButtonProps) {
             </p>
           </div>
         </div>
-        <div className="md:max-w-xs">
+        <div className="shrink-0 md:w-72">
           <Button
             wide
             disabled={!isOwner}

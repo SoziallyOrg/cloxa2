@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatWeeklyHours, weeklyMinutes } from "./hours";
+import { dayMinutes, formatWeeklyHours, weeklyMinutes } from "./hours";
 import { EMPTY_SCHEDULE_FORM_STATE } from "./types";
 
 describe("weeklyMinutes", () => {
@@ -47,6 +47,18 @@ describe("weeklyMinutes", () => {
       fri: [{ start: "22:00", end: "24:00" }],
     };
     expect(weeklyMinutes(form)).toBe(120);
+  });
+});
+
+describe("dayMinutes", () => {
+  it("adds up the blocks of one day, the night included", () => {
+    expect(dayMinutes([])).toBe(0);
+    expect(
+      dayMinutes([
+        { start: "08:00", end: "12:00" },
+        { start: "22:00", end: "02:30" },
+      ]),
+    ).toBe(240 + 270);
   });
 });
 

@@ -23,6 +23,7 @@ export interface ManageAccount {
 
 interface AccountContextValue {
   employeeId: string | null;
+  canAdmin: boolean;
 }
 
 const AccountContext = createContext<AccountContextValue | null>(null);
@@ -36,19 +37,32 @@ function useQueuedCount(): () => Promise<number> {
   return employeeId === null ? NOTHING_QUEUED : () => queuedCountFor(employeeId);
 }
 
-/** Tells the sign-out rows of the `/manage` frame which clock actions to warn about. */
+/**
+ * What pages of the `/manage` frame need to know of the person: which clock actions
+ * the sign-out buttons warn about, and whether they are an owner or admin.
+ */
 export function ManageAccountProvider({
   account,
+  canAdmin,
   children,
 }: {
   account: ManageAccount;
+  canAdmin: boolean;
   children: ReactNode;
 }) {
   const value = useMemo(
-    () => ({ employeeId: account.employeeId }),
-    [account.employeeId],
+    () => ({ employeeId: account.employeeId, canAdmin }),
+    [account.employeeId, canAdmin],
   );
   return <AccountContext value={value}>{children}</AccountContext>;
+}
+
+/**
+ * The part of a loading screen only owners and admins get. For looks only: the page
+ * itself checks the role on the server.
+ */
+export function AdminOnly({ children }: { children: ReactNode }) {
+  return use(AccountContext)?.canAdmin ? children : null;
 }
 
 /** Avatar, name and arrow at the bottom of the desktop sidebar; opens the account menu. */

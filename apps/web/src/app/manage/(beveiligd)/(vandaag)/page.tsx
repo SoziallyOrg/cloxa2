@@ -731,7 +731,6 @@ export default async function ManagePage({
             title={t("manageToday.heading")}
             refresh={{ at: now, autoIntervalMs: 60_000 }}
             subtitle={subtitle}
-            wide
             trailing={
               <>
                 {siteRows.length > 1 ? <SiteFilter sites={siteRows} /> : null}

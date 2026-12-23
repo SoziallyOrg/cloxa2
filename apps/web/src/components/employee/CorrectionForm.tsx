@@ -11,19 +11,21 @@ import { callAction } from "@/lib/actions/call";
 import { daysToPick, type CorrectionDay } from "@/lib/corrections/days";
 import {
   addInstants,
-  addSummaryKey,
   buildCorrectionPayload,
   canAdvance,
-  describeInstant,
   describeMoment,
   INITIAL_CORRECTION_FORM_STATE,
   isPairChoice,
   withOnlyTarget,
-  type CorrectionAddChoice,
   type CorrectionFormState,
-  type CorrectionKind,
   type CorrectionTargetOption,
 } from "@/lib/corrections/form";
+import {
+  ADD_CHOICES,
+  CORRECTION_KINDS,
+  eventLabel,
+  KIND_KEYS,
+} from "@/lib/corrections/labels";
 import {
   clampScreen,
   furthestScreen,
@@ -39,11 +41,12 @@ import { BackNavLink } from "../ui/BackNavLink";
 import { Button, buttonClassName } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { error as errorHaptic, tap } from "../ui/haptics";
-import { List, ListItem, Row, Section } from "../ui/List";
+import { List, Row, Section } from "../ui/List";
 import { NavBar } from "../ui/NavBar";
 import { PageContent } from "../ui/PageContent";
 import { inputClassName } from "../ui/TextInput";
-import { ChangeTiles } from "./ChangeTiles";
+import { WIZARD_ACTION, WIZARD_GRID } from "./correction-layout";
+import { CorrectionSummary } from "./CorrectionSummary";
 import { useWizardHistory } from "./useWizardHistory";
 
 /** The manager's variant (ADR 010): a correction for someone else, reason required. */
@@ -80,39 +83,6 @@ export interface CorrectionFormProps {
 
 type Key = Parameters<typeof t>[0];
 
-const KIND_OPTIONS: readonly { kind: CorrectionKind; labelKey: Key }[] = [
-  { kind: "add", labelKey: "correctionForm.kindAdd" },
-  { kind: "adjust", labelKey: "correctionForm.kindAdjust" },
-  { kind: "remove", labelKey: "correctionForm.kindRemove" },
-];
-
-const EVENT_TYPE_OPTIONS: readonly { type: CorrectionAddChoice; labelKey: Key }[] = [
-  { type: "clock_in", labelKey: "correctionForm.eventTypeClockIn" },
-  { type: "clock_out", labelKey: "correctionForm.eventTypeClockOut" },
-  { type: "break_start", labelKey: "correctionForm.eventTypeBreakStart" },
-  { type: "break_end", labelKey: "correctionForm.eventTypeBreakEnd" },
-  { type: "break_pair", labelKey: "correctionForm.eventTypeBreakPair" },
-  { type: "shift_pair", labelKey: "correctionForm.eventTypeShiftPair" },
-];
-
-const MANAGER_KIND_KEYS: Record<CorrectionKind, Key> = {
-  add: "manageCorrection.kindAdd",
-  adjust: "manageCorrection.kindAdjust",
-  remove: "manageCorrection.kindRemove",
-};
-
-const EMPLOYEE_KIND_KEYS: Record<CorrectionKind, Key> = {
-  add: "correctionForm.kindAdd",
-  adjust: "correctionForm.kindAdjust",
-  remove: "correctionForm.kindRemove",
-};
-
-const eventLabel = (type: CorrectionAddChoice) =>
-  t(
-    EVENT_TYPE_OPTIONS.find((option) => option.type === type)?.labelKey ??
-      "correctionForm.eventTypeClockIn",
-  );
-
 /** One screen of the wizard; each is "pushed" onto the one before it. */
 type View = WizardScreen | "done";
 
@@ -138,11 +108,20 @@ function StepDots({ step }: { step: 1 | 2 | 3 }) {
   );
 }
 
-/** The bottom action, in reach of the thumb and above the tab bar on phones. */
-function BottomAction({ children }: { children: React.ReactNode }) {
+/** The bottom action, in reach of the thumb; a button of normal width on a desktop. */
+function BottomAction({
+  error,
+  children,
+  className,
+}: {
+  error?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="sticky above-tab-bar mt-auto flex flex-col gap-3 bg-paper px-gutter pt-2 pb-4 md:static md:mt-0 md:bg-transparent md:px-gutter-desktop md:pb-10 lg:max-w-readable">
-      {children}
+    <div className={cx(WIZARD_ACTION, className)}>
+      {error}
+      <div className="w-full md:max-w-xs">{children}</div>
     </div>
   );
 }
@@ -174,10 +153,11 @@ export function CorrectionForm({
   });
   const [siteId, setSiteId] = useState(defaultSiteId);
   const reasonRequired = manager !== undefined;
-  const kindKeys = manager ? MANAGER_KIND_KEYS : EMPLOYEE_KIND_KEYS;
   // Step 2 starts with "Welke dag?" unless the day came with the link.
   const askDay = preselectedDate === null;
   const [dayChosen, setDayChosen] = useState(!askDay);
+  // Stays true on the way back to an earlier step: the day is still the answer.
+  const [dayPicked, setDayPicked] = useState(!askDay);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<Key | null>(null);
   const [done, setDone] = useState(false);
@@ -315,14 +295,12 @@ export function CorrectionForm({
 
       <div key={view} className="flex flex-1 flex-col">
         {notice && view !== "done" ? (
-          <div className="px-gutter pb-3 md:px-gutter-desktop lg:max-w-readable">
-            {notice}
-          </div>
+          <div className="px-gutter pb-3 md:px-gutter-desktop">{notice}</div>
         ) : null}
 
         {view === "done" ? (
           <>
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-12 text-center md:flex-none md:pb-8">
               <span
                 aria-hidden="true"
                 className="on-forest mb-2 flex size-20 items-center justify-center rounded-hero bg-forest text-lime motion-safe:animate-pop-in"
@@ -336,7 +314,7 @@ export function CorrectionForm({
                 {t("correctionForm.doneBody")}
               </p>
             </div>
-            <BottomAction>
+            <BottomAction className="md:items-center">
               <BackNavLink
                 href="/app/vragen"
                 finished
@@ -347,21 +325,21 @@ export function CorrectionForm({
             </BottomAction>
           </>
         ) : (
-          <>
-            <List className="pb-6 lg:max-w-readable">
+          <div className={WIZARD_GRID}>
+            <List className="pb-6">
               <StepDots step={state.step} />
               {view === "kind" ? (
                 <Section header={manager ? t("correctionForm.step1Title") : undefined}>
-                  {KIND_OPTIONS.map((option) => (
+                  {CORRECTION_KINDS.map((kind) => (
                     <Row
-                      key={option.kind}
-                      aria-pressed={state.kind === option.kind}
-                      title={t(kindKeys[option.kind])}
-                      checked={state.kind === option.kind}
+                      key={kind}
+                      aria-pressed={state.kind === kind}
+                      title={t(KIND_KEYS[manager ? "manager" : "employee"][kind])}
+                      checked={state.kind === kind}
                       onClick={() =>
                         setState((current) => ({
                           ...current,
-                          kind: option.kind,
+                          kind,
                           targetEventId: null,
                           dayOffset: 0,
                         }))
@@ -372,7 +350,7 @@ export function CorrectionForm({
               ) : null}
 
               {view !== "day" ? null : pickable.length === 0 ? (
-                <p className="px-4 text-body text-ink-2">
+                <p className="px-1 text-body text-ink-2">
                   {t("correctionForm.noDaysWithHours")}
                 </p>
               ) : (
@@ -397,6 +375,7 @@ export function CorrectionForm({
                               ? null
                               : current.eventType,
                         }));
+                        setDayPicked(true);
                         wizard.forward("moment");
                       }}
                     />
@@ -423,21 +402,30 @@ export function CorrectionForm({
 
               {view === "reason" ? (
                 <ReasonStep
-                  state={answers}
-                  day={day ?? null}
-                  targets={targets}
-                  setState={setState}
-                  kindKeys={kindKeys}
-                  manager={manager}
+                  reason={state.reason}
+                  setReason={(reason) =>
+                    setState((current) => ({ ...current, reason }))
+                  }
+                  manager={reasonRequired}
                 />
               ) : null}
             </List>
 
+            <CorrectionSummary
+              state={answers}
+              targets={targets}
+              dayLabel={dayPicked && day ? day.longLabel : null}
+              managerFor={manager?.employeeName}
+            />
+
             {view === "day" ? null : (
-              <BottomAction>
-                {error ? (
-                  <ErrorNotice errorKey={error} onDismiss={() => setError(null)} />
-                ) : null}
+              <BottomAction
+                error={
+                  error ? (
+                    <ErrorNotice errorKey={error} onDismiss={() => setError(null)} />
+                  ) : null
+                }
+              >
                 {view === "reason" ? (
                   <Button
                     wide
@@ -466,7 +454,7 @@ export function CorrectionForm({
                 )}
               </BottomAction>
             )}
-          </>
+          </div>
         )}
       </div>
     </PageContent>
@@ -506,27 +494,27 @@ function MomentStep({
     <>
       {state.kind === "add" ? (
         <Section header={t("correctionForm.eventTypeLabel")}>
-          {EVENT_TYPE_OPTIONS.filter(
-            (option) => !(noClockOutAdd && option.type === "clock_out"),
-          ).map((option) => (
-            <Row
-              key={option.type}
-              aria-pressed={state.eventType === option.type}
-              title={t(option.labelKey)}
-              checked={state.eventType === option.type}
-              onClick={() =>
-                setState((current) => ({
-                  ...current,
-                  eventType: option.type,
-                  // A whole shift starts on the chosen day itself.
-                  ...(option.type === "shift_pair" ? { dayOffset: 0 as const } : {}),
-                }))
-              }
-            />
-          ))}
+          {ADD_CHOICES.filter((type) => !(noClockOutAdd && type === "clock_out")).map(
+            (type) => (
+              <Row
+                key={type}
+                aria-pressed={state.eventType === type}
+                title={eventLabel(type)}
+                checked={state.eventType === type}
+                onClick={() =>
+                  setState((current) => ({
+                    ...current,
+                    eventType: type,
+                    // A whole shift starts on the chosen day itself.
+                    ...(type === "shift_pair" ? { dayOffset: 0 as const } : {}),
+                  }))
+                }
+              />
+            ),
+          )}
         </Section>
       ) : targets.length === 0 ? (
-        <p className="px-4 text-body text-ink-2">{t("correctionForm.noTargets")}</p>
+        <p className="px-1 text-body text-ink-2">{t("correctionForm.noTargets")}</p>
       ) : (
         <Section header={t("correctionForm.targetLabel")}>
           {targets.map((target) => {
@@ -581,7 +569,7 @@ function MomentStep({
             <p
               role={after.tooEarly ? "alert" : undefined}
               className={cx(
-                "px-4 text-body",
+                "px-1 text-body",
                 after.tooEarly ? "font-bold" : "text-ink-2",
               )}
             >
@@ -640,7 +628,7 @@ function MomentStep({
                 }
               />
               {state.time && state.endTime && addInstants(state) === null ? (
-                <p role="alert" className="px-4 text-body text-ink-2">
+                <p role="alert" className="px-1 text-body text-ink-2">
                   {t("correctionForm.endBeforeStart")}
                 </p>
               ) : null}
@@ -666,7 +654,7 @@ function TimeField({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="px-4 text-subhead text-ink-2">
+      <label htmlFor={id} className="px-1 text-subhead text-ink-2">
         {label}
       </label>
       <input
@@ -674,7 +662,7 @@ function TimeField({
         type="time"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="min-h-16 w-full rounded-control border border-field bg-card px-4 text-large-title text-ink tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+        className="min-h-16 w-full rounded-control border border-field bg-card px-4 text-large-title text-ink tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest md:max-w-xs"
       />
     </div>
   );
@@ -707,136 +695,37 @@ function DayChoice({
   );
 }
 
-/** Step 3: an optional reason, and what will be sent. */
+/** Step 3: a reason. What will be sent stands under it, or beside it on a wide screen. */
 function ReasonStep({
-  state,
-  day,
-  targets,
-  setState,
-  kindKeys,
+  reason,
+  setReason,
   manager,
-}: StepProps & {
-  day: CorrectionDay | null;
-  kindKeys: Record<CorrectionKind, Key>;
-  manager: ManagerFormConfig | undefined;
+}: {
+  reason: string;
+  setReason: (reason: string) => void;
+  manager: boolean;
 }) {
-  const target = targets.find((candidate) => candidate.id === state.targetEventId);
-  const pairInstants =
-    state.kind === "add" && isPairChoice(state.eventType) ? addInstants(state) : null;
-  // The date shows only for a moment that is not on the selected day.
-  const pairTimes = pairInstants
-    ? pairInstants.map((instant) => describeInstant(instant, state.date))
-    : null;
-  const addInstant = state.kind === "add" ? addInstants(state)?.[0] : undefined;
-  const moment =
-    state.kind === "add" && state.eventType
-      ? describeMoment(
-          eventLabel(state.eventType),
-          addInstant ? describeInstant(addInstant, state.date) : state.time,
-        )
-      : target
-        ? describeMoment(
-            eventLabel(target.type),
-            formatBrusselsTime(new Date(target.occurredAtIso)),
-            target.dayLabel,
-          )
-        : null;
-
-  const targetTime = target ? formatBrusselsTime(new Date(target.occurredAtIso)) : null;
-  // "Was / Wordt" of what is being asked, the same tiles the manager decides on.
-  const change =
-    state.kind === "add" && state.eventType && state.time
-      ? {
-          label: eventLabel(state.eventType),
-          was: t("questions.wasNone"),
-          willBe: pairTimes ? `${pairTimes[0]}–${pairTimes[1]}` : state.time,
-        }
-      : state.kind === "adjust" && target && targetTime && state.time
-        ? { label: eventLabel(target.type), was: targetTime, willBe: state.time }
-        : state.kind === "remove" && target && targetTime
-          ? {
-              label: eventLabel(target.type),
-              was: targetTime,
-              willBe: t("questions.willBeRemoved"),
-            }
-          : null;
-
   return (
-    <>
-      <Section
-        footer={
-          <span id="reason-hint">
-            {manager
-              ? t("manageCorrection.reasonHint")
-              : t("correctionForm.reasonHint")}
-          </span>
-        }
-      >
-        <ListItem className="gap-1">
-          <label htmlFor="reason" className="text-subhead text-ink-2">
-            {manager
-              ? t("manageCorrection.reasonLabel")
-              : t("correctionForm.reasonLabel")}{" "}
-            <span>
-              ({manager ? t("manageCorrection.reasonRequired") : t("ui.optional")})
-            </span>
-          </label>
-          <textarea
-            id="reason"
-            rows={3}
-            maxLength={280}
-            required={manager !== undefined}
-            aria-describedby="reason-hint"
-            value={state.reason}
-            onChange={(event) =>
-              setState((current) => ({ ...current, reason: event.target.value }))
-            }
-            className={`${inputClassName} min-h-28 resize-none py-3`}
-          />
-        </ListItem>
-      </Section>
-
-      {change ? <ChangeTiles {...change} /> : null}
-
-      <Section
-        header={
-          manager ? t("manageCorrection.reviewTitle") : t("correctionForm.summaryTitle")
-        }
-        footer={
-          manager
-            ? t("manageCorrection.savedNote", { name: manager.employeeName })
-            : undefined
-        }
-      >
-        <ListItem className="gap-1 text-body">
-          <p>
-            {t("correctionForm.summaryKind", {
-              value: t(
-                state.kind === "add" && state.eventType
-                  ? addSummaryKey(state.eventType, manager !== undefined)
-                  : kindKeys[state.kind ?? "add"],
-              ),
-            })}
-          </p>
-          {day ? (
-            <p>{t("correctionForm.summaryDay", { value: day.longLabel })}</p>
-          ) : null}
-          {moment ? (
-            <p>{t("correctionForm.summaryMoment", { value: moment })}</p>
-          ) : null}
-          {pairTimes ? (
-            <p>{t("correctionForm.summaryEnd", { value: pairTimes[1]! })}</p>
-          ) : null}
-          {state.kind === "adjust" && state.time ? (
-            <p>{t("correctionForm.summaryNewTime", { value: state.time })}</p>
-          ) : null}
-          <p className="text-ink-2">
-            {state.reason.trim()
-              ? t("correctionForm.summaryReason", { value: state.reason.trim() })
-              : t("correctionForm.summaryNoReason")}
-          </p>
-        </ListItem>
-      </Section>
-    </>
+    <div className="flex flex-col gap-2">
+      <label htmlFor="reason" className="text-subhead text-ink-2">
+        {manager ? t("manageCorrection.reasonLabel") : t("correctionForm.reasonLabel")}{" "}
+        <span>
+          ({manager ? t("manageCorrection.reasonRequired") : t("ui.optional")})
+        </span>
+      </label>
+      <textarea
+        id="reason"
+        rows={3}
+        maxLength={280}
+        required={manager}
+        aria-describedby="reason-hint"
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+        className={cx(inputClassName, "min-h-28 resize-none py-3")}
+      />
+      <p id="reason-hint" className="text-subhead text-ink-2">
+        {manager ? t("manageCorrection.reasonHint") : t("correctionForm.reasonHint")}
+      </p>
+    </div>
   );
 }

@@ -107,17 +107,14 @@ export function EmployeeFrame({
     canManage,
     organizationName,
   } as const;
-  // Klok draws its own top row inside the status block; Uren has a wide table and
-  // Vragen a grid of cards (a new question is a form, in the readable column).
+  // Klok draws its own top row inside the status block.
   const onKlok = pathname === "/app";
-  const wide = onKlok || pathname.startsWith("/app/uren") || pathname === "/app/vragen";
 
   return (
     <ClockBarProvider data={clockBar}>
       <AnswerMarkerProvider employeeId={employeeId} latestDecidedAt={latestDecidedAt}>
         <CanManageProvider canManage={canManage} organizationName={organizationName}>
           <SidebarLayout
-            wide={wide}
             {...(onKlok ? {} : { topBar: <PhoneTopBar {...roles} /> })}
             organization={
               organizationName ? <OrganizationName name={organizationName} /> : null

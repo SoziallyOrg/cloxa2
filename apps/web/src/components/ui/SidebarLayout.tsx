@@ -19,15 +19,14 @@ export interface SidebarLayoutProps {
   tabBar?: ReactNode;
   /** Room for the clock bar above the tab bar / along the bottom. */
   contentEnd?: ReactNode;
-  /** Full width (the timeline, tables); lists and forms keep a ~720px column. */
-  wide?: boolean;
   children: ReactNode;
 }
 
 /**
  * The app frame (docs/design.md → Layout). Phone: top row, content on paper,
  * tab bar. 768-1023px: the sidebar shrinks to icons. >= 1024px: the 244px white
- * sidebar, a fluid main column and an optional 330px side panel (`SidePanel`).
+ * sidebar, a fluid main column and an optional 330px side panel (`SidePanel`). Every
+ * page gets the whole main column and decides itself how to use it (`page-columns`).
  */
 export function SidebarLayout({
   sidebar,
@@ -35,7 +34,6 @@ export function SidebarLayout({
   organization,
   tabBar,
   contentEnd,
-  wide = false,
   children,
 }: SidebarLayoutProps) {
   return (
@@ -74,11 +72,7 @@ export function SidebarLayout({
           <main
             id="inhoud"
             tabIndex={-1}
-            className={cx(
-              "focus:outline-none",
-              "flex w-full flex-1 flex-col",
-              wide ? "max-w-main" : "max-w-readable",
-            )}
+            className="flex w-full max-w-main flex-1 flex-col focus:outline-none"
           >
             {children}
           </main>

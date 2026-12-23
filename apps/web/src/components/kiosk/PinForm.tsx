@@ -14,6 +14,7 @@ import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { Stack } from "../ui/Stack";
 import { TextInput } from "../ui/TextInput";
+import { PIN_FIELDS } from "./pin-layout";
 
 export interface PinFormProps {
   /** Prefix for the field ids, unique on the page. */
@@ -22,7 +23,8 @@ export interface PinFormProps {
   savedMessage: string;
   /**
    * `list`: the employee app: both fields in one white card, the button at the
-   * bottom. `stack` (default): labelled fields above each other (manager pages).
+   * bottom of a phone. `stack` (default): labelled fields above each other (manager
+   * pages).
    */
   variant?: "stack" | "list";
   action: (input: { pin: string; confirmation: string }) => Promise<PinActionResult>;
@@ -81,14 +83,14 @@ export function PinForm({
       <form
         onSubmit={(event) => void handleSubmit(event)}
         noValidate
-        className="flex flex-1 flex-col gap-6 pb-6 lg:max-w-readable"
+        className="flex min-w-0 flex-1 flex-col gap-6 pb-6"
       >
         {saved ? (
           <Notice tone="success" onDismiss={() => setSaved(false)}>
             {savedMessage}
           </Notice>
         ) : null}
-        <div className="flex flex-col gap-5 rounded-card bg-card p-5 shadow-card">
+        <div className={PIN_FIELDS}>
           <Field
             id={`${id}-pin`}
             label={t("kiosk.pinNewLabel")}
@@ -116,7 +118,7 @@ export function PinForm({
           </Field>
         </div>
         <ReloadIfUpdated errorKey={errorKey} />
-        <div className="mt-auto md:mt-0">
+        <div className="mt-auto md:mt-0 md:max-w-xs">
           <Button type="submit" wide loading={submitting}>
             {submitLabel}
           </Button>

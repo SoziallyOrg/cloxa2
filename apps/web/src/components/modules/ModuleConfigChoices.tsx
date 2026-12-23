@@ -8,8 +8,10 @@ import { t, type CatalogKey } from "@cloxa/i18n";
 import { callAction } from "@/lib/actions/call";
 
 import { ReloadIfUpdated } from "../ui/ActionError";
-import { Row, Section } from "../ui/List";
-import type { ModuleActionResult } from "./ModuleSwitchSection";
+import { cx } from "../ui/cx";
+import { Row } from "../ui/List";
+import { CARD } from "../ui/page-columns";
+import type { ModuleActionResult } from "./ModuleSwitchCard";
 
 export interface ConfigChoiceView {
   readonly key: string;
@@ -29,8 +31,8 @@ export interface ModuleConfigChoicesProps {
 }
 
 /**
- * A module's settings as choice rows, the current one marked: a tap saves right
- * away, and the mark moves back if that fails.
+ * A module's settings, one card each, as choice rows with the current one marked: a tap
+ * saves right away, and the mark moves back if that fails.
  */
 export function ModuleConfigChoices({
   choices,
@@ -66,39 +68,46 @@ export function ModuleConfigChoices({
 
   return choices.map((choice) => {
     const mine = status?.key === choice.key ? status : null;
+    const headingId = `module-keuze-${choice.key}`;
     return (
-      <Section
+      <section
         key={choice.key}
-        header={t(choice.label)}
-        footer={
-          mine?.errorKey ? (
-            <span className="flex flex-col items-start gap-2">
-              <span role="alert" className="font-semibold text-danger">
-                {t(mine.errorKey)}
-              </span>
-              <ReloadIfUpdated errorKey={mine.errorKey} />
-            </span>
-          ) : pending ? (
-            <span role="status">{t("modules.saving")}</span>
-          ) : mine ? (
-            <span role="status">{t("modules.saved")}</span>
-          ) : choice.footer ? (
-            t(choice.footer)
-          ) : undefined
-        }
+        aria-labelledby={headingId}
+        className={cx(CARD, "flex min-w-0 flex-col gap-3")}
       >
-        {choice.options.map((option) => (
-          <Row
-            key={option.value}
-            title={t(option.label)}
-            value={option.detail ? t(option.detail) : undefined}
-            checked={values[choice.key] === option.value}
-            aria-pressed={values[choice.key] === option.value}
-            disabled={pending}
-            onClick={() => choose(choice.key, option.value)}
-          />
-        ))}
-      </Section>
+        <div className="flex flex-col gap-1">
+          <h2 id={headingId} className="text-body font-bold">
+            {t(choice.label)}
+          </h2>
+          {choice.footer ? (
+            <p className="text-subhead text-ink-2">{t(choice.footer)}</p>
+          ) : null}
+        </div>
+        <ul className="border-y border-line [&>li~li]:border-t [&>li~li]:border-line">
+          {choice.options.map((option) => (
+            <Row
+              key={option.value}
+              title={t(option.label)}
+              value={option.detail ? t(option.detail) : undefined}
+              checked={values[choice.key] === option.value}
+              aria-pressed={values[choice.key] === option.value}
+              onClick={() => choose(choice.key, option.value)}
+            />
+          ))}
+        </ul>
+        {mine?.errorKey ? (
+          <div className="flex flex-col items-start gap-2 text-subhead">
+            <p role="alert" className="font-semibold text-danger">
+              {t(mine.errorKey)}
+            </p>
+            <ReloadIfUpdated errorKey={mine.errorKey} />
+          </div>
+        ) : (
+          <span role="status" className="min-h-[21px] text-subhead text-ink-2">
+            {pending ? t("modules.saving") : mine ? t("modules.saved") : null}
+          </span>
+        )}
+      </section>
     );
   });
 }

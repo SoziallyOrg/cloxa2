@@ -127,7 +127,7 @@ export type RowProps = RowContent &
   );
 
 const INTERACTIVE =
-  "focus-ring flex w-full items-center text-left transition-colors duration-(--duration-feedback) select-none not-disabled:hover:bg-fill focus-visible:-outline-offset-3 active:bg-pressed active:duration-0 disabled:cursor-not-allowed disabled:opacity-60";
+  "focus-ring focus-ring-inside flex w-full items-center text-left transition-colors duration-(--duration-feedback) select-none not-disabled:hover:bg-fill active:bg-pressed active:duration-0 disabled:cursor-not-allowed disabled:opacity-60";
 
 /**
  * One row: a link (`href`), a button (`onClick` or `type`), or static. 56px

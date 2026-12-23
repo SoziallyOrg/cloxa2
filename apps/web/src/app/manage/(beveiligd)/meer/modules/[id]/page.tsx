@@ -4,9 +4,10 @@ import { t } from "@cloxa/i18n";
 import { currentChoices, isModuleId, moduleById } from "@cloxa/modules";
 
 import { ModuleConfigChoices } from "@/components/modules/ModuleConfigChoices";
-import { ModuleSwitchSection } from "@/components/modules/ModuleSwitchSection";
-import { List, ListItem, Section } from "@/components/ui/List";
+import { ModuleSwitchCard } from "@/components/modules/ModuleSwitchCard";
+import { cx } from "@/components/ui/cx";
 import { NavBar } from "@/components/ui/NavBar";
+import { CARD, TASK_GRID } from "@/components/ui/page-columns";
 import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
 import { loadOrgModuleRows } from "@/lib/modules/load";
@@ -15,7 +16,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import { setModuleConfigAction, setModuleEnabledAction } from "../actions";
 
-/** One module: the switch, what it does, and its settings (if it has any). */
+/** One module: the switch and its settings (if it has any), with what it does beside them. */
 export default async function ManageModuleDetailPage({
   params,
 }: {
@@ -40,30 +41,35 @@ export default async function ManageModuleDetailPage({
         title={label}
         back={{ href: "/manage/meer/modules", label: t("modules.heading") }}
       />
-      <List className="pb-10">
-        <ModuleSwitchSection
-          moduleId={definition.id}
-          label={label}
-          enabled={row?.enabled ?? false}
-          action={setModuleEnabledAction.bind(null, definition.id)}
-        />
+      <div className={cx(TASK_GRID, "gap-3! px-gutter pb-10 md:px-gutter-desktop")}>
+        <div className="flex min-w-0 flex-col gap-3">
+          <ModuleSwitchCard
+            moduleId={definition.id}
+            label={label}
+            title={t("modules.switchLabel", { module: label })}
+            enabled={row?.enabled ?? false}
+            action={setModuleEnabledAction.bind(null, definition.id)}
+          >
+            {definition.configChoices.length === 0 ? (
+              <p className="text-subhead text-ink-2">{t("modules.noSettings")}</p>
+            ) : null}
+          </ModuleSwitchCard>
+          {definition.configChoices.length > 0 ? (
+            <ModuleConfigChoices
+              choices={definition.configChoices}
+              initial={currentChoices(definition, row?.config)}
+              action={setModuleConfigAction.bind(null, definition.id)}
+            />
+          ) : null}
+        </div>
 
-        <Section header={t("modules.detailIntro")}>
-          <ListItem className="py-3">
-            <p className="text-body break-words">{t(definition.description)}</p>
-          </ListItem>
-        </Section>
-
-        {definition.configChoices.length > 0 ? (
-          <ModuleConfigChoices
-            choices={definition.configChoices}
-            initial={currentChoices(definition, row?.config)}
-            action={setModuleConfigAction.bind(null, definition.id)}
-          />
-        ) : (
-          <p className="px-4 text-subhead text-ink-2">{t("modules.noSettings")}</p>
-        )}
-      </List>
+        <section className={cx(CARD, "flex min-w-0 flex-col gap-1")}>
+          <h2 className="text-body font-bold">{t("modules.detailIntro")}</h2>
+          <p className="text-body break-words text-ink-2">
+            {t(definition.description)}
+          </p>
+        </section>
+      </div>
     </PageContent>
   );
 }

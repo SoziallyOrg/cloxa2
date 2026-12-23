@@ -166,7 +166,9 @@ test("employee clocks a shift with a break, sees it in Mijn uren and asks for a 
   await page.goForward();
   await expect(page.getByText("Stap 3 van 3")).toBeVisible();
   await page.getByLabel(/^Reden/).fill(reason);
-  await expect(page.getByText(`Reden: ${reason}`)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Controleer je vraag" })).toContainText(
+    reason,
+  );
   await button(page, "Versturen").click();
   await expect(page.getByRole("status")).toHaveText("Je vraag is verstuurd.");
 

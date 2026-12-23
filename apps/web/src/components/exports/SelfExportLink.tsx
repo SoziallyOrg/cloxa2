@@ -30,14 +30,15 @@ export function SelfExportLink({ heading }: { heading: string }) {
   const months = recentMonths(nowMs(), MONTHS_SHOWN);
 
   return (
-    <section className="flex flex-col gap-3">
+    // By its own width: it can be one narrow column of the page.
+    <section className="@container flex min-w-0 flex-col gap-3">
       <h2 className="px-1 text-title-3">{heading}</h2>
       <form
         action="/app/uren/export"
         method="get"
-        className="flex flex-col gap-4 rounded-card bg-card p-4 shadow-card sm:flex-row sm:items-end"
+        className="flex flex-col gap-4 rounded-card bg-card p-4 shadow-card @xl:flex-row @xl:items-end"
       >
-        <div className="flex flex-col gap-1 sm:w-60">
+        <div className="flex flex-col gap-1 @xl:w-60">
           <label
             htmlFor="self-export-month"
             className="text-subhead font-semibold text-ink-2"

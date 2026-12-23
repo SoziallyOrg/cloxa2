@@ -1,38 +1,44 @@
 import { t } from "@cloxa/i18n";
 
+import { AdminOnly } from "@/components/manage/ManageAccount";
+import { cx } from "@/components/ui/cx";
 import { NavBar } from "@/components/ui/NavBar";
+import { SECTION_COLUMNS } from "@/components/ui/page-columns";
 import { PageContent } from "@/components/ui/PageContent";
-import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonRegion, SkeletonTaskCard } from "@/components/ui/Skeleton";
 import { TaskSection } from "@/components/ui/TaskCards";
 
-/** One task card: icon tile, title and a line (the same box as `TaskCard`). */
-function SkeletonTaskCard() {
-  return (
-    <div className="flex min-h-[4.5rem] items-start gap-4 rounded-card bg-card p-4 shadow-card">
-      <Skeleton className="size-11 shrink-0 rounded-control" />
-      <span className="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
-        <Skeleton className="h-4 w-1/2" />
-        <Skeleton className="h-3.5 w-4/5" />
-      </span>
-    </div>
-  );
-}
-
-/**
- * Meer while it loads: only the groups and cards everybody sees (the role is
- * not known yet), under their real headings.
- */
+/** Meer while it loads: the same sections and cards, more of them for owners and admins. */
 export default function MoreLoading() {
   return (
     <PageContent>
       <NavBar title={t("manageMore.heading")} />
-      <SkeletonRegion className="flex flex-col gap-8 px-gutter pb-10 md:px-gutter-desktop">
+      <SkeletonRegion
+        className={cx(SECTION_COLUMNS, "px-gutter pb-10 md:px-gutter-desktop")}
+      >
         <TaskSection heading={t("manageMore.sectionHours")}>
           <SkeletonTaskCard />
+          <AdminOnly>
+            <SkeletonTaskCard />
+          </AdminOnly>
         </TaskSection>
+        <AdminOnly>
+          <TaskSection heading={t("manageMore.sectionOrganisation")}>
+            {[0, 1, 2, 3].map((card) => (
+              <SkeletonTaskCard key={card} />
+            ))}
+          </TaskSection>
+        </AdminOnly>
         <TaskSection heading={t("manageMore.sectionDocuments")}>
+          <AdminOnly>
+            <SkeletonTaskCard />
+          </AdminOnly>
           <SkeletonTaskCard />
         </TaskSection>
+        <section className="flex flex-col gap-3">
+          <h2 className="text-headline">{t("manageMore.sectionSignOut")}</h2>
+          <Skeleton className="h-control w-32 rounded-control" />
+        </section>
       </SkeletonRegion>
     </PageContent>
   );

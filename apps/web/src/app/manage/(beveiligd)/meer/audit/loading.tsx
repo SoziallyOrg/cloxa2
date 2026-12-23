@@ -4,7 +4,6 @@ import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
 import {
   Skeleton,
-  SkeletonCard,
   SkeletonList,
   SkeletonRegion,
   SkeletonTable,
@@ -22,17 +21,15 @@ export default function AuditLoading() {
       />
       <SkeletonRegion className="flex flex-col gap-7 px-gutter pb-10 md:px-gutter-desktop">
         <SkeletonText lines={2} className="-mt-2 max-w-readable" />
-        <div className="max-w-readable">
-          <SkeletonCard>
-            <div className="flex items-start gap-3 p-1">
-              <Skeleton className="size-6 shrink-0" />
-              <span className="flex min-w-0 flex-1 flex-col gap-2">
-                <Skeleton className="h-5 w-40" />
-                <SkeletonText lines={2} />
-              </span>
-            </div>
-            <Skeleton className="h-control w-full rounded-control md:max-w-xs" />
-          </SkeletonCard>
+        <div className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card md:flex-row md:items-center md:justify-between md:gap-8">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <Skeleton className="size-6 shrink-0" />
+            <span className="flex min-w-0 flex-1 flex-col gap-2">
+              <Skeleton className="h-5 w-40" />
+              <SkeletonText lines={2} className="max-w-readable" />
+            </span>
+          </div>
+          <Skeleton className="h-control w-full shrink-0 rounded-control md:w-72" />
         </div>
         <SkeletonToolbar search={false} />
         <div className="hidden lg:block">

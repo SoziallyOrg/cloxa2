@@ -438,6 +438,12 @@ button:has(+ .popover-panel:popover-open) {
   outline-offset: 2px;
 }
 
+/* Inside its own box: a row or a half of one control, whose neighbours touch it. (A
+   utility cannot do this: utilities are layered, and these rules always win.) */
+.focus-ring-inside:focus-visible {
+  outline-offset: -3px;
+}
+
 .on-forest .focus-ring:focus-visible,
 .focus-ring.on-forest:focus-visible {
   outline-color: var(--color-lime);

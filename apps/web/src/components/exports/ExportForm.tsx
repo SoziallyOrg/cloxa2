@@ -11,12 +11,13 @@ import { isFilteredHere } from "@/lib/nav/address";
 
 import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
-import { ListItem, Row, Section } from "../ui/List";
+import { cx } from "../ui/cx";
 import { Notice } from "../ui/Notice";
+import { CARD } from "../ui/page-columns";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Select } from "../ui/Select";
 import { inputClassName } from "../ui/TextInput";
-import { cx } from "../ui/cx";
+import { EXPORT_COLUMNS, EXPORT_DATES, EXPORT_SITES } from "./export-layout";
 
 interface Period {
   readonly from: string;
@@ -112,27 +113,26 @@ export function ExportForm({
   return (
     <form
       onSubmit={(event) => void handleSubmit(event)}
-      className="flex max-w-4xl flex-col gap-8"
+      className={cx(CARD, "flex flex-col gap-6")}
     >
-      {/* Period and sites side by side from 768px (a form never wider than 896px). */}
-      <div className="grid gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:items-start">
-        <section className="flex flex-col gap-3">
-          <h2 className="px-4 text-subhead text-ink-2">{t("exports.periodLabel")}</h2>
-          <SegmentedControl
-            label={t("exports.quickPicksLabel")}
-            value={pick}
-            onValueChange={choose}
-            options={[
-              { value: "previous", label: t("exports.previousMonth") },
-              { value: "this", label: t("exports.thisMonth") },
-              { value: "custom", label: t("exports.customPeriod") },
-            ]}
-          />
-          <Section>
-            {pick === "custom" ? (
-              <ListItem className="py-3">
+      <div className={EXPORT_COLUMNS}>
+        <div className="flex min-w-0 flex-col gap-6">
+          <section className="flex flex-col gap-3">
+            <h2 className="text-body font-bold">{t("exports.periodLabel")}</h2>
+            <SegmentedControl
+              label={t("exports.quickPicksLabel")}
+              value={pick}
+              onValueChange={choose}
+              options={[
+                { value: "previous", label: t("exports.previousMonth") },
+                { value: "this", label: t("exports.thisMonth") },
+                { value: "custom", label: t("exports.customPeriod") },
+              ]}
+            />
+            <div className={EXPORT_DATES}>
+              {pick === "custom" ? (
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="flex flex-col gap-1">
+                  <label className="flex min-w-0 flex-col gap-1">
                     <span className="text-subhead text-ink-2">
                       {t("exports.fromLabel")}
                     </span>
@@ -145,7 +145,7 @@ export function ExportForm({
                       className={DATE_INPUT}
                     />
                   </label>
-                  <label className="flex flex-col gap-1">
+                  <label className="flex min-w-0 flex-col gap-1">
                     <span className="text-subhead text-ink-2">
                       {t("exports.toLabel")}
                     </span>
@@ -159,44 +159,22 @@ export function ExportForm({
                     />
                   </label>
                 </div>
-              </ListItem>
-            ) : (
-              <Row title={t("exports.periodValue", { from: day(from), to: day(to) })} />
-            )}
-          </Section>
-        </section>
+              ) : (
+                <p className="text-body">
+                  {t("exports.periodValue", { from: day(from), to: day(to) })}
+                </p>
+              )}
+            </div>
+          </section>
 
-        <fieldset className="flex flex-col gap-2">
-          <legend className="px-4 pb-2 text-subhead text-ink-2">
-            {t("exports.sitesLabel")}
-          </legend>
-          <Section footer={sites.length > 1 ? t("exports.sitesFooter") : undefined}>
-            {sites.map((site) => (
-              <ListItem key={site.id} className="py-0">
-                <label className="flex min-h-row cursor-pointer items-center gap-3 text-body">
-                  <input
-                    type="checkbox"
-                    className="size-5 shrink-0 accent-ink"
-                    checked={siteIds.includes(site.id)}
-                    onChange={() => toggleSite(site.id)}
-                  />
-                  <span className="min-w-0 truncate">{site.name}</span>
-                </label>
-              </ListItem>
-            ))}
-          </Section>
-        </fieldset>
-      </div>
-
-      {agencies.length > 0 ? (
-        <Section footer={t("exports.agencyFooter")}>
-          <ListItem className="py-3">
-            <label className="flex flex-col gap-1">
-              <span className="text-subhead text-ink-2">
+          {agencies.length > 0 ? (
+            <div className="flex flex-col gap-2">
+              <label htmlFor="export-agency" className="text-body font-bold">
                 {t("exports.agencyLabel")}
-              </span>
+              </label>
               <Select
                 id="export-agency"
+                aria-describedby="export-agency-hint"
                 value={agency}
                 onChange={(event) => {
                   setAgency(event.target.value);
@@ -210,25 +188,53 @@ export function ExportForm({
                   </option>
                 ))}
               </Select>
-            </label>
-          </ListItem>
-        </Section>
-      ) : null}
-
-      <div className="flex flex-col gap-4">
-        {done ? (
-          <Notice tone="success" onDismiss={() => setDone(false)}>
-            {t("exports.created")}
-          </Notice>
-        ) : null}
-        {errorKey ? (
-          <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
-        ) : null}
-        <div className="md:max-w-xs">
-          <Button type="submit" wide loading={submitting}>
-            {t("exports.submit")}
-          </Button>
+              <p id="export-agency-hint" className="text-subhead text-ink-2">
+                {t("exports.agencyFooter")}
+              </p>
+            </div>
+          ) : null}
         </div>
+
+        <fieldset className="min-w-0">
+          <legend className="pb-1 text-body font-bold">
+            {t("exports.sitesLabel")}
+          </legend>
+          <div className={EXPORT_SITES}>
+            {sites.map((site) => (
+              <label
+                key={site.id}
+                className="flex min-h-touch-target min-w-0 cursor-pointer items-center gap-3 text-body"
+              >
+                <input
+                  type="checkbox"
+                  className="size-5 shrink-0 accent-ink"
+                  checked={siteIds.includes(site.id)}
+                  onChange={() => toggleSite(site.id)}
+                />
+                <span className="min-w-0 truncate" title={site.name}>
+                  {site.name}
+                </span>
+              </label>
+            ))}
+          </div>
+          {sites.length > 1 ? (
+            <p className="pt-1 text-subhead text-ink-2">{t("exports.sitesFooter")}</p>
+          ) : null}
+        </fieldset>
+      </div>
+
+      {done ? (
+        <Notice tone="success" onDismiss={() => setDone(false)}>
+          {t("exports.created")}
+        </Notice>
+      ) : null}
+      {errorKey ? (
+        <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
+      ) : null}
+      <div className="md:max-w-xs">
+        <Button type="submit" wide loading={submitting}>
+          {t("exports.submit")}
+        </Button>
       </div>
     </form>
   );

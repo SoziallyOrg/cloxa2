@@ -221,6 +221,20 @@ export function SkeletonCard({
   );
 }
 
+/** One task card: icon tile, title and a line (the same box as `TaskCard`). */
+export function SkeletonTaskCard({ lines = 1 }: { lines?: 1 | 2 }) {
+  return (
+    <div className="flex min-h-[4.5rem] w-full items-start gap-4 rounded-card bg-card p-4 shadow-card">
+      <Skeleton className="size-11 shrink-0 rounded-control" />
+      <span className="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
+        <Skeleton className="h-4 w-1/2" />
+        <Skeleton className="h-3.5 w-4/5" />
+        {lines === 2 ? <Skeleton className="h-3.5 w-2/5" /> : null}
+      </span>
+    </div>
+  );
+}
+
 export interface SkeletonToolbarProps {
   /** The search field (default on). */
   search?: boolean;
@@ -537,31 +551,6 @@ export function SkeletonPanel({
           </SkeletonCard>
         ))}
       </div>
-    </div>
-  );
-}
-
-/** Label and field pairs like `Field` with a `TextInput`, and an optional submit. */
-export function SkeletonForm({
-  fields = 3,
-  submit = true,
-  className,
-}: {
-  fields?: number;
-  submit?: boolean;
-  className?: string;
-}) {
-  return (
-    <div className={cx("flex flex-col gap-6", className)}>
-      {Array.from({ length: fields }, (_, field) => (
-        <div key={field} className="flex flex-col gap-2">
-          <span className="flex h-[25px] items-center">
-            <Skeleton className="h-4 w-32" />
-          </span>
-          <span className="block min-h-row w-full rounded-control border border-field bg-card" />
-        </div>
-      ))}
-      {submit ? <Skeleton className="h-control w-40 rounded-control" /> : null}
     </div>
   );
 }

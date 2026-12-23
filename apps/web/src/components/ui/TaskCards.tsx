@@ -12,57 +12,52 @@ export interface TaskSectionProps {
   /** The section's heading (an `h2`). */
   heading: string;
   children: ReactNode;
-  className?: string;
+  /** A quiet explanation under the cards. */
+  footer?: ReactNode;
 }
 
 /**
- * A directory section: a heading and its task cards, as many beside each other
- * as fit (one on a phone, up to four on a wide screen). For screens that point
- * to other screens (Meer, Instellingen).
+ * A directory section: a heading and its task cards. Two beside each other where
+ * the section itself is wide enough (it can be one column of a page), a single card
+ * takes the whole width. For screens that point to other screens (Meer, Ik).
  */
-export function TaskSection({ heading, children, className }: TaskSectionProps) {
+export function TaskSection({ heading, children, footer }: TaskSectionProps) {
   return (
-    <section className={cx("flex flex-col gap-3", className)}>
+    <section className="@container flex min-w-0 flex-col gap-3">
       <h2 className="text-headline">{heading}</h2>
-      <div className="grid gap-3 md:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))]">
+      <div className="grid gap-3 @2xl:grid-cols-2 [&>:only-child]:col-span-full">
         {children}
       </div>
+      {footer ? <p className="px-1 text-subhead text-ink-2">{footer}</p> : null}
     </section>
   );
 }
 
-export interface TaskCardProps {
-  href: string;
+/** The card itself, for a link or for a button that opens a panel. */
+export const TASK_CARD =
+  "focus-ring flex min-h-[4.5rem] w-full items-start gap-4 rounded-card bg-card p-4 text-left shadow-card transition-colors duration-(--duration-feedback) hover:bg-fill active:bg-pressed active:duration-0";
+
+export interface TaskCardContentProps {
   icon: LucideIcon;
-  title: string;
+  title: ReactNode;
+  titleId?: string;
   /** One short line on what is behind it. */
-  description?: string | undefined;
-  /** Opens in a new tab, so the app stays where it is (the privacy page). */
-  newTab?: boolean;
+  description?: ReactNode;
+  descriptionId?: string;
+  /** What the card does, for one that acts instead of opening a screen ("Wijzigen"). */
+  action?: string | undefined;
 }
 
-/**
- * A task as a card: icon, title and one short line. The whole card is the
- * link; it navigates, so it needs no chevron.
- */
-export function TaskCard({
-  href,
+/** The inside of a card: an icon tile, the title with its line, and an action word. */
+export function TaskCardContent({
   icon: Icon,
   title,
+  titleId,
   description,
-  newTab = false,
-}: TaskCardProps) {
-  // The title alone is the link's name ("Kiosks"); the line under it is its
-  // description, so a screen reader doesn't read one long name. Ids come from the
-  // href, which is unique on a page of task cards.
-  const base = `taak-${href.replace(/[^a-z0-9]+/gi, "-")}`;
-  const link = {
-    "aria-labelledby": newTab ? `${base}-titel ${base}-tab` : `${base}-titel`,
-    "aria-describedby": description ? `${base}-uitleg` : undefined,
-    className:
-      "focus-ring flex min-h-[4.5rem] items-start gap-4 rounded-card bg-card p-4 shadow-card transition-colors duration-(--duration-feedback) hover:bg-fill active:bg-pressed active:duration-0",
-  };
-  const content = (
+  descriptionId,
+  action,
+}: TaskCardContentProps) {
+  return (
     <>
       <span
         aria-hidden="true"
@@ -71,15 +66,65 @@ export function TaskCard({
         <Icon className="size-6" strokeWidth={1.75} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span id={`${base}-titel`} className="text-body font-bold break-words">
+        <span id={titleId} className="text-body font-bold break-words">
           {title}
         </span>
         {description ? (
-          <span id={`${base}-uitleg`} className="text-subhead break-words text-ink-2">
+          <span id={descriptionId} className="text-subhead break-words text-ink-2">
             {description}
           </span>
         ) : null}
       </span>
+      {action ? (
+        <span className="shrink-0 text-body font-semibold text-forest">{action}</span>
+      ) : null}
+    </>
+  );
+}
+
+export interface TaskCardProps extends Pick<TaskCardContentProps, "icon" | "action"> {
+  href: string;
+  title: string;
+  /** One short line on what is behind it. */
+  description?: string | undefined;
+  /** Opens in a new tab, so the app stays where it is (the privacy page). */
+  newTab?: boolean;
+  /** A plain file download (`<a download>`), not a navigation. */
+  download?: boolean;
+}
+
+/**
+ * A task as a card: icon, title and one short line. The whole card is the
+ * link; it navigates, so it needs no chevron.
+ */
+export function TaskCard({
+  href,
+  icon,
+  title,
+  description,
+  action,
+  newTab = false,
+  download = false,
+}: TaskCardProps) {
+  // The title alone is the link's name ("Kiosks"); the line under it is its
+  // description, so a screen reader doesn't read one long name. Ids come from the
+  // href, which is unique on a page of task cards.
+  const base = `taak-${href.replace(/[^a-z0-9]+/gi, "-")}`;
+  const link = {
+    "aria-labelledby": newTab ? `${base}-titel ${base}-tab` : `${base}-titel`,
+    "aria-describedby": description ? `${base}-uitleg` : undefined,
+    className: TASK_CARD,
+  };
+  const content = (
+    <>
+      <TaskCardContent
+        icon={icon}
+        title={title}
+        titleId={`${base}-titel`}
+        description={description}
+        descriptionId={`${base}-uitleg`}
+        action={action}
+      />
       {newTab ? (
         <>
           <ExternalLink
@@ -94,13 +139,43 @@ export function TaskCard({
       ) : null}
     </>
   );
-  return newTab ? (
-    <a href={href} target="_blank" rel="noopener" {...link}>
+  if (newTab) {
+    return (
+      <a href={href} target="_blank" rel="noopener" {...link}>
+        {content}
+      </a>
+    );
+  }
+  return download ? (
+    <a href={href} download {...link}>
       {content}
     </a>
   ) : (
     <Link href={href as Route} {...link}>
       {content}
     </Link>
+  );
+}
+
+/** Cards of one kind where the number is not known: as many as fit, never a gap. */
+export function TaskCardList({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <ul
+      aria-label={label}
+      className={cx(
+        "grid gap-3 md:grid-cols-[repeat(auto-fit,minmax(20rem,1fr))]",
+        className,
+      )}
+    >
+      {children}
+    </ul>
   );
 }

@@ -107,9 +107,8 @@ Three columns:
    clock bar docked at the bottom.
 2. **Main** (fluid, `paper`): title row with page actions on the right, then content
    built for width: stat blocks in a row, timeline, real tables with columns (Team,
-   Uren, Exports, Activiteitenlog, Kiosks), forms in two columns at most 720px wide.
-   Everything starts at the left edge; tables and the timeline fill the width, reading
-   text and forms do not.
+   Uren, Exports, Activiteitenlog, Kiosks). Everything starts at the left edge and every
+   page uses the whole width, see below.
 3. **Side panel** (330px, white, ≥1280px only): context for the selection, with a
    heading and "Sluiten". It exists only while it has something to show; otherwise the
    main column has the full width. On Vandaag it has two tabs above the heading,
@@ -121,6 +120,20 @@ Three columns:
 The employee area on desktop uses the same shell: sidebar (Klok, Uren, Vragen, Ik), main
 with the status hero as a card next to today's/this week's facts, no stretched phone
 column.
+
+How a page fills the width (`components/ui/page-columns.ts`):
+
+- **Many of one kind** (people, exports, log lines): a table.
+- **A few of one kind** (settings, modules, locations): white cards, two across from
+  1024px and three from 1536px, or as many as fit. A card that leads somewhere is the
+  link itself; one that acts names the action ("Wijzigen").
+- **A directory** (Meer, Ik): sections with a heading and their cards, beside each other
+  from 1440px (Meer, three) or 1280px (Ik, two).
+- **A task** (weekrooster, correction steps, kiosk-pincode, the staff text): the task on
+  the left and from 1280px what helps to do it on the right: the explanation, the
+  answers so far, earlier versions. With nothing to show there, the task takes it all.
+- Only running text keeps a line length of at most 720px. Fields and buttons keep a
+  normal size (a time or a button at most 320px); the card around them fills the width.
 
 ## "Fully built" checklist (every screen)
 

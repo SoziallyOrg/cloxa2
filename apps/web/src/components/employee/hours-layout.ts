@@ -25,5 +25,12 @@ export const HOURS_TABLE_ROW = cx(
 );
 /** A cell of the Status column. */
 export const HOURS_STATUS_CELL = "hidden @[50.5rem]:block";
+/**
+ * Under the days, by its own width too: the schedule of this and next week beside each
+ * other, and the download beside those once there is room for three.
+ */
+export const HOURS_BELOW =
+  "grid gap-7 @[60rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @[60rem]:items-start";
+export const HOURS_SCHEDULE = "grid gap-6 @[42rem]:grid-cols-2 @[42rem]:items-start";
 /** The tags under the date, while there is no Status column. */
 export const HOURS_UNDER_DATE = "@[50.5rem]:hidden";

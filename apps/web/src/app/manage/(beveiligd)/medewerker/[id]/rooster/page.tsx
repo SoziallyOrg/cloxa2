@@ -5,8 +5,10 @@ import { formatBrusselsDate, t, type CatalogKey } from "@cloxa/i18n";
 import type { SchedulePattern } from "@cloxa/db";
 
 import { ScheduleEditor } from "@/components/manage/ScheduleEditor";
-import { List, Row, Section } from "@/components/ui/List";
+import { cx } from "@/components/ui/cx";
+import { Row, Section } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
+import { CARD } from "@/components/ui/page-columns";
 import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
@@ -95,6 +97,40 @@ export default async function ManageEmployeeSchedulePage({
 
   const boundAction = setScheduleAction.bind(null, employee.id);
 
+  const history = HISTORY_GROUPS.flatMap(({ statuses, heading }) => {
+    const rows = classifiedRows.filter((row) => statuses.includes(row.status));
+    if (rows.length === 0) return [];
+    return [
+      <Section key={heading} header={t(heading)}>
+        {rows.map((row) => {
+          const hours = formatWeeklyHours(
+            weeklyMinutes(patternToFormState(row.pattern as SchedulePattern)),
+          );
+          const creatorName = creatorNames.get(row.created_by);
+          return (
+            <Row
+              key={row.id}
+              title={t(
+                row.status === "replaced"
+                  ? "schedule.historyRowReplaced"
+                  : "schedule.historyRow",
+                {
+                  date: formatBrusselsDate(new Date(`${row.valid_from}T12:00:00Z`)),
+                  hours,
+                },
+              )}
+              subtitle={
+                creatorName
+                  ? t("schedule.historyCreatedBy", { name: creatorName })
+                  : undefined
+              }
+            />
+          );
+        })}
+      </Section>,
+    ];
+  });
+
   return (
     <PageContent>
       <NavBar
@@ -106,7 +142,7 @@ export default async function ManageEmployeeSchedulePage({
           label: employee.display_name,
         }}
       />
-      <List className="pb-10">
+      <div className="px-gutter pb-10 md:px-gutter-desktop">
         <ScheduleEditor
           initialForm={initialForm}
           todayKey={todayKey}
@@ -114,45 +150,14 @@ export default async function ManageEmployeeSchedulePage({
           plannedFrom={plannedFrom}
           hasVersions={versionRows.length > 0}
           baseExceptions={basePattern?.exceptions}
+          history={
+            history.length > 0 ? (
+              <div className={cx(CARD, "flex min-w-0 flex-col gap-6")}>{history}</div>
+            ) : null
+          }
           action={boundAction}
         />
-
-        {HISTORY_GROUPS.map(({ statuses, heading }) => {
-          const rows = classifiedRows.filter((row) => statuses.includes(row.status));
-          if (rows.length === 0) return null;
-          return (
-            <Section key={heading} header={t(heading)}>
-              {rows.map((row) => {
-                const hours = formatWeeklyHours(
-                  weeklyMinutes(patternToFormState(row.pattern as SchedulePattern)),
-                );
-                const creatorName = creatorNames.get(row.created_by);
-                return (
-                  <Row
-                    key={row.id}
-                    title={t(
-                      row.status === "replaced"
-                        ? "schedule.historyRowReplaced"
-                        : "schedule.historyRow",
-                      {
-                        date: formatBrusselsDate(
-                          new Date(`${row.valid_from}T12:00:00Z`),
-                        ),
-                        hours,
-                      },
-                    )}
-                    subtitle={
-                      creatorName
-                        ? t("schedule.historyCreatedBy", { name: creatorName })
-                        : undefined
-                    }
-                  />
-                );
-              })}
-            </Section>
-          );
-        })}
-      </List>
+      </div>
     </PageContent>
   );
 }

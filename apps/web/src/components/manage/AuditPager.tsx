@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { t } from "@cloxa/i18n";
 
-import { Row, Section } from "../ui/List";
+import { Button, buttonClassName } from "../ui/Button";
 
 export interface AuditPagerProps {
   /** True once the viewer has moved past the first page. */
@@ -21,15 +23,19 @@ export function AuditPager({ hasPrevious, nextHref }: AuditPagerProps) {
   if (!hasPrevious && !nextHref) return null;
 
   return (
-    <Section>
+    <nav aria-label={t("audit.pagesLabel")} className="flex flex-wrap gap-3">
       {hasPrevious ? (
-        <Row
-          icon={ChevronLeft}
-          title={t("audit.previousPage")}
-          onClick={() => router.back()}
-        />
+        <Button variant="secondary" size="sm" onClick={() => router.back()}>
+          <ChevronLeft aria-hidden="true" className="size-5" strokeWidth={2.25} />
+          {t("audit.previousPage")}
+        </Button>
       ) : null}
-      {nextHref ? <Row href={nextHref} title={t("audit.nextPage")} /> : null}
-    </Section>
+      {nextHref ? (
+        <Link href={nextHref as Route} className={buttonClassName("secondary", "sm")}>
+          {t("audit.nextPage")}
+          <ChevronRight aria-hidden="true" className="size-5" strokeWidth={2.25} />
+        </Link>
+      ) : null}
+    </nav>
   );
 }

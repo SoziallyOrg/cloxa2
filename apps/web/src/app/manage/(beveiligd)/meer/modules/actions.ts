@@ -7,7 +7,7 @@ import { z } from "zod";
 import { RpcError, setOrgModule } from "@cloxa/db";
 import { configFromChoices, isModuleId, moduleById } from "@cloxa/modules";
 
-import type { ModuleActionResult } from "@/components/modules/ModuleSwitchSection";
+import type { ModuleActionResult } from "@/components/modules/ModuleSwitchCard";
 import { requireManager } from "@/lib/auth/context";
 import { loadOrgModuleRows } from "@/lib/modules/load";
 import { createClient } from "@/lib/supabase/server";

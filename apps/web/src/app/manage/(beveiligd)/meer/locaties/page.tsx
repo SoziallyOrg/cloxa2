@@ -3,11 +3,11 @@ import { MapPin } from "lucide-react";
 
 import { t } from "@cloxa/i18n";
 
-import { NewSite, SiteRow } from "@/components/manage/SiteSheets";
+import { NewSite, SiteCard } from "@/components/manage/SiteSheets";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Section } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
+import { TaskCardList } from "@/components/ui/TaskCards";
 import { requireManager } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
@@ -50,19 +50,17 @@ export default async function ManageSitesPage() {
             />
           </div>
         ) : (
-          <div className="max-w-readable">
-            <Section>
-              {sites.map((site) => (
-                <SiteRow
-                  key={site.id}
-                  siteId={site.id}
-                  name={site.name}
-                  active={site.active}
-                  action={updateSiteAction}
-                />
-              ))}
-            </Section>
-          </div>
+          <TaskCardList label={t("manageSites.heading")}>
+            {sites.map((site) => (
+              <SiteCard
+                key={site.id}
+                siteId={site.id}
+                name={site.name}
+                active={site.active}
+                action={updateSiteAction}
+              />
+            ))}
+          </TaskCardList>
         )}
       </div>
     </PageContent>

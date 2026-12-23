@@ -13,8 +13,8 @@ import type { SettingsField, SettingsFormValues } from "@/lib/manage/settings-fo
 import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
-import { ListItem, Row, Section } from "../ui/List";
 import { Notice } from "../ui/Notice";
+import { CARD, CARD_GRID } from "../ui/page-columns";
 import { Switch } from "../ui/Switch";
 
 export interface OrgSettingsFormProps {
@@ -66,10 +66,15 @@ const CORRECTION: NumberSetting = {
   bounds: ORG_SETTING_BOUNDS.correctionMaxAgeDays,
 };
 
+// The two ends of one box with the number between them. The focus ring stays inside, or
+// the neighbour would cover it.
 const STEP_BUTTON =
-  "focus-ring flex size-touch-target shrink-0 pressable items-center justify-center rounded-full text-ink disabled:opacity-40";
+  "focus-ring focus-ring-inside flex size-touch-target shrink-0 items-center justify-center text-ink transition-colors duration-(--duration-feedback) not-disabled:hover:bg-fill active:bg-pressed active:duration-0 disabled:cursor-not-allowed disabled:text-ink-3";
 
-/** The org settings; validated on the server (`validateSettingsForm`) and in the database. */
+/**
+ * The org settings, one card per subject; validated on the server
+ * (`validateSettingsForm`) and in the database.
+ */
 export function OrgSettingsForm({ initial, action }: OrgSettingsFormProps) {
   const router = useRouter();
   const [values, setValues] = useState<Record<NumberField, string>>({
@@ -126,79 +131,83 @@ export function OrgSettingsForm({ initial, action }: OrgSettingsFormProps) {
     const name = t(label);
 
     return (
-      <Section
-        footer={
-          <span className="flex flex-col gap-1">
-            {error ? (
-              <span
-                id={`${id}-error`}
-                role="alert"
-                className="font-semibold text-danger"
-              >
-                {error}
-              </span>
-            ) : null}
-            <span id={`${id}-hint`}>{t(hint)}</span>
-          </span>
-        }
-      >
-        <ListItem className="py-2">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <label htmlFor={id} className="min-w-0 text-body">
-              {name}
-            </label>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                aria-label={t("orgSettings.decrease", { label: name })}
-                disabled={Number.isFinite(current) && current <= bounds.min}
-                onClick={() => stepTo(-step)}
-                className={STEP_BUTTON}
-              >
-                <Minus aria-hidden="true" className="size-5" strokeWidth={2} />
-              </button>
-              <input
-                id={id}
-                inputMode="numeric"
-                value={values[field]}
-                onChange={(event) => set(field, event.target.value.replace(/\D/g, ""))}
-                aria-describedby={error ? `${id}-error ${id}-hint` : `${id}-hint`}
-                aria-invalid={error ? true : undefined}
-                className={cx(
-                  "min-h-touch-target w-16 rounded-control border border-field bg-card text-center text-body text-ink tabular-nums",
-                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest",
-                  "aria-invalid:ring-2 aria-invalid:ring-danger",
-                )}
-              />
-              <button
-                type="button"
-                aria-label={t("orgSettings.increase", { label: name })}
-                disabled={Number.isFinite(current) && current >= bounds.max}
-                onClick={() => stepTo(step)}
-                className={STEP_BUTTON}
-              >
-                <Plus aria-hidden="true" className="size-5" strokeWidth={2} />
-              </button>
-              <span className="w-32 pl-1 text-body text-ink-2">{t(unit)}</span>
-            </div>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <label htmlFor={id} className="text-body font-bold">
+            {name}
+          </label>
+          <p id={`${id}-hint`} className="text-subhead text-ink-2">
+            {t(hint)}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            className={cx(
+              "flex rounded-control border bg-card",
+              error ? "border-danger ring-1 ring-danger" : "border-field",
+            )}
+          >
+            <button
+              type="button"
+              aria-label={t("orgSettings.decrease", { label: name })}
+              disabled={Number.isFinite(current) && current <= bounds.min}
+              onClick={() => stepTo(-step)}
+              className={cx(STEP_BUTTON, "rounded-l-[inherit]")}
+            >
+              <Minus aria-hidden="true" className="size-5" strokeWidth={2} />
+            </button>
+            <input
+              id={id}
+              inputMode="numeric"
+              value={values[field]}
+              onChange={(event) => set(field, event.target.value.replace(/\D/g, ""))}
+              aria-describedby={error ? `${id}-error ${id}-hint` : `${id}-hint`}
+              aria-invalid={error ? true : undefined}
+              className="min-h-touch-target w-16 border-x border-line bg-transparent text-center text-body text-ink tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-forest"
+            />
+            <button
+              type="button"
+              aria-label={t("orgSettings.increase", { label: name })}
+              disabled={Number.isFinite(current) && current >= bounds.max}
+              onClick={() => stepTo(step)}
+              className={cx(STEP_BUTTON, "rounded-r-[inherit]")}
+            >
+              <Plus aria-hidden="true" className="size-5" strokeWidth={2} />
+            </button>
           </div>
-        </ListItem>
-      </Section>
+          <span className="text-body text-ink-2">{t(unit)}</span>
+        </div>
+        {error ? (
+          <p
+            id={`${id}-error`}
+            role="alert"
+            className="text-subhead font-semibold text-danger"
+          >
+            {error}
+          </p>
+        ) : null}
+      </div>
     );
   }
 
   return (
     <form
       onSubmit={(event) => void handleSubmit(event)}
-      className="flex flex-col gap-8"
+      className="flex flex-col gap-6"
       noValidate
     >
-      {numberSetting(RETENTION)}
+      <div className={CARD_GRID}>
+        <section className={CARD}>{numberSetting(RETENTION)}</section>
 
-      <Section footer={t("orgSettings.offlineHint")}>
-        <Row
-          title={t("orgSettings.offlineShort")}
-          accessory={
+        {/* The largest card: beside the other two where they stand two across. */}
+        <section
+          className={cx(CARD, "flex flex-col gap-4 lg:row-span-2 2xl:row-span-1")}
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex min-w-0 flex-col gap-1">
+              <h2 className="text-body font-bold">{t("orgSettings.offlineShort")}</h2>
+              <p className="text-subhead text-ink-2">{t("orgSettings.offlineHint")}</p>
+            </div>
             <Switch
               label={t("orgSettings.offlineLabel")}
               checked={offlineClocking}
@@ -207,12 +216,14 @@ export function OrgSettingsForm({ initial, action }: OrgSettingsFormProps) {
                 setSaved(false);
               }}
             />
-          }
-        />
-      </Section>
+          </div>
+          {offlineClocking ? (
+            <div className="border-t border-line pt-4">{numberSetting(SKEW)}</div>
+          ) : null}
+        </section>
 
-      {offlineClocking ? numberSetting(SKEW) : null}
-      {numberSetting(CORRECTION)}
+        <section className={CARD}>{numberSetting(CORRECTION)}</section>
+      </div>
 
       <div className="flex flex-col gap-4">
         {saved ? (

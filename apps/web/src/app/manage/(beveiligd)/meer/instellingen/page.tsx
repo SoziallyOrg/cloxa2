@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { t } from "@cloxa/i18n";
 
 import { OrgSettingsForm } from "@/components/manage/OrgSettingsForm";
-import { List } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
@@ -38,12 +37,12 @@ export default async function ManageSettingsPage() {
         subtitle={t("orgSettings.intro")}
         back={{ href: "/manage/meer", label: t("manageMore.heading") }}
       />
-      <List className="pb-10">
+      <div className="px-gutter pb-10 md:px-gutter-desktop">
         <OrgSettingsForm
           initial={currentSettings(organizationResult.data?.settings)}
           action={updateSettingsAction}
         />
-      </List>
+      </div>
     </PageContent>
   );
 }

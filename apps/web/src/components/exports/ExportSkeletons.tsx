@@ -1,5 +1,7 @@
 import { t } from "@cloxa/i18n";
 
+import { cx } from "../ui/cx";
+import { CARD } from "../ui/page-columns";
 import {
   Skeleton,
   SkeletonList,
@@ -8,19 +10,34 @@ import {
   SkeletonTable,
   SkeletonToolbar,
 } from "../ui/Skeleton";
+import { EXPORT_COLUMNS, EXPORT_DATES, EXPORT_SITES } from "./export-layout";
 
-/** The export form's box: period and sites side by side from 768px, then the action. */
+/** The export form's card: the period, the locations and the button. */
 export function ExportFormSkeleton() {
   return (
-    <SkeletonRegion className="flex max-w-4xl flex-col gap-8">
-      <div className="grid gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:items-start">
-        <div className="flex flex-col gap-3">
-          <Skeleton className="mx-4 h-4 w-24" />
+    <SkeletonRegion className={cx(CARD, "flex flex-col gap-6")}>
+      <div className={EXPORT_COLUMNS}>
+        <div className="flex min-w-0 flex-col gap-3">
+          <h2 className="text-body font-bold">{t("exports.periodLabel")}</h2>
           {/* The period control is full width at every size, unlike the default. */}
           <SkeletonSegments className="md:w-full!" />
-          <SkeletonList rows={1} />
+          <div className={EXPORT_DATES}>
+            <span className="flex h-[25px] items-center">
+              <Skeleton className="h-4 w-64" />
+            </span>
+          </div>
         </div>
-        <SkeletonList rows={2} header />
+        <div className="min-w-0">
+          <p className="pb-1 text-body font-bold">{t("exports.sitesLabel")}</p>
+          <div className={EXPORT_SITES}>
+            {[0, 1].map((site) => (
+              <span key={site} className="flex min-h-touch-target items-center gap-3">
+                <Skeleton className="size-5 shrink-0 rounded-[4px]" />
+                <Skeleton className="h-4 w-32" />
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
       <Skeleton className="h-control w-full rounded-control md:max-w-xs" />
     </SkeletonRegion>

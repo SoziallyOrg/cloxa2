@@ -230,24 +230,26 @@ export default async function HoursPage({
             </div>
           )}
 
-          <div className="flex flex-col gap-7 lg:max-w-readable">
-            <section className="flex flex-col gap-3">
-              <h2 className="px-1 text-title-3">{t("schedule.myScheduleHeading")}</h2>
-              <div className="flex flex-col gap-6">
-                <ScheduleBlocksList
-                  heading={t("schedule.myScheduleThisWeek")}
-                  rows={thisWeekRows}
-                  testId="schedule-this-week"
-                />
-                <ScheduleBlocksList
-                  heading={t("schedule.myScheduleNextWeek")}
-                  rows={nextWeekRows}
-                  testId="schedule-next-week"
-                />
-              </div>
-            </section>
+          <div className="@container">
+            <div className={HOURS_BELOW}>
+              <section className="flex min-w-0 flex-col gap-3">
+                <h2 className="px-1 text-title-3">{t("schedule.myScheduleHeading")}</h2>
+                <div className={HOURS_SCHEDULE}>
+                  <ScheduleBlocksList
+                    heading={t("schedule.myScheduleThisWeek")}
+                    rows={thisWeekRows}
+                    testId="schedule-this-week"
+                  />
+                  <ScheduleBlocksList
+                    heading={t("schedule.myScheduleNextWeek")}
+                    rows={nextWeekRows}
+                    testId="schedule-next-week"
+                  />
+                </div>
+              </section>
 
-            <SelfExportLink heading={t("hours.downloadHeading")} />
+              <SelfExportLink heading={t("hours.downloadHeading")} />
+            </div>
           </div>
         </List>
       </>

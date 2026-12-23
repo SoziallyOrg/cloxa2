@@ -4,12 +4,12 @@ import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
 import {
   SkeletonAction,
-  SkeletonList,
   SkeletonRegion,
-  SkeletonText,
+  SkeletonTaskCard,
 } from "@/components/ui/Skeleton";
+import { TaskCardList } from "@/components/ui/TaskCards";
 
-/** Locations while they load: the intro and the location rows. */
+/** Locations while they load: the intro and the location cards. */
 export default function SitesLoading() {
   return (
     <PageContent>
@@ -19,10 +19,16 @@ export default function SitesLoading() {
         trailing={<SkeletonAction />}
       />
       <SkeletonRegion className="flex flex-col gap-7 px-gutter pb-10 md:px-gutter-desktop">
-        <SkeletonText lines={2} className="-mt-2 max-w-readable" />
-        <div className="max-w-readable">
-          <SkeletonList rows={4} value />
-        </div>
+        <p className="-mt-2 max-w-readable text-subhead text-ink-2">
+          {t("manageSites.intro")}
+        </p>
+        <TaskCardList label={t("manageSites.heading")}>
+          {[0, 1, 2].map((site) => (
+            <li key={site}>
+              <SkeletonTaskCard />
+            </li>
+          ))}
+        </TaskCardList>
       </SkeletonRegion>
     </PageContent>
   );

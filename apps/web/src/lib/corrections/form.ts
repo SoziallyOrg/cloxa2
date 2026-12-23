@@ -110,6 +110,20 @@ export function addInstants(state: CorrectionFormState): Date[] | null {
   return end.getTime() > start.getTime() ? [start, end] : null;
 }
 
+/**
+ * The new time of an `adjust`. It starts from the moment's own day (the clock-out of a
+ * night shift sits on the day after `state.date`, the shift's day), moved by the chosen
+ * day offset: 23:55 to 00:05 is "volgende dag". `null` while incomplete.
+ */
+export function adjustedInstant(
+  state: CorrectionFormState,
+  target: CorrectionTargetOption | undefined,
+): Date | null {
+  if (!DATE_PATTERN.test(state.date) || !TIME_PATTERN.test(state.time)) return null;
+  const ownDay = target ? brusselsDayKey(Date.parse(target.occurredAtIso)) : state.date;
+  return brusselsLocalToInstant(shiftDate(ownDay, state.dayOffset), state.time);
+}
+
 /** Whether the current step is filled in well enough to move on. */
 export function canAdvance(
   state: CorrectionFormState,
@@ -223,28 +237,15 @@ export function buildCorrectionPayload(
   }
 
   if (state.kind === "adjust") {
-    if (
-      state.targetEventId === null ||
-      !DATE_PATTERN.test(state.date) ||
-      !TIME_PATTERN.test(state.time)
-    ) {
-      return null;
-    }
-    // The new time starts from the moment's own day (the clock-out of a night
-    // shift sits on the day after `state.date`, the shift's day), moved by the
-    // chosen day offset: 23:55 to 00:05 is "volgende dag".
-    const target = targets.find((candidate) => candidate.id === state.targetEventId);
-    const date = shiftDate(
-      target ? brusselsDayKey(new Date(target.occurredAtIso).getTime()) : state.date,
-      state.dayOffset,
+    const instant = adjustedInstant(
+      state,
+      targets.find((candidate) => candidate.id === state.targetEventId),
     );
+    if (state.targetEventId === null || instant === null) return null;
     return {
       kind: "adjust",
       events: [
-        {
-          targetEventId: state.targetEventId,
-          occurredAt: brusselsLocalToInstant(date, state.time).toISOString(),
-        },
+        { targetEventId: state.targetEventId, occurredAt: instant.toISOString() },
       ],
       reason,
     };

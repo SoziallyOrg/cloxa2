@@ -1,7 +1,9 @@
 import { t } from "@cloxa/i18n";
 
 import {
+  HOURS_BELOW,
   HOURS_COMPACT_ROW,
+  HOURS_SCHEDULE,
   HOURS_STATUS_CELL,
   HOURS_TABLE_ROW,
 } from "@/components/employee/hours-layout";
@@ -73,12 +75,28 @@ export default function HoursLoading() {
             ))}
           </ul>
         </div>
-        <div className="flex flex-col gap-7 lg:max-w-readable">
-          <section className="flex flex-col gap-3">
-            <h2 className="px-1 text-title-3">{t("schedule.myScheduleHeading")}</h2>
-            <SkeletonList rows={3} header subtitle value />
-          </section>
-          <Skeleton className="h-touch-target w-48 rounded-control" />
+        <div className="@container">
+          <div className={HOURS_BELOW}>
+            <section className="flex min-w-0 flex-col gap-3">
+              <h2 className="px-1 text-title-3">{t("schedule.myScheduleHeading")}</h2>
+              <div className={HOURS_SCHEDULE}>
+                <SkeletonList rows={5} header value />
+                <SkeletonList rows={5} header value />
+              </div>
+            </section>
+            <section className="flex min-w-0 flex-col gap-3">
+              <h2 className="px-1 text-title-3">{t("hours.downloadHeading")}</h2>
+              <div className="flex flex-col gap-4 rounded-card bg-card p-4 shadow-card">
+                <div className="flex flex-col gap-1">
+                  <p className="text-subhead font-semibold text-ink-2">
+                    {t("exports.selfMonthLabel")}
+                  </p>
+                  <span className="block min-h-touch-target rounded-control border border-field bg-card" />
+                </div>
+                <Skeleton className="h-touch-target w-full rounded-control" />
+              </div>
+            </section>
+          </div>
         </div>
       </SkeletonRegion>
     </PageContent>

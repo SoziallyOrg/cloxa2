@@ -5,10 +5,11 @@ import { t } from "@cloxa/i18n";
 
 import { AccountCard } from "@/components/employee/Account";
 import { SettingsSessionRows } from "@/components/employee/SettingsSessionRows";
-import { List, Row, Section } from "@/components/ui/List";
+import { cx } from "@/components/ui/cx";
 import { NavBar } from "@/components/ui/NavBar";
+import { SECTION_PAIRS } from "@/components/ui/page-columns";
 import { PageContent } from "@/components/ui/PageContent";
-import { TaskCard } from "@/components/ui/TaskCards";
+import { TaskCard, TaskSection } from "@/components/ui/TaskCards";
 import { requireEmployeeArea } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
@@ -34,9 +35,8 @@ export default async function EmployeeSettingsPage() {
   return (
     <PageContent>
       <NavBar title={t("bottomNav.me")} />
-      <List className="gap-8 pb-10 lg:max-w-readable">
-        <section className="flex flex-col gap-3">
-          <h2 className="text-headline">{t("employeeSettings.sectionAccount")}</h2>
+      <div className={cx(SECTION_PAIRS, "px-gutter pb-10 md:px-gutter-desktop")}>
+        <TaskSection heading={t("employeeSettings.sectionAccount")}>
           <AccountCard />
           {context.memberships.length > 1 ? (
             <TaskCard
@@ -46,50 +46,45 @@ export default async function EmployeeSettingsPage() {
               description={context.membership.organizationName}
             />
           ) : null}
-        </section>
-        <Section
-          header={t("employeeSettings.sectionSecurity")}
-          footer={t("kiosk.pinSettingsIntro")}
-        >
-          <Row
+        </TaskSection>
+        <TaskSection heading={t("employeeSettings.sectionSecurity")}>
+          <TaskCard
             href="/app/instellingen/pincode"
             icon={KeyRound}
             title={t("kiosk.menuLink")}
-            value={pin ? t("kiosk.pinStateSet") : t("kiosk.pinStateNotSet")}
+            description={`${pin ? t("kiosk.pinStateSet") : t("kiosk.pinStateNotSet")}. ${t("kiosk.pinSettingsIntro")}`}
             action={t("employeeSettings.pinAction")}
-            chevron={false}
           />
-        </Section>
-        <Section
-          header={t("employeeSettings.sectionData")}
+        </TaskSection>
+        <TaskSection
+          heading={t("employeeSettings.sectionData")}
           footer={
             leftSomewhere
               ? `${t("myData.intro")} ${t("myData.leaversNote")}`
               : t("myData.intro")
           }
         >
-          <Row
+          <TaskCard
             href="/mijn-gegevens"
             download
-            wrap
             icon={Download}
             title={t("myData.download")}
-            subtitle={t("myData.format")}
+            description={t("myData.format")}
             action={t("employeeSettings.downloadAction")}
           />
-          <Row
+          <TaskCard
             href="/privacy#rollen"
             newTab
             icon={Lock}
             title={t("myData.privacyLink")}
-            subtitle={t("myData.privacyHint")}
+            description={t("myData.privacyHint")}
           />
-        </Section>
+        </TaskSection>
         <SettingsSessionRows
           employeeId={context.employeeId}
           heading={t("employeeSettings.sectionSessions")}
         />
-      </List>
+      </div>
     </PageContent>
   );
 }

@@ -38,10 +38,6 @@ export interface NavBarProps {
    * screens. `autoIntervalMs` also refreshes by itself while the tab is shown.
    */
   refresh?: boolean | { at: number; autoIntervalMs?: number };
-  /** Kept for existing call sites; every page now sits on paper. */
-  tone?: "grouped" | "plain";
-  /** Kept for existing call sites; the frame (`SidebarLayout`) sets the column width. */
-  wide?: boolean;
 }
 
 /**

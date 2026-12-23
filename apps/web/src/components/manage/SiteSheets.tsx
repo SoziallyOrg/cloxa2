@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { MapPin } from "lucide-react";
 
 import { t, type CatalogKey } from "@cloxa/i18n";
 
@@ -13,8 +14,8 @@ import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
 import { EditPanel } from "../ui/EditPanel";
 import { Field } from "../ui/Field";
-import { Row } from "../ui/List";
 import { NavBarButton } from "../ui/NavBar";
+import { TASK_CARD, TaskCardContent } from "../ui/TaskCards";
 import { TextInput } from "../ui/TextInput";
 
 export interface NewSiteProps {
@@ -86,7 +87,7 @@ export function NewSite({ action }: NewSiteProps) {
   );
 }
 
-export interface SiteRowProps {
+export interface SiteCardProps {
   siteId: string;
   name: string;
   active: boolean;
@@ -98,10 +99,10 @@ export interface SiteRowProps {
 }
 
 /**
- * One location: a row that opens a sheet to rename it and to (de)activate it.
+ * One location: a card that opens a panel to rename it and to (de)activate it.
  * Deactivating asks once more in an alert, because nobody can clock there after.
  */
-export function SiteRow({ siteId, name, active, action }: SiteRowProps) {
+export function SiteCard({ siteId, name, active, action }: SiteCardProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -110,15 +111,15 @@ export function SiteRow({ siteId, name, active, action }: SiteRowProps) {
   const [draft, setDraft] = useState(name);
   const [pending, startTransition] = useTransition();
   const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
-  // A refused deactivation has no panel left to speak from: it shows at the row.
-  const [rowErrorKey, setRowErrorKey] = useState<CatalogKey | null>(null);
+  // A refused deactivation has no panel left to speak from: it shows under the card.
+  const [cardErrorKey, setCardErrorKey] = useState<CatalogKey | null>(null);
 
   function run(
     next: { name: string; active: boolean },
     showError: (key: CatalogKey) => void = setErrorKey,
   ) {
     setErrorKey(null);
-    setRowErrorKey(null);
+    setCardErrorKey(null);
     startTransition(async () => {
       const call = await callAction(
         () => action({ siteId, ...next }),
@@ -135,99 +136,100 @@ export function SiteRow({ siteId, name, active, action }: SiteRowProps) {
   }
 
   return (
-    <>
-      <Row
-        title={name}
-        subtitle={active ? undefined : t("manageSites.inactiveHint")}
-        value={active ? t("manageSites.statusActive") : t("manageSites.statusInactive")}
-        action={t("ui.change")}
+    <li className="flex min-w-0 flex-col gap-2">
+      <button
+        type="button"
         aria-haspopup="dialog"
         onClick={() => {
           setDraft(name);
           setErrorKey(null);
           setOpen(true);
         }}
-      />
-      {rowErrorKey ? (
-        // No line between the row and its own message.
-        <li className="border-t-0! px-2 pb-3">
-          <ErrorLine errorKey={rowErrorKey} />
-        </li>
-      ) : null}
-      {/* The dialogs sit in a presentational item: a <ul> only holds <li>s. */}
-      <li role="presentation" className="contents">
-        <EditPanel
-          open={open}
-          onClose={() => {
-            setOpen(false);
-            if (confirmAfterClose.current) {
-              confirmAfterClose.current = false;
-              setConfirming(true);
-            }
-          }}
-          title={t("manageSites.editTitle")}
-          description={name}
-          closeLabel={t("ui.cancel")}
-        >
-          <div className="flex flex-col gap-6">
-            {errorKey ? (
-              <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
-            ) : null}
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                run({ name: draft, active });
-              }}
-              className="flex flex-col gap-6"
-            >
-              <Field id={`site-name-${siteId}`} label={t("manageSites.nameLabel")}>
-                <TextInput
-                  id={`site-name-${siteId}`}
-                  value={draft}
-                  maxLength={200}
-                  required
-                  autoComplete="off"
-                  onChange={(event) => setDraft(event.target.value)}
-                />
-              </Field>
-              <Button type="submit" wide loading={pending}>
-                {t("manageSites.save")}
-              </Button>
-            </form>
-            {active ? (
-              <Button
-                variant="secondary"
-                wide
-                disabled={pending}
-                onClick={() => {
-                  confirmAfterClose.current = true;
-                  setOpen(false);
-                }}
-              >
-                {t("manageSites.deactivate")}
-              </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                wide
-                disabled={pending}
-                onClick={() => run({ name, active: true })}
-              >
-                {t("manageSites.activate")}
-              </Button>
-            )}
-          </div>
-        </EditPanel>
-        <Alert
-          open={confirming}
-          onClose={() => setConfirming(false)}
-          title={t("manageSites.deactivateTitle", { name })}
-          message={t("manageSites.deactivateBody")}
-          confirmLabel={t("manageSites.deactivateConfirm")}
-          destructive
-          onConfirm={() => run({ name, active: false }, setRowErrorKey)}
+        className={TASK_CARD}
+      >
+        <TaskCardContent
+          icon={MapPin}
+          title={name}
+          description={
+            active
+              ? t("manageSites.statusActive")
+              : `${t("manageSites.statusInactive")}. ${t("manageSites.inactiveHint")}`
+          }
+          action={t("ui.change")}
         />
-      </li>
-    </>
+      </button>
+      {cardErrorKey ? <ErrorLine errorKey={cardErrorKey} className="px-1" /> : null}
+      <EditPanel
+        open={open}
+        onClose={() => {
+          setOpen(false);
+          if (confirmAfterClose.current) {
+            confirmAfterClose.current = false;
+            setConfirming(true);
+          }
+        }}
+        title={t("manageSites.editTitle")}
+        description={name}
+        closeLabel={t("ui.cancel")}
+      >
+        <div className="flex flex-col gap-6">
+          {errorKey ? (
+            <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
+          ) : null}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              run({ name: draft, active });
+            }}
+            className="flex flex-col gap-6"
+          >
+            <Field id={`site-name-${siteId}`} label={t("manageSites.nameLabel")}>
+              <TextInput
+                id={`site-name-${siteId}`}
+                value={draft}
+                maxLength={200}
+                required
+                autoComplete="off"
+                onChange={(event) => setDraft(event.target.value)}
+              />
+            </Field>
+            <Button type="submit" wide loading={pending}>
+              {t("manageSites.save")}
+            </Button>
+          </form>
+          {active ? (
+            <Button
+              variant="secondary"
+              wide
+              disabled={pending}
+              onClick={() => {
+                confirmAfterClose.current = true;
+                setOpen(false);
+              }}
+            >
+              {t("manageSites.deactivate")}
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              wide
+              disabled={pending}
+              onClick={() => run({ name, active: true })}
+            >
+              {t("manageSites.activate")}
+            </Button>
+          )}
+        </div>
+      </EditPanel>
+      <Alert
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        title={t("manageSites.deactivateTitle", { name })}
+        message={t("manageSites.deactivateBody")}
+        confirmLabel={t("manageSites.deactivateConfirm")}
+        destructive
+        onConfirm={() => run({ name, active: false }, setCardErrorKey)}
+      />
+    </li>
   );
 }
