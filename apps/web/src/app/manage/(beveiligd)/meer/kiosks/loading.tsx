@@ -8,19 +8,25 @@ import {
   SkeletonRegion,
   SkeletonTable,
   SkeletonText,
+  SkeletonToolbar,
 } from "@/components/ui/Skeleton";
 
-/** Kiosks while they load: the intro, then the five-column table (groups per location below 1024px). */
+/** Kiosks while they load: the intro, the status filter, then the table (groups per location below 1024px). */
 export default function KiosksLoading() {
   return (
     <PageContent>
       <NavBar
         title={t("manageKiosks.heading")}
-        back={{ href: "/manage/meer", label: t("manageMore.heading") }}
+        back={{
+          href: "/manage/meer",
+          label: t("manageMore.heading"),
+          phoneOnly: true,
+        }}
         trailing={<SkeletonAction />}
       />
       <SkeletonRegion className="flex flex-col gap-7 px-gutter pb-10 md:px-gutter-desktop">
         <SkeletonText lines={2} className="-mt-2 max-w-readable" />
+        <SkeletonToolbar search={false} filters={false} />
         <div className="hidden lg:block">
           <SkeletonTable
             label={t("manageKiosks.heading")}

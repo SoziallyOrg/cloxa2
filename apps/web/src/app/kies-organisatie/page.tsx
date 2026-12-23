@@ -1,13 +1,15 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 
 import { t, type CatalogKey } from "@cloxa/i18n";
 
 import { AuthShell } from "@/components/auth/AuthShell";
 import { ChooseOrgRows } from "@/components/auth/ChooseOrgButton";
 import { SessionActions } from "@/components/auth/SessionActions";
-import { Button } from "@/components/ui/Button";
 import { ListItem, Section } from "@/components/ui/List";
 import { Notice } from "@/components/ui/Notice";
+import { SubmitButton } from "@/components/ui/SubmitButton";
 import {
   acceptInvitationAction,
   declineInvitationAction,
@@ -38,6 +40,9 @@ export default async function ChooseOrganizationPage({
     <AuthShell
       tone="grouped"
       title={t("chooseOrg.title")}
+      {...(context.kind === "member"
+        ? { above: <BackToOrganization name={context.membership.organizationName} /> }
+        : {})}
       intro={
         <p className="text-body text-ink-2">
           {pending.length > 0 ? t("chooseOrg.invitationsIntro") : t("chooseOrg.intro")}
@@ -65,20 +70,18 @@ export default async function ChooseOrganizationPage({
               <div className="flex flex-col gap-3 pt-3">
                 <form action={acceptInvitationAction}>
                   <input type="hidden" name="invitationId" value={invitation.id} />
-                  <Button
-                    type="submit"
+                  <SubmitButton
                     wide
                     aria-label={t("chooseOrg.acceptLabel", {
                       organization: invitation.organizationName,
                     })}
                   >
                     {t("chooseOrg.accept")}
-                  </Button>
+                  </SubmitButton>
                 </form>
                 <form action={declineInvitationAction}>
                   <input type="hidden" name="invitationId" value={invitation.id} />
-                  <Button
-                    type="submit"
+                  <SubmitButton
                     variant="secondary"
                     wide
                     aria-label={t("chooseOrg.declineLabel", {
@@ -86,7 +89,7 @@ export default async function ChooseOrganizationPage({
                     })}
                   >
                     {t("chooseOrg.decline")}
-                  </Button>
+                  </SubmitButton>
                 </form>
               </div>
             </ListItem>
@@ -119,5 +122,18 @@ export default async function ChooseOrganizationPage({
       ) : null}
       <SessionActions />
     </AuthShell>
+  );
+}
+
+/** The quiet way out for someone who only came to look (the style of `NavBar`'s back link). */
+function BackToOrganization({ name }: { name: string }) {
+  return (
+    <Link
+      href="/start"
+      className="focus-ring -ml-3 inline-flex min-h-bar-button max-w-full min-w-0 items-center gap-2 self-start rounded-control px-3 text-body font-semibold text-forest pressable hover:bg-fill"
+    >
+      <ArrowLeft aria-hidden="true" className="size-5 shrink-0" strokeWidth={2.25} />
+      <span className="truncate">{t("chooseOrg.backTo", { organization: name })}</span>
+    </Link>
   );
 }

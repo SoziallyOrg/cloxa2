@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ClockEvent, ClockEventType } from "@cloxa/domain";
 
-import { addDays, correctionDays, correctionWindowDays } from "./days";
+import { addDays, correctionDays, correctionWindowDays, daysToPick } from "./days";
 
 // 2026-09-28 is a Monday; Brussels is UTC+2 (CEST).
 const at = (day: number, hour: number, minute: number) =>
@@ -51,6 +51,24 @@ describe("addDays", () => {
   it("steps over month ends and DST changes by the calendar", () => {
     expect(addDays("2026-10-01", -1)).toBe("2026-09-30");
     expect(addDays("2026-10-26", -1)).toBe("2026-10-25");
+  });
+});
+
+describe("daysToPick", () => {
+  const days = correctionDays({ events: EVENTS, now: NOW });
+
+  it("offers every day for adding, and before a kind is chosen", () => {
+    expect(daysToPick(days, "add")).toHaveLength(60);
+    expect(daysToPick(days, null)).toHaveLength(60);
+  });
+
+  it("offers only days with registrations for changing or removing", () => {
+    for (const kind of ["adjust", "remove"] as const) {
+      expect(daysToPick(days, kind).map((day) => day.key)).toEqual([
+        "2026-09-28",
+        "2026-09-25",
+      ]);
+    }
   });
 });
 

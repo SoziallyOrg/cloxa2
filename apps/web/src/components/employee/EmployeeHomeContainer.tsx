@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -43,6 +43,8 @@ export interface EmployeeHomeContainerProps {
   askWorkLocation?: boolean;
   /** Start of an open shift from an earlier day ("vrijdag 3 dec. 08:00"), if any. */
   earlierOpenShiftSince?: string | null;
+  /** What is new from the manager, shown under the clock (`ManagerChangeNotices`). */
+  news?: ReactNode;
 }
 
 const LOCATION_KEY = "cloxa.workLocation";
@@ -87,6 +89,7 @@ export function EmployeeHomeContainer({
   siteId,
   askWorkLocation = false,
   earlierOpenShiftSince = null,
+  news,
 }: EmployeeHomeContainerProps) {
   const router = useRouter();
   const {
@@ -178,6 +181,7 @@ export function EmployeeHomeContainer({
         siteName={siteName}
         week={week}
         latest={latest}
+        news={news}
         actionsDisabled={!online && !queue.supported}
         onStartWork={() => run("clock_in")}
         {...(startChoices ? { startChoices } : {})}
@@ -203,7 +207,7 @@ export function EmployeeHomeContainer({
                           ? `/app/vragen/nieuw?${shiftQuery}`
                           : "/app/vragen/nieuw"
                       }
-                      className="focus-ring inline-flex min-h-touch-target items-center font-semibold underline"
+                      className="focus-ring inline-flex min-h-touch-target items-center font-semibold underline pressable"
                     >
                       {t("offline.oldOpenShiftLink")}
                     </Link>

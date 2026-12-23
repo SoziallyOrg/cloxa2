@@ -59,15 +59,18 @@ Light only for now (no dark mode: the forest surfaces are the "dark" of the bran
 - **Status hero** (employee Klok): a block with rounded bottom that takes the status
   colour: forest (working), amber (pause), card/idle (not started, finished). Holds
   logo, role switch, CRing with "Je werkt · 4u 12 · sinds 08:02", the primary button and
-  the secondary button.
+  the secondary button. Nothing stands above it: what the manager changed or answered
+  comes under the clock, so the button never moves away from under a finger.
 - **Role switch**: a two-segment toggle "Mijn klok | Beheer". Shown only when the user
   has both an employee record and a manager/admin/owner role. Phone: top right of every
   top-level screen. Desktop: top of the sidebar. Plain links (`/app`, `/manage`).
 - **Clock bar**: whenever the user is clocked in (working or on pause) and is NOT on the
   Klok screen: a forest block with small CRing, "Jij werkt" + running time, and buttons
   Pauze / Stop werk (on pause: "Verder werken" / Stop werk; block turns amber). Phone:
-  docked above the tab bar. Desktop: docked at the bottom of the sidebar. Stop werk asks
-  for one confirmation.
+  docked above the tab bar. Desktop: at the bottom of the sidebar, or along the bottom
+  of the page when the window is too low for the menu and the block together
+  (`tall-desktop`: 1024 × 752px). The page keeps room for it (`above-tab-bar`), so it
+  never covers a button. Stop werk asks for one confirmation.
 - **Status group header**: a small coloured bar ("Aan het werk 4") above its rows.
 - **Day timeline**: one row per person: name, a rounded track 06:00–18:00 (window widens
   for early/late/overnight work) with a forest bar, amber pause segments, grey for
@@ -93,9 +96,9 @@ person row shows a mini timeline bar.
 
 768–1023px: the sidebar collapses to icons. Below 1280px there is no docked side panel:
 the main column keeps the full width and the panel content opens in an EditPanel (a
-400px drawer from 768px, a full screen below) when a row is chosen (Vandaag also has an
-"Aanvragen n" button in the title row that opens it on that tab). The same rule holds
-for Team, Aanvragen and Uren.
+400px drawer from 768px, a full screen below) when a row is chosen (Vandaag also has a
+"Vragen n" button in the title row that opens it on that tab). The same rule holds for
+Team, Vragen and Uren.
 
 Three columns:
 
@@ -104,12 +107,15 @@ Three columns:
 2. **Main** (fluid, `paper`): title row with page actions on the right, then content
    built for width: stat blocks in a row, timeline, real tables with columns (Team,
    Uren, Exports, Activiteitenlog, Kiosks), forms in two columns at most 720px wide.
-3. **Side panel** (330px, white, ≥1280px only): context for the selection. On Vandaag it
-   has two tabs, "Medewerker" (selected person: clock block with CRing, today's events,
-   indicative week totals, actions) and "Aanvragen n" (Was/Wordt cards, attention
-   items). On table pages it shows the selected row's detail instead of navigating away.
-   With nothing selected it shows a short hint, or the pending requests when there are
-   any.
+   Everything starts at the left edge; tables and the timeline fill the width, reading
+   text and forms do not.
+3. **Side panel** (330px, white, ≥1280px only): context for the selection, with a
+   heading and "Sluiten". It exists only while it has something to show; otherwise the
+   main column has the full width. On Vandaag it has two tabs above the heading,
+   "Medewerker" (selected person: clock block with CRing, today's events, indicative
+   week totals, actions) and "Vragen n" (Was/Wordt cards), and shows the open questions
+   while nobody is chosen. On table pages it shows the selected row's detail instead of
+   navigating away.
 
 The employee area on desktop uses the same shell: sidebar (Klok, Uren, Vragen, Ik), main
 with the status hero as a card next to today's/this week's facts, no stretched phone
@@ -140,21 +146,31 @@ Glossary (one word per concept; `packages/i18n/src/terminology.test.ts` guards i
 
 - Pages never slide; the shell stays still and content swaps in place. Four durations
   (`--duration-feedback` 100ms, `-popover` 120ms, `-panel` 180ms, `-confirmation` 200ms)
-  and two curves (`--ease-enter`, `--ease-exit`). Nothing else moves.
-- Only the large clock buttons scale on press (`pressable-large`); rows, links and
-  navigation only dim. Selection (segments, tabs, switch) changes colour at once.
+  and two curves (`--ease-enter`, `--ease-exit`). Nothing else moves. What fades or
+  slides in also goes out, faster than it came; only a real running clock pulses, never
+  a decoration.
+- Only the large clock buttons scale on press (`pressable-large`). Everything else that
+  reacts gets the `fill` background under the mouse and `pressed` while held; content
+  never turns transparent. Selection (segments, tabs, switch, menu) changes at once,
+  before the server answers; the old content dims until the new content is there.
 - No pull-to-refresh: a "Vernieuwen" button with "Bijgewerkt om {time}" in the header.
-- Back: phone is a text link "Terug naar {plek}", desktop (xl) is a breadcrumb. Return
-  context is an allowlisted word (`?van=vandaag|week|team`) plus a validated week, site
-  or filter (`lib/manage/correction-link.ts`), never a URL, name or free text.
+  It asks the server first (`lib/net/refresh.ts`), so without internet the page stays.
+- Back: phone is a text link "Terug naar {plek}", desktop (xl) is a breadcrumb. It
+  returns to the list as it was: filters, week and scroll position (`ui/BackNavLink`).
+  The link itself carries an allowlisted word (`?van=vandaag|week|team|vragen`) plus
+  that list's own checked values (`lib/manage/overviews.ts`), never a URL, name or free
+  text. A page that is also in the sidebar has a way back on phones only
+  (`back.phoneOnly`).
+- The browser's back button does what "Terug" does, also inside the correction wizard:
+  one step back, everything filled in kept. A saved form replaces its own entry, so back
+  never returns to a finished form.
 - Navigation lists are task cards (icon, title, one line), not inset groups; a chevron
   only on a row that goes to another screen, an action label ("Wijzigen") otherwise.
-- The detail column never stands empty. Vandaag always fills it and reserves it from the
-  first render (`usesSidePanel`); Team, Vragen and Uren show it only once a row is
-  chosen, so the list has the full width until then. A chosen column has a heading and
-  "Sluiten", like the drawer on smaller screens; only Vandaag's column is `pinned`.
-- A dropdown (Popover) sits 4px from its trigger, and the trigger looks pressed while it
-  is open. Triggers are real buttons with a visible box, never bare text.
+- A row that opens its detail says so: "Bekijken" as the last cell of a table
+  (`ui/RowOpen`, the row's one keyboard stop; the whole row reacts to the mouse too) or
+  at the end of the row's second line on phones.
+- Going through periods is one control (`ui/WeekPager`): two arrows that stay in place,
+  the dates between them, and the way back to now.
 
 ## Overlays
 
@@ -162,16 +178,25 @@ One surface per job, never one on another. A confirmation that follows a menu it
 panel closes that surface first, then opens; focus returns to the trigger.
 
 - **Popover** (`ui/Popover`): short choices, the account menu, row actions. Native
-  `popover="auto"`, anchored under the trigger (CSS anchor positioning, with a
-  rect-based fallback), flips up near the bottom edge. Links and buttons only, no
-  `role="menu"`. A single choice list may be a native `<select>` (site filter).
+  `popover="auto"`, 4px under the trigger (CSS anchor positioning, with a rect-based
+  fallback), flips up near the bottom edge, one soft shadow (`shadow-popover`), fades in
+  and out. The trigger is a real button with a visible box and looks pressed while the
+  popover is open. Links and buttons only, no `role="menu"`.
+- **Select** (`ui/Select`): one choice from a list, always a native `<select>` in our
+  box. With a mouse its list looks like a popover where the browser can style it (Chrome
+  and Edge 135, Safari 27); phones, tablets and Firefox show their own list. It never
+  takes the width of its longest option: give a toolbar select a width.
 - **EditPanel** (`ui/EditPanel`): multi-field editing and contextual detail. ≥1280px
   over the side-panel column (up to 440px), 768-1279px a 400px right drawer with the
   list still visible, phones a full screen with "Terug" and the title. A tap outside
   never closes it. One choice plus a warning is edited inline instead (EmployeeStatute,
   RejectRequest).
 - **Modal** (`ui/Modal`): a short focused task: PIN, pairing code, offboarding decision.
-  **Alert**: a yes/no with consequences. No bottom sheets, grabbers or drag.
+  **Alert**: a yes/no with consequences. No bottom sheets, grabbers or drag. All three
+  close through `ui/useModalDialog`: they fade out, and what comes next (a message on
+  the page) shows only once they are gone.
+- Choices inside a form or a wizard are rows with a round mark in front, empty or
+  filled, so every option looks like one. No tick at the end of a row.
 
 ## Lists (search, filter, sort)
 
@@ -180,8 +205,14 @@ it, then a search field, the site select and a "Filters" button with a count (ex
 criteria open inline, no modal), removable chips with "Wis filters", a polite result
 count and a sort (a labelled select on phones, `aria-sort` header buttons on tables).
 Results stay visible while the server updates. "Meer tonen" pages by a `meer` count;
-filters run in the query before the limit, with an id tie-breaker. An empty list and an
-empty search result are different states.
+filters run in the query before the limit, with an id tie-breaker. An empty list, an
+empty search and an empty filter are different states, each with its own way out. A
+filter offers only what this viewer can know (a site manager cannot see who has a
+login). Tables follow the width of their own container, not of the window.
+
+A decision on a card (approve, refuse) happens in place: errors show in the card with
+what was typed still there, then one line above the list says what was done and the
+focus goes to the next one.
 
 Privacy: the URL carries structured values only (site id, status word, segment, sort,
 dates, category), parsed through `lib/list/filter-state.ts`. There is no free-text field
@@ -201,8 +232,12 @@ kind: names, e-mails, codes and reasons stay in client state.
   No side stripes.
 - One `role="status"` with "Bezig met laden" per independently loading region; the rest
   is `aria-hidden`. A list that refetches stays visible with `aria-busy`.
-- `loading.tsx` per route; a page streams a part under its own `Suspense` only when that
-  part owns its read. Auth and permission gates always come first.
+- `loading.tsx` per route, in a route group where a folder also has deeper pages:
+  `(vandaag)`, `(overzicht)`, `(lijst)`, `(klok)`. Otherwise those pages show the
+  skeleton of their parent first. A page streams a part under its own `Suspense` only
+  when that part owns its read and nothing below it moves, inside a `PartBoundary`: one
+  failed block says so and can be tried again, the page stays. Auth and permission gates
+  always come first.
 
 ## Accessibility (non-negotiable)
 

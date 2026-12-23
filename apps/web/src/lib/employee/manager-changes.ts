@@ -1,12 +1,9 @@
 /**
  * "Je leidinggevende heeft je uren aangepast": which manager corrections this
  * device still has to show, and the link and text of the "Klopt niet" answer.
- * Pure. "Unseen" is the same device-local marker as the new-answer dot
- * (`./seen`): a change decided after the newest decision looked at here.
+ * Pure. "Unseen" is a change whose id is not in the device's list (`./seen`).
  */
 import { t } from "@cloxa/i18n";
-
-import { hasUnseenAnswer } from "./seen";
 
 /** One manager change to the employee's hours, as the notice shows it. */
 export interface ManagerChange {
@@ -39,30 +36,16 @@ export interface UnseenManagerChanges {
   readonly more: number;
 }
 
-/** The changes decided after `seenAt` (this device's marker), newest first. */
+/** The changes not yet seen on this device, newest first. */
 export function selectUnseenManagerChanges(
   changes: readonly ManagerChange[],
-  seenAt: string | null,
+  seenIds: readonly string[],
   max: number = MANAGER_CHANGES_SHOWN,
 ): UnseenManagerChanges {
   const unseen = changes
-    .filter((change) => hasUnseenAnswer(change.decidedAt, seenAt))
+    .filter((change) => !seenIds.includes(change.id))
     .sort((a, b) => Date.parse(b.decidedAt) - Date.parse(a.decidedAt));
   return { shown: unseen.slice(0, max), more: Math.max(0, unseen.length - max) };
-}
-
-/**
- * The marker value that clears the shown cards: the newest one shown. Newer
- * answers stay unseen; the older ones are covered (the marker is one instant).
- */
-export function seenUpTo(shown: readonly ManagerChange[]): string | null {
-  let newest: string | null = null;
-  for (const change of shown) {
-    if (newest === null || Date.parse(change.decidedAt) > Date.parse(newest)) {
-      newest = change.decidedAt;
-    }
-  }
-  return newest;
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

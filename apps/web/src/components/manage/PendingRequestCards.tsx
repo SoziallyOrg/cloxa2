@@ -3,10 +3,13 @@ import type { Route } from "next";
 
 import { t } from "@cloxa/i18n";
 
+import { employeeHref } from "@/lib/manage/correction-link";
+import type { OverviewState } from "@/lib/manage/overviews";
 import { loadRequests } from "@/lib/manage/requests";
 import type { createClient } from "@/lib/supabase/server";
 
 import { buttonClassName } from "../ui/Button";
+import type { ApproveAction, RejectAction } from "./DecisionButtons";
 import { RequestCard } from "./RequestCard";
 
 /**
@@ -19,6 +22,7 @@ export async function PendingRequestCards({
   organizationId,
   limit,
   total,
+  origin,
   approveAction,
   rejectAction,
 }: {
@@ -27,22 +31,25 @@ export async function PendingRequestCards({
   limit: number;
   /** All open requests (the cached count): more than shown when the panel is capped. */
   total: number;
-  approveAction: (formData: FormData) => Promise<void>;
-  rejectAction: (formData: FormData) => Promise<void>;
+  /** Vandaag as it is now: where "Bekijk dag" leads back to. */
+  origin: OverviewState;
+  approveAction: ApproveAction;
+  rejectAction: RejectAction;
 }) {
   const requests = await loadRequests(supabase, organizationId, "pending", { limit });
   const all = Math.max(total, requests.length);
   return (
     <>
       {requests.map((request) => (
-        <RequestCard
-          key={request.id}
-          request={request}
-          surface="soft"
-          approveAction={approveAction}
-          rejectAction={rejectAction}
-          returnTo="vandaag"
-        />
+        <div key={request.id} data-request-item={request.id}>
+          <RequestCard
+            request={request}
+            dayHref={employeeHref(request.employeeId, origin, { tot: request.dayKey })}
+            surface="soft"
+            approveAction={approveAction}
+            rejectAction={rejectAction}
+          />
+        </div>
       ))}
       {all > requests.length ? (
         <p className="text-subhead text-ink-2">

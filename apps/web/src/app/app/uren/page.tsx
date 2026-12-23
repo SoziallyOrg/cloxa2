@@ -1,5 +1,3 @@
-import { Suspense } from "react";
-
 import { CalendarDays } from "lucide-react";
 
 import { scheduleFor } from "@cloxa/db";
@@ -32,6 +30,7 @@ import { addDays } from "@/lib/corrections/days";
 import {
   mondayOfWeek,
   nextWeekRange,
+  planRanges,
   thisWeekRange,
   weekRangeLabel,
 } from "@/lib/schedule/week-range";
@@ -72,17 +71,6 @@ async function moduleViews(
   );
 }
 
-type ModuleViews = Awaited<ReturnType<typeof moduleViews>>;
-
-/**
- * The module counters, streamed in after the week: they wait on their own
- * reads (started with the page's, so nothing runs later than before) and no
- * module applies to most people, so there is no placeholder to flash.
- */
-async function ModuleSections({ views }: { views: Promise<ModuleViews> }) {
-  return (await views).map((view) => <ModuleSection key={view.id} view={view} />);
-}
-
 export default async function HoursPage({
   searchParams,
 }: {
@@ -102,14 +90,10 @@ export default async function HoursPage({
   const supabase = await createClient();
   const thisWeek = thisWeekRange(todayKey);
   const nextWeek = nextWeekRange(todayKey);
-  const viewedTo = addDays(mondayKey, 6);
-  // Events, module counters (ADR 008, current week only) and the plan are
-  // independent: one round of reads. The counters are not awaited here: they
-  // stream in under their own Suspense (a failure still reaches the error
-  // page from there).
-  const modules = moduleViews(context, supabase, now, isCurrent);
-  modules.catch(() => undefined);
-  const [{ data: eventRows, error }, scheduleRows] = await Promise.all([
+  // Events, the plan and the module counters (ADR 008, current week only) are
+  // independent: one round of reads. The counters are awaited too: they stand
+  // above the days and would push them down if they arrived later.
+  const [{ data: eventRows, error }, planRows, views] = await Promise.all([
     // A day's buffer on both sides: a night shift from the Sunday before still
     // derives right, and a Sunday-night shift keeps its Monday clock-out.
     supabase
@@ -127,13 +111,15 @@ export default async function HoursPage({
         brusselsLocalToInstant(addDays(mondayKey, 8), "00:00").toISOString(),
       )
       .order("occurred_at"),
-    scheduleFor(supabase, {
-      employeeId: context.employeeId,
-      from: mondayKey < thisWeek.from ? mondayKey : thisWeek.from,
-      to: viewedTo > nextWeek.to ? viewedTo : nextWeek.to,
-    }),
+    Promise.all(
+      planRanges(mondayKey, todayKey).map((range) =>
+        scheduleFor(supabase, { employeeId: context.employeeId, ...range }),
+      ),
+    ),
+    moduleViews(context, supabase, now, isCurrent),
   ]);
   if (error) throw new Error(`clock_events_unavailable:${error.code}`);
+  const scheduleRows = planRows.flat();
 
   const shifts = deriveShifts(effectiveEvents(eventRows.map(clockEventFromRow)));
   const thisWeekRows = scheduleRows.filter(
@@ -228,9 +214,9 @@ export default async function HoursPage({
             </div>
           </section>
 
-          <Suspense fallback={null}>
-            <ModuleSections views={modules} />
-          </Suspense>
+          {views.map((view) => (
+            <ModuleSection key={view.id} view={view} />
+          ))}
 
           {hasHours ? (
             <HoursList days={week.days} />

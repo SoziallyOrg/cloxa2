@@ -7,24 +7,27 @@ import { t } from "@cloxa/i18n";
 
 import {
   objectionHref,
-  seenUpTo,
   selectUnseenManagerChanges,
   type ManagerChange,
 } from "@/lib/employee/manager-changes";
-import { writeSeen } from "@/lib/employee/seen";
+import { markChangesSeen, markDecisionSeen } from "@/lib/employee/seen";
 
 import { Button, buttonClassName } from "../ui/Button";
 
-import { NewAnswerNotice, useSeenMarker, useUnseenAnswerInFrame } from "./NewAnswer";
+import { NewAnswerNotice, useSeenChanges, useUnseenAnswerInFrame } from "./NewAnswer";
 
 /**
- * Klok, above the clock: what the manager changed in this person's hours (day,
- * who, reason) with "Klopt niet", which opens the question that undoes it (the
- * clock stays the main action, so the button is secondary). Only the newest
- * unseen change shows; a link counts the rest. Only the employee's own changes
- * are passed in (read under RLS). Which ones are new is this device's marker
- * (`lib/employee/seen`); "Ik heb het gezien" moves it, and so does opening
- * Vragen. With nothing new it shows the plain "new answer" line, if one is due.
+ * Klok, under the clock: what is new from the manager. A change in this
+ * person's hours gets a card (day, who, reason) with "Klopt niet", which opens
+ * the question that undoes it; an answer to a question gets one line. Only the
+ * device knows what was seen, so this appears after the first paint: that is
+ * why it never stands above the clock, where it would push the button away
+ * from under a finger.
+ *
+ * Only the newest unseen change shows; a link counts the rest. Only the
+ * employee's own changes are passed in (read under RLS). Which ones are new is
+ * this device's list (`lib/employee/seen`): "Ik heb het gezien" adds the one
+ * shown, and so does seeing it on Vragen.
  */
 export function ManagerChangeNotices({
   employeeId,
@@ -33,26 +36,23 @@ export function ManagerChangeNotices({
   employeeId: string;
   changes: readonly ManagerChange[];
 }) {
-  const seen = useSeenMarker(employeeId);
   const unseenAnswer = useUnseenAnswerInFrame();
-  // Never before hydration: the server does not know this device's marker.
-  const { shown, more } =
-    seen === undefined
-      ? { shown: [], more: 0 }
-      : selectUnseenManagerChanges(changes, seen);
+  const seen = useSeenChanges(employeeId);
+  // Before hydration: nothing yet.
+  if (seen === undefined) return null;
+  const { shown, more } = selectUnseenManagerChanges(changes, seen);
   const change = shown[0];
-
   if (!change) return unseenAnswer ? <NewAnswerNotice /> : null;
 
   const markSeen = () => {
-    const upTo = seenUpTo(shown);
-    if (upTo !== null) writeSeen(employeeId, upTo);
+    markChangesSeen(employeeId, [change.id]);
+    markDecisionSeen(employeeId, change.decidedAt);
   };
 
   return (
     <section
       aria-label={t("managerChange.listLabel")}
-      className="flex flex-col gap-3 px-gutter pt-4 md:px-gutter-desktop"
+      className="flex flex-col gap-3 px-gutter lg:px-0"
     >
       <article className="flex flex-col gap-3 rounded-card border border-line bg-card p-4 shadow-card">
         <h2 className="text-headline break-words">
@@ -92,14 +92,21 @@ export function ManagerChangeNotices({
           {t("managerChange.notRight")}
         </Link>
         <p className="text-footnote text-ink-2">{t("managerChange.notRightHint")}</p>
-        <Button variant="plain" wide onClick={markSeen}>
+        <Button
+          variant="plain"
+          wide
+          // A double click must not also close the next card, unread.
+          onClick={(event) => {
+            if (event.detail <= 1) markSeen();
+          }}
+        >
           {t("managerChange.seen")}
         </Button>
       </article>
       {more > 0 ? (
         <Link
           href="/app/vragen"
-          className="focus-ring inline-flex min-h-touch-target items-center text-subhead font-bold underline"
+          className="focus-ring inline-flex min-h-touch-target items-center text-subhead font-bold underline pressable"
         >
           {t("managerChange.more", { count: more })}
         </Link>

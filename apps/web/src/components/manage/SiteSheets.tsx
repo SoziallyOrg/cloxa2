@@ -8,7 +8,7 @@ import { t, type CatalogKey } from "@cloxa/i18n";
 import type { SiteActionResult } from "@/app/manage/(beveiligd)/meer/locaties/actions";
 import { callAction } from "@/lib/actions/call";
 
-import { ErrorNotice } from "../ui/ActionError";
+import { ErrorLine, ErrorNotice } from "../ui/ActionError";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
 import { EditPanel } from "../ui/EditPanel";
@@ -39,7 +39,6 @@ export function NewSite({ action }: NewSiteProps) {
         setErrorKey(result.errorKey ?? "manageSites.errorGeneric");
         return;
       }
-      setName("");
       setOpen(false);
       router.refresh();
     });
@@ -51,6 +50,7 @@ export function NewSite({ action }: NewSiteProps) {
         strong
         aria-haspopup="dialog"
         onClick={() => {
+          setName("");
           setErrorKey(null);
           setOpen(true);
         }}
@@ -110,9 +110,15 @@ export function SiteRow({ siteId, name, active, action }: SiteRowProps) {
   const [draft, setDraft] = useState(name);
   const [pending, startTransition] = useTransition();
   const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
+  // A refused deactivation has no panel left to speak from: it shows at the row.
+  const [rowErrorKey, setRowErrorKey] = useState<CatalogKey | null>(null);
 
-  function run(next: { name: string; active: boolean }, closeAfter: boolean) {
+  function run(
+    next: { name: string; active: boolean },
+    showError: (key: CatalogKey) => void = setErrorKey,
+  ) {
     setErrorKey(null);
+    setRowErrorKey(null);
     startTransition(async () => {
       const call = await callAction(
         () => action({ siteId, ...next }),
@@ -120,10 +126,10 @@ export function SiteRow({ siteId, name, active, action }: SiteRowProps) {
       );
       const result = call.ok ? call.value : call;
       if (!result.ok) {
-        setErrorKey(result.errorKey ?? "manageSites.errorGeneric");
+        showError(result.errorKey ?? "manageSites.errorGeneric");
         return;
       }
-      if (closeAfter) setOpen(false);
+      setOpen(false);
       router.refresh();
     });
   }
@@ -142,6 +148,12 @@ export function SiteRow({ siteId, name, active, action }: SiteRowProps) {
           setOpen(true);
         }}
       />
+      {rowErrorKey ? (
+        // No line between the row and its own message.
+        <li className="border-t-0! px-2 pb-3">
+          <ErrorLine errorKey={rowErrorKey} />
+        </li>
+      ) : null}
       {/* The dialogs sit in a presentational item: a <ul> only holds <li>s. */}
       <li role="presentation" className="contents">
         <EditPanel
@@ -164,7 +176,7 @@ export function SiteRow({ siteId, name, active, action }: SiteRowProps) {
             <form
               onSubmit={(event) => {
                 event.preventDefault();
-                run({ name: draft, active }, true);
+                run({ name: draft, active });
               }}
               className="flex flex-col gap-6"
             >
@@ -199,7 +211,7 @@ export function SiteRow({ siteId, name, active, action }: SiteRowProps) {
                 variant="secondary"
                 wide
                 disabled={pending}
-                onClick={() => run({ name, active: true }, true)}
+                onClick={() => run({ name, active: true })}
               >
                 {t("manageSites.activate")}
               </Button>
@@ -213,7 +225,7 @@ export function SiteRow({ siteId, name, active, action }: SiteRowProps) {
           message={t("manageSites.deactivateBody")}
           confirmLabel={t("manageSites.deactivateConfirm")}
           destructive
-          onConfirm={() => run({ name, active: false }, true)}
+          onConfirm={() => run({ name, active: false }, setRowErrorKey)}
         />
       </li>
     </>

@@ -11,7 +11,15 @@ import { PageContent } from "@/components/ui/PageContent";
 export default function ExportsLoading() {
   return (
     <PageContent>
-      <NavBar title={t("exports.heading")} subtitle={t("exports.intro")} />
+      <NavBar
+        title={t("exports.heading")}
+        subtitle={t("exports.intro")}
+        back={{
+          href: "/manage/meer",
+          label: t("manageMore.heading"),
+          phoneOnly: true,
+        }}
+      />
       <div className="flex flex-col gap-7 px-gutter pb-10 md:px-gutter-desktop">
         <ExportFormSkeleton />
         <ExportHistorySkeleton />

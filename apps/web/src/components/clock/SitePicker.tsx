@@ -1,10 +1,8 @@
-import { MapPin } from "lucide-react";
-
 import { t } from "@cloxa/i18n";
 
 import { AccountButton } from "../employee/Account";
-import { List, Row, Section } from "../ui/List";
 import { NavBar } from "../ui/NavBar";
+import { SitePickerRows } from "./SitePickerRows";
 
 export interface SitePickerOption {
   readonly id: string;
@@ -35,31 +33,7 @@ export function SitePicker({ sites, currentSiteId = null, action }: SitePickerPr
         {...(changing ? { back: { href: "/app", label: t("bottomNav.clock") } } : {})}
         trailing={<AccountButton placement="bar" />}
       />
-      {/* One form per site; the rows submit them via `form=` (a form can't sit in a list). */}
-      {sites.map((site) => (
-        <form key={site.id} id={`site-${site.id}`} action={action} hidden>
-          <input type="hidden" name="siteId" value={site.id} />
-        </form>
-      ))}
-      <List className="pb-10">
-        <Section footer={t(changing ? "sitePicker.changeIntro" : "sitePicker.intro")}>
-          {sites.map((site) => {
-            const current = site.id === currentSiteId;
-            return (
-              <Row
-                key={site.id}
-                type="submit"
-                form={`site-${site.id}`}
-                icon={MapPin}
-                title={site.name}
-                subtitle={current ? t("sitePicker.current") : undefined}
-                checked={changing ? current : undefined}
-                chevron={!changing}
-              />
-            );
-          })}
-        </Section>
-      </List>
+      <SitePickerRows sites={sites} currentSiteId={currentSiteId} action={action} />
     </div>
   );
 }

@@ -8,9 +8,8 @@ import {
   describeInstant,
   describeMoment,
   canAdvance,
-  goBack,
-  goNext,
   INITIAL_CORRECTION_FORM_STATE,
+  withOnlyTarget,
   type CorrectionFormState,
   type CorrectionTargetOption,
 } from "./form";
@@ -24,23 +23,9 @@ const TARGETS: readonly CorrectionTargetOption[] = [
 describe("step navigation", () => {
   it("won't advance from step 1 without a chosen kind", () => {
     expect(canAdvance(INITIAL_CORRECTION_FORM_STATE, [])).toBe(false);
-    expect(goNext(INITIAL_CORRECTION_FORM_STATE, [])).toBe(
-      INITIAL_CORRECTION_FORM_STATE,
+    expect(canAdvance({ ...INITIAL_CORRECTION_FORM_STATE, kind: "add" }, [])).toBe(
+      true,
     );
-  });
-
-  it("advances once a kind is chosen, and can go back", () => {
-    const state: CorrectionFormState = {
-      ...INITIAL_CORRECTION_FORM_STATE,
-      kind: "add",
-    };
-    const advanced = goNext(state, []);
-    expect(advanced.step).toBe(2);
-    expect(goBack(advanced).step).toBe(1);
-  });
-
-  it("won't leave step 1 unaffected when going back from it", () => {
-    expect(goBack(INITIAL_CORRECTION_FORM_STATE)).toBe(INITIAL_CORRECTION_FORM_STATE);
   });
 
   it("requires an event type, date and time for 'add' at step 2", () => {
@@ -92,6 +77,28 @@ describe("step navigation", () => {
       targetEventId: EVENT_ID,
     };
     expect(canAdvance(state, TARGETS)).toBe(true);
+  });
+});
+
+describe("withOnlyTarget", () => {
+  const remove: CorrectionFormState = {
+    ...INITIAL_CORRECTION_FORM_STATE,
+    kind: "remove",
+  };
+
+  it("chooses the only registration of the day", () => {
+    expect(withOnlyTarget(remove, TARGETS).targetEventId).toBe(EVENT_ID);
+    expect(withOnlyTarget({ ...remove, kind: "adjust" }, TARGETS).targetEventId).toBe(
+      EVENT_ID,
+    );
+  });
+
+  it("leaves the choice open when adding, or with more than one or none", () => {
+    const add: CorrectionFormState = { ...remove, kind: "add" };
+    expect(withOnlyTarget(add, TARGETS)).toBe(add);
+    expect(withOnlyTarget(remove, [])).toBe(remove);
+    const two = [...TARGETS, { ...TARGETS[0]!, id: SITE_ID }];
+    expect(withOnlyTarget(remove, two)).toBe(remove);
   });
 });
 

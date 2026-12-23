@@ -1,12 +1,28 @@
 import { cx } from "../ui/cx";
 
-// One grid serves both layouts: two columns per day on a phone, the table's
-// seven columns from 1024px (Dag, Start, Einde, Pauze, Gewerkt, Gepland, Status).
-export const HOURS_LG_COLUMNS =
-  "lg:grid-cols-[minmax(5.5rem,1.1fr)_minmax(4rem,.8fr)_minmax(5rem,1fr)_minmax(4rem,.8fr)_minmax(6rem,1.1fr)_minmax(7rem,1.2fr)_minmax(4.5rem,1fr)]";
-export const HOURS_ROW_GRID = cx(
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 lg:gap-x-3",
-  HOURS_LG_COLUMNS,
+/*
+ * The day list follows its own width, not the window's (the list is an
+ * `@container`): with the detail column open a laptop leaves it as little room
+ * as a tablet does.
+ *
+ * - Below 43rem: compact rows, two columns.
+ * - From 43rem: a table (Dag, Start, Einde, Pauze, Gewerkt, Gepland,
+ *   Bekijken), with a day's tags under the date.
+ * - From 50rem: Status gets its own column, before Bekijken.
+ *
+ * The minimum widths plus gaps and padding add up to those two points.
+ */
+export const HOURS_TABLE_COLUMNS = cx(
+  "@[43rem]:grid-cols-[minmax(5.75rem,1.1fr)_minmax(3.5rem,.8fr)_minmax(5rem,1fr)_minmax(4rem,.8fr)_minmax(6rem,1.1fr)_minmax(6.25rem,1.2fr)_6rem]",
+  "@[50rem]:grid-cols-[minmax(5.75rem,1.1fr)_minmax(3.5rem,.8fr)_minmax(5rem,1fr)_minmax(4rem,.8fr)_minmax(6rem,1.1fr)_minmax(6.25rem,1.2fr)_minmax(6rem,1fr)_6rem]",
 );
-export const HOURS_HEAD_CELL =
-  "text-caption font-bold tracking-wide text-ink-2 uppercase";
+export const HOURS_COMPACT_ROW =
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-control px-4 py-3 @[43rem]:hidden";
+export const HOURS_TABLE_ROW = cx(
+  "hidden items-center gap-x-3 rounded-control px-4 py-3 @[43rem]:grid",
+  HOURS_TABLE_COLUMNS,
+);
+/** A cell of the Status column. */
+export const HOURS_STATUS_CELL = "hidden @[50rem]:block";
+/** The tags under the date, while there is no Status column. */
+export const HOURS_UNDER_DATE = "@[50rem]:hidden";

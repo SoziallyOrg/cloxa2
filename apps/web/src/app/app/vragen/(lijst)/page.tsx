@@ -246,18 +246,15 @@ export default async function QuestionsPage({
                 />
               </div>
               <ListResults>
-                {rows.length === 0 ? (
-                  <div className="px-gutter md:px-gutter-desktop">
-                    <NoResults kind="items" />
-                  </div>
-                ) : (
-                  <List className="pb-6">
-                    <RequestsList
-                      rows={rows}
-                      withdrawAction={withdrawCorrectionAction}
-                    />
-                  </List>
-                )}
+                {/* Stays when a filter leaves none, so "ingetrokken" can still be said. */}
+                <List className="pb-6">
+                  <RequestsList
+                    employeeId={context.employeeId}
+                    rows={rows}
+                    empty={<NoResults kind="items" />}
+                    withdrawAction={withdrawCorrectionAction}
+                  />
+                </List>
               </ListResults>
               <div className="px-gutter pb-6 md:px-gutter-desktop">
                 <ListMore

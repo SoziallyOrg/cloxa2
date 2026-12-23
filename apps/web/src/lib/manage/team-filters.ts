@@ -51,12 +51,29 @@ export const DEFAULT_DIR: Record<TeamSort, "asc" | "desc"> = {
 export interface TeamFilterRow {
   readonly name: string;
   readonly statute: string | null;
-  readonly access: TeamAccess;
+  /** Null when this viewer cannot know it: no access filter finds the person. */
+  readonly access: TeamAccess | null;
   readonly siteIds: readonly string[];
   /** Epoch ms of the last registration; null when none in the last 14 days. */
   readonly lastClockMs: number | null;
   /** `YYYY-MM-DD` of the last day in service; null while in service. */
   readonly leftAt: string | null;
+}
+
+/**
+ * The "Toegang" choices this viewer can be answered. A manager may read only
+ * their own membership (RLS), so who is invited, active or suspended stays unknown.
+ */
+export function accessChoices(canSeeRoles: boolean): readonly TeamAccess[] {
+  return canSeeRoles ? TEAM_ACCESS : ["geen-pincode"];
+}
+
+/** `values` without an access filter this viewer cannot be answered. */
+export function answerableValues(values: ListValues, canSeeRoles: boolean): ListValues {
+  const offered: readonly string[] = accessChoices(canSeeRoles);
+  return values.toegang && !offered.includes(values.toegang)
+    ? { ...values, toegang: null }
+    : values;
 }
 
 /** The sort and direction that really apply on this segment (junk falls back to name A-Z). */

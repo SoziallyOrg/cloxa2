@@ -16,7 +16,7 @@ import { brusselsLocalToInstant, formatBrusselsTime, t } from "@cloxa/i18n";
 import { formatDurationMs } from "@/components/clock/format";
 import { workedMs } from "@/components/clock/week-total";
 
-import type { CorrectionTargetOption } from "./form";
+import type { CorrectionKind, CorrectionTargetOption } from "./form";
 
 /** Longest picker: the setting allows 365 days, but a list that long is not usable. */
 export const MAX_CORRECTION_DAYS = 60;
@@ -64,6 +64,16 @@ const LONG = new Intl.DateTimeFormat("nl-BE", {
   day: "numeric",
   month: "long",
 });
+
+/** Changing or removing needs a day with registrations; adding can be any day. */
+export function daysToPick(
+  days: readonly CorrectionDay[],
+  kind: CorrectionKind | null,
+): readonly CorrectionDay[] {
+  return kind === "adjust" || kind === "remove"
+    ? days.filter((day) => day.targets.length > 0)
+    : days;
+}
 
 /** Calendar arithmetic on a YYYY-MM-DD key (no time zone, so no DST surprises). */
 export function addDays(key: string, days: number): string {

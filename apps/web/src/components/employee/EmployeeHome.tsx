@@ -60,6 +60,8 @@ export interface EmployeeHomeProps {
   onForgottenStop?: ClockActionCallback;
   /** Under the hero: the offline banner and sync messages, if any. */
   notice?: ReactNode;
+  /** Also under the hero: what is new from the manager, with its own spacing. */
+  news?: ReactNode;
   /** Right above the buttons: what went wrong with the last press. */
   error?: ReactNode;
   /** Disables the clock buttons, e.g. while offline. */
@@ -99,7 +101,7 @@ function SiteSwitch({ shiftState }: { shiftState: ShiftState }) {
       href="/app?locatie=kiezen"
       className={cx(
         WHITE_ROW,
-        "focus-ring mt-2 font-semibold text-forest transition-colors active:bg-pressed",
+        "focus-ring mt-2 font-semibold text-forest pressable active:bg-pressed",
       )}
     >
       <span className="flex items-center gap-3">
@@ -138,6 +140,7 @@ export function EmployeeHome({
   onStopBreak,
   onForgottenStop,
   notice,
+  news,
   error,
   actionsDisabled = false,
 }: EmployeeHomeProps) {
@@ -186,6 +189,7 @@ export function EmployeeHome({
         {notice ? (
           <div className="flex flex-col gap-3 px-gutter lg:px-0">{notice}</div>
         ) : null}
+        {news}
       </div>
 
       <div className="flex flex-col gap-7 px-gutter pt-6 pb-8 lg:p-0">

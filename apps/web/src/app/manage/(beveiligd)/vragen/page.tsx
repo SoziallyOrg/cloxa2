@@ -3,6 +3,10 @@ import { z } from "zod";
 
 import { t } from "@cloxa/i18n";
 
+import {
+  DecisionNotice,
+  RequestDecisionsProvider,
+} from "@/components/manage/RequestDecisions";
 import { RequestsBoard } from "@/components/manage/RequestsBoard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import {
@@ -14,16 +18,20 @@ import {
   type ToolbarFilter,
 } from "@/components/ui/ListToolbar";
 import { NavBar } from "@/components/ui/NavBar";
-import { Notice } from "@/components/ui/Notice";
 import { PageContent } from "@/components/ui/PageContent";
 import { SegmentNav } from "@/components/ui/SegmentNav";
 import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { listHref, pageLimit, parseListParams } from "@/lib/list/filter-state";
-import { decideErrorKey } from "@/lib/manage/errors";
+import { employeeHref } from "@/lib/manage/correction-link";
 import { loadRequests } from "@/lib/manage/requests";
-import { QUESTIONS_MAX_PAGES, QUESTIONS_SPEC } from "@/lib/manage/overviews";
+import {
+  QUESTIONS_MAX_PAGES,
+  QUESTIONS_SPEC,
+  type OverviewState,
+} from "@/lib/manage/overviews";
 import { previewHold } from "@/lib/preview";
+import { allPages } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 
 import { approveCorrectionAction, rejectCorrectionAction } from "./actions";
@@ -39,7 +47,6 @@ export default async function ManageVragenPage({
   await previewHold();
   const supabase = await createClient();
   const params = await searchParams;
-  const errorRaw = Array.isArray(params.error) ? params.error[0] : params.error;
   const values = parseListParams(QUESTIONS_SPEC, params);
   const tab = values.tab === "decided" ? "decided" : "pending";
   // "Besluit" only exists on the decided tab.
@@ -62,15 +69,18 @@ export default async function ManageVragenPage({
   // A site means "the people assigned there": their requests, filtered in the query.
   let employeeIds: string[] | undefined;
   if (siteId) {
-    const { data: assigned, error: assignedError } = await supabase
-      .from("site_assignments")
-      .select("employee_id")
-      .eq("organization_id", organizationId)
-      .eq("site_id", siteId)
-      .not("employee_id", "is", null);
-    if (assignedError) {
-      throw new Error(`site_assignments_unavailable:${assignedError.code}`);
-    }
+    const assigned = await allPages<{ employee_id: string | null }>(
+      "site_assignments",
+      (from, to) =>
+        supabase
+          .from("site_assignments")
+          .select("employee_id")
+          .eq("organization_id", organizationId)
+          .eq("site_id", siteId)
+          .not("employee_id", "is", null)
+          .order("id")
+          .range(from, to),
+    );
     employeeIds = assigned.flatMap((row) => (row.employee_id ? [row.employee_id] : []));
   }
 
@@ -85,14 +95,17 @@ export default async function ManageVragenPage({
   const requests = shownLimit === null ? loaded : loaded.slice(0, shownLimit);
   const filtered = siteId !== null || values.type !== null || decision !== null;
 
-  const errorKey = decideErrorKey(errorRaw);
+  // This list as it is now: where "Bekijk dag" leads back to.
+  const here = {
+    place: "vragen",
+    filters: { ...values, tab, site: siteId, besluit: decision },
+  } satisfies OverviewState;
+  const rows = requests.map((request) => ({
+    ...request,
+    dayHref: employeeHref(request.employeeId, here, { tot: request.dayKey }),
+  }));
   const vraagRaw = Array.isArray(params.vraag) ? params.vraag[0] : params.vraag;
   const vraagId = z.uuid().safeParse(vraagRaw).success ? (vraagRaw as string) : null;
-  const staleId =
-    errorKey === "manageVragen.errorStale" ||
-    errorKey === "manageVragen.errorInvalidSequence"
-      ? vraagId
-      : null;
 
   const filters: ToolbarFilter[] = [
     ...(siteRows.length > 1
@@ -151,16 +164,14 @@ export default async function ManageVragenPage({
 
   return (
     <PageContent>
-      <>
+      <RequestDecisionsProvider>
         <NavBar title={t("manageVragen.heading")} refresh={{ at: nowMs() }} />
         <div className="flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
           <SegmentNav label={t("manageVragen.tabsLabel")} options={tabs} value={tab}>
-            {errorKey ? <Notice tone="error">{t(errorKey)}</Notice> : null}
-
             <ListNav
               basePath="/manage/vragen"
               spec={QUESTIONS_SPEC}
-              values={{ ...values, tab, site: siteId, besluit: decision }}
+              values={here.filters}
               filterKeys={["site", "type", "besluit"]}
               keep={{}}
             >
@@ -177,6 +188,7 @@ export default async function ManageVragenPage({
                         .join(" · ")
                 }
               />
+              <DecisionNotice />
               <ListResults>
                 {requests.length === 0 ? (
                   filtered ? (
@@ -200,9 +212,8 @@ export default async function ManageVragenPage({
                   )
                 ) : (
                   <RequestsBoard
-                    requests={requests}
+                    requests={rows}
                     focusId={vraagId}
-                    staleId={staleId}
                     approveAction={approveCorrectionAction}
                     rejectAction={rejectCorrectionAction}
                   />
@@ -219,7 +230,7 @@ export default async function ManageVragenPage({
             </ListNav>
           </SegmentNav>
         </div>
-      </>
+      </RequestDecisionsProvider>
     </PageContent>
   );
 }

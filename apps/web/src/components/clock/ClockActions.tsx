@@ -41,6 +41,8 @@ const SUCCESS_BLOCK: Record<ActionKind, { block: string; check: string }> = {
 };
 
 const SUCCESS_DISPLAY_MS = 4000;
+/** Long enough for the fade out. */
+const SUCCESS_EXIT_MS = 150;
 
 /** Success with the time the server recorded (what the confirmation shows). */
 export interface RecordedClock {
@@ -97,12 +99,19 @@ interface Success {
   action: ActionKind;
   time: string;
   queued?: boolean;
+  /** Fading out; gone right after. */
+  leaving?: boolean;
+}
+
+function leave(success: Success | null): Success | null {
+  return success && !success.leaving ? { ...success, leaving: true } : success;
 }
 
 /**
  * The clock action(s) for the current state (the primary action plus
  * Pauze), and the full-screen confirmation after a press: a big check, the
- * time, a short vibration, gone after 2 seconds. Callbacks only — no data
+ * time, a short vibration. It goes by itself after a few seconds, or at once on
+ * a tap or Esc. Callbacks only — no data
  * fetching, so this stays reusable across the employee app and the kiosk.
  */
 export function ClockActions({
@@ -127,12 +136,26 @@ export function ClockActions({
   const [chosen, setChosen] = useState<string | null>(null);
   const questionId = useId();
   const [success, setSuccess] = useState<Success | null>(previewSuccess ?? null);
+  // The question belongs to a running shift: when that ends elsewhere (a
+  // refresh), it must not come back by itself with the next one.
+  if (asking && state !== "working") setAsking(false);
 
   useEffect(() => {
     if (success === null || previewSuccess) return;
 
-    const timer = window.setTimeout(() => setSuccess(null), SUCCESS_DISPLAY_MS);
-    return () => window.clearTimeout(timer);
+    if (success.leaving) {
+      const timer = window.setTimeout(() => setSuccess(null), SUCCESS_EXIT_MS);
+      return () => window.clearTimeout(timer);
+    }
+    const timer = window.setTimeout(() => setSuccess(leave), SUCCESS_DISPLAY_MS);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSuccess(leave);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [success, previewSuccess]);
 
   async function run(action: ActionKind, callback: ClockActionCallback) {
@@ -162,120 +185,141 @@ export function ClockActions({
     tap();
   }
 
-  if (success !== null) {
-    return (
-      <div
-        role="status"
-        className={cx(
-          "inset-0 z-50 flex flex-col items-center justify-center gap-6 px-gutter text-center motion-safe:animate-fade-in",
-          SUCCESS_BLOCK[success.action].block,
-          previewSuccess ? "relative min-h-96 rounded-hero" : "fixed",
-        )}
-      >
-        <span
-          aria-hidden="true"
-          className={cx(
-            "flex size-32 items-center justify-center rounded-full motion-safe:animate-pop-in",
-            SUCCESS_BLOCK[success.action].check,
-          )}
+  function buttons() {
+    const busy = disabled || pending !== null;
+
+    if (state === "off" && startChoices && startChoices.length > 0) {
+      return (
+        <div role="group" aria-labelledby={questionId} className="flex flex-col gap-3">
+          <p id={questionId} className="text-center text-headline">
+            {startQuestion}
+          </p>
+          {startChoices.map((choice) => (
+            <Button
+              key={choice.key}
+              size="xl"
+              variant={choice.preferred ? mainVariant : sideVariant}
+              loading={pending === "startWork" && chosen === choice.key}
+              disabled={busy}
+              onClick={() => {
+                setChosen(choice.key);
+                void run("startWork", choice.onSelect);
+              }}
+            >
+              {choice.label}
+            </Button>
+          ))}
+        </div>
+      );
+    }
+
+    if (state === "off") {
+      return (
+        <Button
+          size="xl"
+          variant={mainVariant}
+          loading={pending === "startWork"}
+          disabled={busy}
+          onClick={() => void run("startWork", onStartWork)}
         >
-          <Check aria-hidden="true" className="size-16" strokeWidth={2.25} />
-        </span>
-        <p className="text-title-1">
-          {t(`actions.${SUCCESS_KEY[success.action]}`, { time: success.time })}
-        </p>
-        {success.queued ? (
-          <p className="max-w-xs text-body">{t("offline.savedOnDevice")}</p>
-        ) : null}
-      </div>
-    );
-  }
+          {t("actions.startWork")}
+        </Button>
+      );
+    }
 
-  const busy = disabled || pending !== null;
-
-  if (state === "off" && startChoices && startChoices.length > 0) {
-    return (
-      <div role="group" aria-labelledby={questionId} className="flex flex-col gap-3">
-        <p id={questionId} className="text-center text-headline">
-          {startQuestion}
-        </p>
-        {startChoices.map((choice) => (
+    if (state === "working") {
+      return (
+        <div className="flex flex-col gap-3">
           <Button
-            key={choice.key}
             size="xl"
-            variant={choice.preferred ? mainVariant : sideVariant}
-            loading={pending === "startWork" && chosen === choice.key}
+            variant={mainVariant}
+            loading={pending === "stopWork"}
             disabled={busy}
-            onClick={() => {
-              setChosen(choice.key);
-              void run("startWork", choice.onSelect);
-            }}
+            onClick={() =>
+              confirmStop ? setAsking(true) : void run("stopWork", onStopWork)
+            }
           >
-            {choice.label}
+            {t("actions.stopWork")}
           </Button>
-        ))}
-      </div>
-    );
-  }
+          <Alert
+            open={asking}
+            onClose={() => setAsking(false)}
+            title={t("shell.clockBarStopTitle")}
+            message={t("shell.clockBarStopMessage")}
+            confirmLabel={t("shell.clockBarStopConfirm")}
+            // Reset here, not only in onClose: the confirmation can unmount the
+            // dialog before it has closed, and it would open again by itself.
+            onConfirm={() => {
+              setAsking(false);
+              void run("stopWork", onStopWork);
+            }}
+          />
+          <Button
+            variant={sideVariant}
+            wide
+            loading={pending === "startBreak"}
+            disabled={busy}
+            onClick={() => void run("startBreak", onStartBreak)}
+          >
+            {t("actions.takeBreak")}
+          </Button>
+        </div>
+      );
+    }
 
-  if (state === "off") {
     return (
       <Button
         size="xl"
         variant={mainVariant}
-        loading={pending === "startWork"}
+        loading={pending === "stopBreak"}
         disabled={busy}
-        onClick={() => void run("startWork", onStartWork)}
+        onClick={() => void run("stopBreak", onStopBreak)}
       >
-        {t("actions.startWork")}
+        {t("actions.resumeWork")}
       </Button>
     );
   }
 
-  if (state === "working") {
-    return (
-      <div className="flex flex-col gap-3">
-        <Button
-          size="xl"
-          variant={mainVariant}
-          loading={pending === "stopWork"}
-          disabled={busy}
-          onClick={() =>
-            confirmStop ? setAsking(true) : void run("stopWork", onStopWork)
-          }
-        >
-          {t("actions.stopWork")}
-        </Button>
-        <Alert
-          open={asking}
-          onClose={() => setAsking(false)}
-          title={t("shell.clockBarStopTitle")}
-          message={t("shell.clockBarStopMessage")}
-          confirmLabel={t("shell.clockBarStopConfirm")}
-          onConfirm={() => void run("stopWork", onStopWork)}
-        />
-        <Button
-          variant={sideVariant}
-          wide
-          loading={pending === "startBreak"}
-          disabled={busy}
-          onClick={() => void run("startBreak", onStartBreak)}
-        >
-          {t("actions.takeBreak")}
-        </Button>
-      </div>
-    );
-  }
-
+  // The buttons are back under the confirmation while it fades, so nothing
+  // jumps in afterwards. Until then it stands alone.
   return (
-    <Button
-      size="xl"
-      variant={mainVariant}
-      loading={pending === "stopBreak"}
-      disabled={busy}
-      onClick={() => void run("stopBreak", onStopBreak)}
-    >
-      {t("actions.resumeWork")}
-    </Button>
+    <>
+      {success === null || success.leaving ? buttons() : null}
+      {success ? (
+        // It keeps covering the page until it is gone, so the tap that closes
+        // it never reaches what is underneath.
+        <div
+          role="status"
+          data-closing={success.leaving ? "" : undefined}
+          onClick={(event) => {
+            // The second click of a double press on the clock button must not
+            // wave it away unread.
+            if (previewSuccess || event.detail > 1) return;
+            setSuccess(leave);
+          }}
+          className={cx(
+            "inset-0 z-50 flex flex-col items-center justify-center gap-6 px-gutter text-center motion-safe:animate-fade-in motion-safe:data-closing:animate-fade-out",
+            SUCCESS_BLOCK[success.action].block,
+            previewSuccess ? "relative min-h-96 rounded-hero" : "fixed cursor-pointer",
+          )}
+        >
+          <span
+            aria-hidden="true"
+            className={cx(
+              "flex size-32 items-center justify-center rounded-full motion-safe:animate-pop-in",
+              SUCCESS_BLOCK[success.action].check,
+            )}
+          >
+            <Check aria-hidden="true" className="size-16" strokeWidth={2.25} />
+          </span>
+          <p className="text-title-1">
+            {t(`actions.${SUCCESS_KEY[success.action]}`, { time: success.time })}
+          </p>
+          {success.queued ? (
+            <p className="max-w-xs text-body">{t("offline.savedOnDevice")}</p>
+          ) : null}
+        </div>
+      ) : null}
+    </>
   );
 }

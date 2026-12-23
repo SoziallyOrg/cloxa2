@@ -181,8 +181,10 @@ export async function createKioskAt(
     .click();
   await expect(page).toHaveURL(/\/manage\/meer\/kiosks$/);
   await button(page, "Nieuwe kiosk").click();
-  await page.getByLabel("Locatie").selectOption({ label: siteName });
-  await page.getByLabel("Naam van de tablet").fill(kioskName);
+  // The list behind the panel has a "Locatie" filter too.
+  const panel = page.getByRole("dialog", { name: "Nieuwe kiosk" });
+  await panel.getByLabel("Locatie").selectOption({ label: siteName });
+  await panel.getByLabel("Naam van de tablet").fill(kioskName);
   await button(page, "Kiosk aanmaken").click();
   const codeText = page.getByTestId("pairing-code");
   await expect(codeText).toHaveText(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/, {

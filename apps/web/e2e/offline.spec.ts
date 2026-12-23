@@ -70,13 +70,41 @@ test("a clock-in made offline is kept, synced when back online and marked offlin
     .getByRole("listitem")
     .first();
   await expect(newest).toContainText("nog bezig");
-  await expect(newest.getByText("offline", { exact: true })).toBeVisible();
+  // The compact row and the table row are both in the page; one of them is shown.
+  await expect(
+    newest.getByText("offline", { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
 
   // Clean up: clock out again, online.
   await page.getByRole("link", { name: "Klok" }).click();
   await expect(page).toHaveURL(/\/app$/);
   await ensureOff(page);
   await expect(button(page, "Start werk")).toBeVisible();
+});
+
+test("another page opened without internet leads to the clock screen", async ({
+  page,
+  context,
+}) => {
+  await loginWithEmailCode(page, EMPLOYEE);
+  await expect(page).toHaveURL(/\/app$/);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  // The first visit through the worker keeps the clock screen on the device.
+  await page.reload();
+  const clock = button(page, "Start werk").or(button(page, "Stop werk"));
+  await expect(clock).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(async () => (await caches.match("/app")) !== undefined))
+    .toBe(true);
+
+  await context.setOffline(true);
+  await page.goto("/app/uren");
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(clock).toBeVisible();
+  await expect(page.getByText(/^Geen internet\. Je kunt gewoon klokken/)).toBeVisible();
+  await context.setOffline(false);
 });
 
 /**

@@ -65,8 +65,10 @@ function Screenshot({
 
 function Hero() {
   return (
-    <div className={`${SITE_WIDTH} relative pt-8 pb-28 md:pt-16 md:pb-36`}>
-      <div className="relative max-w-xl">
+    <div
+      className={`${SITE_WIDTH} pt-8 pb-28 md:pt-16 md:pb-36 lg:flex lg:items-center lg:justify-between lg:gap-10`}
+    >
+      <div className="max-w-xl min-w-0">
         <h1 className="text-[40px] leading-[1.05] font-extrabold tracking-[-0.035em] md:text-[60px]">
           {t("landing.hero.title")}
         </h1>
@@ -86,8 +88,9 @@ function Hero() {
         </div>
         <p className="mt-5 text-subhead text-on-forest-2">{t("landing.hero.note")}</p>
       </div>
-      <div className="mt-12 flex justify-center md:absolute md:top-1/2 md:right-10 md:mt-0 md:-translate-y-1/2">
-        <CRing progress={0.72} size={240} running className="md:size-[340px]" />
+      {/* Only where it has its own column beside the text, never on top of it. */}
+      <div className="hidden shrink-0 lg:block">
+        <CRing progress={0.72} size={300} />
       </div>
     </div>
   );
@@ -159,7 +162,7 @@ export default function LandingPage() {
       </section>
 
       <section aria-labelledby="wet" className={`${SITE_WIDTH} ${SECTION}`}>
-        <div className="grid gap-4 rounded-card border-l-8 border-forest bg-card p-6 shadow-card md:grid-cols-[1fr_2fr] md:gap-10 md:p-10">
+        <div className="grid gap-4 rounded-card bg-card p-6 shadow-card md:grid-cols-[1fr_2fr] md:gap-10 md:p-10">
           <h2 id="wet" className={H2}>
             {t("landing.law.heading")}
           </h2>
@@ -228,7 +231,7 @@ export default function LandingPage() {
           <CRing
             progress={0.72}
             size={260}
-            className="absolute -right-16 -bottom-16 hidden opacity-60 md:block"
+            className="absolute -right-16 -bottom-16 hidden opacity-60 lg:block"
           />
         </div>
       </section>

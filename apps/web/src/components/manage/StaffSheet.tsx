@@ -128,7 +128,9 @@ export function StaffSheet({ sites, addAction, pinAction }: StaffSheetProps) {
             ? t("manageTeam.staffPinHeading", { name: created.name })
             : t("manageTeam.staffHeading")
         }
-        closeLabel={created ? t("ui.done") : t("ui.cancel")}
+        closeLabel={
+          !created ? t("ui.cancel") : pinSaved ? t("ui.done") : t("common.close")
+        }
       >
         {/* Only mounted while open: a closed sheet must not add a second "Naam" field to the page. */}
         {!open ? null : created ? (

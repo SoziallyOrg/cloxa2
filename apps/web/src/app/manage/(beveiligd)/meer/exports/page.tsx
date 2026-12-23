@@ -29,6 +29,7 @@ import { DataHead, DataTable, Td, Th, Tr } from "@/components/ui/DataTable";
 import { ListItem, Section } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
+import { PartBoundary } from "@/components/ui/PartBoundary";
 import { requireManager } from "@/lib/auth/context";
 import {
   pageLimit,
@@ -116,25 +117,37 @@ export default async function ManageExportsPage({
 
   return (
     <PageContent>
-      <NavBar title={t("exports.heading")} subtitle={t("exports.intro")} />
+      <NavBar
+        title={t("exports.heading")}
+        subtitle={t("exports.intro")}
+        back={{
+          href: "/manage/meer",
+          label: t("manageMore.heading"),
+          phoneOnly: true,
+        }}
+      />
       <div className="flex flex-col gap-7 px-gutter pb-10 md:px-gutter-desktop">
-        <Suspense fallback={<ExportFormSkeleton />}>
-          <ExportCreation
-            supabase={supabase}
-            organizationId={organizationId}
-            sites={sites}
-          />
-        </Suspense>
-        <Suspense fallback={<ExportHistorySkeleton />}>
-          <ExportHistory
-            supabase={supabase}
-            organizationId={organizationId}
-            userId={context.claims.userId}
-            sites={sites}
-            values={values}
-            siteId={siteId}
-          />
-        </Suspense>
+        <PartBoundary>
+          <Suspense fallback={<ExportFormSkeleton />}>
+            <ExportCreation
+              supabase={supabase}
+              organizationId={organizationId}
+              sites={sites}
+            />
+          </Suspense>
+        </PartBoundary>
+        <PartBoundary>
+          <Suspense fallback={<ExportHistorySkeleton />}>
+            <ExportHistory
+              supabase={supabase}
+              organizationId={organizationId}
+              userId={context.claims.userId}
+              sites={sites}
+              values={values}
+              siteId={siteId}
+            />
+          </Suspense>
+        </PartBoundary>
       </div>
     </PageContent>
   );
@@ -342,109 +355,46 @@ async function ExportHistory({
   ];
 
   return (
-    <ListNav
-      basePath="/manage/meer/exports"
-      spec={EXPORTS_SPEC}
-      values={{ ...values, site: siteId }}
-      filterKeys={["site", "from", "to"]}
-    >
-      {exportRows.length > 0 || filtered ? (
-        <ListToolbar
-          filters={filters}
-          count={
-            exportRows.length === 0
-              ? null
-              : [
-                  t("list.countExports", { count: exportRows.length }),
-                  hasMore ? t("list.hasMore") : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
-          }
-        />
-      ) : null}
-      <ListResults>
-        {exportRows.length === 0 ? (
-          filtered ? (
-            <NoResults kind="items" />
+    <section className="flex flex-col gap-5">
+      <h2 className="text-section">{t("exports.listHeading")}</h2>
+      <ListNav
+        basePath="/manage/meer/exports"
+        spec={EXPORTS_SPEC}
+        values={{ ...values, site: siteId }}
+        filterKeys={["site", "from", "to"]}
+      >
+        {exportRows.length > 0 || filtered ? (
+          <ListToolbar
+            filters={filters}
+            count={
+              exportRows.length === 0
+                ? null
+                : [
+                    t("list.countExports", { count: exportRows.length }),
+                    hasMore ? t("list.hasMore") : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+            }
+          />
+        ) : null}
+        <ListResults>
+          {exportRows.length === 0 ? (
+            filtered ? (
+              <NoResults kind="items" />
+            ) : (
+              <div className="rounded-card bg-card shadow-card">
+                <EmptyState
+                  icon={FileDown}
+                  title={t("exports.empty")}
+                  body={t("exports.emptyBody")}
+                />
+              </div>
+            )
           ) : (
-            <div className="rounded-card bg-card shadow-card">
-              <EmptyState
-                icon={FileDown}
-                title={t("exports.empty")}
-                body={t("exports.emptyBody")}
-              />
-            </div>
-          )
-        ) : (
-          <>
-            <div className="lg:hidden">
-              <Section
-                header={t("exports.listHeading")}
-                footer={t("exports.indicative")}
-              >
-                {exportRows.map((row) => {
-                  const createdAt = new Date(row.created_at);
-                  const period = t("exports.period", {
-                    from: dateLabel(row.period_from),
-                    to: dateLabel(row.period_to),
-                  });
-                  return (
-                    <ListItem key={row.id} className="gap-3 py-3">
-                      <div className="flex min-w-0 flex-col">
-                        <p className="text-body break-words">{period}</p>
-                        <p className="text-subhead text-ink-2">
-                          {[
-                            sitesLabel(row.site_ids),
-                            row.interim_agency
-                              ? t("exports.agencyValue", {
-                                  agency: row.interim_agency,
-                                })
-                              : null,
-                            t("exports.rows", { count: row.row_count }),
-                            t("exports.createdBy", {
-                              name: creatorLabel(row.created_by),
-                              date: `${formatBrusselsDate(createdAt)} ${formatBrusselsTime(createdAt)}`,
-                            }),
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                        <p className="font-mono text-footnote text-ink-2">
-                          {t("exports.hash", {
-                            hash: shortHash(row.content_sha256),
-                          })}
-                        </p>
-                        <p className="text-footnote text-ink-2">
-                          {formatLabel(row.format_version)}
-                        </p>
-                        {row.signing_key_id === DEV_UNSIGNED_KEY_ID ? (
-                          <p className="text-footnote text-ink-2">
-                            {t("exports.devUnsigned")}
-                          </p>
-                        ) : null}
-                      </div>
-                      {downloads(row, period)}
-                    </ListItem>
-                  );
-                })}
-              </Section>
-            </div>
-
-            <section className="hidden flex-col gap-2 lg:flex">
-              <h2 className="px-1 text-footnote font-bold text-ink-2">
-                {t("exports.listHeading")}
-              </h2>
-              <DataTable label={t("exports.listHeading")}>
-                <DataHead>
-                  <Th>{t("exports.periodColumn")}</Th>
-                  <Th>{t("exports.sitesColumn")}</Th>
-                  <Th align="right">{t("exports.rowsColumn")}</Th>
-                  <Th>{t("exports.createdColumn")}</Th>
-                  <Th>{t("exports.hashColumn")}</Th>
-                  <Th>{t("exports.downloadColumn")}</Th>
-                </DataHead>
-                <tbody>
+            <>
+              <div className="lg:hidden">
+                <Section footer={t("exports.indicative")}>
                   {exportRows.map((row) => {
                     const createdAt = new Date(row.created_at);
                     const period = t("exports.period", {
@@ -452,56 +402,121 @@ async function ExportHistory({
                       to: dateLabel(row.period_to),
                     });
                     return (
-                      <Tr key={row.id}>
-                        <Td className="font-semibold">{period}</Td>
-                        <Td>
-                          {sitesLabel(row.site_ids)}
-                          {row.interim_agency ? (
-                            <span className="block text-footnote text-ink-2">
-                              {t("exports.agencyValue", {
-                                agency: row.interim_agency,
-                              })}
-                            </span>
-                          ) : null}
-                        </Td>
-                        <Td align="right" className="tabular-nums">
-                          {row.row_count}
-                        </Td>
-                        <Td>
-                          {creatorLabel(row.created_by)}
-                          <span className="block text-footnote text-ink-2 tabular-nums">
-                            {formatBrusselsDate(createdAt)}{" "}
-                            {formatBrusselsTime(createdAt)}
-                          </span>
-                        </Td>
-                        <Td className="font-mono text-footnote text-ink-2">
-                          {shortHash(row.content_sha256)}
-                          <span className="block font-sans">
+                      <ListItem key={row.id} className="gap-3 py-3">
+                        <div className="flex min-w-0 flex-col">
+                          <p className="text-body break-words">{period}</p>
+                          <p className="text-subhead text-ink-2">
+                            {[
+                              sitesLabel(row.site_ids),
+                              row.interim_agency
+                                ? t("exports.agencyValue", {
+                                    agency: row.interim_agency,
+                                  })
+                                : null,
+                              t("exports.rows", { count: row.row_count }),
+                              `${formatBrusselsDate(createdAt)} ${formatBrusselsTime(createdAt)} ${t(
+                                "exports.createdByShort",
+                                { name: creatorLabel(row.created_by) },
+                              )}`,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                          <p className="font-mono text-footnote text-ink-2">
+                            {t("exports.hash", {
+                              hash: shortHash(row.content_sha256),
+                            })}
+                          </p>
+                          <p className="text-footnote text-ink-2">
                             {formatLabel(row.format_version)}
-                          </span>
+                          </p>
                           {row.signing_key_id === DEV_UNSIGNED_KEY_ID ? (
-                            <span className="block font-sans">
+                            <p className="text-footnote text-ink-2">
                               {t("exports.devUnsigned")}
-                            </span>
+                            </p>
                           ) : null}
-                        </Td>
-                        <Td className="min-w-64">{downloads(row, period)}</Td>
-                      </Tr>
+                        </div>
+                        {downloads(row, period)}
+                      </ListItem>
                     );
                   })}
-                </tbody>
-              </DataTable>
-              <p className="px-1 text-subhead text-ink-2">{t("exports.indicative")}</p>
-            </section>
-          </>
-        )}
-      </ListResults>
-      <ListMore
-        countKey="meer"
-        max={MAX_PAGES}
-        shown={exportRows.length}
-        hasMore={hasMore}
-      />
-    </ListNav>
+                </Section>
+              </div>
+
+              <div className="hidden flex-col gap-2 lg:flex">
+                <DataTable label={t("exports.listHeading")}>
+                  <DataHead>
+                    <Th>{t("exports.periodColumn")}</Th>
+                    <Th>{t("exports.sitesColumn")}</Th>
+                    <Th align="right">{t("exports.rowsColumn")}</Th>
+                    <Th>{t("exports.createdColumn")}</Th>
+                    <Th>{t("exports.hashColumn")}</Th>
+                    <Th className="w-68">{t("exports.downloadColumn")}</Th>
+                  </DataHead>
+                  <tbody>
+                    {exportRows.map((row) => {
+                      const createdAt = new Date(row.created_at);
+                      const period = t("exports.period", {
+                        from: dateLabel(row.period_from),
+                        to: dateLabel(row.period_to),
+                      });
+                      return (
+                        <Tr key={row.id}>
+                          <Td className="font-semibold">{period}</Td>
+                          <Td>
+                            {sitesLabel(row.site_ids)}
+                            {row.interim_agency ? (
+                              <span className="block text-footnote text-ink-2">
+                                {t("exports.agencyValue", {
+                                  agency: row.interim_agency,
+                                })}
+                              </span>
+                            ) : null}
+                          </Td>
+                          <Td align="right" className="tabular-nums">
+                            {row.row_count}
+                          </Td>
+                          <Td>
+                            {creatorLabel(row.created_by)}
+                            <span className="block text-footnote text-ink-2 tabular-nums">
+                              {formatBrusselsDate(createdAt)}{" "}
+                              {formatBrusselsTime(createdAt)}
+                            </span>
+                          </Td>
+                          <Td className="font-mono text-footnote text-ink-2">
+                            {shortHash(row.content_sha256)}
+                            <span className="block font-sans">
+                              {formatLabel(row.format_version)}
+                            </span>
+                            {row.signing_key_id === DEV_UNSIGNED_KEY_ID ? (
+                              <span className="block font-sans">
+                                {t("exports.devUnsigned")}
+                              </span>
+                            ) : null}
+                          </Td>
+                          {/* One width, open or not: the other columns never move. */}
+                          <Td className="w-68">
+                            <div className="w-60">{downloads(row, period)}</div>
+                          </Td>
+                        </Tr>
+                      );
+                    })}
+                  </tbody>
+                </DataTable>
+                <p className="px-1 text-subhead text-ink-2">
+                  {t("exports.indicative")}
+                </p>
+              </div>
+            </>
+          )}
+        </ListResults>
+        <ListMore
+          countKey="meer"
+          max={MAX_PAGES}
+          shown={exportRows.length}
+          hasMore={hasMore}
+        />
+      </ListNav>
+    </section>
   );
 }

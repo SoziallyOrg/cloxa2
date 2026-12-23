@@ -58,6 +58,8 @@ export function ModuleFieldsSheet({
   const [invalid, setInvalid] = useState<readonly string[]>([]);
   const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
   const [saved, setSaved] = useState(false);
+  // True until the panel has closed: the notice would otherwise appear behind it.
+  const [panelShown, setPanelShown] = useState(false);
   const [pending, startTransition] = useTransition();
 
   function openSheet() {
@@ -65,6 +67,7 @@ export function ModuleFieldsSheet({
     setInvalid([]);
     setErrorKey(null);
     setSaved(false);
+    setPanelShown(true);
     setOpen(true);
   }
 
@@ -102,7 +105,7 @@ export function ModuleFieldsSheet({
         action={t("ui.change")}
         onClick={openSheet}
       />
-      {saved ? (
+      {saved && !panelShown ? (
         <li className="px-4 pb-3">
           <Notice tone="success" onDismiss={() => setSaved(false)}>
             {t("modules.fieldsSaved")}
@@ -111,7 +114,10 @@ export function ModuleFieldsSheet({
       ) : null}
       <EditPanel
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setOpen(false);
+          setPanelShown(false);
+        }}
         title={moduleLabel}
         description={employeeName}
         closeLabel={t("ui.cancel")}

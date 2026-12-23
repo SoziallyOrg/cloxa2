@@ -102,3 +102,20 @@ export function nextWeekRange(todayKey: string): WeekRange {
   const monday = addDays(mondayOfWeek(todayKey), 7);
   return { from: monday, to: addDays(monday, 6) };
 }
+
+/**
+ * The day ranges Uren reads the plan for: this week and next week ("Mijn
+ * rooster"), and the viewed week when that is an older one. Two reads that
+ * never overlap: one range from an old week to next week would pass the 92
+ * days the database allows.
+ */
+export function planRanges(mondayKey: string, todayKey: string): WeekRange[] {
+  const upcoming = {
+    from: thisWeekRange(todayKey).from,
+    to: nextWeekRange(todayKey).to,
+  };
+  const viewed = { from: mondayKey, to: addDays(mondayKey, 6) };
+  return viewed.from >= upcoming.from && viewed.to <= upcoming.to
+    ? [upcoming]
+    : [viewed, upcoming];
+}

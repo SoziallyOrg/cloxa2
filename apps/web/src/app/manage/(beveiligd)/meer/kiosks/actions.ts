@@ -108,15 +108,20 @@ export async function unpauseKioskAction(
   return { ok: true };
 }
 
-export async function revokeKioskAction(formData: FormData): Promise<void> {
+export async function revokeKioskAction(
+  formData: FormData,
+): Promise<{ ok: boolean; errorKey?: CatalogKey }> {
   await requireKioskAdmin();
   const parsed = deviceId.safeParse(formData.get("deviceId"));
-  if (!parsed.success) return;
+  if (!parsed.success) return { ok: false, errorKey: "manageKiosks.errorGeneric" };
   const supabase = await createClient();
   try {
     await kioskRevoke(supabase, { deviceId: parsed.data });
-  } catch {
-    // The list re-renders from the database either way.
+  } catch (error) {
+    // The list shows the real state either way.
+    revalidatePath("/manage/meer/kiosks");
+    return { ok: false, errorKey: manageKioskErrorKey(error) };
   }
   revalidatePath("/manage/meer/kiosks");
+  return { ok: true };
 }

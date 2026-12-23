@@ -108,6 +108,8 @@ function ClockBarRunner({ data }: { data: ClockBarData }) {
     todayShifts: data.openShifts,
     pending: queue.pending,
   });
+  // With the bar gone the question is gone too: not again when it comes back.
+  if (confirmStop && model === null) setConfirmStop(false);
   if (model === null) return null;
 
   const onBreak = model.kind === "on_break";
@@ -223,7 +225,12 @@ function ClockBarRunner({ data }: { data: ClockBarData }) {
         title={t("shell.clockBarStopTitle")}
         message={t("shell.clockBarStopMessage")}
         confirmLabel={t("shell.clockBarStopConfirm")}
-        onConfirm={() => void press("stop", "clock_out")}
+        // Reset here, not only in onClose: the bar can go away before the
+        // dialog has closed, and it would open again by itself.
+        onConfirm={() => {
+          setConfirmStop(false);
+          void press("stop", "clock_out");
+        }}
       />
     </section>
   );

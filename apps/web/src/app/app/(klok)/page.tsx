@@ -289,7 +289,6 @@ export default async function EmployeeAppPage({
 
   return (
     <KlokFrame>
-      <ManagerChangeNotices employeeId={context.employeeId} changes={managerChanges} />
       <EmployeeHomeContainer
         employeeId={context.employeeId}
         initialShiftState={initialShiftState}
@@ -307,6 +306,12 @@ export default async function EmployeeAppPage({
         siteId={siteId}
         askWorkLocation={askWorkLocation}
         earlierOpenShiftSince={earlierOpenShiftSince}
+        news={
+          <ManagerChangeNotices
+            employeeId={context.employeeId}
+            changes={managerChanges}
+          />
+        }
       />
     </KlokFrame>
   );

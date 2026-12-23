@@ -7,9 +7,9 @@ import { ChevronDown } from "lucide-react";
 import { t, type CatalogKey } from "@cloxa/i18n";
 
 import type { PairingCodeResult } from "@/app/manage/(beveiligd)/meer/kiosks/actions";
-import { APP_UPDATED_KEY, callAction } from "@/lib/actions/call";
+import { callAction } from "@/lib/actions/call";
 
-import { ErrorNotice, ReloadButton, ReloadIfUpdated } from "../ui/ActionError";
+import { ErrorLine, ErrorNotice } from "../ui/ActionError";
 import { Alert } from "../ui/Alert";
 import { Button, buttonClassName } from "../ui/Button";
 import { cx } from "../ui/cx";
@@ -64,6 +64,8 @@ export function NewKiosk({ sites, pairUrl, action }: NewKioskProps) {
       }
       setCreated({ name: name.trim(), code: result.code, expiresAt: result.expiresAt });
       setName("");
+      // A filter could hide the new tablet: back to the plain list.
+      router.replace("/manage/meer/kiosks", { scroll: false });
       router.refresh();
     });
   }
@@ -137,11 +139,13 @@ export function NewKiosk({ sites, pairUrl, action }: NewKioskProps) {
   );
 }
 
+type DeviceActionResult = { ok: boolean; errorKey?: CatalogKey };
+
 export interface KioskRowProps {
   deviceId: string;
   deviceName: string;
-  /** "Laatst gezien: …" or "Nog niet gekoppeld". */
-  subtitle: string;
+  /** "Laatst gezien: …"; absent for a tablet that never connected. */
+  subtitle?: string | undefined;
   statusLabel: string;
   /** Revoked kiosks are a plain row: nothing left to do. */
   active: boolean;
@@ -151,10 +155,8 @@ export interface KioskRowProps {
   paused: boolean;
   pairUrl: string;
   newCodeAction: (deviceId: string) => Promise<PairingCodeResult>;
-  unpauseAction: (
-    formData: FormData,
-  ) => Promise<{ ok: boolean; errorKey?: CatalogKey }>;
-  revokeAction: (formData: FormData) => Promise<void>;
+  unpauseAction: (formData: FormData) => Promise<DeviceActionResult>;
+  revokeAction: (formData: FormData) => Promise<DeviceActionResult>;
 }
 
 /**
@@ -193,30 +195,18 @@ function useKioskDevice({
     });
   }
 
-  function unpause() {
+  /** Lifting a pause and revoking: the same call, the same answer. */
+  function change(action: (formData: FormData) => Promise<DeviceActionResult>) {
     setErrorKey(null);
     startTransition(async () => {
       const formData = new FormData();
       formData.set("deviceId", deviceId);
       const call = await callAction(
-        () => unpauseAction(formData),
+        () => action(formData),
         "manageKiosks.errorGeneric",
       );
       const result = call.ok ? call.value : call;
       if (!result.ok) setErrorKey(result.errorKey ?? "manageKiosks.errorGeneric");
-    });
-  }
-
-  function revoke() {
-    setErrorKey(null);
-    startTransition(async () => {
-      const formData = new FormData();
-      formData.set("deviceId", deviceId);
-      const call = await callAction(
-        () => revokeAction(formData),
-        "manageKiosks.errorGeneric",
-      );
-      if (!call.ok) setErrorKey(call.errorKey);
     });
   }
 
@@ -231,7 +221,9 @@ function useKioskDevice({
     >
       <PopoverHeading>{deviceName}</PopoverHeading>
       {paused ? (
-        <PopoverButton onClick={unpause}>{t("manageKiosks.unpause")}</PopoverButton>
+        <PopoverButton onClick={() => change(unpauseAction)}>
+          {t("manageKiosks.unpause")}
+        </PopoverButton>
       ) : null}
       {siteActive ? (
         <PopoverButton onClick={newCode}>{t("manageKiosks.newCode")}</PopoverButton>
@@ -251,7 +243,7 @@ function useKioskDevice({
         message={t("manageKiosks.revokeBody")}
         confirmLabel={t("manageKiosks.revokeConfirmButton")}
         destructive
-        onConfirm={revoke}
+        onConfirm={() => change(revokeAction)}
       />
       <Modal
         open={code !== null}
@@ -275,7 +267,7 @@ function useKioskDevice({
   return { menu, pending, errorKey, dialogs };
 }
 
-/** One tablet on a phone: a row with "Wijzigen", which offers the choices. */
+/** One tablet on a phone: a row with "Beheren", which offers the choices. */
 export function KioskRow(props: KioskRowProps) {
   const { deviceName, subtitle, statusLabel, active } = props;
   const { menu, pending, errorKey, dialogs } = useKioskDevice(props);
@@ -288,11 +280,11 @@ export function KioskRow(props: KioskRowProps) {
     <>
       <Row
         title={deviceName}
-        subtitle={errorKey ? t(errorKey) : subtitle}
+        subtitle={subtitle}
         value={statusLabel}
         accessory={menu(
           <>
-            {t("ui.change")}
+            {t("manageKiosks.manage")}
             <ChevronDown aria-hidden="true" className="size-4" strokeWidth={2.25} />
           </>,
           cx(
@@ -303,15 +295,16 @@ export function KioskRow(props: KioskRowProps) {
         )}
         aria-busy={pending || undefined}
       />
+      {errorKey ? (
+        // No line between the row and its own message.
+        <li className="border-t-0! px-2 pb-3">
+          <ErrorLine errorKey={errorKey} />
+        </li>
+      ) : null}
       {/* The dialogs sit in a presentational item: a <ul> only holds <li>s. */}
       <li role="presentation" className="contents">
         {dialogs}
       </li>
-      {errorKey === APP_UPDATED_KEY ? (
-        <li className="px-4 py-3">
-          <ReloadButton />
-        </li>
-      ) : null}
     </>
   );
 }
@@ -320,6 +313,8 @@ export function KioskRow(props: KioskRowProps) {
 export function KioskTableRow(props: KioskRowProps & { siteName: string }) {
   const { deviceName, subtitle, statusLabel, active, siteActive, paused, siteName } =
     props;
+  // Only a tablet that works, or is paused, gets a colour.
+  const quiet = !active || !siteActive || subtitle === undefined;
   const { menu, pending, errorKey, dialogs } = useKioskDevice(props);
 
   return (
@@ -327,19 +322,12 @@ export function KioskTableRow(props: KioskRowProps & { siteName: string }) {
       <Td className="font-bold">{deviceName}</Td>
       <Td>{siteName}</Td>
       <Td>
-        <Badge tone={!active || !siteActive ? "neutral" : paused ? "break" : "forest"}>
+        <Badge tone={quiet ? "neutral" : paused ? "break" : "forest"}>
           {statusLabel}
         </Badge>
       </Td>
       <Td className="text-ink-2">
-        {errorKey ? (
-          <span className="flex flex-col items-start gap-2">
-            <span role="alert">{t(errorKey)}</span>
-            <ReloadIfUpdated errorKey={errorKey} />
-          </span>
-        ) : (
-          subtitle
-        )}
+        {errorKey ? <ErrorLine errorKey={errorKey} /> : (subtitle ?? t("common.none"))}
       </Td>
       <Td align="right">
         {active ? (

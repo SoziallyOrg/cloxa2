@@ -4,7 +4,6 @@ import {
   objectionHref,
   objectionReason,
   parseObjectionId,
-  seenUpTo,
   selectUnseenManagerChanges,
   type ManagerChange,
 } from "./manager-changes";
@@ -29,18 +28,19 @@ describe("selectUnseenManagerChanges", () => {
   const c = change("c", "2026-12-02T10:00:00Z");
 
   it("shows everything on a device that has seen nothing, newest first", () => {
-    const result = selectUnseenManagerChanges([a, b, c], null, 5);
+    const result = selectUnseenManagerChanges([a, b, c], [], 5);
     expect(result.shown.map((item) => item.id)).toEqual(["b", "c", "a"]);
     expect(result.more).toBe(0);
   });
 
-  it("keeps only the changes decided after the seen marker", () => {
-    const result = selectUnseenManagerChanges([a, b, c], "2026-12-02T10:00:00Z");
-    expect(result.shown.map((item) => item.id)).toEqual(["b"]);
+  it("keeps showing an older change that never was on screen", () => {
+    const result = selectUnseenManagerChanges([a, b, c], ["b"]);
+    expect(result.shown.map((item) => item.id)).toEqual(["c"]);
+    expect(result.more).toBe(1);
   });
 
   it("shows nothing when everything was seen", () => {
-    const result = selectUnseenManagerChanges([a, b, c], "2026-12-03T10:00:00Z");
+    const result = selectUnseenManagerChanges([a, b, c], ["a", "b", "c"]);
     expect(result).toEqual({ shown: [], more: 0 });
   });
 
@@ -48,27 +48,15 @@ describe("selectUnseenManagerChanges", () => {
     const many = ["1", "2", "3", "4", "5"].map((id) =>
       change(id, `2026-12-0${id}T10:00:00Z`),
     );
-    const result = selectUnseenManagerChanges(many, null);
+    const result = selectUnseenManagerChanges(many, []);
     expect(result.shown.map((item) => item.id)).toEqual(["5"]);
     expect(result.more).toBe(4);
   });
 
   it("does not change its input", () => {
     const input = [a, b];
-    selectUnseenManagerChanges(input, null);
+    selectUnseenManagerChanges(input, []);
     expect(input.map((item) => item.id)).toEqual(["a", "b"]);
-  });
-});
-
-describe("seenUpTo", () => {
-  it("is the newest shown change, or null for none", () => {
-    expect(
-      seenUpTo([
-        change("a", "2026-12-01T10:00:00Z"),
-        change("b", "2026-12-03T10:00:00Z"),
-      ]),
-    ).toBe("2026-12-03T10:00:00Z");
-    expect(seenUpTo([])).toBeNull();
   });
 });
 

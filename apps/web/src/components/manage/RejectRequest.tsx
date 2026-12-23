@@ -6,17 +6,15 @@ import { t } from "@cloxa/i18n";
 
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
-import { SubmitButton } from "../ui/SubmitButton";
 import { inputClassName } from "../ui/TextInput";
+import { useRequestDecisions } from "./RequestDecisions";
 
 export interface RejectRequestProps {
   size?: "md" | "sm";
   id: string;
   employeeName: string;
-  action: (formData: FormData) => Promise<void>;
-  returnTo?: "vandaag" | "aanvragen";
-  /** Starting text for the note (only for the request that just failed as outdated). */
-  defaultNote?: string;
+  /** Refuse with this reason. */
+  onConfirm: (note: string) => void;
 }
 
 const NOTE_MAX = 280;
@@ -30,23 +28,20 @@ const NOTE_MAX = 280;
 export function RejectRequest({
   id,
   employeeName,
-  action,
-  returnTo = "aanvragen",
+  onConfirm,
   size = "md",
-  defaultNote = "",
 }: RejectRequestProps) {
-  const [open, setOpen] = useState(false);
-  const [note, setNote] = useState(defaultNote);
+  const { stateOf, openReject, setDraft, cancelReject } = useRequestDecisions();
+  const { draft, sending } = stateOf(id);
+  const busy = sending !== undefined;
   const [missing, setMissing] = useState(false);
   const fieldId = useId();
   const triggerId = useId();
   const noteRef = useRef<HTMLTextAreaElement>(null);
 
-  // A cancelled note must never be offered again, least of all for another
-  // person's request. Focus goes back to "Weigeren".
+  // Only "Annuleer" throws the typed reason away. Focus goes back to "Weigeren".
   const close = () => {
-    setOpen(false);
-    setNote("");
+    cancelReject(id);
     setMissing(false);
     document.getElementById(triggerId)?.focus();
   };
@@ -55,27 +50,31 @@ export function RejectRequest({
     <>
       <Button
         id={triggerId}
+        type="button"
         variant="secondary"
         size={size}
         wide
-        aria-expanded={open}
+        disabled={busy}
+        aria-expanded={draft !== undefined}
         onClick={() => {
-          setOpen(true);
+          openReject(id);
           // After the field has rendered.
           requestAnimationFrame(() => noteRef.current?.focus());
         }}
       >
         {t("manageVragen.reject")}
       </Button>
-      {open ? (
+      {draft !== undefined ? (
         <form
-          action={action}
           noValidate
           onSubmit={(event) => {
-            if (note.trim() === "") {
-              event.preventDefault();
+            event.preventDefault();
+            if (busy) return;
+            if (draft.trim() === "") {
               setMissing(true);
+              return;
             }
+            onConfirm(draft);
           }}
           aria-labelledby={`${fieldId}-title`}
           className="col-span-2 flex flex-col gap-4 rounded-card bg-paper p-4"
@@ -88,8 +87,6 @@ export function RejectRequest({
               {t("manageVragen.rejectBody", { name: employeeName })}
             </p>
           </div>
-          <input type="hidden" name="id" value={id} />
-          <input type="hidden" name="returnTo" value={returnTo} />
           <Field
             id={fieldId}
             label={t("manageVragen.rejectNoteLabel")}
@@ -102,21 +99,35 @@ export function RejectRequest({
               rows={3}
               maxLength={NOTE_MAX}
               required
-              value={note}
+              readOnly={busy}
+              value={draft}
               onChange={(event) => {
-                setNote(event.target.value);
+                setDraft(id, event.target.value);
                 if (missing) setMissing(false);
               }}
               className={`${inputClassName} min-h-28 resize-none py-3`}
             />
           </Field>
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" size={size} wide onClick={close}>
+            <Button
+              type="button"
+              variant="secondary"
+              size={size}
+              wide
+              disabled={busy}
+              onClick={close}
+            >
               {t("ui.cancel")}
             </Button>
-            <SubmitButton wide size={size}>
+            <Button
+              type="submit"
+              wide
+              size={size}
+              loading={sending === "rejected"}
+              disabled={busy}
+            >
               {t("manageVragen.rejectConfirm")}
-            </SubmitButton>
+            </Button>
           </div>
         </form>
       ) : null}

@@ -156,6 +156,15 @@ test("employee clocks a shift with a break, sees it in Mijn uren and asks for a 
   await button(page, "Volgende").click();
 
   await expect(page.getByText("Stap 3 van 3")).toBeVisible();
+  // The browser's own back and forward move between the steps; answers stay.
+  await page.goBack();
+  await expect(page.getByText("Stap 2 van 3")).toBeVisible();
+  await expect(button(page, "Volgende")).toBeEnabled();
+  await page.goBack();
+  await expect(page.getByText("Stap 1 van 3").filter({ visible: true })).toBeVisible();
+  await page.goForward();
+  await page.goForward();
+  await expect(page.getByText("Stap 3 van 3")).toBeVisible();
   await page.getByLabel(/^Reden/).fill(reason);
   await expect(page.getByText(`Reden: ${reason}`)).toBeVisible();
   await button(page, "Versturen").click();

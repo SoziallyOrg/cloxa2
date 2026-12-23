@@ -129,6 +129,9 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
   await expect(
     manager.getByRole("status").filter({ hasText: "Correctie opgeslagen voor" }),
   ).toContainText(EMPLOYEE_NAME);
+  // The browser's back button does not open the finished form again.
+  await manager.goBack();
+  await expect(manager).toHaveURL(/\/manage$/);
 
   // 3. The employee's page shows the corrected shift, with an "Aanpassen" link.
   await manager.goto("/manage/team");

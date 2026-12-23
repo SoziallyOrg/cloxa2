@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { parseListParams } from "@/lib/list/filter-state";
 
 import {
+  accessChoices,
+  answerableValues,
   effectiveSort,
   filterTeam,
   sortTeam,
@@ -56,6 +58,21 @@ describe("filterTeam", () => {
       toegang: "admin",
     });
     expect(filterTeam(rows, "actief", values)).toHaveLength(3);
+  });
+});
+
+describe("access for a viewer who may not read memberships", () => {
+  it("offers a manager only the missing PIN", () => {
+    expect(accessChoices(false)).toEqual(["geen-pincode"]);
+    expect(accessChoices(true)).toContain("uitgenodigd");
+  });
+
+  it("ignores any other access value from the URL", () => {
+    const invited = parseListParams(TEAM_SPEC, { toegang: "uitgenodigd" });
+    expect(answerableValues(invited, false).toegang).toBeNull();
+    expect(answerableValues(invited, true).toegang).toBe("uitgenodigd");
+    const noPin = parseListParams(TEAM_SPEC, { toegang: "geen-pincode" });
+    expect(answerableValues(noPin, false).toegang).toBe("geen-pincode");
   });
 });
 

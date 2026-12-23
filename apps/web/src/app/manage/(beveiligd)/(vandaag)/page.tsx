@@ -53,7 +53,6 @@ import {
 } from "@/lib/manage/attention";
 import { loadBoardEventRows } from "@/lib/manage/board-events";
 import { GROUP_LABEL_KEY } from "@/lib/manage/labels";
-import { decideErrorKey } from "@/lib/manage/errors";
 import { loadPendingCount } from "@/lib/manage/pending-count";
 import {
   hasLiveAttention,
@@ -207,8 +206,6 @@ export default async function ManagePage({
   const listValues = parseListParams(TODAY_SPEC, params);
   const siteRaw = listValues.site;
   const statusFilter = (listValues.toon ?? null) as TodayFilter | null;
-  const errorRaw = Array.isArray(params.error) ? params.error[0] : params.error;
-  const errorKey = decideErrorKey(errorRaw);
   const correctedId = correctedEmployeeId(params.gecorrigeerd);
 
   // Everything that only needs the organization starts together: the pending
@@ -759,7 +756,6 @@ export default async function ManagePage({
                 </p>
               ) : null}
             </div>
-            {errorKey ? <Notice tone="error">{t(errorKey)}</Notice> : null}
             {correctedName ? (
               <Notice tone="success">
                 {t("manageCorrection.saved", { name: correctedName })}
@@ -794,6 +790,7 @@ export default async function ManagePage({
                       organizationId={organizationId}
                       limit={PANEL_REQUESTS}
                       total={pendingCount}
+                      origin={here}
                       approveAction={approveCorrectionAction}
                       rejectAction={rejectCorrectionAction}
                     />

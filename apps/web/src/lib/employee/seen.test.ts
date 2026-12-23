@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { hasUnseenAnswer, seenKey } from "./seen";
+import {
+  addSeenIds,
+  hasUnseenAnswer,
+  parseSeenIds,
+  seenKey,
+  seenOnScreen,
+} from "./seen";
 
 describe("hasUnseenAnswer", () => {
   it("is false without any decision", () => {
@@ -28,6 +34,38 @@ describe("hasUnseenAnswer", () => {
   it("treats an unreadable seen value as unseen and a bad decision as nothing", () => {
     expect(hasUnseenAnswer("2026-12-01T10:00:00Z", "kapot")).toBe(true);
     expect(hasUnseenAnswer("kapot", null)).toBe(false);
+  });
+});
+
+describe("seenOnScreen", () => {
+  it("counts what is inside the window while the page is visible", () => {
+    expect(seenOnScreen(new Set(["a", "b"]), "visible")).toEqual(["a", "b"]);
+  });
+
+  it("counts nothing while the page is hidden", () => {
+    expect(seenOnScreen(new Set(["a", "b"]), "hidden")).toEqual([]);
+  });
+});
+
+describe("addSeenIds", () => {
+  it("adds only what is new", () => {
+    expect(addSeenIds(null, ["a"])).toBe("a");
+    expect(addSeenIds("a", ["a", "b"])).toBe("a,b");
+    expect(addSeenIds("a,b", ["b"])).toBeNull();
+    expect(addSeenIds("a", [])).toBeNull();
+  });
+
+  it("keeps the newest hundred", () => {
+    const many = Array.from({ length: 100 }, (_, index) => `id${index}`);
+    const ids = parseSeenIds(addSeenIds(many.join(","), ["new"]));
+    expect(ids).toHaveLength(100);
+    expect(ids[0]).toBe("id1");
+    expect(ids.at(-1)).toBe("new");
+  });
+
+  it("reads nothing from nothing", () => {
+    expect(parseSeenIds(null)).toEqual([]);
+    expect(parseSeenIds("")).toEqual([]);
   });
 });
 

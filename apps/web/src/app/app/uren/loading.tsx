@@ -1,10 +1,11 @@
 import { t } from "@cloxa/i18n";
 
 import {
-  HOURS_HEAD_CELL,
-  HOURS_LG_COLUMNS,
-  HOURS_ROW_GRID,
+  HOURS_COMPACT_ROW,
+  HOURS_STATUS_CELL,
+  HOURS_TABLE_ROW,
 } from "@/components/employee/hours-layout";
+import { HoursHead } from "@/components/employee/HoursHead";
 import { cx } from "@/components/ui/cx";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
@@ -15,12 +16,12 @@ import {
   SkeletonWeekPager,
 } from "@/components/ui/Skeleton";
 
-const DAY_CELLS = ["w-14", "w-16", "w-14", "w-12", "w-16", "w-12"];
+// Start, Einde, Pauze, Gewerkt and Gepland.
+const DAY_CELLS = ["w-12", "w-12", "w-12", "w-16", "w-20"];
 
 /**
- * Mijn uren while it loads: the week controls, the total card, the seven day
- * rows (the table's columns from 1024px) and the schedule, with the docked
- * detail column beside it.
+ * Mijn uren while it loads: the week pager, the total card, the seven day rows
+ * (compact or a table by the list's own width, as `HoursList`) and the schedule.
  */
 export default function HoursLoading() {
   return (
@@ -30,51 +31,44 @@ export default function HoursLoading() {
         <SkeletonWeekPager />
         <section className="flex flex-wrap items-end justify-between gap-4 rounded-card bg-card p-5 shadow-card">
           <div className="flex flex-col gap-1">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="mt-1 h-10 w-28" />
+            <span className="flex h-[21px] items-center">
+              <Skeleton className="h-4 w-32" />
+            </span>
+            <span className="flex h-10 items-center">
+              <Skeleton className="h-8 w-28" />
+            </span>
           </div>
           <div className="flex flex-col items-end gap-2">
-            <Skeleton className="h-6 w-20 rounded-control" />
-            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-[26px] w-20 rounded-control" />
+            <span className="flex h-[21px] items-center">
+              <Skeleton className="h-4 w-32" />
+            </span>
           </div>
         </section>
-        <div>
-          <div
-            aria-hidden="true"
-            className={cx("hidden px-4 pb-2 lg:grid lg:gap-x-3", HOURS_LG_COLUMNS)}
-          >
-            {(
-              [
-                "hours.colDay",
-                "hours.colStart",
-                "hours.colEnd",
-                "hours.colPause",
-                "hours.colWorked",
-                "hours.colPlanned",
-                "hours.colStatus",
-              ] as const
-            ).map((key) => (
-              <span key={key} className={HOURS_HEAD_CELL}>
-                {t(key)}
-              </span>
-            ))}
-          </div>
-          <ul className="flex flex-col gap-2 lg:gap-1">
+        <div className="@container">
+          <HoursHead />
+          <ul className="flex flex-col gap-2 @[43rem]:gap-1">
             {Array.from({ length: 7 }, (_, day) => (
-              <li
-                key={day}
-                className={cx(
-                  HOURS_ROW_GRID,
-                  "rounded-control bg-card px-4 py-3 shadow-card",
-                )}
-              >
-                <Skeleton className="h-5 w-24" />
-                <Skeleton className="h-5 w-14 justify-self-end lg:hidden" />
-                <Skeleton className="h-4 w-32 lg:hidden" />
-                <Skeleton className="col-span-2 h-2.5 rounded-full lg:hidden" />
-                {DAY_CELLS.map((width, cell) => (
-                  <Skeleton key={cell} className={cx("hidden h-5 lg:block", width)} />
-                ))}
+              <li key={day}>
+                <div className={cx(HOURS_COMPACT_ROW, "bg-card shadow-card")}>
+                  <span className="flex h-[25px] items-center">
+                    <Skeleton className="h-5 w-24" />
+                  </span>
+                  <Skeleton className="h-5 w-14 justify-self-end" />
+                  <span className="flex h-[21px] items-center">
+                    <Skeleton className="h-4 w-28" />
+                  </span>
+                  <Skeleton className="h-4 w-16 justify-self-end" />
+                  <Skeleton className="col-span-2 h-2.5 rounded-full" />
+                </div>
+                <div className={cx(HOURS_TABLE_ROW, "min-h-14 bg-card shadow-card")}>
+                  <Skeleton className="h-5 w-20" />
+                  {DAY_CELLS.map((width, cell) => (
+                    <Skeleton key={cell} className={cx("h-5", width)} />
+                  ))}
+                  <span className={HOURS_STATUS_CELL} />
+                  <Skeleton className="h-4 w-16 justify-self-center" />
+                </div>
               </li>
             ))}
           </ul>

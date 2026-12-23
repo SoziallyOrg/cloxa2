@@ -42,6 +42,8 @@ export function PinSection({
   const [open, setOpen] = useState(false);
   // New key after every close: half-typed PINs never wait in the closed sheet.
   const [formKey, setFormKey] = useState(0);
+  // "Klaar" only once it is saved: before that, closing throws the PIN away.
+  const [saved, setSaved] = useState(false);
   return (
     <>
       <Section footer={footer}>
@@ -59,10 +61,11 @@ export function PinSection({
         onClose={() => {
           setOpen(false);
           setFormKey((key) => key + 1);
+          setSaved(false);
         }}
         title={t("manageEmployee.pinRow")}
         description={employeeName}
-        closeLabel={t("ui.done")}
+        closeLabel={saved ? t("ui.done") : t("ui.cancel")}
       >
         <PinForm
           key={formKey}
@@ -70,7 +73,11 @@ export function PinSection({
           variant="list"
           submitLabel={t("kiosk.managerPinSubmit")}
           savedMessage={t("kiosk.managerPinSaved")}
-          action={action}
+          action={async (input) => {
+            const result = await action(input);
+            if (result.ok) setSaved(true);
+            return result;
+          }}
         />
       </Modal>
     </>
@@ -206,7 +213,10 @@ export function OffboardSection({
           tone="danger"
           title={t("manageEmployee.offboardButton")}
           aria-haspopup="dialog"
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setErrorKey(null);
+            setOpen(true);
+          }}
         />
       </Section>
       <Modal

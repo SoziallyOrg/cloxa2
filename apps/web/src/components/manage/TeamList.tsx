@@ -3,7 +3,7 @@
 import { useDeferredValue, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import type { Route } from "next";
-import { PanelRight, Users } from "lucide-react";
+import { Users } from "lucide-react";
 
 import { t, type CatalogKey } from "@cloxa/i18n";
 
@@ -16,7 +16,7 @@ import { buttonClassName } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { Badge, DataHead, DataTable, Td, Th, Tr } from "../ui/DataTable";
 import { EmptyState } from "../ui/EmptyState";
-import { Row, Section } from "../ui/List";
+import { ListItem, Row, Section } from "../ui/List";
 import {
   ListNav,
   ListResults,
@@ -27,8 +27,9 @@ import {
   type ToolbarFilter,
   type ToolbarSort,
 } from "../ui/ListToolbar";
+import { RowOpen } from "../ui/RowOpen";
 import { SidePanel } from "../ui/SidePanel";
-import { TEAM_COLUMN_CLASS } from "./team-columns";
+import { TEAM_COLUMN_CLASS, TEAM_INVITED_COLUMN_CLASS } from "./team-columns";
 
 export interface TeamListRow {
   id: string;
@@ -39,6 +40,8 @@ export interface TeamListRow {
   subtitle: string;
   /** "Uitgenodigd", "Geschorst", a leaving date; `null` when simply active. */
   status: string | null;
+  /** The viewer may not read this login's status: show none, not "Actief". */
+  statusUnknown?: boolean;
   /** Detail page; invitations have none. */
   href: string | null;
   /** An open invitation that can still be revoked. */
@@ -78,13 +81,24 @@ function matches(row: TeamListRow, query: string): boolean {
   );
 }
 
+/** `end` in the table and the panel; `start` under the text of a phone row. */
+type ActionAlign = "start" | "end";
+
+const BUTTON_EDGE = { start: "-ml-2", end: "-mr-2" } as const;
+const COLUMN_ALIGN = {
+  start: "items-start text-left",
+  end: "items-end text-right",
+} as const;
+
 /** Revokes one invitation; a failure is said out loud instead of the row silently staying. */
 function RevokeForm({
   invitationId,
   action,
+  align,
 }: {
   invitationId: string;
   action: (formData: FormData) => Promise<ManageActionResult>;
+  align: ActionAlign;
 }) {
   const [pending, startTransition] = useTransition();
   const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
@@ -101,13 +115,16 @@ function RevokeForm({
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className={cx("flex max-w-full flex-col gap-1", COLUMN_ALIGN[align])}>
       <button
         type="button"
         disabled={pending}
         aria-busy={pending || undefined}
         onClick={revoke}
-        className="focus-ring -mr-2 inline-flex min-h-touch-target shrink-0 items-center gap-2 rounded-control px-2 text-body text-danger pressable disabled:opacity-60"
+        className={cx(
+          "focus-ring inline-flex min-h-touch-target shrink-0 items-center gap-2 rounded-control px-2 text-body text-danger pressable disabled:opacity-60",
+          BUTTON_EDGE[align],
+        )}
       >
         {pending ? <ActivityIndicator size="sm" /> : null}
         {t("manageTeam.revoke")}
@@ -126,9 +143,11 @@ function RevokeForm({
 function ResendForm({
   invitationId,
   action,
+  align,
 }: {
   invitationId: string;
   action: (formData: FormData) => Promise<ManageActionResult>;
+  align: ActionAlign;
 }) {
   const [pending, startTransition] = useTransition();
   const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
@@ -148,13 +167,16 @@ function ResendForm({
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className={cx("flex max-w-full flex-col gap-1", COLUMN_ALIGN[align])}>
       <button
         type="button"
         disabled={pending}
         aria-busy={pending || undefined}
         onClick={resend}
-        className="focus-ring -mr-2 inline-flex min-h-touch-target shrink-0 items-center gap-2 rounded-control px-2 text-body font-semibold text-forest pressable disabled:opacity-60"
+        className={cx(
+          "focus-ring inline-flex min-h-touch-target shrink-0 items-center gap-2 rounded-control px-2 text-body font-semibold text-forest pressable disabled:opacity-60",
+          BUTTON_EDGE[align],
+        )}
       >
         {pending ? <ActivityIndicator size="sm" /> : null}
         {t("manageTeam.resend")}
@@ -179,22 +201,31 @@ function InvitationActions({
   invitationId,
   revokeAction,
   resendAction,
+  align = "end",
 }: {
   invitationId: string;
   revokeAction: (formData: FormData) => Promise<ManageActionResult>;
   resendAction: ((formData: FormData) => Promise<ManageActionResult>) | undefined;
+  align?: ActionAlign;
 }) {
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div
+      className={
+        align === "start"
+          ? "flex flex-wrap items-start gap-x-6 gap-y-1"
+          : "flex flex-col items-end gap-1"
+      }
+    >
       {resendAction ? (
-        <ResendForm invitationId={invitationId} action={resendAction} />
+        <ResendForm invitationId={invitationId} action={resendAction} align={align} />
       ) : null}
-      <RevokeForm invitationId={invitationId} action={revokeAction} />
+      <RevokeForm invitationId={invitationId} action={revokeAction} align={align} />
     </div>
   );
 }
 
 function statusBadge(row: TeamListRow): ReactNode {
+  if (row.statusUnknown) return t("common.none");
   return row.status ? (
     <Badge tone="break">{row.status}</Badge>
   ) : (
@@ -236,6 +267,12 @@ function TeamListInner({
   // also clears it, so the panel never shows someone the list does not.
   const selected = visible.find((row) => row.id === selectedId) ?? null;
   if (selectedId !== null && selected === null) setSelectedId(null);
+  const columns =
+    segment === "uitgenodigd" ? TEAM_INVITED_COLUMN_CLASS : TEAM_COLUMN_CLASS;
+  // A person without a recent registration is told apart from an invitation,
+  // where the question makes no sense (a dash there).
+  const lastClockOf = (row: TeamListRow) =>
+    row.lastClock ?? (row.href ? t("manageTeam.lastClockNone") : null);
 
   if (segmentIsEmpty) {
     return (
@@ -261,7 +298,7 @@ function TeamListInner({
 
       <ListResults>
         {visible.length === 0 ? (
-          <NoResults onClear={() => setQuery("")} />
+          <NoResults search={deferred} onClear={() => setQuery("")} />
         ) : (
           <>
             <div className="lg:hidden">
@@ -276,20 +313,21 @@ function TeamListInner({
                       value={row.status ?? undefined}
                     />
                   ) : (
-                    <Row
-                      key={row.id}
-                      title={row.name}
-                      subtitle={row.subtitle}
-                      accessory={
-                        row.invitationId && revokeAction ? (
-                          <InvitationActions
-                            invitationId={row.invitationId}
-                            revokeAction={revokeAction}
-                            resendAction={resendAction}
-                          />
-                        ) : null
-                      }
-                    />
+                    // Not a `Row`: two text buttons beside the name leave it no room.
+                    <ListItem key={row.id}>
+                      <span className="text-body break-words">{row.name}</span>
+                      <span className="text-subhead break-words text-ink-2">
+                        {row.subtitle}
+                      </span>
+                      {row.invitationId && revokeAction ? (
+                        <InvitationActions
+                          invitationId={row.invitationId}
+                          revokeAction={revokeAction}
+                          resendAction={resendAction}
+                          align="start"
+                        />
+                      ) : null}
+                    </ListItem>
                   ),
                 )}
               </Section>
@@ -301,44 +339,36 @@ function TeamListInner({
                   <SortHeader
                     column="naam"
                     label={t("manageTeam.nameLabel")}
-                    className={TEAM_COLUMN_CLASS.name}
+                    className={columns.name}
                   />
                   {showRoles ? (
-                    <Th className={TEAM_COLUMN_CLASS.role}>
-                      {t("manageTeam.roleLabel")}
-                    </Th>
+                    <Th className={columns.role}>{t("manageTeam.roleLabel")}</Th>
                   ) : null}
-                  <Th className={TEAM_COLUMN_CLASS.statute}>
-                    {t("manageTeam.statuteLabel")}
-                  </Th>
-                  <Th className={TEAM_COLUMN_CLASS.site}>
-                    {t("manageTeam.siteColumn")}
-                  </Th>
+                  <Th className={columns.statute}>{t("manageTeam.statuteLabel")}</Th>
+                  <Th className={columns.site}>{t("manageTeam.siteColumn")}</Th>
                   {segment === "uit-dienst" ? (
                     <SortHeader
                       column="vertrek"
                       label={t("manageTeam.sortLeft")}
                       defaultDir="desc"
-                      className={TEAM_COLUMN_CLASS.status}
+                      className={columns.status}
                     />
                   ) : (
-                    <Th className={TEAM_COLUMN_CLASS.status}>
-                      {t("manageTeam.statusColumn")}
-                    </Th>
+                    <Th className={columns.status}>{t("manageTeam.statusColumn")}</Th>
                   )}
                   {segment === "actief" ? (
                     <SortHeader
                       column="klok"
                       label={t("manageTeam.lastClockColumn")}
                       defaultDir="desc"
-                      className={TEAM_COLUMN_CLASS.lastClock}
+                      className={columns.lastClock}
                     />
                   ) : (
-                    <Th className={TEAM_COLUMN_CLASS.lastClock}>
+                    <Th className={columns.lastClock}>
                       {t("manageTeam.lastClockColumn")}
                     </Th>
                   )}
-                  <Th className={TEAM_COLUMN_CLASS.actions}>
+                  <Th className={columns.actions}>
                     <span className="sr-only">{t("manageTeam.summaryColumn")}</span>
                   </Th>
                 </DataHead>
@@ -379,13 +409,13 @@ function TeamListInner({
                         </Td>
                         {showRoles ? (
                           <Td
-                            className={cx("truncate", TEAM_COLUMN_CLASS.role)}
+                            className={cx("truncate", columns.role)}
                             title={row.role ?? undefined}
                           >
                             {row.role ?? t("common.none")}
                           </Td>
                         ) : null}
-                        <Td className={TEAM_COLUMN_CLASS.statute}>
+                        <Td className={columns.statute}>
                           {row.statute ? (
                             <Badge>{row.statute}</Badge>
                           ) : (
@@ -394,22 +424,24 @@ function TeamListInner({
                         </Td>
                         <Td
                           title={
-                            row.sites.length > 1 ? row.sites.join(", ") : undefined
+                            row.sites.length > 0 ? row.sites.join(", ") : undefined
                           }
-                          className={cx("truncate", TEAM_COLUMN_CLASS.site)}
+                          className={columns.site}
                         >
-                          {row.sites.length > 0
-                            ? row.sites.join(", ")
-                            : t("common.none")}
+                          <span className="line-clamp-2 break-words">
+                            {row.sites.length > 0
+                              ? row.sites.join(", ")
+                              : t("common.none")}
+                          </span>
                         </Td>
-                        <Td className={TEAM_COLUMN_CLASS.status}>{statusBadge(row)}</Td>
+                        <Td className={columns.status}>
+                          {/* A leaving date is plain text: it may wrap, a chip may not. */}
+                          {segment === "uit-dienst" ? row.status : statusBadge(row)}
+                        </Td>
                         <Td
-                          className={cx(
-                            "text-ink-2 tabular-nums",
-                            TEAM_COLUMN_CLASS.lastClock,
-                          )}
+                          className={cx("text-ink-2 tabular-nums", columns.lastClock)}
                         >
-                          {row.lastClock ?? t("common.none")}
+                          {lastClockOf(row) ?? t("common.none")}
                         </Td>
                         <Td align="right">
                           {row.invitationId && revokeAction ? (
@@ -419,27 +451,11 @@ function TeamListInner({
                               resendAction={resendAction}
                             />
                           ) : row.href ? (
-                            <button
-                              type="button"
-                              aria-pressed={isSelected}
-                              aria-label={t("manageTeam.showSummary", {
-                                name: row.name,
-                              })}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setSelectedId(isSelected ? null : row.id);
-                              }}
-                              className={cx(
-                                "focus-ring inline-flex size-12 items-center justify-center rounded-control",
-                                isSelected ? "bg-forest text-white" : "text-ink-2",
-                              )}
-                            >
-                              <PanelRight
-                                aria-hidden="true"
-                                className="size-5"
-                                strokeWidth={1.75}
-                              />
-                            </button>
+                            <RowOpen
+                              label={t("manageTeam.showSummary", { name: row.name })}
+                              open={isSelected}
+                              onToggle={() => setSelectedId(isSelected ? null : row.id)}
+                            />
                           ) : null}
                         </Td>
                       </Tr>
@@ -471,11 +487,15 @@ function TeamListInner({
               />
               <Fact
                 label={t("manageTeam.statusColumn")}
-                value={selected.status ?? t("manageTeam.statusActive")}
+                value={
+                  selected.statusUnknown
+                    ? null
+                    : (selected.status ?? t("manageTeam.statusActive"))
+                }
               />
               <Fact
                 label={t("manageTeam.lastClockColumn")}
-                value={selected.lastClock}
+                value={lastClockOf(selected)}
               />
             </dl>
             {selected.href ? (

@@ -177,18 +177,15 @@ export function describeMoment(
     : t("correctionForm.targetOption", { type: typeLabel, time });
 }
 
-export function goNext(
+/** A day with one registration to change or remove: that one is chosen already. */
+export function withOnlyTarget(
   state: CorrectionFormState,
   targets: readonly CorrectionTargetOption[],
-  options: CorrectionFormOptions = {},
 ): CorrectionFormState {
-  if (!canAdvance(state, targets, options) || state.step === 3) return state;
-  return { ...state, step: (state.step + 1) as CorrectionFormState["step"] };
-}
-
-export function goBack(state: CorrectionFormState): CorrectionFormState {
-  if (state.step === 1) return state;
-  return { ...state, step: (state.step - 1) as CorrectionFormState["step"] };
+  const only = targets.length === 1 ? targets[0] : undefined;
+  if (!only || state.targetEventId !== null) return state;
+  if (state.kind !== "adjust" && state.kind !== "remove") return state;
+  return { ...state, targetEventId: only.id };
 }
 
 /**

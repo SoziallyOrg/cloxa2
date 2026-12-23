@@ -25,12 +25,15 @@ export function PairingCodeCard({
       <p className="text-body text-ink-2">
         {t("manageKiosks.codeHeading", { name: deviceName })}
       </p>
-      <p
-        data-testid="pairing-code"
-        className="font-mono text-[44px] leading-tight font-medium tracking-[0.12em] break-all md:text-[56px]"
-      >
-        {code}
-      </p>
+      {/* Sized by the panel or dialog it is in, so the code never breaks in two. */}
+      <div className="@container w-full">
+        <p
+          data-testid="pairing-code"
+          className="font-mono text-[length:clamp(2rem,14cqw,3.5rem)] leading-tight font-medium tracking-[0.12em] whitespace-nowrap"
+        >
+          {code}
+        </p>
+      </div>
       <p className="text-body break-words">
         {t("manageKiosks.codeInstruction", { url: pairUrl })}
       </p>

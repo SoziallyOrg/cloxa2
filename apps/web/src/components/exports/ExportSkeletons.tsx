@@ -4,6 +4,7 @@ import {
   Skeleton,
   SkeletonList,
   SkeletonRegion,
+  SkeletonSegments,
   SkeletonTable,
   SkeletonToolbar,
 } from "../ui/Skeleton";
@@ -15,12 +16,9 @@ export function ExportFormSkeleton() {
       <div className="grid gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:items-start">
         <div className="flex flex-col gap-3">
           <Skeleton className="mx-4 h-4 w-24" />
-          <div className="flex flex-wrap gap-2">
-            {[0, 1, 2].map((pick) => (
-              <Skeleton key={pick} className="h-touch-target w-28 rounded-control" />
-            ))}
-          </div>
-          <SkeletonList rows={1} subtitle />
+          {/* The period control is full width at every size, unlike the default. */}
+          <SkeletonSegments className="md:w-full!" />
+          <SkeletonList rows={1} />
         </div>
         <SkeletonList rows={2} header />
       </div>
@@ -29,18 +27,16 @@ export function ExportFormSkeleton() {
   );
 }
 
-/** The export history: toolbar, rows below 1024px, the table above. */
+/** The export history: heading, toolbar, rows below 1024px, the table above. */
 export function ExportHistorySkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <SkeletonRegion className="flex flex-col gap-5">
+      <h2 className="text-section">{t("exports.listHeading")}</h2>
       <SkeletonToolbar search={false} />
       <div className="lg:hidden">
-        <SkeletonList rows={Math.min(rows, 3)} header subtitle />
+        <SkeletonList rows={Math.min(rows, 3)} subtitle />
       </div>
-      <section className="hidden flex-col gap-2 lg:flex">
-        <h2 className="px-1 text-footnote font-bold text-ink-2">
-          {t("exports.listHeading")}
-        </h2>
+      <div className="hidden lg:block">
         <SkeletonTable
           label={t("exports.listHeading")}
           rows={rows}
@@ -53,11 +49,11 @@ export function ExportHistorySkeleton({ rows = 4 }: { rows?: number }) {
             {
               header: t("exports.downloadColumn"),
               twoLines: true,
-              className: "min-w-64",
+              className: "w-68",
             },
           ]}
         />
-      </section>
+      </div>
     </SkeletonRegion>
   );
 }

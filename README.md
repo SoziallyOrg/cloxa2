@@ -11,7 +11,7 @@ architecture, security and legal notes.
 
 - Node.js >=24
 - pnpm 12.25.1 (`corepack enable` or install directly)
-- Supabase CLI 2.116.0 (bundled as a dev dependency; run via `pnpm db:*`)
+- Supabase CLI 3.5 (bundled as a dev dependency; run via `pnpm db:*`)
 - Docker, for local Supabase
 
 ## Setup

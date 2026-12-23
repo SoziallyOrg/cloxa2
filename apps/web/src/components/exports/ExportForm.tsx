@@ -101,6 +101,8 @@ export function ExportForm({
       return;
     }
     setDone(true);
+    // The history's filters could hide the new export: back to the plain list.
+    router.replace("/manage/meer/exports", { scroll: false });
     router.refresh();
   }
 

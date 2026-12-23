@@ -12,7 +12,7 @@ import {
   SkeletonToolbar,
 } from "@/components/ui/Skeleton";
 
-/** The activity log while it loads: intro, the check, the toolbar, then the table (two day groups below 1024px). */
+/** The activity log while it loads: intro, the check card, the toolbar, then the table (two day groups below 1024px). */
 export default function AuditLoading() {
   return (
     <PageContent>
@@ -22,9 +22,18 @@ export default function AuditLoading() {
       />
       <SkeletonRegion className="flex flex-col gap-7 px-gutter pb-10 md:px-gutter-desktop">
         <SkeletonText lines={2} className="-mt-2 max-w-readable" />
-        <SkeletonCard>
-          <Skeleton className="h-control w-56 rounded-control" />
-        </SkeletonCard>
+        <div className="max-w-readable">
+          <SkeletonCard>
+            <div className="flex items-start gap-3 p-1">
+              <Skeleton className="size-6 shrink-0" />
+              <span className="flex min-w-0 flex-1 flex-col gap-2">
+                <Skeleton className="h-5 w-40" />
+                <SkeletonText lines={2} />
+              </span>
+            </div>
+            <Skeleton className="h-control w-full rounded-control md:max-w-xs" />
+          </SkeletonCard>
+        </div>
         <SkeletonToolbar search={false} />
         <div className="hidden lg:block">
           <SkeletonTable

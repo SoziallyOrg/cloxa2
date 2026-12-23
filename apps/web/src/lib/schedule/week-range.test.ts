@@ -4,6 +4,7 @@ import {
   hoursWeekHref,
   mondayOfWeek,
   nextWeekRange,
+  planRanges,
   thisWeekRange,
   weekRangeLabel,
 } from "./week-range";
@@ -37,6 +38,30 @@ describe("nextWeekRange", () => {
       from: "2026-10-05",
       to: "2026-10-11",
     });
+  });
+});
+
+describe("planRanges", () => {
+  const upcoming = { from: "2026-12-21", to: "2027-01-03" };
+
+  it("is one read on the current week", () => {
+    expect(planRanges("2026-12-21", "2026-12-22")).toEqual([upcoming]);
+  });
+
+  it("reads an older week on its own", () => {
+    expect(planRanges("2026-12-14", "2026-12-22")).toEqual([
+      { from: "2026-12-14", to: "2026-12-20" },
+      upcoming,
+    ]);
+  });
+
+  it("keeps every read short, however old the week is", () => {
+    const ranges = planRanges("2025-01-06", "2026-12-22");
+    expect(ranges).toEqual([{ from: "2025-01-06", to: "2025-01-12" }, upcoming]);
+    for (const { from, to } of ranges) {
+      const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
+      expect(days).toBeLessThanOrEqual(92);
+    }
   });
 });
 

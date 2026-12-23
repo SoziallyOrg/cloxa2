@@ -3,8 +3,6 @@ import { describe, expect, it } from "vitest";
 import { RpcError } from "@cloxa/db";
 
 import {
-  decideErrorKey,
-  decideReturnTo,
   InviteDeliveryError,
   mapDecideCorrectionError,
   mapInviteError,
@@ -59,16 +57,10 @@ describe("mapDecideCorrectionError, inactive employee", () => {
     expect(mapDecideCorrectionError(rpcError("employee_inactive"))).toBe(
       "manageVragen.errorEmployeeInactive",
     );
-    expect(decideErrorKey("manageVragen.errorEmployeeInactive")).toBe(
-      "manageVragen.errorEmployeeInactive",
-    );
   });
 
   it("says only hours up to the last working day can still change", () => {
     expect(mapDecideCorrectionError(rpcError("event_after_left_at"))).toBe(
-      "manageVragen.errorAfterLeft",
-    );
-    expect(decideErrorKey("manageVragen.errorAfterLeft")).toBe(
       "manageVragen.errorAfterLeft",
     );
   });
@@ -77,9 +69,6 @@ describe("mapDecideCorrectionError, inactive employee", () => {
 describe("mapDecideCorrectionError, open shift of a leaver", () => {
   it("says the shift would stay open", () => {
     expect(mapDecideCorrectionError(rpcError("open_shift"))).toBe(
-      "manageVragen.errorOpenShift",
-    );
-    expect(decideErrorKey("manageVragen.errorOpenShift")).toBe(
       "manageVragen.errorOpenShift",
     );
   });
@@ -325,39 +314,5 @@ describe("mapSetScheduleError", () => {
   it("falls back to a generic error", () => {
     expect(mapSetScheduleError(rpcError("anything"))).toBe("schedule.errorGeneric");
     expect(mapSetScheduleError(new TypeError("network"))).toBe("schedule.errorGeneric");
-  });
-});
-
-describe("decideErrorKey", () => {
-  it("accepts every key the decide actions can return", () => {
-    for (const message of [
-      "invalid_sequence",
-      "self_decision_not_allowed",
-      "correction_not_pending",
-      "whatever",
-    ]) {
-      const key = mapDecideCorrectionError(rpcError(message));
-      expect(decideErrorKey(key)).toBe(key);
-    }
-    expect(decideErrorKey("manageVragen.rejectNoteRequired")).toBe(
-      "manageVragen.rejectNoteRequired",
-    );
-  });
-
-  it("drops anything else, including other catalog keys", () => {
-    expect(decideErrorKey("manageVragen.nope")).toBeNull();
-    expect(decideErrorKey("manageVragen.heading")).toBeNull();
-    expect(decideErrorKey("")).toBeNull();
-    expect(decideErrorKey(undefined)).toBeNull();
-    expect(decideErrorKey(["manageVragen.errorStale"])).toBeNull();
-  });
-});
-
-describe("decideReturnTo", () => {
-  it("only knows vandaag, else aanvragen", () => {
-    expect(decideReturnTo("vandaag")).toBe("vandaag");
-    expect(decideReturnTo("aanvragen")).toBe("aanvragen");
-    expect(decideReturnTo("https://evil.example")).toBe("aanvragen");
-    expect(decideReturnTo(null)).toBe("aanvragen");
   });
 });

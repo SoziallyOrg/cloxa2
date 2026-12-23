@@ -18,7 +18,10 @@ function SkeletonTaskCard() {
   );
 }
 
-/** Meer while it loads: the named task groups (the real headings) with their cards. */
+/**
+ * Meer while it loads: only the groups and cards everybody sees (the role is
+ * not known yet), under their real headings.
+ */
 export default function MoreLoading() {
   return (
     <PageContent>
@@ -26,16 +29,8 @@ export default function MoreLoading() {
       <SkeletonRegion className="flex flex-col gap-8 px-gutter pb-10 md:px-gutter-desktop">
         <TaskSection heading={t("manageMore.sectionHours")}>
           <SkeletonTaskCard />
-          <SkeletonTaskCard />
-        </TaskSection>
-        <TaskSection heading={t("manageMore.sectionOrganisation")}>
-          <SkeletonTaskCard />
-          <SkeletonTaskCard />
-          <SkeletonTaskCard />
-          <SkeletonTaskCard />
         </TaskSection>
         <TaskSection heading={t("manageMore.sectionDocuments")}>
-          <SkeletonTaskCard />
           <SkeletonTaskCard />
         </TaskSection>
       </SkeletonRegion>

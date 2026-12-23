@@ -9,7 +9,7 @@ import { formatBrusselsTime, t } from "@cloxa/i18n";
 import type { RequestCorrectionInput } from "@cloxa/db";
 
 import { callAction } from "@/lib/actions/call";
-import type { CorrectionDay } from "@/lib/corrections/days";
+import { daysToPick, type CorrectionDay } from "@/lib/corrections/days";
 import {
   addInstants,
   addSummaryKey,
@@ -17,15 +17,23 @@ import {
   canAdvance,
   describeInstant,
   describeMoment,
-  goBack,
-  goNext,
   INITIAL_CORRECTION_FORM_STATE,
   isPairChoice,
+  withOnlyTarget,
   type CorrectionAddChoice,
   type CorrectionFormState,
   type CorrectionKind,
   type CorrectionTargetOption,
 } from "@/lib/corrections/form";
+import {
+  clampScreen,
+  furthestScreen,
+  nextScreen,
+  previousScreen,
+  screenOf,
+  screenState,
+  type WizardScreen,
+} from "@/lib/corrections/screens";
 
 import { ErrorNotice } from "../ui/ActionError";
 import { Button, buttonClassName } from "../ui/Button";
@@ -34,7 +42,9 @@ import { error as errorHaptic, tap } from "../ui/haptics";
 import { List, ListItem, Row, Section } from "../ui/List";
 import { NavBar } from "../ui/NavBar";
 import { PageContent } from "../ui/PageContent";
+import { inputClassName } from "../ui/TextInput";
 import { ChangeTiles } from "./ChangeTiles";
+import { useWizardHistory } from "./useWizardHistory";
 
 /** The manager's variant (ADR 010): a correction for someone else, reason required. */
 export interface ManagerFormConfig {
@@ -104,7 +114,7 @@ const eventLabel = (type: CorrectionAddChoice) =>
   );
 
 /** One screen of the wizard; each is "pushed" onto the one before it. */
-type View = "kind" | "day" | "moment" | "reason" | "done";
+type View = WizardScreen | "done";
 
 /** Three bars plus "Stap 1 van 3": where you are in the wizard (the words carry it, not the colour). */
 function StepDots({ step }: { step: 1 | 2 | 3 }) {
@@ -141,8 +151,9 @@ function BottomAction({ children }: { children: React.ReactNode }) {
  * "Klopt er iets niet?" as pushed screens, one question each: what is
  * wrong, which day (unless it came with the link), which moment, and why.
  * Steps don't animate: the heading and progress stay put, the fields below
- * change, and focus moves to the new heading.
- * The step logic lives in `lib/corrections/form`.
+ * change, and focus moves to the new heading. Every step forward is a history
+ * entry, so the browser's back button goes back one step.
+ * The step logic lives in `lib/corrections/form` and `screens`.
  */
 export function CorrectionForm({
   siteId: defaultSiteId,
@@ -165,16 +176,19 @@ export function CorrectionForm({
   const reasonRequired = manager !== undefined;
   const kindKeys = manager ? MANAGER_KIND_KEYS : EMPLOYEE_KIND_KEYS;
   // Step 2 starts with "Welke dag?" unless the day came with the link.
-  const [dayChosen, setDayChosen] = useState(preselectedDate !== null);
+  const askDay = preselectedDate === null;
+  const [dayChosen, setDayChosen] = useState(!askDay);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<Key | null>(null);
   const [done, setDone] = useState(false);
 
   const day = days.find((candidate) => candidate.key === state.date);
   const targets = useMemo(() => day?.targets ?? [], [day]);
+  // What the screens show and send: the state, with a day's only registration chosen.
+  const answers = useMemo(() => withOnlyTarget(state, targets), [state, targets]);
   const payload = useMemo(
-    () => buildCorrectionPayload(state, siteId, { reasonRequired }, targets),
-    [state, siteId, reasonRequired, targets],
+    () => buildCorrectionPayload(answers, siteId, { reasonRequired }, targets),
+    [answers, siteId, reasonRequired, targets],
   );
 
   // Forgotten clock-out: "after the shift's last registration" is the only
@@ -182,8 +196,8 @@ export function CorrectionForm({
   // Only for the adjusted clock-out itself, not for another row picked later.
   const notBeforeMs =
     notBefore &&
-    state.kind === "adjust" &&
-    state.targetEventId === notBefore.targetEventId
+    answers.kind === "adjust" &&
+    answers.targetEventId === notBefore.targetEventId
       ? Date.parse(notBefore.iso)
       : null;
   const tooEarly =
@@ -191,15 +205,7 @@ export function CorrectionForm({
     payload?.kind === "adjust" &&
     Date.parse(payload.events[0]!.occurredAt) <= notBeforeMs;
 
-  const view: View = done
-    ? "done"
-    : state.step === 1
-      ? "kind"
-      : state.step === 3
-        ? "reason"
-        : dayChosen
-          ? "moment"
-          : "day";
+  const view: View = done ? "done" : screenOf(state.step, dayChosen);
 
   const momentTitle =
     state.kind === "remove"
@@ -216,10 +222,23 @@ export function CorrectionForm({
   };
 
   /** A step change within the wizard (no route change, no motion). */
-  function move(update: () => void) {
+  function show(screen: WizardScreen) {
+    const next = screenState(screen, askDay);
     setError(null);
-    update();
+    setDayChosen(next.dayChosen);
+    setState((current) => ({ ...current, step: next.step }));
   }
+
+  const wizard = useWizardHistory({
+    screen: view === "done" || submitting ? null : view,
+    show,
+    clamp: (wanted) =>
+      clampScreen(
+        wanted,
+        furthestScreen(answers, targets, { askDay, tooEarly }),
+        askDay,
+      ),
+  });
 
   // Keyboard and screen-reader users land on the new step's heading.
   const frame = useRef<HTMLDivElement>(null);
@@ -235,31 +254,19 @@ export function CorrectionForm({
   }, [view]);
 
   function goBackOneScreen() {
-    move(() => {
-      if (view === "moment" && preselectedDate === null) {
-        setDayChosen(false);
-        return;
-      }
-      setState(goBack);
-    });
+    const previous = view === "done" ? null : previousScreen(view, askDay);
+    // Not while sending: the history is folded to its first entry then.
+    if (previous && !submitting) wizard.back(previous);
   }
-
-  const previousView: View | null =
-    view === "day"
-      ? "kind"
-      : view === "moment"
-        ? preselectedDate === null
-          ? "day"
-          : "kind"
-        : view === "reason"
-          ? "moment"
-          : null;
 
   async function handleSubmit() {
     if (payload === null || submitting) return;
     const toSubmit = payload;
     setSubmitting(true);
     setError(null);
+    // The redirect or the "done" screen takes the place of the whole wizard, so
+    // back afterwards never opens a finished form.
+    await wizard.fold();
     // A redirect thrown by the action is passed on to the router by callAction.
     const call = await callAction(
       () => submitAction(toSubmit),
@@ -270,6 +277,7 @@ export function CorrectionForm({
     if (result === undefined) return;
     setSubmitting(false);
     if (!result.ok) {
+      wizard.unfold();
       errorHaptic();
       setError((result.errorKey as Key | undefined) ?? "correctionForm.genericError");
       return;
@@ -277,7 +285,7 @@ export function CorrectionForm({
     tap();
     // The manager action only returns a refusal: on success it redirects, and
     // `result` is `undefined` above. So from here on this is the employee flow.
-    move(() => setDone(true));
+    setDone(true);
     router.refresh();
   }
 
@@ -286,9 +294,8 @@ export function CorrectionForm({
       ? undefined
       : view === "kind"
         ? back
-        : previousView
-          ? { label: t("common.back"), onClick: goBackOneScreen }
-          : undefined;
+        : { label: t("common.back"), onClick: goBackOneScreen };
+  const pickable = daysToPick(days, state.kind);
 
   return (
     <PageContent className="flex flex-1 flex-col">
@@ -332,6 +339,7 @@ export function CorrectionForm({
             <BottomAction>
               <Link
                 href="/app/vragen"
+                replace
                 className={buttonClassName("primary", "md", true)}
               >
                 {t("correctionForm.toQuestions")}
@@ -363,40 +371,42 @@ export function CorrectionForm({
                 </Section>
               ) : null}
 
-              {view === "day" ? (
+              {view !== "day" ? null : pickable.length === 0 ? (
+                <p className="px-4 text-body text-ink-2">
+                  {t("correctionForm.noDaysWithHours")}
+                </p>
+              ) : (
                 <Section>
-                  {days.map((candidate) => (
+                  {pickable.map((candidate) => (
                     <Row
                       key={candidate.key}
                       aria-label={`${candidate.label}, ${candidate.summary}`}
                       title={candidate.label}
                       subtitle={candidate.summary}
                       chevron
-                      onClick={() =>
-                        move(() => {
-                          setState((current) => ({
-                            ...current,
-                            date: candidate.key,
-                            targetEventId: null,
-                            // An open shift has no "forgotten clock-out" to add.
-                            eventType:
-                              !manager &&
-                              candidate.hasOpenShift &&
-                              current.eventType === "clock_out"
-                                ? null
-                                : current.eventType,
-                          }));
-                          setDayChosen(true);
-                        })
-                      }
+                      onClick={() => {
+                        setState((current) => ({
+                          ...current,
+                          date: candidate.key,
+                          targetEventId: null,
+                          // An open shift has no "forgotten clock-out" to add.
+                          eventType:
+                            !manager &&
+                            candidate.hasOpenShift &&
+                            current.eventType === "clock_out"
+                              ? null
+                              : current.eventType,
+                        }));
+                        wizard.forward("moment");
+                      }}
                     />
                   ))}
                 </Section>
-              ) : null}
+              )}
 
               {view === "moment" ? (
                 <MomentStep
-                  state={state}
+                  state={answers}
                   targets={targets}
                   setState={setState}
                   sites={manager?.sites ?? []}
@@ -413,7 +423,7 @@ export function CorrectionForm({
 
               {view === "reason" ? (
                 <ReasonStep
-                  state={state}
+                  state={answers}
                   day={day ?? null}
                   targets={targets}
                   setState={setState}
@@ -443,16 +453,13 @@ export function CorrectionForm({
                   <Button
                     wide
                     disabled={
-                      !canAdvance(state, targets, { reasonRequired }) ||
+                      !canAdvance(answers, targets, { reasonRequired }) ||
                       (view === "moment" && tooEarly)
                     }
-                    onClick={() =>
-                      move(() =>
-                        setState((current) =>
-                          goNext(current, targets, { reasonRequired }),
-                        ),
-                      )
-                    }
+                    onClick={() => {
+                      const next = nextScreen(view, askDay);
+                      if (next) wizard.forward(next);
+                    }}
                   >
                     {t("correctionForm.next")}
                   </Button>
@@ -784,7 +791,7 @@ function ReasonStep({
             onChange={(event) =>
               setState((current) => ({ ...current, reason: event.target.value }))
             }
-            className="focus-ring -mx-1 min-h-20 resize-none rounded-md border-0 bg-transparent px-1 text-body text-ink focus-visible:outline-offset-0"
+            className={`${inputClassName} min-h-28 resize-none py-3`}
           />
         </ListItem>
       </Section>

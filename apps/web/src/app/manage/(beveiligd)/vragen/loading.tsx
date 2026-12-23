@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/Skeleton";
 
 /**
- * Aanvragen while it loads: the segments, the toolbar, complete cards below
+ * Vragen while it loads: the segments, the toolbar, complete cards below
  * 1024px and the table above, with the docked detail column.
  */
 export default function RequestsLoading() {
@@ -53,6 +53,7 @@ export default function RequestsLoading() {
                 header: t("manageVragen.reasonColumn"),
                 className: "hidden @3xl:table-cell",
               },
+              { empty: true },
             ]}
           />
         </div>

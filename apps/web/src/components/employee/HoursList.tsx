@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 
@@ -8,10 +8,17 @@ import { t } from "@cloxa/i18n";
 
 import { buttonClassName } from "../ui/Button";
 import { cx } from "../ui/cx";
+import { RowOpen } from "../ui/RowOpen";
 import { SidePanel } from "../ui/SidePanel";
 import { ShiftTags } from "../clock/ShiftTags";
 import { DayBar } from "./DayBar";
-import { HOURS_HEAD_CELL, HOURS_LG_COLUMNS, HOURS_ROW_GRID } from "./hours-layout";
+import {
+  HOURS_COMPACT_ROW,
+  HOURS_STATUS_CELL,
+  HOURS_TABLE_ROW,
+  HOURS_UNDER_DATE,
+} from "./hours-layout";
+import { HoursHead } from "./HoursHead";
 import type { HoursDay } from "./hours-week";
 
 export interface HoursListProps {
@@ -32,116 +39,63 @@ function detailNotes(day: HoursDay): string | null {
 }
 
 /**
- * The week's days: white rows with a mini day bar on a phone, a real table
- * (columns, header, selected row) on desktop. Choosing a day shows its detail
- * in the side panel (>= 1024px) or in a sheet.
+ * The week's days: compact white rows with a mini day bar where the list is
+ * narrow, a table (columns, header, selected row) where it is wide enough.
+ * Choosing a day shows its detail in the side panel or in a sheet.
  */
 export function HoursList({ days }: HoursListProps) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const selected = days.find((day) => day.key === selectedKey) ?? null;
+  const listRef = useRef<HTMLUListElement>(null);
+  const previousKey = useRef<string | null>(null);
+
+  // The detail column narrows the list, which can change its shape and hide the
+  // button that had the keyboard: move on to the same day's visible one.
+  useEffect(() => {
+    const previous = previousKey.current;
+    previousKey.current = selectedKey;
+    const key = selectedKey ?? previous;
+    const active = document.activeElement;
+    if (key === null || !(active instanceof HTMLElement)) return;
+    const hidden = active !== document.body && active.getClientRects().length === 0;
+    const dropped = selectedKey === null && active === document.body;
+    if (!hidden && !dropped) return;
+    const buttons = listRef.current?.querySelectorAll<HTMLElement>(
+      `[data-day="${key}"] button`,
+    );
+    Array.from(buttons ?? [])
+      .find((button) => button.getClientRects().length > 0)
+      ?.focus({ preventScroll: true });
+  }, [selectedKey]);
+
+  const toggle = (key: string) =>
+    setSelectedKey((current) => (current === key ? null : key));
 
   return (
     <>
-      <div
-        aria-hidden="true"
-        className={cx("hidden px-4 pb-2 lg:grid lg:gap-x-3", HOURS_LG_COLUMNS)}
-      >
-        <span className={HOURS_HEAD_CELL}>{t("hours.colDay")}</span>
-        <span className={HOURS_HEAD_CELL}>{t("hours.colStart")}</span>
-        <span className={HOURS_HEAD_CELL}>{t("hours.colEnd")}</span>
-        <span className={HOURS_HEAD_CELL}>{t("hours.colPause")}</span>
-        <span className={HOURS_HEAD_CELL}>{t("hours.colWorked")}</span>
-        <span className={HOURS_HEAD_CELL}>{t("hours.colPlanned")}</span>
-        <span className={HOURS_HEAD_CELL}>{t("hours.colStatus")}</span>
-      </div>
-      <ul aria-label={t("hours.tableLabel")} className="flex flex-col gap-2 lg:gap-1">
-        {days.map((day) => {
-          const content = (
-            <>
-              <span className="min-w-0 text-body font-bold lg:col-start-1 lg:row-start-1">
-                {day.date}
-              </span>
-              <span
-                className={cx(
-                  "text-right text-body font-bold whitespace-nowrap tabular-nums lg:col-start-5 lg:row-start-1 lg:text-left",
-                  !day.hasShifts && "font-normal text-ink-2",
-                )}
-              >
-                <span className="sr-only lg:hidden">{t("hours.colWorked")}: </span>
-                {day.net}
-              </span>
-              {day.hasShifts ? (
-                <>
-                  <span className="col-start-1 row-start-2 text-subhead text-ink-2 lg:col-start-7 lg:row-start-1">
-                    <ShiftTags
-                      range={day.range}
-                      rangeClassName="lg:hidden"
-                      edited={day.edited}
-                      offline={day.offline}
-                      home={day.home}
-                    />
-                  </span>
-                  <span className="hidden text-body tabular-nums lg:col-start-2 lg:row-start-1 lg:block">
-                    {day.start}
-                  </span>
-                  <span className="hidden text-body tabular-nums lg:col-start-3 lg:row-start-1 lg:block">
-                    {day.end}
-                  </span>
-                  <span className="hidden text-body tabular-nums lg:col-start-4 lg:row-start-1 lg:block">
-                    {day.pause}
-                  </span>
-                  <span className="col-span-2 row-start-3 lg:hidden">
-                    <DayBar
-                      work={day.work}
-                      breaks={day.breaks}
-                      label={t("hours.dayBarLabel")}
-                    />
-                  </span>
-                </>
-              ) : (
-                <span className="col-start-1 row-start-2 text-subhead text-ink-2 lg:hidden">
-                  {day.range}
-                </span>
-              )}
-              <span className="hidden text-body tabular-nums lg:col-start-6 lg:row-start-1 lg:block">
-                {day.planned ?? t("common.none")}
-              </span>
-            </>
-          );
-
-          // A day without hours has no detail to open.
-          if (!day.hasShifts) {
-            return (
-              <li
-                key={day.key}
-                className={cx(
-                  HOURS_ROW_GRID,
-                  "rounded-control bg-card px-4 py-3 shadow-card lg:rounded-none lg:bg-transparent lg:shadow-none",
-                )}
-              >
-                {content}
-              </li>
-            );
-          }
-          return (
-            <li key={day.key}>
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                aria-pressed={selectedKey === day.key}
-                onClick={() => setSelectedKey(selectedKey === day.key ? null : day.key)}
-                className={cx(
-                  HOURS_ROW_GRID,
-                  "focus-ring w-full rounded-control bg-card px-4 py-3 text-left pressable shadow-card",
-                  selectedKey === day.key && "lg:ring-2 lg:ring-forest lg:ring-inset",
-                )}
-              >
-                {content}
-              </button>
+      <div className="@container">
+        <HoursHead />
+        <ul
+          ref={listRef}
+          aria-label={t("hours.tableLabel")}
+          className="flex flex-col gap-2 @[43rem]:gap-1"
+        >
+          {days.map((day) => (
+            <li key={day.key} data-day={day.key}>
+              <CompactDay
+                day={day}
+                selected={selectedKey === day.key}
+                onToggle={() => toggle(day.key)}
+              />
+              <TableDay
+                day={day}
+                selected={selectedKey === day.key}
+                onToggle={() => toggle(day.key)}
+              />
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      </div>
 
       <SidePanel
         title={selected?.longDate ?? t("hours.heading")}
@@ -151,6 +105,149 @@ export function HoursList({ days }: HoursListProps) {
         {selected ? <DayDetail day={selected} /> : null}
       </SidePanel>
     </>
+  );
+}
+
+interface DayRowProps {
+  day: HoursDay;
+  selected: boolean;
+  onToggle: () => void;
+}
+
+const SELECTED = "lg:ring-2 lg:ring-forest lg:ring-inset";
+
+/** The narrow row. A day with hours is one button, and says that it opens. */
+function CompactDay({ day, selected, onToggle }: DayRowProps) {
+  const content = (
+    <>
+      <span className="min-w-0 text-body font-bold">{day.date}</span>
+      <span
+        className={cx(
+          "text-right text-body font-bold whitespace-nowrap tabular-nums",
+          !day.hasShifts && "font-normal text-ink-2",
+        )}
+      >
+        <span className="sr-only">{t("hours.colWorked")}: </span>
+        {day.net}
+      </span>
+      <span className="col-start-1 row-start-2 text-subhead text-ink-2">
+        {day.hasShifts ? (
+          <ShiftTags
+            range={day.range}
+            edited={day.edited}
+            offline={day.offline}
+            home={day.home}
+          />
+        ) : (
+          day.range
+        )}
+      </span>
+      {day.hasShifts ? (
+        <>
+          {/* For the eyes: the button's name already says enough. */}
+          <span
+            aria-hidden="true"
+            className="col-start-2 row-start-2 justify-self-end text-subhead font-semibold text-forest"
+          >
+            {t("ui.view")}
+          </span>
+          <span className="col-span-2 row-start-3">
+            <DayBar
+              work={day.work}
+              breaks={day.breaks}
+              label={t("hours.dayBarLabel")}
+            />
+          </span>
+        </>
+      ) : null}
+    </>
+  );
+
+  // A day without hours has no detail to open.
+  if (!day.hasShifts) {
+    return (
+      <div className={cx(HOURS_COMPACT_ROW, "bg-card shadow-card")}>{content}</div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-pressed={selected}
+      onClick={(event) => {
+        // A double click is one choice, not open and shut again.
+        if (event.detail > 1) return;
+        onToggle();
+      }}
+      className={cx(
+        HOURS_COMPACT_ROW,
+        "focus-ring w-full bg-card text-left pressable shadow-card",
+        selected && SELECTED,
+      )}
+    >
+      {content}
+    </button>
+  );
+}
+
+/**
+ * The table row. The mouse can press anywhere on it; the keyboard's way in is
+ * "Bekijken" at its end.
+ */
+function TableDay({ day, selected, onToggle }: DayRowProps) {
+  const tags = day.hasShifts ? (
+    <ShiftTags
+      range={day.range}
+      rangeClassName="hidden"
+      edited={day.edited}
+      offline={day.offline}
+      home={day.home}
+    />
+  ) : null;
+
+  return (
+    <div
+      onClick={
+        day.hasShifts
+          ? (event) => {
+              if (event.detail > 1) return;
+              onToggle();
+            }
+          : undefined
+      }
+      className={cx(
+        HOURS_TABLE_ROW,
+        day.hasShifts && "cursor-pointer bg-card pressable shadow-card hover:bg-fill",
+        day.hasShifts && selected && SELECTED,
+      )}
+    >
+      <span className="flex min-w-0 flex-col">
+        <span className="text-body font-bold">{day.date}</span>
+        <span className={cx("text-subhead text-ink-2", HOURS_UNDER_DATE)}>{tags}</span>
+      </span>
+      <span className="text-body tabular-nums">{day.hasShifts ? day.start : null}</span>
+      <span className="text-body tabular-nums">{day.hasShifts ? day.end : null}</span>
+      <span className="text-body tabular-nums">{day.hasShifts ? day.pause : null}</span>
+      <span
+        className={cx(
+          "text-body font-bold whitespace-nowrap tabular-nums",
+          !day.hasShifts && "font-normal text-ink-2",
+        )}
+      >
+        {day.net}
+      </span>
+      <span className="text-body tabular-nums">{day.planned ?? t("common.none")}</span>
+      <span className={cx("text-subhead text-ink-2", HOURS_STATUS_CELL)}>{tags}</span>
+      <span className="flex justify-end">
+        {day.hasShifts ? (
+          <RowOpen
+            label={t("ui.viewNamed", { name: day.date })}
+            open={selected}
+            onToggle={onToggle}
+          />
+        ) : null}
+      </span>
+    </div>
   );
 }
 

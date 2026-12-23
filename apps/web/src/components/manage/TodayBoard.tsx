@@ -12,6 +12,11 @@ import { SidePanel } from "../ui/SidePanel";
 import { DayOffButton } from "./DayOverrideSheet";
 import { DayTimeline, type DayTimelineProps } from "./DayTimeline";
 import { PersonPanel } from "./PersonPanel";
+import {
+  DecisionNotice,
+  RequestDecisionsProvider,
+  useRequestDecisions,
+} from "./RequestDecisions";
 import { useRequestsPanel } from "./RequestsPanelState";
 import type { TodayPerson } from "./today-types";
 
@@ -39,7 +44,16 @@ type PanelView = "person" | "requests";
  * no column. Below 1280px the same content opens over the page, by choosing
  * someone or by the "Vragen" button in the title row.
  */
-export function TodayBoard({
+export function TodayBoard(props: TodayBoardProps) {
+  // Around the whole board: a typed reason survives looking at somebody.
+  return (
+    <RequestDecisionsProvider>
+      <Board {...props} />
+    </RequestDecisionsProvider>
+  );
+}
+
+function Board({
   allPeople,
   totalRequests,
   requestsSlot,
@@ -48,12 +62,15 @@ export function TodayBoard({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState<PanelView>("person");
   const requestsPanel = useRequestsPanel();
+  const { outcome, dismiss } = useRequestDecisions();
 
   // Among everybody, not only the people the filter shows: choosing a status
   // must not close the panel somebody is reading.
   const selected = allPeople.find((person) => person.id === selectedId) ?? null;
   const flagged = allPeople.filter((person) => person.attentionItems.length > 0);
-  const waiting = totalRequests > 0 || flagged.length > 0;
+  const somethingOpen = totalRequests > 0 || flagged.length > 0;
+  // After the last decision the panel stays for the line that says so.
+  const waiting = somethingOpen || outcome !== null;
   const view: PanelView =
     selected && !(waiting && (tab === "requests" || requestsPanel.open))
       ? "person"
@@ -61,6 +78,8 @@ export function TodayBoard({
 
   // Choosing someone means "show me them": back to the first tab.
   const select = (id: string | null) => {
+    // Nothing else waits: that line has been seen, so it keeps no panel around.
+    if (!somethingOpen) dismiss();
     setSelectedId(id);
     setTab("person");
     requestsPanel.setOpen(false);
@@ -140,6 +159,7 @@ function RequestsTab({
 }) {
   return (
     <div className="flex flex-col gap-4">
+      <DecisionNotice />
       {siteScoped && totalRequests > 0 ? (
         <p className="text-subhead text-ink-2">{t("manageToday.requestsScopeNote")}</p>
       ) : null}

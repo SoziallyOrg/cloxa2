@@ -18,6 +18,10 @@ export default function EmployeeNoticeLoading() {
           <Skeleton className="h-5 w-48" />
           <SkeletonText lines={2} className="mt-2" />
         </div>
+        <div>
+          <Skeleton className="h-5 w-40" />
+          <SkeletonText lines={2} className="mt-2" />
+        </div>
         <div className="flex flex-wrap gap-3">
           <Skeleton className="h-control w-40 rounded-control" />
           <Skeleton className="h-control w-40 rounded-control" />

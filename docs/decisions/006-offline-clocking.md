@@ -49,6 +49,12 @@ with its own adjust, even within the skew setting; "later" is judged by the devi
 of late rows. A manager approves such a period oldest first (approval re-checks the
 sequence).
 
+**Amendment (2026-12-22): other pages without a connection.** The service worker keeps
+only the clock screen. Opening or reloading another `/app` page without internet used to
+end on the browser's own error page, which in the installed app has no way back; it now
+goes to the kept clock screen, which says that there is no internet. Nothing more is
+kept on the device. A refresh inside the app first checks that the server answers.
+
 **Consequences.** A determined employee could set their phone clock back while offline.
 Every such event is marked and shows its sync delay, and the manager can correct it. For
 orgs that want none of this, offline clocking can be switched off per organisation

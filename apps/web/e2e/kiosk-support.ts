@@ -61,8 +61,10 @@ export async function createKiosk(admin: Page, kioskName: string): Promise<strin
     .click();
   await expect(admin).toHaveURL(/\/manage\/meer\/kiosks$/);
   await button(admin, "Nieuwe kiosk").click();
-  await admin.getByLabel("Locatie").selectOption({ label: KIOSK_SITE_NAME });
-  await admin.getByLabel("Naam van de tablet").fill(kioskName);
+  // The list behind the panel has a "Locatie" filter too.
+  const panel = admin.getByRole("dialog", { name: "Nieuwe kiosk" });
+  await panel.getByLabel("Locatie").selectOption({ label: KIOSK_SITE_NAME });
+  await panel.getByLabel("Naam van de tablet").fill(kioskName);
   await button(admin, "Kiosk aanmaken").click();
   const codeText = admin.getByTestId("pairing-code");
   await expect(codeText).toHaveText(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/, {
@@ -128,8 +130,8 @@ export async function ensureOff(tablet: Page): Promise<void> {
 export async function revokeKiosk(admin: Page, kioskName: string): Promise<void> {
   await admin.reload();
   const item = admin.getByRole("row").filter({ hasText: kioskName });
-  // The list only grows (revoked kiosks stay as rows), so the newest row sits far
-  // down. "Beheren" only opens its popover once the page has hydrated; the
+  // Test tablets pile up in the shared local database, so the newest row can sit
+  // far down. "Beheren" only opens its popover once the page has hydrated; the
   // popover's own effect then sets `data-anchored`: wait for that, then scroll.
   await expect(item.locator("[popover]")).toHaveAttribute("data-anchored", "");
   await item.scrollIntoViewIfNeeded();
@@ -140,5 +142,6 @@ export async function revokeKiosk(admin: Page, kioskName: string): Promise<void>
     .getByRole("alertdialog")
     .getByRole("button", { name: "Ja, trek in" })
     .click();
-  await expect(item.getByText("Ingetrokken")).toBeVisible({ timeout: 15_000 });
+  // The list shows the tablets in use: a revoked one leaves it.
+  await expect(item).toHaveCount(0, { timeout: 15_000 });
 }

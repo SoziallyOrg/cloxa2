@@ -21,6 +21,8 @@ import { parseListParams } from "@/lib/list/filter-state";
 import { employeeHref } from "@/lib/manage/correction-link";
 import { STATUTE_LABEL_KEY, STATUTE_OPTIONS } from "@/lib/manage/labels";
 import {
+  accessChoices,
+  answerableValues,
   effectiveSort,
   filterTeam,
   sortTeam,
@@ -31,7 +33,9 @@ import {
   type TeamFilterRow,
   type TeamSegment,
 } from "@/lib/manage/team-filters";
+import { loadSitesByEmployee } from "@/lib/manage/site-assignments";
 import { previewHold } from "@/lib/preview";
+import { idGroups } from "@/lib/supabase/groups";
 import { allPages } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 
@@ -50,8 +54,15 @@ const ROLE_LABEL_KEY: Record<string, CatalogKey> = {
   employee: "manageTeam.roleEmployee",
 };
 
-/** "Laatste klok" looks back this far; older than that shows a dash. */
+/** "Laatst geklokt" looks back this far ("niet in 2 weken"). */
 const LAST_CLOCK_DAYS = 14;
+
+const ACCESS_LABEL_KEY = {
+  actief: "manageTeam.accessActive",
+  uitgenodigd: "manageTeam.accessInvited",
+  geschorst: "manageTeam.accessSuspended",
+  "geen-pincode": "manageTeam.accessNoPin",
+} as const satisfies Record<TeamAccess, CatalogKey>;
 
 const STATUS_LABEL_KEY: Record<string, CatalogKey> = {
   active: "manageTeam.statusActive",
@@ -81,6 +92,45 @@ async function managedSites(
   if (error) throw new Error(`managed_sites_unavailable:${error.code}`);
   const managed = new Set(data.map((row) => row.site_id));
   return sites.filter((site) => managed.has(site.id));
+}
+
+type EmployeeRow = {
+  id: string;
+  display_name: string;
+  employee_code: string | null;
+  statute: string;
+  user_id: string | null;
+  active: boolean;
+  left_at: string | null;
+};
+
+type InvitationRow = {
+  id: string;
+  employee_id: string;
+  email: string;
+  role: string;
+  expires_at: string;
+  site_ids: string[];
+};
+
+/** Login status and role per user id, asked in groups that fit in one address. */
+async function loadMemberships(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  organizationId: string,
+  userIds: readonly string[],
+) {
+  const groups = await Promise.all(
+    idGroups(userIds).map(async (ids) => {
+      const { data, error } = await supabase
+        .from("memberships")
+        .select("user_id, status, role")
+        .eq("organization_id", organizationId)
+        .in("user_id", ids);
+      if (error) throw new Error(`memberships_unavailable:${error.code}`);
+      return data;
+    }),
+  );
+  return groups.flat();
 }
 
 /** "Laatste klok" per person (text for the list, instant for sorting); people without an event since `since` have no entry. */
@@ -125,7 +175,11 @@ export default async function ManageTeamPage({
   const context = await requireManager();
   await previewHold();
   const params = await searchParams;
-  const listValues = parseListParams(TEAM_SPEC, params);
+  // Managers only see their own membership (RLS): roles, and whether someone
+  // else is invited or suspended, are for owners and admins.
+  const canSeeRoles =
+    context.membership.role === "owner" || context.membership.role === "admin";
+  const listValues = answerableValues(parseListParams(TEAM_SPEC, params), canSeeRoles);
   const segment = (listValues.toon ?? "actief") as TeamSegment;
   const justInvited = params["verstuurd"] === "1";
   const supabase = await createClient();
@@ -133,60 +187,51 @@ export default async function ManageTeamPage({
   // every query is scoped to the active one.
   const organizationId = context.membership.organizationId;
 
-  // The four organization reads need nothing from each other.
+  // The four organization reads need nothing from each other. Those that grow
+  // with the organization are paged.
   const [
-    { data: employeeRows, error: employeesError },
+    employeeRows,
     { data: siteRows, error: sitesError },
-    { data: assignmentRows, error: assignmentsError },
-    // "linked" invitations (the auth user exists but hasn't accepted yet) are
-    // still outstanding, exactly like "pending" ones elsewhere in the schema
-    // (see the invitations' own uniqueness checks).
-    { data: invitationRows, error: invitationsError },
+    siteIdsByEmployee,
+    invitationRows,
   ] = await Promise.all([
-    supabase
-      .from("employees")
-      .select("id, display_name, employee_code, statute, user_id, active, left_at")
-      .eq("organization_id", organizationId)
-      .order("display_name"),
+    allPages<EmployeeRow>("employees", (from, to) =>
+      supabase
+        .from("employees")
+        .select("id, display_name, employee_code, statute, user_id, active, left_at")
+        .eq("organization_id", organizationId)
+        .order("display_name")
+        .order("id")
+        .range(from, to),
+    ),
     supabase
       .from("sites")
       .select("id, name")
       .eq("organization_id", organizationId)
       .eq("active", true)
       .order("name"),
-    supabase
-      .from("site_assignments")
-      .select("employee_id, site_id")
-      .eq("organization_id", organizationId)
-      .not("employee_id", "is", null),
-    supabase
-      .from("invitations")
-      .select("id, employee_id, email, role, created_at, expires_at, site_ids")
-      .eq("organization_id", organizationId)
-      .in("status", ["pending", "linked"])
-      .order("created_at", { ascending: true }),
+    loadSitesByEmployee(supabase, organizationId),
+    // "linked" invitations (the auth user exists but hasn't accepted yet) are
+    // still outstanding, exactly like "pending" ones elsewhere in the schema
+    // (see the invitations' own uniqueness checks).
+    allPages<InvitationRow>("invitations", (from, to) =>
+      supabase
+        .from("invitations")
+        .select("id, employee_id, email, role, expires_at, site_ids")
+        .eq("organization_id", organizationId)
+        .in("status", ["pending", "linked"])
+        .order("created_at", { ascending: true })
+        .order("id")
+        .range(from, to),
+    ),
   ]);
-  if (employeesError) throw new Error(`employees_unavailable:${employeesError.code}`);
   if (sitesError) throw new Error(`sites_unavailable:${sitesError.code}`);
-  if (assignmentsError) {
-    throw new Error(`site_assignments_unavailable:${assignmentsError.code}`);
-  }
-  if (invitationsError) {
-    throw new Error(`invitations_unavailable:${invitationsError.code}`);
-  }
   const siteNames = new Map(siteRows.map((site) => [site.id, site.name]));
-  const sitesByEmployee = new Map<string, string[]>();
-  const siteIdsByEmployee = new Map<string, string[]>();
-  for (const row of assignmentRows) {
-    if (row.employee_id === null) continue;
-    const list = sitesByEmployee.get(row.employee_id) ?? [];
-    const name = siteNames.get(row.site_id);
-    if (name) list.push(name);
-    sitesByEmployee.set(row.employee_id, list);
-    siteIdsByEmployee.set(row.employee_id, [
-      ...(siteIdsByEmployee.get(row.employee_id) ?? []),
-      row.site_id,
-    ]);
+  /** The names of a person's active sites, in the sites' own (alphabetical) order. */
+  function siteNamesOf(employeeId: string): string[] {
+    const ids = siteIdsByEmployee.get(employeeId);
+    if (!ids) return [];
+    return siteRows.filter((site) => ids.has(site.id)).map((site) => site.name);
   }
   const invitationByEmployee = new Map(
     invitationRows.map((invitation) => [invitation.employee_id, invitation]),
@@ -211,17 +256,11 @@ export default async function ManageTeamPage({
   // the sites they manage (the database checks it again), so only those are
   // offered. Last clock: the newest event of the last two weeks per person
   // (one row each, RLS-like visibility in the database); older than that the
-  // list shows a dash, not "never". PINs: who has one (never the hash); RLS
-  // limits this to people the caller sees. Only the in-service list needs them.
-  const [staffSites, membershipResult, lastClocks, pinRows] = await Promise.all([
+  // list says "niet in 2 weken", not "never". PINs: who has one (never the hash);
+  // RLS limits this to people the caller sees. Only the in-service list needs them.
+  const [staffSites, membershipRows, lastClockByEmployee, pinRows] = await Promise.all([
     managedSites(supabase, context, siteRows),
-    shownUserIds.length === 0
-      ? Promise.resolve({ data: [], error: null })
-      : supabase
-          .from("memberships")
-          .select("user_id, status, role")
-          .eq("organization_id", organizationId)
-          .in("user_id", shownUserIds),
+    loadMemberships(supabase, organizationId, shownUserIds),
     showsPeople
       ? loadLastClocks(
           supabase,
@@ -241,19 +280,10 @@ export default async function ManageTeamPage({
         )
       : Promise.resolve<{ employee_id: string }[]>([]),
   ]);
-  const { data: membershipRows, error: membershipsError } = membershipResult;
-  if (membershipsError) {
-    throw new Error(`memberships_unavailable:${membershipsError.code}`);
-  }
   const membershipStatusByUser = new Map(
     membershipRows.map((row) => [row.user_id, row.status]),
   );
-  // Managers only see their own membership (RLS): the role column is for
-  // owners and admins.
-  const canSeeRoles =
-    context.membership.role === "owner" || context.membership.role === "admin";
   const roleByUser = new Map(membershipRows.map((row) => [row.user_id, row.role]));
-  const lastClockByEmployee = lastClocks;
   const employeesWithPin = new Set(pinRows.map((row) => row.employee_id));
 
   function statusOf(employee: {
@@ -261,21 +291,25 @@ export default async function ManageTeamPage({
     id: string;
     left_at: string | null;
     active: boolean;
-  }): "active" | "invited" | "suspended" | "left" | "noPin" {
+  }): "active" | "invited" | "suspended" | "left" | "noPin" | "unknown" {
     if (employee.left_at !== null) return "left";
-    if (employee.user_id) {
-      const status = membershipStatusByUser.get(employee.user_id);
-      if (status === "suspended") return "suspended";
-      if (status === "invited") return "invited";
-      return "active";
+    const status = employee.user_id
+      ? membershipStatusByUser.get(employee.user_id)
+      : undefined;
+    if (status === "suspended") return "suspended";
+    if (status === "invited") return "invited";
+    if (status === undefined) {
+      if (invitationByEmployee.has(employee.id)) return "invited";
+      // A login whose membership this viewer may not read: not ours to call active.
+      if (employee.user_id) return canSeeRoles ? "active" : "unknown";
     }
-    if (invitationByEmployee.has(employee.id)) return "invited";
+    if (employee.user_id) return "active";
     // No login, no open invitation and no PIN: this person cannot clock in anywhere.
     return employee.active && !employeesWithPin.has(employee.id) ? "noPin" : "active";
   }
 
   function subtitleOf(employee: { id: string; statute: string }): string {
-    const sites = (sitesByEmployee.get(employee.id) ?? []).join(", ");
+    const sites = siteNamesOf(employee.id).join(", ");
     const statute = t(STATUTE_LABEL_KEY[employee.statute] ?? "manageTeam.statuteOther");
     return [sites, statute].filter(Boolean).join(" · ");
   }
@@ -291,7 +325,8 @@ export default async function ManageTeamPage({
     suspended: "geschorst",
     noPin: "geen-pincode",
     left: "actief",
-  } as const satisfies Record<ReturnType<typeof statusOf>, TeamAccess>;
+    unknown: null,
+  } as const satisfies Record<ReturnType<typeof statusOf>, TeamAccess | null>;
 
   let built: BuiltRow[];
   let empty: { title: string; body: string };
@@ -302,8 +337,8 @@ export default async function ManageTeamPage({
       const expired = Date.parse(invitation.expires_at) <= now;
       const date = formatBrusselsDate(new Date(invitation.expires_at));
       const employee = employeeById.get(invitation.employee_id);
-      // The sites chosen in the invitation: a person who has not accepted yet
-      // has no assignments, so the site filter works on these.
+      // This list is about the invitation: the site filter works on the sites
+      // chosen in it.
       const siteIds = invitation.site_ids;
       return {
         name: employee?.display_name ?? invitation.email,
@@ -351,7 +386,7 @@ export default async function ManageTeamPage({
           name: employee.display_name,
           statute: employee.statute,
           access: ACCESS_OF[status],
-          siteIds: siteIdsByEmployee.get(employee.id) ?? [],
+          siteIds: [...(siteIdsByEmployee.get(employee.id) ?? [])],
           lastClockMs: lastClock?.ms ?? null,
           leftAt: employee.left_at,
           view: {
@@ -362,9 +397,13 @@ export default async function ManageTeamPage({
             status:
               left && employee.left_at
                 ? formatBrusselsDate(new Date(`${employee.left_at}T12:00:00Z`))
-                : status === "active"
+                : status === "active" || status === "unknown"
                   ? null
                   : t(STATUS_LABEL_KEY[status] ?? "manageTeam.statusActive"),
+            // The same dash for everybody without news: "Actief" beside some and
+            // a dash beside others would look like a difference.
+            statusUnknown:
+              !canSeeRoles && (status === "active" || status === "unknown"),
             href: employeeHref(employee.id, { place: "team", filters: navValues }),
             role:
               canSeeRoles && employee.user_id && roleByUser.has(employee.user_id)
@@ -376,7 +415,7 @@ export default async function ManageTeamPage({
             statute: t(
               STATUTE_LABEL_KEY[employee.statute] ?? "manageTeam.statuteOther",
             ),
-            sites: sitesByEmployee.get(employee.id) ?? [],
+            sites: siteNamesOf(employee.id),
             lastClock: lastClock?.text ?? null,
           },
         };
@@ -427,12 +466,10 @@ export default async function ManageTeamPage({
             key: "toegang",
             label: t("manageTeam.filterAccess"),
             allLabel: t("manageTeam.filterAccessAll"),
-            options: [
-              { value: "actief", label: t("manageTeam.accessActive") },
-              { value: "uitgenodigd", label: t("manageTeam.accessInvited") },
-              { value: "geschorst", label: t("manageTeam.accessSuspended") },
-              { value: "geen-pincode", label: t("manageTeam.accessNoPin") },
-            ],
+            options: accessChoices(canSeeRoles).map((value) => ({
+              value,
+              label: t(ACCESS_LABEL_KEY[value]),
+            })),
           },
         ]
       : []),
@@ -484,6 +521,7 @@ export default async function ManageTeamPage({
               canInvitePrivilegedRoles={canInvitePrivilegedRoles}
               canInviteAdmins={context.membership.role === "owner"}
               action={inviteMemberAction}
+              openOnArrival={params["uitnodigen"] === "1"}
             />
           }
         />

@@ -3,39 +3,37 @@ import Link from "next/link";
 
 import { t } from "@cloxa/i18n";
 
-import { correctionHref } from "@/lib/manage/correction-link";
 import type { RequestModel } from "@/lib/manage/requests";
 
 import { cx } from "../ui/cx";
 import { StatusLine } from "../ui/StatusLine";
-import { SubmitButton } from "../ui/SubmitButton";
-import { RejectRequest } from "./RejectRequest";
+import {
+  DecisionButtons,
+  type ApproveAction,
+  type RejectAction,
+} from "./DecisionButtons";
 
 export interface RequestCardProps {
   readonly request: RequestModel;
+  /** The employee's page on that day, built by the server with the way back. */
+  readonly dayHref: string;
   /** `soft`: grey card for the white side panel. `plain`: white card on the paper page. */
   readonly surface?: "soft" | "plain";
-  readonly approveAction?: (formData: FormData) => Promise<void>;
-  readonly rejectAction?: (formData: FormData) => Promise<void>;
-  /** Where the actions send you back to on an error; the action validates it. */
-  readonly returnTo?: "vandaag" | "aanvragen";
-  /** Starting text for the reject note. */
-  readonly rejectNote?: string;
+  readonly approveAction?: ApproveAction;
+  readonly rejectAction?: RejectAction;
 }
 
 /**
  * One correction request in identity D: who and which day, the employee's
  * own words, then two tiles, "Was" on white and "Wordt" on forest, and the
- * decisions: Goedkeuren is one tap, Weigeren asks for a note first. The
- * caller wraps it (`li` on a page, a plain div in the panel).
+ * decisions. The caller wraps it (`li` on a page, a plain div in the panel).
  */
 export function RequestCard({
   request,
+  dayHref,
   surface = "plain",
   approveAction,
   rejectAction,
-  returnTo = "aanvragen",
-  rejectNote,
 }: RequestCardProps) {
   const { id, employeeName, decision } = request;
   return (
@@ -47,7 +45,13 @@ export function RequestCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col">
-          <h3 className="text-headline break-words">{employeeName}</h3>
+          {/* Focus lands here when the request above it has been decided. */}
+          <h3
+            tabIndex={-1}
+            className="focus-ring rounded-control text-headline break-words"
+          >
+            {employeeName}
+          </h3>
           <p className="text-subhead text-ink-2">
             {request.dayLabel} · {request.kindLabel}
           </p>
@@ -110,7 +114,7 @@ export function RequestCard({
       ) : null}
 
       <Link
-        href={correctionHref(request.employeeId, { date: request.dayKey }) as Route}
+        href={dayHref as Route}
         aria-label={t("manageVragen.viewDayLabel", {
           name: employeeName,
           day: request.dayLabel,
@@ -121,23 +125,14 @@ export function RequestCard({
       </Link>
 
       {approveAction && rejectAction ? (
-        <div className="grid grid-cols-2 gap-2">
-          <form action={approveAction} className="contents">
-            <input type="hidden" name="id" value={id} />
-            <input type="hidden" name="returnTo" value={returnTo} />
-            <SubmitButton wide size={surface === "soft" ? "sm" : "md"}>
-              {t("manageVragen.approve")}
-            </SubmitButton>
-          </form>
-          <RejectRequest
-            id={id}
-            employeeName={employeeName}
-            action={rejectAction}
-            returnTo={returnTo}
-            {...(rejectNote ? { defaultNote: rejectNote } : {})}
-            size={surface === "soft" ? "sm" : "md"}
-          />
-        </div>
+        <DecisionButtons
+          id={id}
+          employeeName={employeeName}
+          dayLabel={request.dayLabel}
+          size={surface === "soft" ? "sm" : "md"}
+          approveAction={approveAction}
+          rejectAction={rejectAction}
+        />
       ) : null}
     </div>
   );
