@@ -129,7 +129,8 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
     .getByRole("status")
     .filter({ hasText: "Correctie opgeslagen voor" });
   await expect(saved).toContainText(EMPLOYEE_NAME, { timeout: 20_000 });
-  await expect(manager).toHaveURL(/\/manage$/);
+  // The address keeps why it was opened; the notice itself is said once.
+  await expect(manager).toHaveURL(/\/manage\?gecorrigeerd=[0-9a-f-]{36}$/);
   // The browser's back button does not open the finished form again, and coming
   // back does not say "opgeslagen" a second time.
   await manager.goBack();
