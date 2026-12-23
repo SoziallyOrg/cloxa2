@@ -9,7 +9,6 @@
  * Lenient by field: an invalid value for one key is dropped (falls back to its
  * default), it never fails the page. Keys that are not in the spec are ignored.
  */
-import { z } from "zod";
 
 export type ListField =
   /** One of a fixed list of words. `fallback` is the default: it is never written to the URL. */
@@ -28,8 +27,15 @@ export type ListField =
 export type ListSpec = Readonly<Record<string, ListField>>;
 export type ListValues = Readonly<Record<string, string | null>>;
 
-const idSchema = z.uuid();
-const dateSchema = z.iso.date();
+// Two plain checks instead of zod: every list runs this in the browser too.
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  // 13-45 is no date at all, and 02-30 may roll over into March.
+  const at = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(value);
+}
 
 type RawParams = Record<string, string | readonly string[] | undefined>;
 
@@ -45,14 +51,10 @@ function parseField(field: ListField, raw: string | undefined): string | null {
   switch (field.kind) {
     case "enum":
       return field.values.includes(raw) ? raw : fallback;
-    case "id": {
-      const parsed = idSchema.safeParse(raw.trim());
-      return parsed.success ? parsed.data.toLowerCase() : null;
-    }
-    case "date": {
-      const parsed = dateSchema.safeParse(raw);
-      return parsed.success ? parsed.data : null;
-    }
+    case "id":
+      return ID.test(raw.trim()) ? raw.trim().toLowerCase() : null;
+    case "date":
+      return isDay(raw) ? raw : null;
     case "count": {
       if (!/^\d{1,3}$/.test(raw)) return null;
       const count = Number(raw);

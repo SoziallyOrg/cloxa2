@@ -1,53 +1,18 @@
 import { z } from "zod";
 
-import { PILOT_EMPLOYEE_RANGES, PILOT_SECTORS } from "@cloxa/db";
+import { PILOT_EMPLOYEE_RANGES, PILOT_SECTORS } from "@cloxa/db/limits";
 import { t } from "@cloxa/i18n";
 
+import {
+  CONSENT_FIELD,
+  EMPTY_VALUES,
+  HONEYPOT_FIELD,
+  PILOT_FIELDS,
+  type PilotField,
+  type PilotFieldErrors,
+  type PilotValues,
+} from "./state";
 import { parseBeVat } from "./vat";
-
-/** Names of the request form's inputs. `HONEYPOT_FIELD` is the trap for bots. */
-export const PILOT_FIELDS = [
-  "company",
-  "vat",
-  "name",
-  "email",
-  "phone",
-  "employees",
-  "sector",
-  "message",
-] as const;
-export type PilotField = (typeof PILOT_FIELDS)[number];
-export const CONSENT_FIELD = "consent";
-export const HONEYPOT_FIELD = "website";
-
-export type PilotValues = Record<PilotField, string>;
-export type PilotFieldErrors = Partial<
-  Record<PilotField | typeof CONSENT_FIELD, string>
->;
-
-/** What the form shows after a submit: it keeps what people typed, since React resets forms. */
-export interface PilotFormState {
-  error: string | null;
-  fieldErrors: PilotFieldErrors;
-  values: PilotValues;
-}
-
-const EMPTY_VALUES: PilotValues = {
-  company: "",
-  vat: "",
-  name: "",
-  email: "",
-  phone: "",
-  employees: "",
-  sector: "",
-  message: "",
-};
-
-export const INITIAL_PILOT_STATE: PilotFormState = {
-  error: null,
-  fieldErrors: {},
-  values: EMPTY_VALUES,
-};
 
 const required = () => t("pilot.errors.required");
 const tooLong = () => t("pilot.errors.tooLong");

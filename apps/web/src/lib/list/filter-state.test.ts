@@ -51,6 +51,12 @@ describe("parseListParams", () => {
     });
   });
 
+  it("takes only days that exist", () => {
+    expect(parseListParams(spec, { from: "2028-02-29" }).from).toBe("2028-02-29");
+    expect(parseListParams(spec, { from: "2026-02-30" }).from).toBeNull();
+    expect(parseListParams(spec, { from: "2026-02-28T10:00" }).from).toBeNull();
+  });
+
   it("never accepts free text: unknown keys are ignored and ids must be uuids", () => {
     const values = parseListParams(spec, {
       q: "anna@example.com",

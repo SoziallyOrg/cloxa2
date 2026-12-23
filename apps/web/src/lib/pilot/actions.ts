@@ -10,14 +10,9 @@ import { pilotRequestKeys } from "@/lib/auth/limiter";
 import { verifyTurnstile } from "@/lib/auth/turnstile";
 import { createServiceClient } from "@/lib/supabase/server";
 
-import {
-  HONEYPOT_FIELD,
-  parsePilotForm,
-  pilotValues,
-  readPilotForm,
-  type PilotFormState,
-} from "./form";
+import { parsePilotForm, pilotValues, readPilotForm } from "./form";
 import { notifyOperator } from "./notify";
+import { HONEYPOT_FIELD, type PilotFormState } from "./state";
 
 const SENT_PATH = "/aanvragen/verstuurd";
 

@@ -15,6 +15,7 @@ import { z } from "zod";
 
 import type { Database, Json } from "./database.types";
 import { RpcError } from "./errors";
+import { ORG_SETTING_BOUNDS, PILOT_EMPLOYEE_RANGES, PILOT_SECTORS } from "./limits";
 
 export { RpcError };
 
@@ -800,19 +801,6 @@ export async function adminCreateOrganization(
 
 // Pilot requests (ADR 009) -----------------------------------------------------------------
 
-export const PILOT_EMPLOYEE_RANGES = ["1-9", "10-49", "50-249", "250+"] as const;
-export const PILOT_SECTORS = [
-  "horeca",
-  "bouw",
-  "schoonmaak",
-  "handel",
-  "zorg",
-  "industrie",
-  "diensten",
-  "interim",
-  "andere",
-] as const;
-
 export const submitPilotRequestInput = z.strictObject({
   companyName: shortText(200),
   /** Normalised (`BE0123456749`); the database also checks the mod-97 digits. */
@@ -1434,19 +1422,6 @@ export async function myClosedOrganizations(
     await client.rpc("rpc_my_closed_organizations"),
   );
 }
-
-/** Org setting bounds, mirrored from `private.update_org_settings`. */
-export const ORG_SETTING_BOUNDS = {
-  retentionYears: { min: 5, max: 10 },
-  offlineMaxSkewMinutes: { min: 1, max: 4320 },
-  correctionMaxAgeDays: { min: 1, max: 365 },
-} as const;
-
-/**
- * Correction window (days) when `correction_max_age_days` was never set,
- * mirrored from `private.correction_max_age_days`.
- */
-export const DEFAULT_CORRECTION_MAX_AGE_DAYS = 60;
 
 const boundedInt = (bounds: { min: number; max: number }) =>
   z.number().int().min(bounds.min).max(bounds.max);

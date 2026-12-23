@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 
-import { ORG_SETTING_BOUNDS } from "@cloxa/db";
+import { ORG_SETTING_BOUNDS } from "@cloxa/db/limits";
 import { t, type CatalogKey } from "@cloxa/i18n";
 
 import { callAction } from "@/lib/actions/call";

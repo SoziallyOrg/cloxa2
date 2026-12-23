@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 
-import { PILOT_EMPLOYEE_RANGES, PILOT_SECTORS } from "@cloxa/db";
+import { PILOT_EMPLOYEE_RANGES, PILOT_SECTORS } from "@cloxa/db/limits";
 import { t } from "@cloxa/i18n";
 
 import { TurnstileWidget } from "@/components/auth/TurnstileWidget";
@@ -11,8 +11,8 @@ import { Field } from "@/components/ui/Field";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import { Select } from "@/components/ui/Select";
 import { TextInput, inputClassName } from "@/components/ui/TextInput";
-import { HONEYPOT_FIELD, INITIAL_PILOT_STATE } from "@/lib/pilot/form";
 import { submitPilot } from "@/lib/pilot/actions";
+import { HONEYPOT_FIELD, INITIAL_PILOT_STATE } from "@/lib/pilot/state";
 
 export interface PilotFormProps {
   /** Set only when Turnstile is configured. */

@@ -4,7 +4,7 @@
  * newest first, each with a short worked summary and its events. Pure, so
  * it's testable without a DOM or a database.
  */
-import { DEFAULT_CORRECTION_MAX_AGE_DAYS } from "@cloxa/db";
+import { DEFAULT_CORRECTION_MAX_AGE_DAYS } from "@cloxa/db/limits";
 import {
   brusselsDayKey,
   deriveShifts,
