@@ -110,14 +110,23 @@ async function clockScreen(event, url) {
   }
 }
 
-/** Files (scripts, styles, fonts) the page names, also inside its data. */
+/**
+ * Files (scripts, styles, fonts) the page names, also inside its data. That data holds
+ * texts people typed too: "/_next/static/../../mijn-gegevens" is no file but another
+ * page, so the address counts as the browser resolves it.
+ */
 function filesIn(html) {
-  return [...new Set(html.match(/\/_next\/static\/[^"'\\\s<>)]+/g) ?? [])];
+  const named = html.match(/\/_next\/static\/[^"'\\\s<>)]+/g) ?? [];
+  const files = named
+    .map((path) => new URL(path, self.location.origin))
+    .filter(isStaticAsset);
+  return [...new Set(files.map((url) => url.pathname + url.search))];
 }
 
 async function keepFile(cache, path) {
   if (await cache.match(path)) return;
-  const response = await fetch(path);
+  // A file needs no login: nothing asked for here can ever act as the person.
+  const response = await fetch(path, { credentials: "omit" });
   if (isReal(response)) await cache.put(path, response);
 }
 

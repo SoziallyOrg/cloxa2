@@ -59,7 +59,10 @@ function fakeCaches() {
 }
 
 type Listener = (event: Record<string, unknown>) => void;
-type Fetch = (request: string | { url: string }) => Promise<FakeResponse>;
+type Fetch = (
+  request: string | { url: string },
+  options?: RequestInit,
+) => Promise<FakeResponse>;
 
 function startWorker() {
   const listeners = new Map<string, Listener>();
@@ -194,6 +197,21 @@ describe("the kept clock screen", () => {
       1,
     );
     expect(await worker.kept()).toBe(page);
+  });
+
+  it("asks for no other page that a text on the screen names, and never as the person", async () => {
+    await openedBeforeWork();
+    const reason =
+      "/_next/static/../../mijn-gegevens /_next/static/%2e%2e/%2e%2e/app/uren/export";
+    const page = `<script src="/_next/static/chunks/a.js"></script><p>${reason}</p>`;
+    worker.fetch.mockImplementation(async (request) =>
+      answer(request === "/app" ? page : "file"),
+    );
+    expect(await worker.renew()).toBe(true);
+    const files = worker.fetch.mock.calls.filter(([request]) => request !== "/app");
+    expect(files.slice(1)).toEqual([
+      ["/_next/static/chunks/a.js", { credentials: "omit" }],
+    ]);
   });
 
   it("never lets an older answer replace a newer one", async () => {

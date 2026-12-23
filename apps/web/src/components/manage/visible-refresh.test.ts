@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { startVisibleRefresh, type VisibilitySource } from "./visible-refresh";
+import {
+  createHoldUp,
+  startVisibleRefresh,
+  type VisibilitySource,
+} from "./visible-refresh";
 
 function fakeDocument(initial: DocumentVisibilityState) {
   const listeners = new Set<() => void>();
@@ -76,5 +80,37 @@ describe("startVisibleRefresh", () => {
     vi.advanceTimersByTime(5 * 60_000);
     expect(refresh).not.toHaveBeenCalled();
     expect(doc.listeners.size).toBe(0);
+  });
+});
+
+describe("createHoldUp", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("holds the refresh up while busy, but never past the limit", () => {
+    let busy = false;
+    const heldUp = createHoldUp(() => busy, 30 * 60_000);
+    expect(heldUp()).toBe(false);
+
+    busy = true;
+    vi.advanceTimersByTime(29 * 60_000);
+    expect(heldUp()).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(heldUp()).toBe(false);
+    // And it stays that way: a panel left open never stops it again.
+    vi.advanceTimersByTime(60_000);
+    expect(heldUp()).toBe(false);
+
+    busy = false;
+    expect(heldUp()).toBe(false);
+    busy = true;
+    expect(heldUp()).toBe(true);
+  });
+
+  it("lets a device that slept all night refresh at once", () => {
+    const heldUp = createHoldUp(() => true, 30 * 60_000);
+    expect(heldUp()).toBe(true);
+    vi.setSystemTime(Date.now() + 9 * 3600_000);
+    expect(heldUp()).toBe(false);
   });
 });

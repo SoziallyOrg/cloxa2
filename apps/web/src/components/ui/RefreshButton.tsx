@@ -6,9 +6,10 @@ import { RefreshCw } from "lucide-react";
 
 import { formatBrusselsTime, t } from "@cloxa/i18n";
 
+import { IDLE_TIMEOUT_SECONDS } from "@/lib/auth/mfa";
 import { serverReachable } from "@/lib/net/refresh";
 
-import { startVisibleRefresh } from "../manage/visible-refresh";
+import { createHoldUp, startVisibleRefresh } from "../manage/visible-refresh";
 import { cx } from "./cx";
 
 export interface RefreshButtonProps {
@@ -58,8 +59,11 @@ export function RefreshButton({
 
   useEffect(() => {
     if (autoIntervalMs === undefined) return;
+    // Never past the idle limit: from then on the server has to be able to ask for the
+    // code again, also with a panel open on a tablet that was left behind.
+    const heldUp = createHoldUp(isBusyWithForm, IDLE_TIMEOUT_SECONDS * 1000);
     const auto = async () => {
-      if (isBusyWithForm()) return;
+      if (heldUp()) return;
       const reachable = await serverReachable();
       startTransition(() => {
         setOffline(!reachable);

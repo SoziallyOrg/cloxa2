@@ -42,3 +42,16 @@ export function startVisibleRefresh(
     source.removeEventListener("visibilitychange", onChange);
   };
 }
+
+/**
+ * Lets an open panel or a field that is being filled in hold up the automatic refresh,
+ * at most `limitMs` after the last moment that nothing did. Ask it at every refresh.
+ */
+export function createHoldUp(isBusy: () => boolean, limitMs: number): () => boolean {
+  let lastFreeAt = Date.now();
+  return () => {
+    if (isBusy()) return Date.now() - lastFreeAt < limitMs;
+    lastFreeAt = Date.now();
+    return false;
+  };
+}
