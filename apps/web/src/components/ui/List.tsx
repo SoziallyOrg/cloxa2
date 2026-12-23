@@ -303,7 +303,7 @@ function RowBody({
                 wrap
                   ? "whitespace-nowrap"
                   : stacks
-                    ? "truncate @md/row:max-w-[55%]"
+                    ? "max-w-full break-words @md/row:max-w-[55%] @md/row:truncate"
                     : "max-w-[55%] truncate",
               )}
             >
