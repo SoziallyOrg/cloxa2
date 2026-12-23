@@ -291,12 +291,7 @@ export default async function ManagePage({
   // 72 hours still counts on the day it arrived (ADR 006). Plan: one batched
   // read. Roles: who may be offered "Correctie toevoegen" (the database
   // enforces it anyway).
-  const [
-    eventRows,
-    { data: offlineRows, error: offlineError },
-    scheduleByEmployee,
-    targetRoles,
-  ] = await Promise.all([
+  const [eventRows, offlineRows, scheduleByEmployee, targetRoles] = await Promise.all([
     loadBoardEventRows(
       supabase,
       organizationId,
@@ -304,17 +299,24 @@ export default async function ManagePage({
       // One day more: a night shift that ends inside the window started before it.
       Math.min(now - EVENTS_LOOKBACK_MS, week.start, reviewSince) - DAY_MS,
     ),
-    employeeIds.length === 0
-      ? Promise.resolve({ data: [], error: null })
-      : supabase
-          .from("clock_events")
-          .select("employee_id, occurred_at, server_at, client_captured_at")
-          .eq("organization_id", organizationId)
-          .eq("offline", true)
-          .in("employee_id", employeeIds)
-          .gte("server_at", new Date(week.start).toISOString())
-          .gte("occurred_at", new Date(week.start - OFFLINE_BACKDATE_MS).toISOString())
-          .order("server_at"),
+    // No filter on the people: the ids of a large team do not fit in one address.
+    allPages<{
+      employee_id: string;
+      occurred_at: string;
+      server_at: string;
+      client_captured_at: string | null;
+    }>("clock_events", (from, to) =>
+      supabase
+        .from("clock_events")
+        .select("employee_id, occurred_at, server_at, client_captured_at")
+        .eq("organization_id", organizationId)
+        .eq("offline", true)
+        .gte("server_at", new Date(week.start).toISOString())
+        .gte("occurred_at", new Date(week.start - OFFLINE_BACKDATE_MS).toISOString())
+        .order("server_at")
+        .order("id")
+        .range(from, to),
+    ),
     loadSchedules(supabase, {
       organizationId,
       employeeIds,
@@ -330,17 +332,23 @@ export default async function ManagePage({
       ),
     ),
   ]);
-  if (offlineError) throw new Error(`clock_events_unavailable:${offlineError.code}`);
   const employeeNames = new Map(
     visibleEmployees.map((employee) => [employee.id, employee.display_name]),
   );
-  const offlineEvents: OfflineEvent[] = offlineRows.map((row) => ({
-    employeeId: row.employee_id,
-    employeeName: employeeNames.get(row.employee_id) ?? "",
-    // The device time: a late offline event stands at the server time (ADR 006).
-    occurredAt: Date.parse(row.client_captured_at ?? row.occurred_at),
-    serverAt: Date.parse(row.server_at),
-  }));
+  const offlineEvents: OfflineEvent[] = offlineRows.flatMap((row) => {
+    const employeeName = employeeNames.get(row.employee_id);
+    // Somebody of another site, or no longer in service: not on this board.
+    if (employeeName === undefined) return [];
+    return [
+      {
+        employeeId: row.employee_id,
+        employeeName,
+        // The device time: a late offline event stands at the server time (ADR 006).
+        occurredAt: Date.parse(row.client_captured_at ?? row.occurred_at),
+        serverAt: Date.parse(row.server_at),
+      },
+    ];
+  });
 
   const eventsByEmployee = new Map<string, ClockEvent[]>();
   for (const row of eventRows) {

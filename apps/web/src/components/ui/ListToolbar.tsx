@@ -374,8 +374,14 @@ export function ListToolbar({
               />
             </label>
           ) : null}
-          {/* Phones: select and "Filters" share one row; from md they sit in the main row. */}
-          <div className="flex items-end gap-3 md:contents">
+          {/* Phones: select and "Filters" share one row, two selects each take their
+              own (their texts are long); from md all sit in the main row. */}
+          <div
+            className={cx(
+              "flex gap-3 md:contents",
+              primary.length > 1 ? "flex-col sm:flex-row sm:items-end" : "items-end",
+            )}
+          >
             {primary.map((filter) => (
               <SelectField key={filter.key} filter={filter} hideLabel />
             ))}
