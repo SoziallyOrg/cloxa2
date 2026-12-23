@@ -8,6 +8,7 @@ import type { CloxaClient } from "@cloxa/db";
 
 import { isRole, type Role } from "@/lib/auth/routing";
 import { addDays } from "@/lib/corrections/days";
+import { idGroups, mapWithLimit } from "@/lib/supabase/groups";
 
 export interface CorrectionTarget {
   readonly employeeId: string;
@@ -86,14 +87,19 @@ export async function loadTargetRoles(
   if ((viewerRole !== "owner" && viewerRole !== "admin") || userIds.length === 0) {
     return roles;
   }
-  const { data, error } = await supabase
-    .from("memberships")
-    .select("user_id, role")
-    .eq("organization_id", organizationId)
-    .in("user_id", [...userIds]);
-  if (error) throw new Error(`memberships_unavailable:${error.code}`);
-  for (const row of data) {
-    if (row.user_id && isRole(row.role)) roles.set(row.user_id, row.role);
+  // The logins of a large team do not fit in one address.
+  const results = await mapWithLimit(idGroups(userIds), 4, (ids) =>
+    supabase
+      .from("memberships")
+      .select("user_id, role")
+      .eq("organization_id", organizationId)
+      .in("user_id", ids),
+  );
+  for (const { data, error } of results) {
+    if (error) throw new Error(`memberships_unavailable:${error.code}`);
+    for (const row of data ?? []) {
+      if (row.user_id && isRole(row.role)) roles.set(row.user_id, row.role);
+    }
   }
   return roles;
 }

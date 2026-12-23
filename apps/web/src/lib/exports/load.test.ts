@@ -16,16 +16,25 @@ type Row = Record<string, unknown>;
 
 /**
  * Just enough of the Supabase query builder for the loader: `eq`, `in` and
- * `not(..., "is", null)` filter the table's rows; ordering and paging are
- * ignored (every table here fits one page).
+ * `not(..., "is", null)` filter the rows, `range` pages them and, like
+ * PostgREST, one response never holds more than 1000. Ordering is ignored.
+ * `planRows` answers rpc_schedules_for, `rpcData` every other rpc.
  */
-function fakeClient(tables: Record<string, Row[]>, rpcData: unknown = []): CloxaClient {
+function fakeClient(
+  tables: Record<string, Row[]>,
+  rpcData: unknown = [],
+  planRows: Row[] = [],
+): CloxaClient {
   function query(rows: Row[]) {
     let current = rows;
+    let [first, last] = [0, 999];
     const builder = {
       select: () => builder,
       order: () => builder,
-      range: () => builder,
+      range(from: number, to: number) {
+        [first, last] = [from, to];
+        return builder;
+      },
       gte: () => builder,
       lt: () => builder,
       lte(column: string, value: string) {
@@ -45,14 +54,18 @@ function fakeClient(tables: Record<string, Row[]>, rpcData: unknown = []): Cloxa
         return builder;
       },
       then(resolve: (result: { data: Row[]; error: null }) => unknown) {
-        return Promise.resolve({ data: current, error: null }).then(resolve);
+        const data = current.slice(first, Math.min(last + 1, first + 1000));
+        return Promise.resolve({ data, error: null }).then(resolve);
       },
     };
     return builder;
   }
   return {
     from: (table: string) => query(tables[table] ?? []),
-    rpc: () => Promise.resolve({ data: rpcData, error: null }),
+    rpc: (fn: string) =>
+      fn === "rpc_schedules_for"
+        ? query(planRows)
+        : Promise.resolve({ data: rpcData, error: null }),
   } as unknown as CloxaClient;
 }
 
@@ -264,5 +277,54 @@ describe("loadSnapshotInput", () => {
     expect(input.corrections?.map((correction) => correction.id)).toEqual([
       "c0000000-0000-4000-8000-000000000001",
     ]);
+  });
+
+  const many = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, at) => `40000000-0000-4000-8000-${String(at).padStart(12, "0")}`,
+    );
+  const september = {
+    organizationId: ORG,
+    createdBy: "00000000-0000-4000-8000-000000000001",
+    generatedAt: Date.parse("2026-10-01T08:00:00Z"),
+    period: { from: "2026-09-01", to: "2026-09-30" },
+    siteIds: null,
+  };
+
+  it("keeps the whole plan when it is longer than one response", async () => {
+    // 16 people x 30 days x 3 blocks = 1440 rows.
+    const ids = many(16);
+    const plan = ids.flatMap((id) =>
+      Array.from({ length: 90 }, (_, at) => ({
+        employee_id: id,
+        day: `2026-09-${String(Math.floor(at / 3) + 1).padStart(2, "0")}`,
+        start_at: "2026-09-01T06:00:00+00:00",
+        end_at: "2026-09-01T08:00:00+00:00",
+      })),
+    );
+    const client = fakeClient(
+      {
+        site_assignments: ids.map(assignment),
+        employees: ids.map((id) => employee(id, id, "bediende")),
+      },
+      [],
+      plan,
+    );
+    const input = await loadSnapshotInput(client, september);
+    expect(input.planned).toHaveLength(1440);
+    expect(input.planned.filter((block) => block.employeeId === ids[15])).toHaveLength(
+      90,
+    );
+  });
+
+  it("lists people without a clock-in past the 1000th site assignment", async () => {
+    const ids = many(1050);
+    const client = fakeClient({
+      site_assignments: ids.map(assignment),
+      employees: ids.map((id) => employee(id, id, "bediende")),
+    });
+    const input = await loadSnapshotInput(client, september);
+    expect(input.employees).toHaveLength(1050);
   });
 });

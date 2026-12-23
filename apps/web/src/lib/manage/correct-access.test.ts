@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Role } from "@/lib/auth/routing";
 
-import { leaverGraceEnd, mayCorrect } from "./correct-access";
+import { leaverGraceEnd, loadTargetRoles, mayCorrect } from "./correct-access";
 
 const ME = "me";
 const THEM = "them";
@@ -82,5 +82,29 @@ describe("leaverGraceEnd", () => {
   it("counts calendar days across a DST change", () => {
     expect(leaverGraceEnd("2026-10-20", null, "2026-11-19")).toBe("2026-11-19");
     expect(leaverGraceEnd("2026-10-20", null, "2026-11-20")).toBeNull();
+  });
+});
+
+describe("loadTargetRoles", () => {
+  it("asks for the roles of a large team in groups", async () => {
+    const ids = Array.from({ length: 230 }, (_, at) => `u${at}`);
+    const sizes: number[] = [];
+    const builder = {
+      select: () => builder,
+      eq: () => builder,
+      in: (_column: string, values: string[]) => {
+        sizes.push(values.length);
+        return Promise.resolve({
+          data: values.map((id) => ({ user_id: id, role: "employee" })),
+          error: null,
+        });
+      },
+    };
+    const client = { from: () => builder } as unknown as Parameters<
+      typeof loadTargetRoles
+    >[0];
+    const roles = await loadTargetRoles(client, "owner", "org", ids);
+    expect(sizes).toEqual([100, 100, 30]);
+    expect(roles.size).toBe(230);
   });
 });

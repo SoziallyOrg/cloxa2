@@ -14,6 +14,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import type { Database, Json } from "./database.types";
+import { RpcError } from "./errors";
+
+export { RpcError };
 
 export type CloxaClient = SupabaseClient<Database>;
 
@@ -21,25 +24,6 @@ type Functions = Database["public"]["Functions"];
 type Returns<F extends keyof Functions> = Functions[F]["Returns"];
 type Row<F extends keyof Functions> =
   Returns<F> extends readonly (infer R)[] ? R : never;
-
-/** A refused RPC. `message` is the database's machine code, e.g. `invalid_transition`. */
-export class RpcError extends Error {
-  readonly rpc: string;
-  /** SQLSTATE, e.g. `42501` (not authorized), `22023` (invalid input), `P0001` (rule). */
-  readonly code: string;
-  readonly details: string | null;
-
-  constructor(
-    rpc: string,
-    error: { message: string; code: string; details?: string | null },
-  ) {
-    super(error.message);
-    this.name = "RpcError";
-    this.rpc = rpc;
-    this.code = error.code;
-    this.details = error.details ?? null;
-  }
-}
 
 interface RpcResponse<T> {
   data: T | null;
@@ -376,6 +360,9 @@ export const schedulesForInput = z
   );
 export type SchedulesForInput = z.input<typeof schedulesForInput>;
 
+/** Rows per request; never more than PostgREST's max_rows (supabase/config.toml). */
+const SCHEDULE_PAGE_ROWS = 1000;
+
 export interface EmployeePlannedBlock {
   employeeId: string;
   day: string;
@@ -386,22 +373,37 @@ export interface EmployeePlannedBlock {
 /**
  * Planned blocks of many employees in one call (same expansion as scheduleFor).
  * The database only returns employees the caller may see and drops the rest
- * silently; rows come back per employee, ordered by start.
+ * silently; rows come back per employee, ordered by start. PostgREST cuts a
+ * response at max_rows without an error, so this reads page after page until
+ * one comes back short.
  */
 export async function schedulesFor(
   client: CloxaClient,
   input: SchedulesForInput,
 ): Promise<EmployeePlannedBlock[]> {
   const parsed = schedulesForInput.parse(input);
-  const rows = unwrap(
-    "rpc_schedules_for",
-    await client.rpc("rpc_schedules_for", {
-      p_organization_id: parsed.organizationId,
-      p_employee_ids: parsed.employeeIds,
-      p_from: parsed.from,
-      p_to: parsed.to,
-    }),
-  );
+  const readPage = async (offset: number) =>
+    unwrap(
+      "rpc_schedules_for",
+      await client
+        .rpc("rpc_schedules_for", {
+          p_organization_id: parsed.organizationId,
+          p_employee_ids: parsed.employeeIds,
+          p_from: parsed.from,
+          p_to: parsed.to,
+        })
+        // A total order, so a page boundary never repeats or skips a row.
+        .order("employee_id")
+        .order("start_at")
+        .order("end_at")
+        .range(offset, offset + SCHEDULE_PAGE_ROWS - 1),
+    );
+  const rows = await readPage(0);
+  let page = rows;
+  while (page.length === SCHEDULE_PAGE_ROWS) {
+    page = await readPage(rows.length);
+    rows.push(...page);
+  }
   return rows.map((row) => ({
     employeeId: row.employee_id,
     day: row.day,

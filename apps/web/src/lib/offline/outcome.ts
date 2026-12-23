@@ -3,7 +3,8 @@
  * queue outcomes to the message the employee sees. No `t()` here; callers
  * translate the returned key.
  */
-import { RpcError, type ClockOfflineResult } from "@cloxa/db";
+import type { ClockOfflineResult } from "@cloxa/db";
+import { RpcError } from "@cloxa/db/errors";
 import { formatBrusselsShortDate, formatBrusselsTime } from "@cloxa/i18n";
 
 import type { QueueEntry, SettledOutcome, SyncOutcome } from "./queue";

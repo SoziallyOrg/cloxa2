@@ -62,6 +62,55 @@ interface Call {
   args: unknown;
 }
 
+/**
+ * rpc_schedules_for behind PostgREST: ordered and ranged by the caller, and
+ * never more than 1000 rows per response. `failFrom`: the page at that offset
+ * is refused.
+ */
+function pagedClient(count: number, failFrom?: number) {
+  const rows = Array.from({ length: count }, (_, at) => ({
+    employee_id: ID_A,
+    day: "2027-03-22",
+    start_at: `row-${at}`,
+    end_at: "2027-03-22T15:00:00+00:00",
+  }));
+  const orders: string[] = [];
+  const ranges: [number, number][] = [];
+  const client = {
+    rpc: () => {
+      let [from, to] = [0, 999];
+      const builder = {
+        order(column: string) {
+          orders.push(column);
+          return builder;
+        },
+        range(first: number, last: number) {
+          [from, to] = [first, last];
+          ranges.push([first, last]);
+          return builder;
+        },
+        then(resolve: (response: unknown) => unknown) {
+          const response =
+            from === failFrom
+              ? { data: null, error: { message: "boom", code: "57014" } }
+              : { data: rows.slice(from, Math.min(to + 1, from + 1000)), error: null };
+          return Promise.resolve(response).then(resolve);
+        },
+      };
+      return builder;
+    },
+  } as unknown as CloxaClient;
+  return { client, orders, ranges };
+}
+
+const weekFor = (client: CloxaClient) =>
+  schedulesFor(client, {
+    organizationId: ID_B,
+    employeeIds: [ID_A],
+    from: "2027-03-22",
+    to: "2027-03-28",
+  });
+
 /** Records rpc calls and answers with a fixed response. */
 function fakeClient(response: { data: unknown; error: unknown }) {
   const calls: Call[] = [];
@@ -1405,17 +1454,28 @@ describe("staff, employees, sites and invitations (ADR 012)", () => {
   });
 
   it("schedulesFor sends one call for many employees and maps the rows", async () => {
-    const { client, calls } = fakeClient({
-      data: [
-        {
-          employee_id: ID_A,
-          day: "2027-03-22",
-          start_at: "2027-03-22T07:00:00+00:00",
-          end_at: "2027-03-22T15:00:00+00:00",
-        },
-      ],
-      error: null,
-    });
+    const calls: Call[] = [];
+    const builder = {
+      order: () => builder,
+      range: () =>
+        Promise.resolve({
+          data: [
+            {
+              employee_id: ID_A,
+              day: "2027-03-22",
+              start_at: "2027-03-22T07:00:00+00:00",
+              end_at: "2027-03-22T15:00:00+00:00",
+            },
+          ],
+          error: null,
+        }),
+    };
+    const client = {
+      rpc: (fn: string, args: unknown) => {
+        calls.push({ fn, args });
+        return builder;
+      },
+    } as unknown as CloxaClient;
     await expect(
       schedulesFor(client, {
         organizationId: ID_B,
@@ -1439,6 +1499,38 @@ describe("staff, employees, sites and invitations (ADR 012)", () => {
         p_from: "2027-03-22",
         p_to: "2027-03-28",
       },
+    });
+  });
+
+  it("schedulesFor reads every page of a plan of more than 1000 rows", async () => {
+    const { client, orders, ranges } = pagedClient(2500);
+    const rows = await weekFor(client);
+    expect(rows.map((row) => row.startAt)).toEqual(
+      Array.from({ length: 2500 }, (_, at) => `row-${at}`),
+    );
+    expect(ranges).toEqual([
+      [0, 999],
+      [1000, 1999],
+      [2000, 2999],
+    ]);
+    expect(orders.slice(0, 3)).toEqual(["employee_id", "start_at", "end_at"]);
+  });
+
+  it("schedulesFor asks once more after a page of exactly 1000", async () => {
+    const { client, ranges } = pagedClient(1000);
+    await expect(weekFor(client)).resolves.toHaveLength(1000);
+    expect(ranges).toEqual([
+      [0, 999],
+      [1000, 1999],
+    ]);
+  });
+
+  it("schedulesFor throws when a later page is refused, never a partial plan", async () => {
+    const { client } = pagedClient(1500, 1000);
+    await expect(weekFor(client)).rejects.toMatchObject({
+      name: "RpcError",
+      message: "boom",
+      code: "57014",
     });
   });
 

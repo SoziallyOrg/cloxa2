@@ -66,27 +66,30 @@ export async function loadExportableSites(
   supabase: CloxaClient,
   membership: ActiveMembership,
 ): Promise<{ id: string; name: string }[]> {
-  let query = supabase
-    .from("sites")
-    .select("id, name")
-    .eq("organization_id", membership.organizationId);
-
+  let managedIds: string[] | null = null;
   if (membership.role !== "owner" && membership.role !== "admin") {
-    const { data: managed, error } = await supabase
-      .from("site_assignments")
-      .select("site_id")
-      .eq("membership_id", membership.id);
-    if (error) throw new Error(`site_assignments_unavailable:${error.code}`);
-    if (managed.length === 0) return [];
-    query = query.in(
-      "id",
-      managed.map((row) => row.site_id),
+    const managed = await allPages<{ site_id: string }>(
+      "site_assignments",
+      (from, to) =>
+        supabase
+          .from("site_assignments")
+          .select("site_id")
+          .eq("membership_id", membership.id)
+          .order("id")
+          .range(from, to),
     );
+    if (managed.length === 0) return [];
+    managedIds = managed.map((row) => row.site_id);
   }
 
-  const { data, error } = await query.order("name").order("id");
-  if (error) throw new Error(`sites_unavailable:${error.code}`);
-  return data;
+  return allPages<{ id: string; name: string }>("sites", (from, to) => {
+    let query = supabase
+      .from("sites")
+      .select("id, name")
+      .eq("organization_id", membership.organizationId);
+    if (managedIds) query = query.in("id", managedIds);
+    return query.order("name").order("id").range(from, to);
+  });
 }
 
 export interface LoadSnapshotOptions {
@@ -183,11 +186,14 @@ export async function loadSnapshotInput(
       );
   }
 
-  const { data: siteRows, error: sitesError } = await supabase
-    .from("sites")
-    .select("id, name")
-    .eq("organization_id", organizationId);
-  if (sitesError) throw new Error(`sites_unavailable:${sitesError.code}`);
+  const siteRows = await allPages<{ id: string; name: string }>("sites", (from, to) =>
+    supabase
+      .from("sites")
+      .select("id, name")
+      .eq("organization_id", organizationId)
+      .order("id")
+      .range(from, to),
+  );
   const siteNames = new Map(siteRows.map((site) => [site.id, site.name]));
 
   // Candidates: clocked in at an exported site, or assigned to one.
@@ -199,14 +205,19 @@ export async function loadSnapshotInput(
         candidates.add(event.employeeId);
       }
     }
-    let assignments = supabase
-      .from("site_assignments")
-      .select("employee_id, site_id")
-      .eq("organization_id", organizationId)
-      .not("employee_id", "is", null);
-    if (siteIds !== null) assignments = assignments.in("site_id", [...siteIds]);
-    const { data: assignmentRows, error } = await assignments;
-    if (error) throw new Error(`site_assignments_unavailable:${error.code}`);
+    // Paged: someone who never clocked in is only known from these rows.
+    const assignmentRows = await allPages<{ employee_id: string | null }>(
+      "site_assignments",
+      (from, to) => {
+        let query = supabase
+          .from("site_assignments")
+          .select("employee_id")
+          .eq("organization_id", organizationId)
+          .not("employee_id", "is", null);
+        if (siteIds !== null) query = query.in("site_id", [...siteIds]);
+        return query.order("id").range(from, to);
+      },
+    );
     for (const row of assignmentRows) {
       if (row.employee_id) candidates.add(row.employee_id);
     }
@@ -274,7 +285,7 @@ export async function loadSnapshotInput(
 
   // A self export (explicit employeeIds, from /app) uses the single read: it
   // works without manager MFA, which the batch read requires of privileged
-  // callers. Manager exports use one batched read (the database only returns
+  // callers. Manager exports use the batched read (the database only returns
   // people the caller may see).
   const plans = employeeIds
     ? new Map(

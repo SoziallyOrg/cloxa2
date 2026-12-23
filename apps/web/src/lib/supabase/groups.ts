@@ -10,3 +10,22 @@ export function idGroups<T>(ids: readonly T[], size = IDS_PER_REQUEST): T[][] {
   for (let at = 0; at < ids.length; at += size) groups.push(ids.slice(at, at + size));
   return groups;
 }
+
+/** `Array.map` with at most `limit` calls in flight; results keep the input order. */
+export async function mapWithLimit<T, R>(
+  items: readonly T[],
+  limit: number,
+  run: (item: T) => PromiseLike<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await run(items[index]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}

@@ -155,3 +155,44 @@ describe("loadBoardEventRows", () => {
     });
   });
 });
+
+describe("loadBoardEventRows for a large team", () => {
+  it("reads the people in groups and keeps one time order", async () => {
+    const since = Date.parse("2026-12-07T00:00:00Z");
+    const ids = Array.from({ length: 250 }, (_, at) => `emp-${at}`);
+    // The later the person in the list, the earlier their clock-in.
+    const rows = ids.map((id, at) => ({
+      ...row("clock_in", new Date(since + (250 - at) * 60_000).toISOString()),
+      employee_id: id,
+    }));
+    const sizes: number[] = [];
+    const client = {
+      from: () => {
+        let people: string[] = [];
+        const builder = {
+          select: () => builder,
+          eq: () => builder,
+          gte: () => builder,
+          order: () => builder,
+          in: (_column: string, values: string[]) => {
+            people = values;
+            sizes.push(values.length);
+            return builder;
+          },
+          range: () =>
+            Promise.resolve({
+              data: rows
+                .filter((entry) => people.includes(entry.employee_id))
+                .toReversed(),
+              error: null,
+            }),
+        };
+        return builder;
+      },
+    } as unknown as Parameters<typeof loadBoardEventRows>[0];
+
+    const result = await loadBoardEventRows(client, "org", ids, since);
+    expect(sizes).toEqual([100, 100, 50]);
+    expect(result).toEqual(rows.toReversed());
+  });
+});

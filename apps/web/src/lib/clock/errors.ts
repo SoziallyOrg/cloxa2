@@ -2,7 +2,7 @@
  * Map RPC failures to friendly Dutch copy. Pure so it's unit-testable
  * without a DOM: no `t()` calls here — callers translate the returned key.
  */
-import { RpcError } from "@cloxa/db";
+import { RpcError } from "@cloxa/db/errors";
 
 export type ClockErrorKey =
   | "clockErrors.invalidTransition"

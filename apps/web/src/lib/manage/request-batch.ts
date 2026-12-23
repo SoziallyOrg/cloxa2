@@ -66,23 +66,39 @@ export function windowSpans(requests: readonly BatchRequest[]): WindowSpan[] {
   return spans;
 }
 
-/** `Array.map` with at most `limit` calls in flight; results keep the input order. */
-export async function mapWithLimit<T, R>(
-  items: readonly T[],
-  limit: number,
-  run: (item: T) => PromiseLike<R>,
-): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const index = next;
-      next += 1;
-      results[index] = await run(items[index]!);
+export interface CorrectedEvent {
+  readonly id: string;
+  readonly supersedes_event_id: string | null;
+  readonly correction_id: string | null;
+}
+
+/**
+ * The rows as they stood before a decided request: without what its approval
+ * wrote, and without anything that replaced its targets since (or replaced
+ * that again). Its targets then count as registrations once more, so "was"
+ * still has them.
+ */
+export function rowsBeforeCorrection<T extends CorrectedEvent>(
+  rows: readonly T[],
+  request: { readonly id: string; readonly targetEventIds: readonly string[] },
+): T[] {
+  const targets = new Set(request.targetEventIds);
+  const later = new Set<string>();
+  let size = -1;
+  // Again until nothing new turns up: the rows are in no useful order.
+  while (later.size > size) {
+    size = later.size;
+    for (const row of rows) {
+      const replaced = row.supersedes_event_id;
+      if (
+        row.correction_id === request.id ||
+        (replaced !== null && (targets.has(replaced) || later.has(replaced)))
+      ) {
+        later.add(row.id);
+      }
     }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return results;
+  }
+  return rows.filter((row) => !later.has(row.id));
 }
 
 /** The events of one request's own window (inclusive on both ends), in input order. */

@@ -4,7 +4,7 @@ import {
   DAY_MS,
   earliestTargetMs,
   eventsInWindow,
-  mapWithLimit,
+  rowsBeforeCorrection,
   windowSpans,
 } from "./request-batch";
 
@@ -52,26 +52,6 @@ describe("windowSpans", () => {
   });
 });
 
-describe("mapWithLimit", () => {
-  it("keeps the order and never runs more than the limit at once", async () => {
-    let running = 0;
-    let peak = 0;
-    const out = await mapWithLimit([1, 2, 3, 4, 5, 6, 7], 3, async (n) => {
-      running += 1;
-      peak = Math.max(peak, running);
-      await new Promise((resolve) => setTimeout(resolve, 5 - n));
-      running -= 1;
-      return n * 2;
-    });
-    expect(out).toEqual([2, 4, 6, 8, 10, 12, 14]);
-    expect(peak).toBe(3);
-  });
-
-  it("handles no items", async () => {
-    expect(await mapWithLimit([], 3, async (n: number) => n)).toEqual([]);
-  });
-});
-
 describe("eventsInWindow", () => {
   const events = [
     { employee_id: "e1", occurred_at: iso(BASE - DAY_MS - 1) },
@@ -84,5 +64,37 @@ describe("eventsInWindow", () => {
   it("keeps the employee's events within the inclusive window", () => {
     const got = eventsInWindow(events, { employeeId: "e1", anchorMs: BASE });
     expect(got).toEqual([events[1], events[3]]);
+  });
+});
+
+describe("rowsBeforeCorrection", () => {
+  const row = (
+    id: string,
+    supersedes: string | null = null,
+    correction: string | null = null,
+  ) => ({ id, supersedes_event_id: supersedes, correction_id: correction });
+  // Out of order on purpose: a replacement of a replacement comes first.
+  const rows = [
+    row("third", "second", "r2"),
+    row("second", "first", "r1"),
+    row("first"),
+    row("added", null, "r1"),
+    row("other", null, "r3"),
+  ];
+
+  it("leaves out what the request wrote and whatever replaced that since", () => {
+    const before = rowsBeforeCorrection(rows, {
+      id: "r1",
+      targetEventIds: ["first"],
+    });
+    expect(before.map((entry) => entry.id)).toEqual(["first", "other"]);
+  });
+
+  it("gives a rejected request its targets back when they were replaced later", () => {
+    const before = rowsBeforeCorrection(rows, {
+      id: "refused",
+      targetEventIds: ["first"],
+    });
+    expect(before.map((entry) => entry.id)).toEqual(["first", "added", "other"]);
   });
 });

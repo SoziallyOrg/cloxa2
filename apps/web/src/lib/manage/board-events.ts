@@ -6,6 +6,7 @@ import {
   type ClockEventType,
 } from "@cloxa/domain";
 
+import { idGroups, mapWithLimit } from "@/lib/supabase/groups";
 import { allPages } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 
@@ -30,6 +31,8 @@ export interface BoardEventRow {
 const OLDER_CHUNK = 100;
 const OLDER_MAX = 400;
 const PARALLEL = 20;
+/** Groups of people read at once; each may take several pages. */
+const PARALLEL_GROUPS = 4;
 
 /** A board row as a domain event. */
 export function toEvent(row: BoardEventRow): ClockEvent {
@@ -105,22 +108,36 @@ export async function loadBoardEventRows(
 ): Promise<BoardEventRow[]> {
   if (employeeIds.length === 0) return [];
   const sinceIso = new Date(since).toISOString();
-  const windowRows = await allPages<BoardEventRow>("clock_events", (from, to) => {
-    const query = supabase
-      .from("clock_events")
-      .select(BOARD_EVENT_COLUMNS)
-      .eq("organization_id", organizationId)
-      .in("employee_id", [...employeeIds])
-      .gte("occurred_at", sinceIso);
-    return (
-      until === undefined
-        ? query
-        : query.lt("occurred_at", new Date(until).toISOString())
-    )
-      .order("occurred_at")
-      .order("id")
-      .range(from, to);
-  });
+  // The people of a large team do not fit in one address: read them in groups.
+  const groups = await mapWithLimit(
+    idGroups([...new Set(employeeIds)]),
+    PARALLEL_GROUPS,
+    (ids) =>
+      allPages<BoardEventRow>("clock_events", (from, to) => {
+        const query = supabase
+          .from("clock_events")
+          .select(BOARD_EVENT_COLUMNS)
+          .eq("organization_id", organizationId)
+          .in("employee_id", ids)
+          .gte("occurred_at", sinceIso);
+        return (
+          until === undefined
+            ? query
+            : query.lt("occurred_at", new Date(until).toISOString())
+        )
+          .order("occurred_at")
+          .order("id")
+          .range(from, to);
+      }),
+  );
+  // Back to one order over everybody, as a single read would give it.
+  const windowRows = groups
+    .flat()
+    .sort(
+      (a, b) =>
+        Date.parse(a.occurred_at) - Date.parse(b.occurred_at) ||
+        a.id.localeCompare(b.id),
+    );
 
   const byEmployee = new Map<string, BoardEventRow[]>();
   for (const row of windowRows) {

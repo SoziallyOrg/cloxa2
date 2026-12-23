@@ -12,12 +12,13 @@ import {
 } from "@cloxa/i18n";
 
 import type { StatusTone } from "@/components/ui/StatusLine";
+import { idGroups, mapWithLimit } from "@/lib/supabase/groups";
 import type { createClient } from "@/lib/supabase/server";
 
 import {
   eventsInWindow,
   earliestTargetMs,
-  mapWithLimit,
+  rowsBeforeCorrection,
   windowSpans,
 } from "./request-batch";
 import { buildCorrectionDiff, type CorrectionRequestLike } from "./correction-diff";
@@ -44,8 +45,6 @@ const DECISION_TONE: Record<string, StatusTone> = {
   rejected: "danger",
 };
 
-/** Ids per `in(...)` query: keeps the request URL short. */
-const ID_CHUNK = 100;
 /** Event reads in flight at once for one list: a long queue must not fan out into the database. */
 const READ_CONCURRENCY = 4;
 
@@ -100,6 +99,7 @@ interface CorrectionRow {
   origin: string;
   requested_by: string;
   decided_by: string | null;
+  decided_at: string | null;
 }
 
 /** A user id as a display name; users who are no employee here get the fallback. */
@@ -131,7 +131,7 @@ export function actorLine(input: {
   );
 }
 
-function toClockEvent(row: {
+interface EventRow {
   id: string;
   type: string;
   occurred_at: string;
@@ -140,7 +140,12 @@ function toClockEvent(row: {
   source: string;
   supersedes_event_id: string | null;
   correction_id: string | null;
-}): ClockEvent {
+}
+
+const EVENT_COLUMNS =
+  "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id";
+
+function toClockEvent(row: EventRow): ClockEvent {
   return {
     id: row.id,
     type: row.type as ClockEventType,
@@ -154,7 +159,17 @@ function toClockEvent(row: {
 }
 
 const COLUMNS =
-  "id, employee_id, kind, status, target_event_ids, proposed, reason, decision_note, created_at, offline, origin, requested_by, decided_by";
+  "id, employee_id, kind, status, target_event_ids, proposed, reason, decision_note, created_at, offline, origin, requested_by, decided_by, decided_at";
+
+/** The list's own order, for rows that came in more than one read. */
+function compareRequests(tab: "pending" | "decided") {
+  // Timestamps and ids compare as text: PostgREST writes them all the same way.
+  const text = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return (a: CorrectionRow, b: CorrectionRow) =>
+    tab === "pending"
+      ? text(a.created_at, b.created_at) || text(a.id, b.id)
+      : text(b.decided_at ?? "", a.decided_at ?? "") || text(b.id, a.id);
+}
 
 export interface LoadRequestsOptions {
   /** Rows to read: all open ones (default 1000), or one page of decided ones (default 30). */
@@ -182,34 +197,44 @@ export async function loadRequests(
   options: LoadRequestsOptions = {},
 ): Promise<RequestModel[]> {
   if (options.employeeIds && options.employeeIds.length === 0) return [];
-  let base = supabase
-    .from("correction_requests")
-    .select(COLUMNS)
-    .eq("organization_id", organizationId);
-  if (options.employeeId) base = base.eq("employee_id", options.employeeId);
-  if (options.employeeIds) base = base.in("employee_id", [...options.employeeIds]);
-  if (options.kind) base = base.eq("kind", options.kind);
-  const { data: requestRows, error: requestsError } =
-    tab === "pending"
-      ? await base
-          .eq("status", "pending")
-          .order("created_at", { ascending: true })
-          .order("id", { ascending: true })
-          .limit(options.limit ?? 1000)
-      : await base
-          .in(
-            "status",
-            options.decision ? [options.decision] : ["approved", "rejected"],
-          )
-          // Manager corrections are not employee requests: they stay out of "Behandeld".
-          .neq("origin", "manager")
-          .order("decided_at", { ascending: false })
-          .order("id", { ascending: false })
-          .limit(options.limit ?? 30);
-  if (requestsError) {
-    throw new Error(`correction_requests_unavailable:${requestsError.code}`);
-  }
-  const requests = requestRows as CorrectionRow[];
+  const limit = options.limit ?? (tab === "pending" ? 1000 : 30);
+  const readRequests = async (people: readonly string[] | null) => {
+    let base = supabase
+      .from("correction_requests")
+      .select(COLUMNS)
+      .eq("organization_id", organizationId);
+    if (options.employeeId) base = base.eq("employee_id", options.employeeId);
+    if (people) base = base.in("employee_id", [...people]);
+    if (options.kind) base = base.eq("kind", options.kind);
+    const { data, error } =
+      tab === "pending"
+        ? await base
+            .eq("status", "pending")
+            .order("created_at", { ascending: true })
+            .order("id", { ascending: true })
+            .limit(limit)
+        : await base
+            .in(
+              "status",
+              options.decision ? [options.decision] : ["approved", "rejected"],
+            )
+            // Manager corrections are not employee requests: they stay out of "Behandeld".
+            .neq("origin", "manager")
+            .order("decided_at", { ascending: false })
+            .order("id", { ascending: false })
+            .limit(limit);
+    if (error) throw new Error(`correction_requests_unavailable:${error.code}`);
+    return data as CorrectionRow[];
+  };
+  // A large site's people do not fit in one address. Each group gives its own
+  // first `limit` rows; together they are sorted and cut again.
+  const peopleGroups: (string[] | null)[] = options.employeeIds
+    ? idGroups(options.employeeIds)
+    : [null];
+  const requests = (await mapWithLimit(peopleGroups, READ_CONCURRENCY, readRequests))
+    .flat()
+    .sort(compareRequests(tab))
+    .slice(0, limit);
 
   const employeeIds = [...new Set(requests.map((request) => request.employee_id))];
   // Requester and decider are user ids; they only resolve to a name when that
@@ -237,55 +262,54 @@ export async function loadRequests(
         .flatMap((request) => request.target_event_ids),
     ),
   ];
-  const idChunks: string[][] = [];
-  for (let i = 0; i < targetIds.length; i += ID_CHUNK) {
-    idChunks.push(targetIds.slice(i, i + ID_CHUNK));
-  }
-
   // The names and the targets need nothing from each other.
-  const [
-    { data: employeeRows, error: employeesError },
-    { data: actorRows },
-    targetResults,
-  ] = await Promise.all([
-    employeeIds.length === 0
-      ? Promise.resolve({ data: [], error: null })
-      : supabase
-          .from("employees")
-          .select("id, display_name")
-          .eq("organization_id", organizationId)
-          .in("id", employeeIds),
-    actorIds.length === 0
-      ? Promise.resolve({ data: [] })
-      : supabase
-          .from("employees")
-          .select("user_id, display_name")
-          .eq("organization_id", organizationId)
-          .in("user_id", actorIds),
-    mapWithLimit(idChunks, READ_CONCURRENCY, (ids) =>
+  const [employeeResults, actorResults, targetResults] = await Promise.all([
+    mapWithLimit(idGroups(employeeIds), READ_CONCURRENCY, (ids) =>
+      supabase
+        .from("employees")
+        .select("id, display_name")
+        .eq("organization_id", organizationId)
+        .in("id", ids),
+    ),
+    mapWithLimit(idGroups(actorIds), READ_CONCURRENCY, (ids) =>
+      supabase
+        .from("employees")
+        .select("user_id, display_name")
+        .eq("organization_id", organizationId)
+        .in("user_id", ids),
+    ),
+    mapWithLimit(idGroups(targetIds), READ_CONCURRENCY, (ids) =>
       supabase
         .from("clock_events")
-        .select("id, occurred_at")
+        .select(EVENT_COLUMNS)
         .eq("organization_id", organizationId)
         .in("id", ids),
     ),
   ]);
-  if (employeesError) throw new Error(`employees_unavailable:${employeesError.code}`);
-  const employeeNames = new Map(
-    employeeRows.map((employee) => [employee.id, employee.display_name]),
-  );
+  const employeeNames = new Map<string, string>();
+  for (const { data, error } of employeeResults) {
+    if (error) throw new Error(`employees_unavailable:${error.code}`);
+    for (const row of data ?? []) employeeNames.set(row.id, row.display_name);
+  }
+  // Best-effort: a failed read leaves the fallback name.
   const actorNames = new Map(
-    (actorRows ?? []).flatMap((row) =>
-      row.user_id === null ? [] : [[row.user_id, row.display_name] as const],
-    ),
+    actorResults
+      .flatMap((result) => result.data ?? [])
+      .flatMap((row) =>
+        row.user_id === null ? [] : [[row.user_id, row.display_name] as const],
+      ),
   );
   // A target that is not returned (gone, or not visible) falls back to the
   // request's creation time below. A read that failed does not: the preview
   // would anchor on the wrong day, so the page errors instead.
+  const targetRows = new Map<string, EventRow>();
   const targetTimes = new Map<string, string>();
   for (const { data, error } of targetResults) {
     if (error) throw new Error(`clock_events_unavailable:${error.code}`);
-    for (const row of data ?? []) targetTimes.set(row.id, row.occurred_at);
+    for (const row of data ?? []) {
+      targetRows.set(row.id, row);
+      targetTimes.set(row.id, row.occurred_at);
+    }
   }
 
   const anchors = requests.map((request) => {
@@ -311,9 +335,7 @@ export async function loadRequests(
   const windowResults = await mapWithLimit(spans, READ_CONCURRENCY, async (span) => {
     const { data, error } = await supabase
       .from("clock_events")
-      .select(
-        "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id",
-      )
+      .select(EVENT_COLUMNS)
       .eq("organization_id", organizationId)
       .eq("employee_id", span.employeeId)
       .gte("occurred_at", new Date(span.fromMs).toISOString())
@@ -327,10 +349,23 @@ export async function loadRequests(
   return requests.map((request, index): RequestModel => {
     const proposed = proposedOf(request);
     const anchor = anchors[index]!;
-    const windowRows = eventsInWindow(windowEvents, {
+    let windowRows: EventRow[] = eventsInWindow(windowEvents, {
       employeeId: request.employee_id,
       anchorMs: anchor,
     });
+    if (tab === "decided") {
+      // "Was" and "wordt" are about the moment of the decision. A target may lie
+      // outside the window, so it is added from its own read.
+      const read = new Set(windowRows.map((row) => row.id));
+      const missing = request.target_event_ids.flatMap((id) => {
+        const row = targetRows.get(id);
+        return row && !read.has(id) ? [row] : [];
+      });
+      windowRows = rowsBeforeCorrection([...windowRows, ...missing], {
+        id: request.id,
+        targetEventIds: request.target_event_ids,
+      });
+    }
 
     const requestLike: CorrectionRequestLike = {
       kind: request.kind as CorrectionRequestLike["kind"],
