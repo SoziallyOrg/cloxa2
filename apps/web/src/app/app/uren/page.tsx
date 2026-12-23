@@ -6,6 +6,7 @@ import { brusselsLocalToInstant, t } from "@cloxa/i18n";
 import { modulesFor } from "@cloxa/modules";
 
 import { formatBarTime } from "@/components/clock/clock-bar";
+import { HOURS_BELOW, HOURS_SCHEDULE } from "@/components/employee/hours-layout";
 import { HoursList } from "@/components/employee/HoursList";
 import {
   buildHoursWeek,

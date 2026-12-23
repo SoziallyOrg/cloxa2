@@ -72,7 +72,9 @@ export function NavBar({ title, back, trailing, subtitle, refresh }: NavBarProps
           {subtitle || refresh ? (
             // From 768px one line: the date, then when it was last updated.
             <div className="flex flex-col gap-x-5 md:flex-row md:flex-wrap md:items-center">
-              {subtitle ? <p className="text-subhead text-ink-2">{subtitle}</p> : null}
+              {subtitle ? (
+                <p className="max-w-readable text-subhead text-ink-2">{subtitle}</p>
+              ) : null}
               {refresh ? (
                 <RefreshButton
                   {...(typeof refresh === "object"

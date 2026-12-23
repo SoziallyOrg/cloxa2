@@ -75,7 +75,7 @@ export function AuditVerifyButton({ isOwner, action }: AuditVerifyButtonProps) {
           />
           <div className="flex min-w-0 flex-col gap-1">
             <h2 className="text-section">{t("audit.verifyHeading")}</h2>
-            <p className="text-subhead text-ink-2">
+            <p className="max-w-readable text-subhead text-ink-2">
               {isOwner ? t("audit.verifyIntro") : t("audit.verifyOwnerOnly")}
             </p>
           </div>

@@ -18,7 +18,7 @@ export function ChangeTiles({ label, was, willBe }: ChangeTilesProps) {
   return (
     <div className="flex flex-col gap-1.5">
       {label ? <p className="text-subhead text-ink-2">{label}</p> : null}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid gap-2 min-[22.5rem]:grid-cols-2">
         <div className="min-w-0 rounded-control border border-line bg-card px-3 py-2">
           <p className="text-subhead font-semibold text-ink-2">{t("questions.was")}</p>
           <p className="text-title-3 break-words tabular-nums">{was}</p>

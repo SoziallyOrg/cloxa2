@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { t } from "@cloxa/i18n";
 
-import { Button, buttonClassName } from "../ui/Button";
+import { buttonClassName } from "../ui/Button";
 
 export interface AuditPagerProps {
   /** True once the viewer has moved past the first page. */
@@ -25,10 +25,14 @@ export function AuditPager({ hasPrevious, nextHref }: AuditPagerProps) {
   return (
     <nav aria-label={t("audit.pagesLabel")} className="flex flex-wrap gap-3">
       {hasPrevious ? (
-        <Button variant="secondary" size="sm" onClick={() => router.back()}>
+        <button
+          type="button"
+          className={buttonClassName("secondary", "sm")}
+          onClick={() => router.back()}
+        >
           <ChevronLeft aria-hidden="true" className="size-5" strokeWidth={2.25} />
           {t("audit.previousPage")}
-        </Button>
+        </button>
       ) : null}
       {nextHref ? (
         <Link href={nextHref as Route} className={buttonClassName("secondary", "sm")}>

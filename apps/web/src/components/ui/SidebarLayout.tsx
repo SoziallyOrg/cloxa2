@@ -46,7 +46,7 @@ export function SidebarLayout({
       </a>
       <aside
         aria-label={t("shell.sidebarAreaLabel")}
-        className="sticky top-0 z-20 hidden h-dvh w-sidebar-icons shrink-0 flex-col gap-4 overflow-x-hidden overflow-y-auto border-r border-line bg-card px-2 py-5 md:flex lg:w-sidebar lg:px-4"
+        className="sticky top-0 z-20 hidden h-dvh w-sidebar-icons shrink-0 flex-col gap-4 overflow-x-hidden overflow-y-auto border-r border-line bg-card px-2 py-5 md:flex lg:w-sidebar lg:px-4 print:hidden"
       >
         {sidebar}
       </aside>
@@ -60,12 +60,12 @@ export function SidebarLayout({
           )}
         >
           {topBar ? (
-            <div className="px-gutter pt-[calc(env(safe-area-inset-top)+0.75rem)] md:hidden">
+            <div className="px-gutter pt-[calc(env(safe-area-inset-top)+0.75rem)] md:hidden print:hidden">
               {topBar}
             </div>
           ) : null}
           {organization ? (
-            <div className="hidden px-gutter-desktop pt-4 md:block lg:hidden">
+            <div className="hidden px-gutter-desktop pt-4 md:block lg:hidden print:hidden">
               {organization}
             </div>
           ) : null}
@@ -80,7 +80,9 @@ export function SidebarLayout({
         </div>
       </SidePanelHost>
       {tabBar ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 md:hidden">{tabBar}</div>
+        <div className="fixed inset-x-0 bottom-0 z-30 md:hidden print:hidden">
+          {tabBar}
+        </div>
       ) : null}
     </div>
   );

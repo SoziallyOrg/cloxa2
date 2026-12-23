@@ -81,7 +81,7 @@ export function ModuleSwitchCard({
   return (
     <section
       data-testid={`module-switch-${moduleId}`}
-      className={cx(CARD, "flex min-w-0 flex-col gap-3")}
+      className={cx(CARD, "@container flex min-w-0 flex-col gap-3")}
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
@@ -106,7 +106,11 @@ export function ModuleSwitchCard({
       ) : null}
       <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4">
         {children}
-        <span role="status" className="min-h-[21px] text-subhead text-ink-2">
+        {/* Its own line, always there, where it does not fit beside the link. */}
+        <span
+          role="status"
+          className="min-h-[21px] w-full text-subhead text-ink-2 @sm:w-auto"
+        >
           {pending ? t("modules.saving") : saved ? t("modules.saved") : null}
         </span>
       </div>

@@ -67,7 +67,7 @@ export default async function ManageModulesPage() {
                     <>
                       {t("modules.detailLink")}
                       {/* Five links that say the same: which module it is, for a screen reader. */}
-                      <span className="sr-only">{`: ${label}`}</span>
+                      <span className="sr-only">: {label}</span>
                     </>
                   )}
                 </Link>

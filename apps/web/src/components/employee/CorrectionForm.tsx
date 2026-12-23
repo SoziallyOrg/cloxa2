@@ -276,6 +276,11 @@ export function CorrectionForm({
         ? back
         : { label: t("common.back"), onClick: goBackOneScreen };
   const pickable = daysToPick(days, state.kind);
+  // Another kind can take the picked day out of the list: then it is no answer any more.
+  const pickedDay =
+    dayPicked && (!askDay || pickable.some((candidate) => candidate.key === day?.key))
+      ? day
+      : undefined;
 
   return (
     <PageContent className="flex flex-1 flex-col">
@@ -414,7 +419,7 @@ export function CorrectionForm({
             <CorrectionSummary
               state={answers}
               targets={targets}
-              dayLabel={dayPicked && day ? day.longLabel : null}
+              dayLabel={pickedDay?.longLabel ?? null}
               managerFor={manager?.employeeName}
             />
 

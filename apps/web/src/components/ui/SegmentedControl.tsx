@@ -103,7 +103,7 @@ export function SegmentedControl<V extends string>({
             onClick={() => choose(position, false)}
             onKeyDown={onKeyDown}
             className={cx(
-              "focus-ring min-w-0 rounded-[10px] px-1 py-1.5 text-center text-footnote leading-tight whitespace-nowrap min-[400px]:px-2 min-[400px]:text-subhead",
+              "focus-ring min-w-0 rounded-[10px] px-1 py-1.5 text-center text-footnote leading-tight min-[400px]:px-2 min-[400px]:text-subhead min-[30rem]:whitespace-nowrap",
               fit && "md:px-6",
               checked
                 ? "on-forest bg-forest font-bold text-white"

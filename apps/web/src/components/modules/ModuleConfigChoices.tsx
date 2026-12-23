@@ -83,7 +83,7 @@ export function ModuleConfigChoices({
             <p className="text-subhead text-ink-2">{t(choice.footer)}</p>
           ) : null}
         </div>
-        <ul className="border-y border-line [&>li~li]:border-t [&>li~li]:border-line">
+        <ul className="-mx-5 border-y border-line sm:mx-0 [&>li~li]:border-t [&>li~li]:border-line">
           {choice.options.map((option) => (
             <Row
               key={option.value}

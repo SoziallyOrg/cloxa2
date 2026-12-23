@@ -12,6 +12,7 @@ import { callAction } from "@/lib/actions/call";
 import { ErrorLine, ErrorNotice } from "../ui/ActionError";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
+import { cx } from "../ui/cx";
 import { EditPanel } from "../ui/EditPanel";
 import { Field } from "../ui/Field";
 import { NavBarButton } from "../ui/NavBar";
@@ -145,7 +146,7 @@ export function SiteCard({ siteId, name, active, action }: SiteCardProps) {
           setErrorKey(null);
           setOpen(true);
         }}
-        className={TASK_CARD}
+        className={cx(TASK_CARD, "flex-1")}
       >
         <TaskCardContent
           icon={MapPin}

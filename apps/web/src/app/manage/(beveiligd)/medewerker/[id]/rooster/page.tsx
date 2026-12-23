@@ -110,6 +110,7 @@ export default async function ManageEmployeeSchedulePage({
           return (
             <Row
               key={row.id}
+              wrap
               title={t(
                 row.status === "replaced"
                   ? "schedule.historyRowReplaced"

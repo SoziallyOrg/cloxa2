@@ -52,7 +52,10 @@ export interface TaskCardContentProps {
   action?: string | undefined;
 }
 
-/** The inside of a card: an icon tile, the title with its line, and an action word. */
+/**
+ * The inside of a card: an icon tile, the title with its line, and an action word. The
+ * word stands under the text on a phone: beside it, longer words would break.
+ */
 export function TaskCardContent({
   icon: Icon,
   title,
@@ -69,19 +72,21 @@ export function TaskCardContent({
       >
         <Icon className="size-6" strokeWidth={1.75} />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span id={titleId} className="text-body font-bold break-words">
-          {title}
-        </span>
-        {description ? (
-          <span id={descriptionId} className="text-subhead break-words text-ink-2">
-            {description}
+      <span className="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-1 sm:flex-row">
+        <span className="flex min-w-0 flex-col gap-0.5 sm:flex-1">
+          <span id={titleId} className="text-body font-bold break-words">
+            {title}
           </span>
+          {description ? (
+            <span id={descriptionId} className="text-subhead break-words text-ink-2">
+              {description}
+            </span>
+          ) : null}
+        </span>
+        {action ? (
+          <span className="shrink-0 text-body font-semibold text-forest">{action}</span>
         ) : null}
       </span>
-      {action ? (
-        <span className="shrink-0 text-body font-semibold text-forest">{action}</span>
-      ) : null}
     </>
   );
 }

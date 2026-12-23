@@ -136,7 +136,7 @@ function ClockBarRunner({ data }: { data: ClockBarData }) {
       ref={measure}
       aria-label={t("shell.clockBarLabel")}
       className={cx(
-        "fixed z-40 flex flex-col gap-3 rounded-clock p-3",
+        "fixed z-40 flex flex-col gap-3 rounded-clock p-3 print:hidden",
         // Phone: above the tab bar. From 768px: along the bottom, beside the sidebar.
         "inset-x-3 bottom-[calc(var(--spacing-tab-bar)+env(safe-area-inset-bottom)+0.5rem)]",
         "md:right-3 md:bottom-3 md:left-[calc(var(--spacing-sidebar-icons)+0.75rem)]",

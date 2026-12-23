@@ -45,7 +45,7 @@ export default function ScheduleLoading() {
                 {t("schedule.templatesHeading")}
               </p>
               <div className="flex flex-wrap gap-2">
-                {["w-72", "w-44", "w-16", "w-72"].map((width, index) => (
+                {["w-86", "w-51", "w-16", "w-86"].map((width, index) => (
                   <Skeleton
                     key={index}
                     className={cx("h-touch-target rounded-control", width)}

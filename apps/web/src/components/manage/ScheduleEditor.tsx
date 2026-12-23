@@ -362,6 +362,7 @@ export function ScheduleEditor({
                     <button
                       type="button"
                       data-add-block=""
+                      title={t("schedule.addBlock")}
                       onClick={(event) => {
                         keepFocusIn(
                           event.currentTarget.closest("li"),
@@ -377,7 +378,13 @@ export function ScheduleEditor({
                         strokeWidth={2.25}
                       />
                       {/* Two blocks and the word do not fit on one line below 1440px. */}
-                      <span className="lg:sr-only min-[90rem]:not-sr-only">
+                      <span
+                        className={
+                          blocks.length > 1
+                            ? "lg:sr-only min-[90rem]:not-sr-only"
+                            : undefined
+                        }
+                      >
                         {t("schedule.addBlock")}
                       </span>
                     </button>
