@@ -461,6 +461,7 @@ export const catalog = {
     currentOrganization: "Nu gekozen",
     organizationsHeading: "Of ga verder naar een van je organisaties",
     answerError: "Dat lukte niet. Probeer het opnieuw.",
+    backTo: "Terug naar {organization}",
   },
   mfa: {
     setupTitle: "Extra beveiliging instellen",
@@ -899,6 +900,9 @@ export const catalog = {
       "Deze vraag past niet meer bij de registraties van die dag (misschien al aangepast). Weiger ze met een korte reden.",
     // Prefilled in the reject sheet after one of the two errors above.
     rejectNotePrefill: "Al aangepast door je leidinggevende",
+    // Shown above the list after a decision; the request itself is gone by then.
+    approvedNotice: "Goedgekeurd: {name}, {day}.",
+    rejectedNotice: "Geweigerd: {name}, {day}.",
     reasonLabelManager: "Reden van de leidinggevende",
     actorFallback: "een beheerder",
     changedBy: "Aangepast door {name}",
