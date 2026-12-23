@@ -71,6 +71,7 @@ export default async function EmployeeSettingsPage() {
           <Row
             href="/mijn-gegevens"
             download
+            wrap
             icon={Download}
             title={t("myData.download")}
             subtitle={t("myData.format")}

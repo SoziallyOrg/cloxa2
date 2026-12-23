@@ -67,6 +67,8 @@ function Board({
   // Among everybody, not only the people the filter shows: choosing a status
   // must not close the panel somebody is reading.
   const selected = allPeople.find((person) => person.id === selectedId) ?? null;
+  // Another location: the choice is gone, and does not come back with this one.
+  if (selectedId !== null && selected === null) setSelectedId(null);
   const flagged = allPeople.filter((person) => person.attentionItems.length > 0);
   const somethingOpen = totalRequests > 0 || flagged.length > 0;
   // After the last decision the panel stays for the line that says so.

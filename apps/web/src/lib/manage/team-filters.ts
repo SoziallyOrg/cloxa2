@@ -41,13 +41,6 @@ export const SEGMENT_SORTS: Record<TeamSegment, readonly TeamSort[]> = {
   "uit-dienst": ["naam", "vertrek"],
 };
 
-/** The direction a first press on a column heading starts with: names A to Z, dates newest first. */
-export const DEFAULT_DIR: Record<TeamSort, "asc" | "desc"> = {
-  naam: "asc",
-  klok: "desc",
-  vertrek: "desc",
-};
-
 export interface TeamFilterRow {
   readonly name: string;
   readonly statute: string | null;

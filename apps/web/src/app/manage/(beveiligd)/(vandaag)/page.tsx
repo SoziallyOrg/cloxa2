@@ -31,7 +31,7 @@ import { SiteFilter } from "@/components/manage/SiteFilter";
 import { TodayBoard } from "@/components/manage/TodayBoard";
 import { TodayFilters } from "@/components/manage/TodayFilters";
 import type { PersonBlock, TodayPerson } from "@/components/manage/today-types";
-import { Notice } from "@/components/ui/Notice";
+import { ArrivalNotice } from "@/components/ui/ArrivalNotice";
 import { SkeletonPanel, SkeletonRegion } from "@/components/ui/Skeleton";
 import { NavBar, NavBarButton } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
@@ -757,9 +757,9 @@ export default async function ManagePage({
               ) : null}
             </div>
             {correctedName ? (
-              <Notice tone="success">
+              <ArrivalNotice param="gecorrigeerd">
                 {t("manageCorrection.saved", { name: correctedName })}
-              </Notice>
+              </ArrivalNotice>
             ) : null}
             <TodayBoard
               people={shownPeople}
@@ -791,6 +791,9 @@ export default async function ManagePage({
                       limit={PANEL_REQUESTS}
                       total={pendingCount}
                       origin={here}
+                      ownEmployeeId={
+                        context.membership.role === "owner" ? null : context.employeeId
+                      }
                       approveAction={approveCorrectionAction}
                       rejectAction={rejectCorrectionAction}
                     />

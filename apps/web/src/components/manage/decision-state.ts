@@ -11,6 +11,8 @@ export interface DecisionState {
   readonly draft?: string | undefined;
   /** Why the last attempt did not go through. */
   readonly errorKey?: CatalogKey | undefined;
+  /** Somebody was busy elsewhere when that came in: it takes no focus. */
+  readonly quiet?: boolean | undefined;
   /** The decision on its way (it stays on success: the request leaves the list). */
   readonly sending?: Decision | undefined;
 }

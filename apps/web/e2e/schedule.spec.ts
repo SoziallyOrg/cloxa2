@@ -88,7 +88,9 @@ test("manager sets today's schedule block, employee sees it", async ({ browser }
   await expect(managerPage).toHaveURL(/\/manage\/medewerker\/.+/);
 
   await managerPage.getByRole("link", { name: "Rooster aanpassen" }).click();
-  await expect(managerPage).toHaveURL(/\/manage\/medewerker\/.+\/rooster$/);
+  await expect(managerPage).toHaveURL(
+    /\/manage\/medewerker\/[^/]+\/rooster(\?van=[a-z]+)?$/,
+  );
 
   // Idempotent across runs: only add a first block if the day doesn't
   // already have one from an earlier run (a fresh version always starts

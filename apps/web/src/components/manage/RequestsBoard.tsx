@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSearchParams } from "next/navigation";
 
 import { t } from "@cloxa/i18n";
 
 import type { RequestModel } from "@/lib/manage/requests";
+import { dropFromAddress } from "@/lib/nav/address";
 
 import { Badge, DataHead, DataTable, Td, Th, Tr } from "../ui/DataTable";
 import { RowOpen } from "../ui/RowOpen";
@@ -13,7 +15,10 @@ import type { ApproveAction, RejectAction } from "./DecisionButtons";
 import { RequestCard } from "./RequestCard";
 
 export interface RequestsBoardProps {
-  requests: readonly (RequestModel & { readonly dayHref: string })[];
+  requests: readonly (RequestModel & {
+    readonly dayHref: string;
+    readonly own: boolean;
+  })[];
   approveAction: ApproveAction;
   rejectAction: RejectAction;
   /** The request to show first (from `?vraag=`). */
@@ -53,17 +58,25 @@ export function RequestsBoard({
 }: RequestsBoardProps) {
   const table = useSyncExternalStore(subscribeTable, hasTable, noTableOnServer);
   // Undefined until somebody chooses: then `?vraag=` counts, but only beside
-  // the table. The cards are already open, so a phone never gets a sheet.
-  const [chosenId, setSelectedId] = useState<string | null | undefined>(undefined);
-  const selectedId = chosenId === undefined ? (table ? focusId : null) : chosenId;
+  // the table. The cards are already open, so a phone never gets a sheet. After
+  // that it is dropped: coming back does not open a question that was closed.
+  const asked = useSearchParams().has("vraag");
+  const [chosenId, setChosenId] = useState<string | null | undefined>(undefined);
+  const selectedId =
+    chosenId === undefined ? (table && asked ? focusId : null) : chosenId;
   const selected = requests.find((request) => request.id === selectedId) ?? null;
   // A filter that removes the chosen request also clears the choice.
-  if (selectedId !== null && selected === null) setSelectedId(null);
+  if (selectedId !== null && selected === null) setChosenId(null);
+  const choose = (id: string | null) => {
+    setChosenId(id);
+    dropFromAddress("vraag");
+  };
 
   useEffect(() => {
-    if (!focusId || hasTable()) return;
+    if (!focusId || !asked || hasTable()) return;
     document.getElementById(`vraag-${focusId}`)?.scrollIntoView({ block: "start" });
-  }, [focusId]);
+    dropFromAddress("vraag");
+  }, [focusId, asked]);
 
   const pending = requests.some((request) => request.decision === undefined);
   const actions = pending ? { approveAction, rejectAction } : {};
@@ -78,7 +91,12 @@ export function RequestsBoard({
             data-request-item={request.id}
             className="scroll-mt-24"
           >
-            <RequestCard request={request} dayHref={request.dayHref} {...actions} />
+            <RequestCard
+              request={request}
+              dayHref={request.dayHref}
+              own={request.own}
+              {...actions}
+            />
           </li>
         ))}
       </ul>
@@ -101,7 +119,7 @@ export function RequestsBoard({
                 <Tr
                   key={request.id}
                   selected={isSelected}
-                  onSelect={() => setSelectedId(isSelected ? null : request.id)}
+                  onSelect={() => choose(isSelected ? null : request.id)}
                 >
                   <Td>
                     <span className="block font-bold">{request.employeeName}</span>
@@ -136,7 +154,7 @@ export function RequestsBoard({
                           name: `${request.employeeName}, ${request.dayLabel}`,
                         })}
                         open={isSelected}
-                        onToggle={() => setSelectedId(isSelected ? null : request.id)}
+                        onToggle={() => choose(isSelected ? null : request.id)}
                       />
                     </span>
                   </Td>
@@ -150,14 +168,16 @@ export function RequestsBoard({
       <SidePanel
         // The card below already starts with the person's name.
         title={t("manageVragen.detailHeading")}
+        itemKey={selected?.id}
         open={selected !== null}
-        onClose={() => setSelectedId(null)}
+        onClose={() => choose(null)}
       >
         {selected ? (
           <RequestCard
             key={selected.id}
             request={selected}
             dayHref={selected.dayHref}
+            own={selected.own}
             surface="soft"
             {...actions}
           />

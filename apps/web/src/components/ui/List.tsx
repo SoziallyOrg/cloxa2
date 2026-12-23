@@ -98,8 +98,9 @@ interface RowContent {
    */
   checked?: boolean | undefined;
   /**
-   * Let a long title take as many lines as it needs (others stop at two), with
-   * the value and chevron at the top right. For rows whose text matters.
+   * Let a long title and the line under it take as many lines as they need
+   * (others stop at two), with the value and chevron at the top right. For rows
+   * whose text matters.
    */
   wrap?: boolean | undefined;
 }
@@ -289,7 +290,9 @@ function RowBody({
               {title}
             </span>
             {subtitle ? (
-              <span className="line-clamp-2 text-subhead text-ink-2">{subtitle}</span>
+              <span className={cx("text-subhead text-ink-2", !wrap && "line-clamp-2")}>
+                {subtitle}
+              </span>
             ) : null}
           </span>
           {hasValue ? (

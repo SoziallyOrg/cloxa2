@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 
@@ -8,6 +9,7 @@ import { t, type CatalogKey } from "@cloxa/i18n";
 
 import type { PairingCodeResult } from "@/app/manage/(beveiligd)/meer/kiosks/actions";
 import { callAction } from "@/lib/actions/call";
+import { isFilteredHere } from "@/lib/nav/address";
 
 import { ErrorLine, ErrorNotice } from "../ui/ActionError";
 import { Alert } from "../ui/Alert";
@@ -23,6 +25,8 @@ import { Modal } from "../ui/Modal";
 import { Select } from "../ui/Select";
 import { TextInput } from "../ui/TextInput";
 import { PairingCodeCard } from "./PairingCodeCard";
+
+const KIOSKS_PATH = "/manage/meer/kiosks";
 
 interface ShownCode {
   name: string;
@@ -65,7 +69,7 @@ export function NewKiosk({ sites, pairUrl, action }: NewKioskProps) {
       setCreated({ name: name.trim(), code: result.code, expiresAt: result.expiresAt });
       setName("");
       // A filter could hide the new tablet: back to the plain list.
-      router.replace("/manage/meer/kiosks", { scroll: false });
+      if (isFilteredHere(KIOSKS_PATH)) router.replace(KIOSKS_PATH, { scroll: false });
       router.refresh();
     });
   }
@@ -234,6 +238,9 @@ function useKioskDevice({
     </Popover>
   );
 
+  // At the end of the page, not in the row: the phone list and the table are each
+  // hidden at the other's width. A dialog in a hidden row stays modal, and turning
+  // the tablet would leave a page that reacts to nothing.
   const dialogs = (
     <>
       <Alert
@@ -264,7 +271,12 @@ function useKioskDevice({
     </>
   );
 
-  return { menu, pending, errorKey, dialogs };
+  return {
+    menu,
+    pending,
+    errorKey,
+    dialogs: confirming || code !== null ? createPortal(dialogs, document.body) : null,
+  };
 }
 
 /** One tablet on a phone: a row with "Beheren", which offers the choices. */
@@ -301,10 +313,7 @@ export function KioskRow(props: KioskRowProps) {
           <ErrorLine errorKey={errorKey} />
         </li>
       ) : null}
-      {/* The dialogs sit in a presentational item: a <ul> only holds <li>s. */}
-      <li role="presentation" className="contents">
-        {dialogs}
-      </li>
+      {dialogs}
     </>
   );
 }

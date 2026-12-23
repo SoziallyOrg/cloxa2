@@ -1,7 +1,7 @@
 "use server";
 
 import type { Route } from "next";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 
 import { kioskClock, kioskStatus, type KioskResult } from "@cloxa/db";
@@ -79,5 +79,5 @@ export async function kioskClockAction(input: {
 /** "Opnieuw koppelen" on a revoked tablet: forget the old secret, then pair. */
 export async function forgetKioskAction(): Promise<void> {
   await clearKioskSecret();
-  redirect("/kiosk/koppelen" as Route);
+  redirect("/kiosk/koppelen" as Route, RedirectType.replace);
 }

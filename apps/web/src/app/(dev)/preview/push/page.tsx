@@ -6,7 +6,7 @@ import { List, Row, Section } from "@/components/ui/List";
 import { NavBar, NavBarButton } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
 
-/** A pushed page: back button with the previous title, and the pop slide. */
+/** A deeper page: the way back carries the name of the page before it. */
 export default function PreviewPushedPage() {
   return (
     <PageContent>

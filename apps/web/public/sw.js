@@ -9,12 +9,16 @@
  * Everything is network-first, so a connected device always gets fresh
  * pages and code; the cache is only the fallback.
  *
+ * The kept clock screen follows the clock: after a press, a change by a manager
+ * or another site the page asks for a new copy ("renew-shell"). Otherwise
+ * somebody at work would be offered "Start werk" once the connection is gone.
+ *
  * XSS persistence: a script injected into /app could register or poison this
  * worker's cache and keep running offline after the bug is fixed. Limits:
  * the worker only caches same-origin 200 responses from the network (never
- * anything a page writes), it is network-first so a connected device replaces
- * a poisoned copy on the next visit, the nonce CSP (worker-src 'self') stops
- * foreign worker scripts, and bumping CACHE drops every old cache on
+ * anything a page writes or sends), it is network-first so a connected device
+ * replaces a poisoned copy on the next visit, the nonce CSP (worker-src 'self')
+ * stops foreign worker scripts, and bumping CACHE drops every old cache on
  * activate. If an XSS in /app is ever found, bump CACHE as part of the fix.
  */
 // Keep in sync with SHELL_CACHE in src/lib/offline/browser.ts (the login page
@@ -24,7 +28,7 @@ const SHELL_PATH = "/app";
 
 // No warm-up fetch here: it could finish after sign-out cleared the cache and
 // put the previous employee's screen back (ADR 006). The shell is cached by
-// networkFirst on the first visit through the worker.
+// clockScreen on the first visit through the worker.
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
@@ -55,35 +59,112 @@ function isStaticAsset(url) {
   );
 }
 
-async function networkFirst(request, cacheKey) {
+// Only a real 200 page or asset: never a redirect to /login or an error.
+function isReal(response) {
+  return response.ok && !response.redirected && response.type === "basic";
+}
+
+// A redirect comes back unfollowed, as "opaqueredirect": nobody is signed in here
+// any more, or somebody without a clock.
+function isSentAway(response) {
+  return response.type === "opaqueredirect";
+}
+
+// Every request for the clock screen has its turn, so an older answer that comes
+// in late never replaces a newer one.
+let turns = 0;
+let settledTurn = 0;
+
+/**
+ * Keeps the clock screen this answer brought, or forgets the old one when it
+ * sent the person away. `cache` is opened before the request: when signing out
+ * deletes the cache meanwhile, this writes to the deleted one and nothing comes
+ * back.
+ */
+async function settleShell(cache, response, turn) {
+  const forget = isSentAway(response);
+  if (!forget && !isReal(response)) return;
+  // All of it first: an answer that breaks off halfway takes no turn.
+  if (!forget) await response.clone().arrayBuffer();
+  if (turn < settledTurn) return;
+  settledTurn = turn;
+  if (forget) await cache.delete(SHELL_PATH);
+  else await cache.put(SHELL_PATH, response);
+}
+
+async function clockScreen(event, url) {
   const cache = await caches.open(CACHE);
+  const turn = ++turns;
   try {
-    const response = await fetch(request);
-    // Only a real 200 page or asset: never a redirect to /login or an error.
-    // (A navigation's redirect comes back unfollowed, as "opaqueredirect".)
-    if (response.ok && !response.redirected && response.type === "basic") {
-      await cache.put(cacheKey, response.clone());
-    } else if (cacheKey === SHELL_PATH && response.type === "opaqueredirect") {
-      // Signed out: forget the old screen.
-      await cache.delete(SHELL_PATH);
+    const response = await fetch(event.request);
+    // With a question in the address (`?locatie=kiezen`) it is another screen.
+    // Kept in the background: the page shows while it comes in.
+    if (url.search === "" || isSentAway(response)) {
+      event.waitUntil(settleShell(cache, response.clone(), turn));
     }
     return response;
   } catch (error) {
-    const cached = await cache.match(cacheKey);
-    if (cached) return cached;
+    const kept = await cache.match(SHELL_PATH);
+    if (kept) return kept;
     throw error;
   }
 }
 
+/** Files (scripts, styles, fonts) the page names, also inside its data. */
+function filesIn(html) {
+  return [...new Set(html.match(/\/_next\/static\/[^"'\\\s<>)]+/g) ?? [])];
+}
+
+async function keepFile(cache, path) {
+  if (await cache.match(path)) return;
+  const response = await fetch(path);
+  if (isReal(response)) await cache.put(path, response);
+}
+
+/**
+ * Fetches the clock screen again and replaces the copy. Never a first copy: after
+ * sign-out there is none, and it stays that way. Without a connection this fails
+ * and the old copy stays.
+ */
+async function renewShell() {
+  const cache = await caches.open(CACHE);
+  if (!(await cache.match(SHELL_PATH))) return;
+  const turn = ++turns;
+  const response = await fetch(SHELL_PATH, { cache: "no-store", redirect: "manual" });
+  if (isReal(response)) {
+    // After an update of Cloxa the new screen needs files this device may not
+    // have yet: those first, or the copy would open without its buttons.
+    const html = await response.clone().text();
+    await Promise.all(filesIn(html).map((path) => keepFile(cache, path)));
+  }
+  await settleShell(cache, response, turn);
+}
+
 // Uren, Vragen and Ik need a connection. Without one the installed app would end
-// on the browser's own error page, with no way back: go to the saved clock
-// screen instead, which says that there is no internet.
-async function networkOrClock(request) {
+// on the browser's own error page, with no way back: go to the kept clock
+// screen instead, which says that there is no internet and how old it is.
+async function networkOrClock(event) {
   try {
-    return await fetch(request);
+    const response = await fetch(event.request);
+    // Newer than the kept clock screen may be: bring that up to date too.
+    event.waitUntil(renewShell().catch(() => undefined));
+    return response;
   } catch (error) {
     const cache = await caches.open(CACHE);
     if (await cache.match(SHELL_PATH)) return Response.redirect(SHELL_PATH, 302);
+    throw error;
+  }
+}
+
+async function networkFirst(request) {
+  const cache = await caches.open(CACHE);
+  try {
+    const response = await fetch(request);
+    if (isReal(response)) await cache.put(request, response.clone());
+    return response;
+  } catch (error) {
+    const kept = await cache.match(request);
+    if (kept) return kept;
     throw error;
   }
 }
@@ -95,10 +176,22 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (isShellNavigation(request, url)) {
-    event.respondWith(networkFirst(request, SHELL_PATH));
+    event.respondWith(clockScreen(event, url));
   } else if (isOtherAppNavigation(request, url)) {
-    event.respondWith(networkOrClock(request));
+    event.respondWith(networkOrClock(event));
   } else if (isStaticAsset(url)) {
-    event.respondWith(networkFirst(request, request));
+    event.respondWith(networkFirst(request));
   }
+});
+
+// The page only says that something changed; what is kept comes from the server.
+self.addEventListener("message", (event) => {
+  if (event.origin !== self.location.origin || event.data !== "renew-shell") return;
+  event.waitUntil(
+    renewShell().then(
+      () => event.ports[0]?.postMessage(true),
+      // No connection: the page asks again at its next refresh.
+      () => event.ports[0]?.postMessage(false),
+    ),
+  );
 });

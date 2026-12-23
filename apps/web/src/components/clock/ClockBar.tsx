@@ -7,6 +7,7 @@ import { t } from "@cloxa/i18n";
 
 import type { ClockBarData } from "@/lib/clock/bar";
 import { displayedState } from "@/lib/offline/queue";
+import { useShellCopyFromBar } from "@/lib/offline/use-shell-copy";
 
 import { Alert } from "../ui/Alert";
 import { CRing } from "../ui/CRing";
@@ -67,8 +68,13 @@ export function ClockBarSpacer({ placement }: { placement: "content" | "sidebar"
  * and one set of idempotency keys.
  */
 export function ClockBar({ data }: { data: ClockBarData | null }) {
-  const pathname = usePathname();
-  if (data === null || pathname === KLOK_PATH) return null;
+  const onClock = usePathname() === KLOK_PATH;
+  useShellCopyFromBar(
+    data === null ? "off" : JSON.stringify([data.state, data.since, data.siteId]),
+    data,
+    onClock,
+  );
+  if (data === null || onClock) return null;
   return <ClockBarRunner data={data} />;
 }
 

@@ -19,6 +19,8 @@ export interface RequestCardProps {
   readonly dayHref: string;
   /** `soft`: grey card for the white side panel. `plain`: white card on the paper page. */
   readonly surface?: "soft" | "plain";
+  /** The viewer's own question, which only an owner may decide: says so instead of the buttons. */
+  readonly own: boolean;
   readonly approveAction?: ApproveAction;
   readonly rejectAction?: RejectAction;
 }
@@ -32,6 +34,7 @@ export function RequestCard({
   request,
   dayHref,
   surface = "plain",
+  own,
   approveAction,
   rejectAction,
 }: RequestCardProps) {
@@ -124,7 +127,9 @@ export function RequestCard({
         {t("manageVragen.viewDay")}
       </Link>
 
-      {approveAction && rejectAction ? (
+      {approveAction && rejectAction && own ? (
+        <p className="text-subhead text-ink-2">{t("manageVragen.ownRequest")}</p>
+      ) : approveAction && rejectAction ? (
         <DecisionButtons
           id={id}
           employeeName={employeeName}

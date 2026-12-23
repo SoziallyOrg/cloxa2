@@ -5,10 +5,10 @@
 // percentages fit in what those two leave, so nothing runs out of its cell.
 export const TEAM_COLUMN_CLASS = {
   name: "w-[40%] @xl:w-[30%] @3xl:w-[24%] @4xl:w-[18%] @min-[60rem]:w-[15%] @min-[92rem]:w-[18%]",
-  role: "hidden @3xl:table-cell @3xl:w-[17%] @4xl:w-[15%] @min-[60rem]:w-[13%] @min-[92rem]:w-[14%]",
+  role: "hidden @3xl:table-cell @3xl:w-[17%] @4xl:w-[15%] @min-[60rem]:w-[14%]",
   statute:
     "hidden @xl:table-cell @xl:w-[22%] @3xl:w-[19%] @4xl:w-[17%] @min-[60rem]:w-[15%] @min-[92rem]:w-[14%]",
-  site: "hidden @min-[60rem]:table-cell @min-[60rem]:w-[13%] @min-[92rem]:w-[18%]",
+  site: "hidden @min-[60rem]:table-cell @min-[60rem]:w-[12%] @min-[92rem]:w-[18%]",
   status: "w-44",
   lastClock:
     "hidden @4xl:table-cell @4xl:w-[16%] @min-[60rem]:w-[12%] @min-[92rem]:w-[15%]",
@@ -17,16 +17,15 @@ export const TEAM_COLUMN_CLASS = {
 
 /**
  * "Uitgenodigd": the actions column holds "Opnieuw versturen" and "Intrekken",
- * its chips are short, and the other columns give way.
+ * its chips are short, and there is no last registration: the name gets that
+ * room, for the address and the end date under it.
  */
 export const TEAM_INVITED_COLUMN_CLASS = {
-  name: "w-[40%] @xl:w-[24%] @3xl:w-[22%] @4xl:w-[17%] @min-[60rem]:w-[15%] @min-[92rem]:w-[17%]",
-  role: "hidden @3xl:table-cell @3xl:w-[15%] @4xl:w-[13%] @min-[60rem]:w-[12%] @min-[92rem]:w-[14%]",
+  name: "w-[40%] @xl:w-[24%] @3xl:w-[22%] @4xl:w-[30%] @min-[60rem]:w-[23%] @min-[92rem]:w-[30%]",
+  role: "hidden @3xl:table-cell @3xl:w-[15%] @min-[60rem]:w-[14%]",
   statute:
     "hidden @xl:table-cell @xl:w-[21%] @3xl:w-[17%] @4xl:w-[15%] @min-[60rem]:w-[14%]",
   site: "hidden @min-[60rem]:table-cell @min-[60rem]:w-[12%] @min-[92rem]:w-[17%]",
   status: "w-36",
-  lastClock:
-    "hidden @4xl:table-cell @4xl:w-[15%] @min-[60rem]:w-[10%] @min-[92rem]:w-[14%]",
   actions: "w-52",
 } as const;

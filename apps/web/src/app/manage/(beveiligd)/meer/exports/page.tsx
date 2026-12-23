@@ -392,8 +392,10 @@ async function ExportHistory({
               </div>
             )
           ) : (
-            <>
-              <div className="lg:hidden">
+            // By the list's own width: the table needs 57rem, which a 1024px window
+            // with its sidebar does not leave.
+            <div className="@container">
+              <div className="@min-[57rem]:hidden">
                 <Section footer={t("exports.indicative")}>
                   {exportRows.map((row) => {
                     const createdAt = new Date(row.created_at);
@@ -443,7 +445,7 @@ async function ExportHistory({
                 </Section>
               </div>
 
-              <div className="hidden flex-col gap-2 lg:flex">
+              <div className="hidden flex-col gap-2 @min-[57rem]:flex">
                 <DataTable label={t("exports.listHeading")}>
                   <DataHead>
                     <Th>{t("exports.periodColumn")}</Th>
@@ -451,7 +453,7 @@ async function ExportHistory({
                     <Th align="right">{t("exports.rowsColumn")}</Th>
                     <Th>{t("exports.createdColumn")}</Th>
                     <Th>{t("exports.hashColumn")}</Th>
-                    <Th className="w-68">{t("exports.downloadColumn")}</Th>
+                    <Th className="w-72">{t("exports.downloadColumn")}</Th>
                   </DataHead>
                   <tbody>
                     {exportRows.map((row) => {
@@ -495,8 +497,8 @@ async function ExportHistory({
                             ) : null}
                           </Td>
                           {/* One width, open or not: the other columns never move. */}
-                          <Td className="w-68">
-                            <div className="w-60">{downloads(row, period)}</div>
+                          <Td className="w-72">
+                            <div className="w-64">{downloads(row, period)}</div>
                           </Td>
                         </Tr>
                       );
@@ -507,7 +509,7 @@ async function ExportHistory({
                   {t("exports.indicative")}
                 </p>
               </div>
-            </>
+            </div>
           )}
         </ListResults>
         <ListMore

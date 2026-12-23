@@ -14,11 +14,11 @@ export default function EmployeeLoading() {
   return (
     <PageContent>
       <SkeletonRegion>
-        <SkeletonTitle back subtitle />
+        <SkeletonTitle back subtitle={2} />
         <div className="grid gap-7 px-gutter pb-10 md:px-gutter-desktop xl:grid-cols-2 xl:items-start">
           <div className="order-1 flex flex-col gap-7 xl:order-2">
             <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <Skeleton className="ml-1 h-4 w-28" />
                 <span className="flex items-center gap-2">
                   <Skeleton className="size-touch-target rounded-control" />

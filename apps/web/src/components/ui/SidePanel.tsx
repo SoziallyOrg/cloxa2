@@ -44,7 +44,8 @@ export function useIsDesktop(): boolean {
  * something to show: that one leaves a marker in the page and CSS does the
  * rest (`:has`). So it is right in the server's HTML already, the page never
  * changes width when React starts, and without content there is no column at
- * all: the list has the full width.
+ * all: the list has the full width. It comes and goes at once, together with
+ * the list's new width; a fade would only make that change look slow.
  */
 export function SidePanelHost({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<HTMLElement | null>(null);
@@ -55,7 +56,7 @@ export function SidePanelHost({ children }: { children: ReactNode }) {
         {children}
         <aside
           aria-label={t("shell.sidePanelLabel")}
-          className="sticky top-0 hidden h-dvh w-side-panel shrink-0 overflow-y-auto border-l border-line bg-card p-5 motion-safe:animate-fade-in xl:group-has-[[data-side-panel]]/frame:block print:hidden"
+          className="sticky top-0 hidden h-dvh w-side-panel shrink-0 overflow-y-auto border-l border-line bg-card p-5 xl:group-has-[[data-side-panel]]/frame:block print:hidden"
         >
           <div ref={setTarget} className="peer" />
           {/* The server cannot fill the column (a portal): placeholders until React has. */}
@@ -75,6 +76,8 @@ type SidePanelTabs<V extends string> = Omit<PanelTabsProps<V>, "idPrefix">;
 export interface SidePanelProps<V extends string = string> {
   /** The panel's heading: what was chosen ("Jan Janssens"). */
   title: string;
+  /** Which item it shows, when the title does not tell them apart. */
+  itemKey?: string | undefined;
   /** Whether something is chosen. */
   open?: boolean;
   onClose?: () => void;
@@ -98,6 +101,7 @@ export interface SidePanelProps<V extends string = string> {
  */
 export function SidePanel<V extends string = string>({
   title,
+  itemKey,
   open = false,
   onClose = noop,
   tabs,
@@ -125,7 +129,7 @@ export function SidePanel<V extends string = string>({
   }
 
   const docked = open ? (
-    <DockedPanel title={title} tabs={tabs} onClose={onClose}>
+    <DockedPanel title={title} itemKey={itemKey} tabs={tabs} onClose={onClose}>
       {children}
     </DockedPanel>
   ) : idle ? (
@@ -142,11 +146,13 @@ export function SidePanel<V extends string = string>({
 /** The side column's content: its heading, and a way to close it when something is chosen. */
 function DockedPanel<V extends string>({
   title,
+  itemKey,
   tabs,
   onClose,
   children,
 }: {
   title: string;
+  itemKey?: string | undefined;
   tabs?: SidePanelTabs<V> | undefined;
   onClose?: () => void;
   children: ReactNode;
@@ -166,7 +172,7 @@ function DockedPanel<V extends string>({
     ) {
       opener.current = focused;
     }
-  }, [title]);
+  }, [title, itemKey]);
 
   useEffect(() => {
     if (!onClose) return;

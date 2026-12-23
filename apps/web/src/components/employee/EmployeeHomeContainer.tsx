@@ -9,6 +9,7 @@ import type { Shift, ShiftState, WorkLocation } from "@cloxa/domain";
 import { t } from "@cloxa/i18n";
 
 import { displayedState } from "@/lib/offline/queue";
+import { useShellCopy } from "@/lib/offline/use-shell-copy";
 
 import { Notice } from "../ui/Notice";
 import { StatusLine } from "../ui/StatusLine";
@@ -103,6 +104,20 @@ export function EmployeeHomeContainer({
     run,
     lastEventIdRef,
   } = useClockRunner({ employeeId, siteId, initialNow });
+  // What has to be right on the copy that opens without internet.
+  useShellCopy(
+    JSON.stringify([
+      employeeId,
+      siteId,
+      askWorkLocation,
+      brusselsDayKey(initialNow),
+      initialShiftState,
+      initialSince,
+      todayShifts,
+      planned,
+    ]),
+    initialNow,
+  );
   // Read on the client only; the server (and hydration) assume "Op de werkplek".
   const preferred = useSyncExternalStore(
     subscribeNothing,
@@ -214,7 +229,13 @@ export function EmployeeHomeContainer({
                   )}
                 </Notice>
               ) : null}
-              {!online ? <OfflineBanner queueing={queue.supported} /> : null}
+              {!online ? (
+                <OfflineBanner
+                  queueing={queue.supported}
+                  updatedAt={initialNow}
+                  now={shownNow}
+                />
+              ) : null}
               {queue.pending.length > 0 ? (
                 <div>
                   <StatusLine tone="attention" label={t("offline.notSent")} size="sm" />

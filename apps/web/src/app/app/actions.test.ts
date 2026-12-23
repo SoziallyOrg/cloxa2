@@ -19,8 +19,9 @@ const state = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ refresh: () => undefined }));
 vi.mock("next/navigation", () => ({
-  redirect: (url: string) => {
-    throw new Error(`REDIRECT ${url}`);
+  RedirectType: { push: "push", replace: "replace" },
+  redirect: (url: string, type?: string) => {
+    throw new Error(`REDIRECT ${url} ${type ?? "push"}`);
   },
 }));
 vi.mock("@/lib/auth/context", () => ({
@@ -78,37 +79,37 @@ beforeEach(() => {
 describe("chooseSiteAction", () => {
   it("stores another own site while off", async () => {
     state.status = [statusRow("off", A)];
-    await expect(chooseSiteAction(form(B))).rejects.toThrow("REDIRECT /app");
+    await expect(chooseSiteAction(form(B))).rejects.toThrow("REDIRECT /app replace");
     expect(state.stored).toEqual([B]);
   });
 
   it("stores the first choice for someone who never clocked", async () => {
-    await expect(chooseSiteAction(form(A))).rejects.toThrow("REDIRECT /app");
+    await expect(chooseSiteAction(form(A))).rejects.toThrow("REDIRECT /app replace");
     expect(state.stored).toEqual([A]);
   });
 
   it("refuses a switch while working", async () => {
     state.status = [statusRow("working", A)];
-    await expect(chooseSiteAction(form(B))).rejects.toThrow("REDIRECT /app");
+    await expect(chooseSiteAction(form(B))).rejects.toThrow("REDIRECT /app replace");
     expect(state.stored).toEqual([]);
   });
 
   it("refuses a switch while on a break", async () => {
     state.status = [statusRow("on_break", A)];
-    await expect(chooseSiteAction(form(B))).rejects.toThrow("REDIRECT /app");
+    await expect(chooseSiteAction(form(B))).rejects.toThrow("REDIRECT /app replace");
     expect(state.stored).toEqual([]);
   });
 
   it("refuses a site that isn't assigned", async () => {
     await expect(
       chooseSiteAction(form("00000000-0000-4000-8000-0000000000ff")),
-    ).rejects.toThrow("REDIRECT /app");
+    ).rejects.toThrow("REDIRECT /app replace");
     expect(state.stored).toEqual([]);
   });
 
   it("stores nothing when the status can't be read", async () => {
     state.myStatus.mockRejectedValue(new Error("down"));
-    await expect(chooseSiteAction(form(B))).rejects.toThrow("REDIRECT /app");
+    await expect(chooseSiteAction(form(B))).rejects.toThrow("REDIRECT /app replace");
     expect(state.stored).toEqual([]);
   });
 });

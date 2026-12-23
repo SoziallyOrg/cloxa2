@@ -108,25 +108,27 @@ export function RequestsList({
 }: RequestsListProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [withdrawn, setWithdrawn] = useState(false);
-  const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
+  // Both belong to one question: another one can be open by the time the answer
+  // comes in, and must not look as if it was withdrawn or refused.
+  const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ id: string; key: CatalogKey } | null>(null);
   const [pending, startTransition] = useTransition();
   const selected = rows.find((row) => row.id === selectedId) ?? null;
-  // The success notice waits until the panel has closed: behind a modal it
-  // can neither take focus nor be read.
-  const panelClosed = useRef(true);
+  // The question whose panel is on screen, until it has really closed: the
+  // success notice waits for that (behind a modal nobody can read it).
+  const openId = useRef<string | null>(null);
   const announceOnClose = useRef(false);
   const listRef = useRef<HTMLUListElement>(null);
   useMarkShownChanges(employeeId, listRef, rows);
 
-  function select(id: string | null) {
-    setErrorKey(null);
+  function select(id: string) {
     setSelectedId(id);
-    if (id !== null) panelClosed.current = false;
+    openId.current = id;
   }
 
   function closed() {
-    select(null);
-    panelClosed.current = true;
+    setSelectedId(null);
+    openId.current = null;
     if (announceOnClose.current) {
       announceOnClose.current = false;
       setWithdrawn(true);
@@ -134,8 +136,9 @@ export function RequestsList({
   }
 
   function withdraw(id: string) {
-    setErrorKey(null);
+    setFailed(null);
     setWithdrawn(false);
+    setWithdrawingId(id);
     startTransition(async () => {
       const formData = new FormData();
       formData.set("id", id);
@@ -145,14 +148,17 @@ export function RequestsList({
       );
       const result = call.ok ? call.value : call;
       if (!result.ok) {
-        // Keep the sheet open: the reason shows here, next to the (refreshed) status.
-        setErrorKey(result.errorKey ?? "questions.withdrawFailed");
+        // The panel stays open: the reason shows there, next to the (refreshed)
+        // status, or above the list when this question is no longer open.
+        setFailed({ id, key: result.errorKey ?? "questions.withdrawFailed" });
         return;
       }
-      // Closed by hand meanwhile: say it now.
-      if (panelClosed.current) setWithdrawn(true);
-      else announceOnClose.current = true;
-      setSelectedId(null);
+      if (openId.current === id) {
+        announceOnClose.current = true;
+        setSelectedId(null);
+      } else {
+        setWithdrawn(true);
+      }
     });
   }
 
@@ -162,6 +168,9 @@ export function RequestsList({
         <Notice tone="success" onDismiss={() => setWithdrawn(false)}>
           {t("questions.withdrawDone")}
         </Notice>
+      ) : null}
+      {failed && selected === null ? (
+        <ErrorNotice errorKey={failed.key} onDismiss={() => setFailed(null)} />
       ) : null}
       {rows.length === 0 ? (
         empty
@@ -242,15 +251,15 @@ export function RequestsList({
                 <p className="text-body break-words">{selected.managerNote}</p>
               </section>
             ) : null}
-            {errorKey ? (
-              <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
+            {failed?.id === selected.id ? (
+              <ErrorNotice errorKey={failed.key} onDismiss={() => setFailed(null)} />
             ) : null}
             {selected.pending ? (
               <div className="flex flex-col gap-2">
                 <Button
                   variant="danger"
                   wide
-                  loading={pending}
+                  loading={pending && withdrawingId === selected.id}
                   onClick={() => withdraw(selected.id)}
                 >
                   {t("questions.withdraw")}

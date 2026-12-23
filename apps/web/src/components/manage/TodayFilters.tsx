@@ -50,7 +50,9 @@ export function TodayFilters({ counts }: TodayFiltersProps) {
             className={cx(
               STAT_BLOCK_CLASS,
               STAT_TONES[item.tone],
-              "focus-ring relative cursor-pointer text-left pressable hover:opacity-90",
+              "focus-ring relative cursor-pointer text-left pressable",
+              // A shade under the mouse, never see-through.
+              item.tone === "forest" ? "hover:bg-forest-deep" : "hover:brightness-95",
               pressed && "ring-[3px] ring-ink ring-offset-2 ring-offset-paper",
             )}
           >

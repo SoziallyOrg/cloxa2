@@ -82,29 +82,43 @@ test("a clock-in made offline is kept, synced when back online and marked offlin
   await expect(button(page, "Start werk")).toBeVisible();
 });
 
-test("another page opened without internet leads to the clock screen", async ({
+/** The clock screen the worker keeps for a moment without internet, or "". */
+const keptScreen = (page: Page) =>
+  page.evaluate(async () => (await (await caches.match("/app"))?.text()) ?? "");
+
+test("another page opened without internet leads to the clock screen as it is now", async ({
   page,
   context,
 }) => {
+  test.setTimeout(120_000);
+
   await loginWithEmailCode(page, EMPLOYEE);
   await expect(page).toHaveURL(/\/app$/);
+  await ensureOff(page);
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
   // The first visit through the worker keeps the clock screen on the device.
   await page.reload();
-  const clock = button(page, "Start werk").or(button(page, "Stop werk"));
-  await expect(clock).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(async () => (await caches.match("/app")) !== undefined))
-    .toBe(true);
+  await expect(button(page, "Start werk")).toBeVisible();
+  await expect.poll(() => keptScreen(page)).toContain("Start werk");
+
+  // The kept screen follows a press made with a connection.
+  await button(page, "Start werk").click();
+  await expect(page.getByText("Je werkt", { exact: true })).toBeVisible(SETTLED);
+  await expect.poll(() => keptScreen(page), SETTLED).toContain("Stop werk");
 
   await context.setOffline(true);
   await page.goto("/app/uren");
   await expect(page).toHaveURL(/\/app$/);
-  await expect(clock).toBeVisible();
-  await expect(page.getByText(/^Geen internet\. Je kunt gewoon klokken/)).toBeVisible();
+  await expect(button(page, "Stop werk")).toBeVisible();
+  await expect(button(page, "Start werk")).toHaveCount(0);
+  const banner = page.getByText(/^Geen internet\. Je kunt gewoon klokken/);
+  await expect(banner).toContainText(/Laatst bijgewerkt om \d{1,2}[:.]\d{2}\./);
+
   await context.setOffline(false);
+  await expect(banner).toHaveCount(0);
+  await ensureOff(page);
 });
 
 /**

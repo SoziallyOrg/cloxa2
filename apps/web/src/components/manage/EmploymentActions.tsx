@@ -42,8 +42,9 @@ export function PinSection({
   const [open, setOpen] = useState(false);
   // New key after every close: half-typed PINs never wait in the closed sheet.
   const [formKey, setFormKey] = useState(0);
-  // "Klaar" only once it is saved: before that, closing throws the PIN away.
-  const [saved, setSaved] = useState(false);
+  // "Klaar" only once this form is saved: before that, closing throws the PIN
+  // away. Kept by its key: a late answer to a closed form says nothing about the next.
+  const [savedKey, setSavedKey] = useState<number | null>(null);
   return (
     <>
       <Section footer={footer}>
@@ -61,11 +62,10 @@ export function PinSection({
         onClose={() => {
           setOpen(false);
           setFormKey((key) => key + 1);
-          setSaved(false);
         }}
         title={t("manageEmployee.pinRow")}
         description={employeeName}
-        closeLabel={saved ? t("ui.done") : t("ui.cancel")}
+        closeLabel={savedKey === formKey ? t("ui.done") : t("ui.cancel")}
       >
         <PinForm
           key={formKey}
@@ -75,7 +75,7 @@ export function PinSection({
           savedMessage={t("kiosk.managerPinSaved")}
           action={async (input) => {
             const result = await action(input);
-            if (result.ok) setSaved(true);
+            if (result.ok) setSavedKey(formKey);
             return result;
           }}
         />

@@ -829,6 +829,9 @@ export const catalog = {
     errorInvalidSequence:
       "Deze vraag past niet meer bij de registraties van die dag (misschien al aangepast). Weiger ze met een korte reden.",
     errorSelfDecision: "Je kunt je eigen vraag niet zelf behandelen.",
+    // In place of the buttons, so nobody has to press one to find out.
+    ownRequest:
+      "Dit is je eigen vraag. Een andere leidinggevende of beheerder behandelt ze.",
     errorStale:
       "Deze vraag past niet meer bij de registraties van die dag (misschien al aangepast). Weiger ze met een korte reden.",
     // Prefilled in the reject sheet after one of the two errors above.
@@ -836,13 +839,14 @@ export const catalog = {
     // Shown above the list after a decision; the request itself is gone by then.
     approvedNotice: "Goedgekeurd: {name}, {day}.",
     rejectedNotice: "Geweigerd: {name}, {day}.",
+    notDecidedNotice: "Niet behandeld: {name}, {day}.",
     reasonLabelManager: "Reden van de leidinggevende",
     actorFallback: "een beheerder",
     changedBy: "Aangepast door {name}",
     requestedDecidedApproved: "Gevraagd door {employee} · goedgekeurd door {name}",
     requestedDecidedRejected: "Gevraagd door {employee} · geweigerd door {name}",
     viewDay: "Bekijk dag",
-    viewDayLabel: "Bekijk de dag van {name}: {day}",
+    viewDayLabel: "Bekijk dag van {name}: {day}",
     errorEmployeeInactive:
       "Deze medewerker is uit dienst. Je kunt de vraag alleen weigeren.",
     errorAfterLeft:
@@ -1066,9 +1070,9 @@ export const catalog = {
     indicative: "Indicatief: berekend uit de registraties en de planning.",
     fieldsEdit: "Gegevens aanpassen",
     fieldsSave: "Opslaan",
-    fieldsSaved: "De gegevens zijn bewaard.",
+    fieldsSaved: "De gegevens zijn opgeslagen.",
     fieldsInvalid: "Controleer dit veld.",
-    fieldsError: "Bewaren lukte niet. Probeer het opnieuw.",
+    fieldsError: "Opslaan lukte niet. Probeer het opnieuw.",
     fieldsDisabled: "Deze module staat uit. Zet ze eerst aan in Meer, Modules.",
     fieldNotSet: "Niet ingevuld",
     value: "{value}",
@@ -1802,6 +1806,8 @@ export const catalog = {
       "Geen internet. Je kunt gewoon klokken: we bewaren het op je toestel en versturen het zodra je weer verbinding hebt.",
     bannerUnsupported:
       "Geen internet. Klokken lukt nu niet. Probeer opnieuw zodra je weer verbinding hebt.",
+    updatedAt: "Laatst bijgewerkt om {time}.",
+    updatedOn: "Laatst bijgewerkt op {date} om {time}.",
     savedOnDevice: "Bewaard op je toestel, wordt verstuurd zodra je verbinding hebt.",
     notSent: "Nog niet verstuurd",
     saveFailed: "Bewaren op je toestel lukte niet. Probeer het opnieuw.",
@@ -1873,7 +1879,7 @@ export const catalog = {
     sectionStatus: "Status, timer en voortgang",
     sectionForms: "Formuliervelden en meldingen",
     rowPushed: "Doorklikken",
-    rowPushedSubtitle: "Schuift van rechts in, zoals op iOS",
+    rowPushedSubtitle: "Opent op dezelfde plek, zonder te schuiven",
     rowSite: "Locatie",
     rowSiteValue: "Gent – Dok Noord",
     rowWeek: "Deze week",
@@ -1904,7 +1910,7 @@ export const catalog = {
     openAlert: "Open waarschuwing",
     sheetTitle: "Maandag 28 september",
     sheetBody:
-      "Een blad toont details zonder de pagina te verlaten. Sleep het omlaag of tik op Klaar.",
+      "Hier zie je details zonder de pagina te verlaten. Tik op Klaar om te sluiten.",
     actionSheetTitle: "Wat wil je doen met deze vraag?",
     actionEdit: "Tijd aanpassen",
     actionShare: "Doorsturen naar je leidinggevende",
@@ -1917,7 +1923,7 @@ export const catalog = {
     tabBarHeading: "Tabbalk",
     sidebarHeading: "Zijbalk",
     pushedTitle: "Detail",
-    pushedBody: "Deze pagina schoof van rechts in. Terug schuift ze weer weg.",
+    pushedBody: "Deze pagina staat er meteen. Met de link bovenaan ga je terug.",
     emailLabel: "E-mailadres",
     emailHint: "Gebruik het adres van je werk.",
     emailError: "Dit e-mailadres klopt niet.",

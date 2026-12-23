@@ -5,6 +5,7 @@ import { brusselsDayKey, effectiveEvents, type ClockEvent } from "@cloxa/domain"
 import { brusselsLocalToInstant, formatBrusselsShortDate, t } from "@cloxa/i18n";
 
 import { formatDurationMs } from "@/components/clock/format";
+import { ArrivalNotice } from "@/components/ui/ArrivalNotice";
 import { cx } from "@/components/ui/cx";
 import {
   ListNav,
@@ -14,7 +15,6 @@ import {
   type ToolbarFilter,
 } from "@/components/ui/ListToolbar";
 import { NavBar } from "@/components/ui/NavBar";
-import { Notice } from "@/components/ui/Notice";
 import { PageContent } from "@/components/ui/PageContent";
 import { WeekPager } from "@/components/ui/WeekPager";
 import { requireManager } from "@/lib/auth/context";
@@ -353,9 +353,9 @@ export default async function ManageWeekPage({
         <p className="text-subhead text-ink-2">{t("manageWeek.note")}</p>
 
         {correctedName ? (
-          <Notice tone="success">
+          <ArrivalNotice param="gecorrigeerd">
             {t("manageCorrection.saved", { name: correctedName })}
-          </Notice>
+          </ArrivalNotice>
         ) : null}
 
         <ListNav

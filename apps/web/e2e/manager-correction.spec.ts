@@ -10,7 +10,7 @@ import {
 /**
  * A manager fixes an employee's forgotten clock-out from Vandaag (ADR 010):
  * the correction is saved at once, shows as "aangepast" on the employee's
- * page, and the employee sees "Aangepast door je leidinggevende" in Vragen.
+ * page, and the employee reads it under the clock and in Vragen.
  * The manager's export of the month then carries the correction history
  * (ADR 011): the signed JSON, the corrections file and the signed manifest.
  * Both accounts are reserved for this spec (see dev-seed.ts), so the manager's
@@ -125,13 +125,19 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
   await button(manager, "Correctie opslaan").click();
 
   // Saved at once, back on Vandaag with a notice.
-  await expect(manager).toHaveURL(/\/manage\?gecorrigeerd=/, { timeout: 20_000 });
-  await expect(
-    manager.getByRole("status").filter({ hasText: "Correctie opgeslagen voor" }),
-  ).toContainText(EMPLOYEE_NAME);
-  // The browser's back button does not open the finished form again.
-  await manager.goBack();
+  const saved = manager
+    .getByRole("status")
+    .filter({ hasText: "Correctie opgeslagen voor" });
+  await expect(saved).toContainText(EMPLOYEE_NAME, { timeout: 20_000 });
   await expect(manager).toHaveURL(/\/manage$/);
+  // The browser's back button does not open the finished form again, and coming
+  // back does not say "opgeslagen" a second time.
+  await manager.goBack();
+  await expect(saved).toBeHidden();
+  await expect(manager.getByRole("heading", { level: 1 })).toHaveText("Vandaag");
+  await manager.goForward();
+  await expect(manager.getByRole("heading", { level: 1 })).toHaveText("Vandaag");
+  await expect(saved).toBeHidden();
 
   // 3. The employee's page shows the corrected shift, with an "Aanpassen" link.
   await manager.goto("/manage/team");
@@ -230,6 +236,25 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
   const employeeErrors = collectConsoleErrors(employee);
   await loginWithEmailCode(employee, EMPLOYEE);
   await expect(employee).toHaveURL(/\/app$/);
+  const notice = employee.getByRole("region", { name: "Aanpassingen aan je uren" });
+  await expect(notice).toContainText("heeft je uren aangepast");
+  await expect(notice).toContainText(reason);
+  // "Klopt niet" opens the question about this change; back leads to the clock again.
+  await notice.getByRole("link", { name: "Klopt niet" }).click();
+  await expect(employee).toHaveURL(/\/app\/vragen\/nieuw\?/);
+  await expect(
+    employee.getByText("Je vraag gaat over de aanpassing door je leidinggevende."),
+  ).toBeVisible();
+  await employee.goBack();
+  await expect(employee).toHaveURL(/\/app$/);
+  // Read is read, also after a reload. An older change may take its place.
+  await button(employee, "Ik heb het gezien").click();
+  await expect(notice.getByText(reason)).toHaveCount(0);
+  await employee.reload();
+  await expect(
+    button(employee, "Start werk").or(button(employee, "Stop werk")),
+  ).toBeVisible();
+  await expect(employee.getByText(reason)).toHaveCount(0);
   await employee.goto("/app/vragen");
   const card = employee
     .getByRole("main")

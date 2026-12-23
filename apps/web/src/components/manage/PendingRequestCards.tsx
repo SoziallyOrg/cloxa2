@@ -23,6 +23,7 @@ export async function PendingRequestCards({
   limit,
   total,
   origin,
+  ownEmployeeId,
   approveAction,
   rejectAction,
 }: {
@@ -33,6 +34,8 @@ export async function PendingRequestCards({
   total: number;
   /** Vandaag as it is now: where "Bekijk dag" leads back to. */
   origin: OverviewState;
+  /** The viewer, when their own questions are not theirs to decide. */
+  ownEmployeeId: string | null;
   approveAction: ApproveAction;
   rejectAction: RejectAction;
 }) {
@@ -46,6 +49,7 @@ export async function PendingRequestCards({
             request={request}
             dayHref={employeeHref(request.employeeId, origin, { tot: request.dayKey })}
             surface="soft"
+            own={request.employeeId === ownEmployeeId}
             approveAction={approveAction}
             rejectAction={rejectAction}
           />

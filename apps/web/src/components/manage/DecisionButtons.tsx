@@ -34,13 +34,13 @@ export function DecisionButtons({
   rejectAction,
 }: DecisionButtonsProps) {
   const { stateOf, decide } = useRequestDecisions();
-  const { errorKey, sending } = stateOf(id);
+  const { errorKey, quiet, sending } = stateOf(id);
   const subject = { id, name: employeeName, day: dayLabel };
 
   return (
     <>
-      {errorKey ? <ErrorNotice errorKey={errorKey} /> : null}
-      <div className="grid grid-cols-2 gap-2">
+      {errorKey ? <ErrorNotice errorKey={errorKey} autoFocus={!quiet} /> : null}
+      <div data-decision={id} className="grid grid-cols-2 gap-2">
         <Button
           type="button"
           wide

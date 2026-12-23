@@ -1,6 +1,6 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { after } from "next/server";
 
 import { submitPilotRequest } from "@cloxa/db";
@@ -34,7 +34,7 @@ export async function submitPilot(
   const raw = readPilotForm(formData);
 
   // Real people never see this field.
-  if (raw[HONEYPOT_FIELD] !== "") redirect(SENT_PATH);
+  if (raw[HONEYPOT_FIELD] !== "") redirect(SENT_PATH, RedirectType.replace);
 
   const parsed = parsePilotForm(raw);
   if (!parsed.ok) {
@@ -76,5 +76,6 @@ export async function submitPilot(
     const id = requestId;
     after(() => notifyOperator(data, id));
   }
-  redirect(SENT_PATH);
+  // Replaces the form: "back" never opens an empty copy of what was just sent.
+  redirect(SENT_PATH, RedirectType.replace);
 }

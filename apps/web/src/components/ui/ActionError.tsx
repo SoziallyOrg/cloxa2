@@ -34,17 +34,25 @@ export function ReloadIfUpdated({ errorKey }: { errorKey: CatalogKey | null }) {
 /** An error notice for a failed action call, with "Herlaad" after an update. */
 export function ErrorNotice({
   errorKey,
+  about,
+  autoFocus = true,
   onDismiss,
 }: {
   errorKey: CatalogKey;
+  /** What it is about, for a notice that is not next to what caused it. */
+  about?: string;
+  autoFocus?: boolean;
   onDismiss?: () => void;
 }) {
   return (
     <Notice
       tone="error"
+      autoFocus={autoFocus}
       {...(onDismiss ? { onDismiss } : {})}
       {...(errorKey === APP_UPDATED_KEY ? { action: <ReloadButton /> } : {})}
     >
+      {about}
+      {about ? " " : null}
       {t(errorKey)}
     </Notice>
   );

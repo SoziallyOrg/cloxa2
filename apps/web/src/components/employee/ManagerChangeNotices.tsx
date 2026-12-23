@@ -10,7 +10,7 @@ import {
   selectUnseenManagerChanges,
   type ManagerChange,
 } from "@/lib/employee/manager-changes";
-import { markChangesSeen, markDecisionSeen } from "@/lib/employee/seen";
+import { markChangesSeen } from "@/lib/employee/seen";
 
 import { Button, buttonClassName } from "../ui/Button";
 
@@ -44,10 +44,7 @@ export function ManagerChangeNotices({
   const change = shown[0];
   if (!change) return unseenAnswer ? <NewAnswerNotice /> : null;
 
-  const markSeen = () => {
-    markChangesSeen(employeeId, [change.id]);
-    markDecisionSeen(employeeId, change.decidedAt);
-  };
+  const markSeen = () => markChangesSeen(employeeId, [change.id]);
 
   return (
     <section

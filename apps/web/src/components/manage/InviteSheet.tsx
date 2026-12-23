@@ -6,17 +6,16 @@ import { useState } from "react";
 
 import { t } from "@cloxa/i18n";
 
+import { dropFromAddress } from "@/lib/nav/address";
+
 import { NavBarButton } from "../ui/NavBar";
 import { EditPanel } from "../ui/EditPanel";
 import { InviteForm, type InviteFormProps } from "./InviteForm";
 
-/** `?uitnodigen=1` asked for the sheet once: drop it, without a new history entry. */
-function forgetArrival() {
-  const url = new URL(window.location.href);
-  if (!url.searchParams.has("uitnodigen")) return;
-  url.searchParams.delete("uitnodigen");
-  window.history.replaceState(null, "", `${url.pathname}${url.search}`);
-}
+const TEAM_PATH = "/manage/team";
+
+/** `?uitnodigen=1` asked for the sheet once. */
+const forgetArrival = () => dropFromAddress("uitnodigen");
 
 export interface InviteSheetProps extends Omit<InviteFormProps, "onSent"> {
   /** The page was opened with `?uitnodigen=1` (the link on Vandaag). */
@@ -62,8 +61,10 @@ export function InviteSheet({ openOnArrival, ...props }: InviteSheetProps) {
           {...props}
           onSent={() => {
             setOpen(false);
+            // Closed while it was on its way, and on another page by now.
+            if (window.location.pathname !== TEAM_PATH) return;
             forgetArrival();
-            router.push("/manage/team?toon=uitgenodigd&verstuurd=1" as Route);
+            router.push(`${TEAM_PATH}?toon=uitgenodigd&verstuurd=1` as Route);
           }}
         />
       </EditPanel>

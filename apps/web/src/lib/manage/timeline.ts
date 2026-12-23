@@ -9,8 +9,6 @@ import { brusselsLocalToInstant, formatBrusselsTime } from "@cloxa/i18n";
 
 export const TIMELINE_START_HOUR = 6;
 export const TIMELINE_END_HOUR = 22;
-/** The hour labels above the timeline. */
-export const TIMELINE_AXIS_HOURS = [6, 9, 12, 15, 18, 21] as const;
 
 export interface TimelineWindow {
   /** Epoch ms of 06:00 Brussels on the day. */

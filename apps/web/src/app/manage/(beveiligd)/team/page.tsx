@@ -10,9 +10,9 @@ import {
 import { InviteSheet } from "@/components/manage/InviteSheet";
 import { StaffSheet } from "@/components/manage/StaffSheet";
 import { TeamList, type TeamListRow } from "@/components/manage/TeamList";
+import { ArrivalNotice } from "@/components/ui/ArrivalNotice";
 import type { ToolbarFilter, ToolbarSort } from "@/components/ui/ListToolbar";
 import { NavBar } from "@/components/ui/NavBar";
-import { Notice } from "@/components/ui/Notice";
 import { PageContent } from "@/components/ui/PageContent";
 import { SegmentNav } from "@/components/ui/SegmentNav";
 import { requireManager } from "@/lib/auth/context";
@@ -532,7 +532,7 @@ export default async function ManageTeamPage({
             value={segment}
           >
             {justInvited && segment === "uitgenodigd" ? (
-              <Notice tone="success">{t("manageTeam.invited")}</Notice>
+              <ArrivalNotice param="verstuurd">{t("manageTeam.invited")}</ArrivalNotice>
             ) : null}
             <div className="max-w-readable">
               <StaffSheet

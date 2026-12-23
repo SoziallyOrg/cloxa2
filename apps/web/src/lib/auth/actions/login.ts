@@ -2,7 +2,7 @@
 
 import type { Route } from "next";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { after } from "next/server";
 
 import { t } from "@cloxa/i18n";
@@ -114,5 +114,6 @@ export async function verifyCode(
 
   await resetEmailAttempts(flow.email);
   await deleteCloxaCookie(COOKIE.flow);
-  redirect((safeNextPath(flow.next) ?? "/start") as Route);
+  // Replaces this step: "back" never opens a code page that is already used.
+  redirect((safeNextPath(flow.next) ?? "/start") as Route, RedirectType.replace);
 }

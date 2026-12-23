@@ -10,11 +10,12 @@ import {
   type ReactNode,
 } from "react";
 
-import { t } from "@cloxa/i18n";
+import { t, type CatalogKey } from "@cloxa/i18n";
 
 import { callAction } from "@/lib/actions/call";
 import type { ManageActionResult } from "@/lib/manage/errors";
 
+import { ErrorNotice } from "../ui/ActionError";
 import { Notice } from "../ui/Notice";
 import {
   isOutdatedDecision,
@@ -30,10 +31,15 @@ export interface DecisionSubject {
   readonly day: string;
 }
 
-interface Outcome extends DecisionSubject {
+interface Decided extends DecisionSubject {
   readonly decision: Decision;
   /** Where focus goes once the decided request has left the list. */
   readonly nextId: string | null;
+}
+
+/** It did not go through, and its own card was no longer on screen to say so. */
+interface NotDecided extends DecisionSubject {
+  readonly errorKey: CatalogKey;
 }
 
 interface RequestDecisionsValue {
@@ -46,8 +52,8 @@ interface RequestDecisionsValue {
     decision: Decision,
     send: () => Promise<ManageActionResult>,
   ) => void;
-  /** The last decision that went through. */
-  outcome: Outcome | null;
+  /** What the line above the list says. */
+  outcome: Decided | NotDecided | null;
   dismiss: () => void;
 }
 
@@ -63,12 +69,12 @@ const NOTHING: DecisionState = {};
  */
 export function RequestDecisionsProvider({ children }: { children: ReactNode }) {
   const [states, setStates] = useState<Readonly<Record<string, DecisionState>>>({});
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const focused = useRef<Outcome | null>(null);
+  const [outcome, setOutcome] = useState<Decided | NotDecided | null>(null);
+  const focused = useRef<Decided | null>(null);
 
   // After every render: the new list and the outcome need not arrive together.
   useEffect(() => {
-    if (!outcome || focused.current === outcome) return;
+    if (!outcome || "errorKey" in outcome || focused.current === outcome) return;
     if (document.querySelector(itemSelector(outcome.id))) return;
     focused.current = outcome;
     focusAfterDecision(outcome.nextId);
@@ -81,6 +87,10 @@ export function RequestDecisionsProvider({ children }: { children: ReactNode }) 
     const { id } = subject;
     // Read now, while the request is still in the list.
     const nextId = nextRequestId(listedIds(), id);
+    // Trying again: the old "Niet behandeld" no longer holds.
+    setOutcome((current) =>
+      current && "errorKey" in current && current.id === id ? null : current,
+    );
     patch(id, (current) => ({ ...current, sending: decision, errorKey: undefined }));
     startTransition(async () => {
       const call = await callAction(send, "manageVragen.errorGeneric");
@@ -94,10 +104,15 @@ export function RequestDecisionsProvider({ children }: { children: ReactNode }) 
         startTransition(() => setOutcome({ ...subject, decision, nextId }));
         return;
       }
+      const own = shownButtons(id);
+      // Another row or a closed panel by now: without this line it would look decided.
+      if (!own) setOutcome({ ...subject, errorKey });
+      const quiet = isBusyOutside(own);
       patch(id, (current) => ({
         ...current,
         sending: undefined,
         errorKey,
+        quiet,
         // A form that is open and still empty gets the ready reason too.
         ...(current.draft === "" && isOutdatedDecision(errorKey)
           ? { draft: t("manageVragen.rejectNotePrefill") }
@@ -137,17 +152,27 @@ export function useRequestDecisions(): RequestDecisionsValue {
 export function DecisionNotice() {
   const { outcome, dismiss } = useRequestDecisions();
   if (!outcome) return null;
+  const who = { name: outcome.name, day: outcome.day };
   return (
     <div data-request-notice="">
       {/* Focus belongs to the next request, not to this line. */}
-      <Notice tone="success" autoFocus={false} onDismiss={dismiss}>
-        {t(
-          outcome.decision === "approved"
-            ? "manageVragen.approvedNotice"
-            : "manageVragen.rejectedNotice",
-          { name: outcome.name, day: outcome.day },
-        )}
-      </Notice>
+      {"errorKey" in outcome ? (
+        <ErrorNotice
+          errorKey={outcome.errorKey}
+          about={t("manageVragen.notDecidedNotice", who)}
+          autoFocus={false}
+          onDismiss={dismiss}
+        />
+      ) : (
+        <Notice tone="success" autoFocus={false} onDismiss={dismiss}>
+          {t(
+            outcome.decision === "approved"
+              ? "manageVragen.approvedNotice"
+              : "manageVragen.rejectedNotice",
+            who,
+          )}
+        </Notice>
+      )}
     </div>
   );
 }
@@ -163,14 +188,35 @@ function listedIds(): string[] {
   );
 }
 
+/** A request's decision buttons (`data-decision={id}`), when they are on screen. */
+function shownButtons(id: string): HTMLElement | null {
+  const all = document.querySelectorAll<HTMLElement>(`[data-decision="${id}"]`);
+  return [...all].find((buttons) => buttons.getClientRects().length > 0) ?? null;
+}
+
+/**
+ * Somebody went on while the answer was on its way: typing the reason at another
+ * request, in a filter. A pressed button that is gone or disabled leaves focus on
+ * the page itself, and a panel that is closing is on its way out.
+ */
+function isBusyOutside(own: HTMLElement | null): boolean {
+  const active = document.activeElement;
+  return (
+    active instanceof HTMLElement &&
+    active !== document.body &&
+    !own?.contains(active) &&
+    active.closest("dialog[data-closing]") === null
+  );
+}
+
 /**
  * To the next request (its "Bekijken" in the table, its heading on a card), or
  * to the list's heading when there is none.
  */
 function focusAfterDecision(nextId: string | null): void {
   const notice = document.querySelector("[data-request-notice]");
-  // Looking at something else by now: leave focus where it is.
-  if (!notice) return;
+  // Looking at or typing in something else by now: leave focus where it is.
+  if (!notice || isBusyOutside(null)) return;
   // The cards and the table are both in the page; only one of them is shown.
   const next = nextId
     ? [...document.querySelectorAll<HTMLElement>(itemSelector(nextId))].find(

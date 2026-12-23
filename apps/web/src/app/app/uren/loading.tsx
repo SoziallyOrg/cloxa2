@@ -47,7 +47,7 @@ export default function HoursLoading() {
         </section>
         <div className="@container">
           <HoursHead />
-          <ul className="flex flex-col gap-2 @[43rem]:gap-1">
+          <ul className="flex flex-col gap-2 @[43.5rem]:gap-1">
             {Array.from({ length: 7 }, (_, day) => (
               <li key={day}>
                 <div className={cx(HOURS_COMPACT_ROW, "bg-card shadow-card")}>

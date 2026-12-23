@@ -103,6 +103,9 @@ export default async function ManageVragenPage({
   const rows = requests.map((request) => ({
     ...request,
     dayHref: employeeHref(request.employeeId, here, { tot: request.dayKey }),
+    // Only an owner decides their own question; the card says so to the others.
+    own:
+      context.membership.role !== "owner" && request.employeeId === context.employeeId,
   }));
   const vraagRaw = Array.isArray(params.vraag) ? params.vraag[0] : params.vraag;
   const vraagId = z.uuid().safeParse(vraagRaw).success ? (vraagRaw as string) : null;

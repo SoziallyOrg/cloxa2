@@ -5,24 +5,25 @@ import { cx } from "../ui/cx";
  * `@container`): with the detail column open a laptop leaves it as little room
  * as a tablet does.
  *
- * - Below 43rem: compact rows, two columns.
- * - From 43rem: a table (Dag, Start, Einde, Pauze, Gewerkt, Gepland,
+ * - Below 43.5rem: compact rows, two columns.
+ * - From 43.5rem: a table (Dag, Start, Einde, Pauze, Gewerkt, Gepland,
  *   Bekijken), with a day's tags under the date.
- * - From 50rem: Status gets its own column, before Bekijken.
+ * - From 50.5rem: Status gets its own column, before Bekijken.
  *
- * The minimum widths plus gaps and padding add up to those two points.
+ * The minimum widths fit "nog bezig" under Einde and "08:00–16:30" under Gepland on
+ * one line; with the gaps and the padding they add up to those two points.
  */
 export const HOURS_TABLE_COLUMNS = cx(
-  "@[43rem]:grid-cols-[minmax(5.75rem,1.1fr)_minmax(3.5rem,.8fr)_minmax(5rem,1fr)_minmax(4rem,.8fr)_minmax(6rem,1.1fr)_minmax(6.25rem,1.2fr)_6rem]",
-  "@[50rem]:grid-cols-[minmax(5.75rem,1.1fr)_minmax(3.5rem,.8fr)_minmax(5rem,1fr)_minmax(4rem,.8fr)_minmax(6rem,1.1fr)_minmax(6.25rem,1.2fr)_minmax(6rem,1fr)_6rem]",
+  "@[43.5rem]:grid-cols-[minmax(5.75rem,1.1fr)_minmax(3.5rem,.8fr)_minmax(5.25rem,1fr)_minmax(4rem,.8fr)_minmax(6rem,1.1fr)_minmax(6.5rem,1.2fr)_6rem]",
+  "@[50.5rem]:grid-cols-[minmax(5.75rem,1.1fr)_minmax(3.5rem,.8fr)_minmax(5.25rem,1fr)_minmax(4rem,.8fr)_minmax(6rem,1.1fr)_minmax(6.5rem,1.2fr)_minmax(6rem,1fr)_6rem]",
 );
 export const HOURS_COMPACT_ROW =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-control px-4 py-3 @[43rem]:hidden";
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-control px-4 py-3 @[43.5rem]:hidden";
 export const HOURS_TABLE_ROW = cx(
-  "hidden items-center gap-x-3 rounded-control px-4 py-3 @[43rem]:grid",
+  "hidden items-center gap-x-3 rounded-control px-4 py-3 @[43.5rem]:grid",
   HOURS_TABLE_COLUMNS,
 );
 /** A cell of the Status column. */
-export const HOURS_STATUS_CELL = "hidden @[50rem]:block";
+export const HOURS_STATUS_CELL = "hidden @[50.5rem]:block";
 /** The tags under the date, while there is no Status column. */
-export const HOURS_UNDER_DATE = "@[50rem]:hidden";
+export const HOURS_UNDER_DATE = "@[50.5rem]:hidden";

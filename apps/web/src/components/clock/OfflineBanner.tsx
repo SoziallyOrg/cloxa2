@@ -1,17 +1,22 @@
-import { t } from "@cloxa/i18n";
+import { brusselsDayKey } from "@cloxa/domain";
+import { formatBrusselsDate, formatBrusselsTime, t } from "@cloxa/i18n";
 
 import { cx } from "../ui/cx";
 
 export interface OfflineBannerProps {
   /** Clock actions are kept on the device and sent later (ADR 006). */
   queueing: boolean;
+  /** When the server last said how things stand: this can be a saved screen. */
+  updatedAt: number;
+  now: number;
 }
 
 /**
  * Shown whenever the client detects it has no connection. Calm when clocking
  * still works (kept on the device); orange when it doesn't.
  */
-export function OfflineBanner({ queueing }: OfflineBannerProps) {
+export function OfflineBanner({ queueing, updatedAt, now }: OfflineBannerProps) {
+  const time = formatBrusselsTime(new Date(updatedAt));
   return (
     <div
       role="status"
@@ -25,7 +30,13 @@ export function OfflineBanner({ queueing }: OfflineBannerProps) {
         )}
       />
       <p className="text-subhead text-ink">
-        {t(queueing ? "offline.banner" : "offline.bannerUnsupported")}
+        {t(queueing ? "offline.banner" : "offline.bannerUnsupported")}{" "}
+        {brusselsDayKey(updatedAt) === brusselsDayKey(now)
+          ? t("offline.updatedAt", { time })
+          : t("offline.updatedOn", {
+              date: formatBrusselsDate(new Date(updatedAt)),
+              time,
+            })}
       </p>
     </div>
   );

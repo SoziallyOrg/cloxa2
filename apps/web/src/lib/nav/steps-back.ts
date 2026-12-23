@@ -16,6 +16,15 @@ function pathOf(url: string | null): string | null {
   return new URL(url).pathname;
 }
 
+/** Whether the entry right before this one is exactly `address`, filters included. */
+export function isRightBefore(
+  entries: readonly HistoryPlace[],
+  currentIndex: number,
+  address: string,
+): boolean {
+  return entries[currentIndex - 1]?.url === address;
+}
+
 /**
  * How many steps back `targetPath` is, or 0 when it is not where the person
  * came from. Entries of the current page itself are skipped (an older week of

@@ -1,11 +1,17 @@
-import { t } from "@cloxa/i18n";
+import { t, type CatalogKey } from "@cloxa/i18n";
 
 import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
 import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
 
 /** One setting: its label, the stepper or the switch, and the explanation under it. */
-function SkeletonSetting({ stepper = false }: { stepper?: boolean }) {
+function SkeletonSetting({
+  hint,
+  stepper = false,
+}: {
+  hint: CatalogKey;
+  stepper?: boolean;
+}) {
   return (
     <div className="flex flex-col">
       <div className="border-y border-line">
@@ -25,7 +31,7 @@ function SkeletonSetting({ stepper = false }: { stepper?: boolean }) {
           )}
         </div>
       </div>
-      <Skeleton className="mt-3 ml-1 h-3.5 w-3/4 max-w-sm" />
+      <p className="px-1 pt-2 text-subhead text-ink-2">{t(hint)}</p>
     </div>
   );
 }
@@ -40,10 +46,10 @@ export default function SettingsLoading() {
         back={{ href: "/manage/meer", label: t("manageMore.heading") }}
       />
       <SkeletonRegion className="flex flex-col gap-8 px-gutter pb-10 md:px-gutter-desktop">
-        <SkeletonSetting stepper />
-        <SkeletonSetting />
-        <SkeletonSetting stepper />
-        <SkeletonSetting stepper />
+        <SkeletonSetting hint="orgSettings.retentionHint" stepper />
+        <SkeletonSetting hint="orgSettings.offlineHint" />
+        <SkeletonSetting hint="orgSettings.skewHint" stepper />
+        <SkeletonSetting hint="orgSettings.correctionHint" stepper />
         <Skeleton className="h-control w-full rounded-control md:max-w-xs" />
       </SkeletonRegion>
     </PageContent>

@@ -28,11 +28,13 @@ export default async function EmployeeAppLayout({ children }: { children: ReactN
         .select("id", { count: "exact", head: true })
         .eq("employee_id", context.employeeId)
         .eq("status", "pending"),
-      // The newest decision (manager-made changes included): the "new answer" marker.
+      // The newest answer to a question: the "new answer" marker. A change a
+      // manager made is no answer; Klok announces each one with its own card.
       supabase
         .from("correction_requests")
         .select("decided_at")
         .eq("employee_id", context.employeeId)
+        .neq("origin", "manager")
         .neq("status", "pending")
         .not("decided_at", "is", null)
         .order("decided_at", { ascending: false })

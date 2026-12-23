@@ -100,11 +100,13 @@ export default async function QuestionsPage({
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .limit(pageLimit(values.meer, PAGE_SIZE)),
-      // Whatever the filter: the newest answer decides what counts as "seen".
+      // Whatever the filter: the newest answer decides what counts as "seen"
+      // (the same question as the frame's marker, `app/app/layout`).
       supabase
         .from("correction_requests")
         .select("decided_at")
         .eq("employee_id", context.employeeId)
+        .neq("origin", "manager")
         .neq("status", "pending")
         .not("decided_at", "is", null)
         .order("decided_at", { ascending: false })

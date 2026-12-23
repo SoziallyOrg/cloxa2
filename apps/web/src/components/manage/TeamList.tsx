@@ -267,12 +267,12 @@ function TeamListInner({
   // also clears it, so the panel never shows someone the list does not.
   const selected = visible.find((row) => row.id === selectedId) ?? null;
   if (selectedId !== null && selected === null) setSelectedId(null);
-  const columns =
-    segment === "uitgenodigd" ? TEAM_INVITED_COLUMN_CLASS : TEAM_COLUMN_CLASS;
-  // A person without a recent registration is told apart from an invitation,
-  // where the question makes no sense (a dash there).
+  // An invitation has no registrations yet: no such column, and its room goes to
+  // the address it was sent to.
+  const invited = segment === "uitgenodigd";
+  const columns = invited ? TEAM_INVITED_COLUMN_CLASS : TEAM_COLUMN_CLASS;
   const lastClockOf = (row: TeamListRow) =>
-    row.lastClock ?? (row.href ? t("manageTeam.lastClockNone") : null);
+    row.lastClock ?? t("manageTeam.lastClockNone");
 
   if (segmentIsEmpty) {
     return (
@@ -361,10 +361,10 @@ function TeamListInner({
                       column="klok"
                       label={t("manageTeam.lastClockColumn")}
                       defaultDir="desc"
-                      className={columns.lastClock}
+                      className={TEAM_COLUMN_CLASS.lastClock}
                     />
-                  ) : (
-                    <Th className={columns.lastClock}>
+                  ) : invited ? null : (
+                    <Th className={TEAM_COLUMN_CLASS.lastClock}>
                       {t("manageTeam.lastClockColumn")}
                     </Th>
                   )}
@@ -401,7 +401,7 @@ function TeamListInner({
                               >
                                 {row.name}
                               </span>
-                              <span className="block truncate text-footnote text-ink-2">
+                              <span className="block text-footnote break-words text-ink-2">
                                 {row.subtitle}
                               </span>
                             </>
@@ -438,11 +438,16 @@ function TeamListInner({
                           {/* A leaving date is plain text: it may wrap, a chip may not. */}
                           {segment === "uit-dienst" ? row.status : statusBadge(row)}
                         </Td>
-                        <Td
-                          className={cx("text-ink-2 tabular-nums", columns.lastClock)}
-                        >
-                          {lastClockOf(row) ?? t("common.none")}
-                        </Td>
+                        {invited ? null : (
+                          <Td
+                            className={cx(
+                              "text-ink-2 tabular-nums",
+                              TEAM_COLUMN_CLASS.lastClock,
+                            )}
+                          >
+                            {lastClockOf(row)}
+                          </Td>
+                        )}
                         <Td align="right">
                           {row.invitationId && revokeAction ? (
                             <InvitationActions
@@ -475,8 +480,13 @@ function TeamListInner({
       >
         {selected ? (
           <div className="flex flex-col gap-5">
+            {invited ? (
+              <p className="text-body break-words text-ink-2">{selected.subtitle}</p>
+            ) : null}
             <dl className="flex flex-col gap-3 text-callout">
-              <Fact label={t("manageTeam.codeColumn")} value={selected.code} />
+              {invited ? null : (
+                <Fact label={t("manageTeam.codeColumn")} value={selected.code} />
+              )}
               {showRoles ? (
                 <Fact label={t("manageTeam.roleLabel")} value={selected.role} />
               ) : null}
@@ -493,10 +503,12 @@ function TeamListInner({
                     : (selected.status ?? t("manageTeam.statusActive"))
                 }
               />
-              <Fact
-                label={t("manageTeam.lastClockColumn")}
-                value={lastClockOf(selected)}
-              />
+              {invited ? null : (
+                <Fact
+                  label={t("manageTeam.lastClockColumn")}
+                  value={lastClockOf(selected)}
+                />
+              )}
             </dl>
             {selected.href ? (
               <Link
@@ -507,6 +519,8 @@ function TeamListInner({
               </Link>
             ) : selected.invitationId && revokeAction ? (
               <InvitationActions
+                // Each invitation its own: "opnieuw verstuurd" never shows at the next one.
+                key={selected.invitationId}
                 invitationId={selected.invitationId}
                 revokeAction={revokeAction}
                 resendAction={resendAction}

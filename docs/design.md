@@ -66,11 +66,11 @@ Light only for now (no dark mode: the forest surfaces are the "dark" of the bran
   top-level screen. Desktop: top of the sidebar. Plain links (`/app`, `/manage`).
 - **Clock bar**: whenever the user is clocked in (working or on pause) and is NOT on the
   Klok screen: a forest block with small CRing, "Jij werkt" + running time, and buttons
-  Pauze / Stop werk (on pause: "Verder werken" / Stop werk; block turns amber). Phone:
-  docked above the tab bar. Desktop: at the bottom of the sidebar, or along the bottom
-  of the page when the window is too low for the menu and the block together
-  (`tall-desktop`: 1024 × 752px). The page keeps room for it (`above-tab-bar`), so it
-  never covers a button. Stop werk asks for one confirmation.
+  Pauze / Stop werk (on pause only "Verder werken", stopping is refused then; the block
+  turns amber). Phone: docked above the tab bar. Desktop: at the bottom of the sidebar,
+  or along the bottom of the page when the window is too low for the menu and the block
+  together (`tall-desktop`: 1024 × 752px). The page keeps room for it (`above-tab-bar`),
+  so it never covers a button. Stop werk asks for one confirmation.
 - **Status group header**: a small coloured bar ("Aan het werk 4") above its rows.
 - **Day timeline**: one row per person: name, a rounded track 06:00–18:00 (window widens
   for early/late/overnight work) with a forest bar, amber pause segments, grey for
@@ -80,9 +80,10 @@ Light only for now (no dark mode: the forest surfaces are the "dark" of the bran
   forest, then Goedkeuren (forest) and Weigeren (outline).
 - **Buttons**: primary action lime on forest surfaces, forest on light surfaces;
   secondary = outline (`line`) on light, `white/14%` on forest; destructive = `danger`.
-- **Tab bar** (phone): white, 4 items, the active one is a forest rounded tile with
-  white text. Icon + word.
-- **Toggle / tabs**: `#E6E9DF` container, 14px radius, the active segment a white tile.
+- **Tab bar** (phone): white, 4 items (5 for managers), the active one is a forest
+  rounded tile with white text. Icon + word.
+- **Toggle / tabs**: `#E6E9DF` container, 14px radius, the active segment forest with
+  white text. In the role switch it is a white tile, or a lime tile on forest.
 
 ## Layout
 
@@ -149,10 +150,11 @@ Glossary (one word per concept; `packages/i18n/src/terminology.test.ts` guards i
   and two curves (`--ease-enter`, `--ease-exit`). Nothing else moves. What fades or
   slides in also goes out, faster than it came; only a real running clock pulses, never
   a decoration.
-- Only the large clock buttons scale on press (`pressable-large`). Everything else that
-  reacts gets the `fill` background under the mouse and `pressed` while held; content
-  never turns transparent. Selection (segments, tabs, switch, menu) changes at once,
-  before the server answers; the old content dims until the new content is there.
+- Only the large clock buttons scale on press (`pressable-large`). Rows and cards get
+  the `fill` background under the mouse and `pressed` while held. Other buttons and
+  links get a shade under the mouse, never see-through, and dim to 85% while held
+  (`pressable`). Selection (segments, tabs, switch, menu) changes at once, before the
+  server answers; the old content dims until the new content is there.
 - No pull-to-refresh: a "Vernieuwen" button with "Bijgewerkt om {time}" in the header.
   It asks the server first (`lib/net/refresh.ts`), so without internet the page stays.
 - Back: phone is a text link "Terug naar {plek}", desktop (xl) is a breadcrumb. It
@@ -162,8 +164,9 @@ Glossary (one word per concept; `packages/i18n/src/terminology.test.ts` guards i
   text. A page that is also in the sidebar has a way back on phones only
   (`back.phoneOnly`).
 - The browser's back button does what "Terug" does, also inside the correction wizard:
-  one step back, everything filled in kept. A saved form replaces its own entry, so back
-  never returns to a finished form.
+  one step back, everything filled in kept. What is finished replaces its own entry (a
+  saved form, a used login code, a chosen location or organization, a paired tablet), so
+  back never opens it again.
 - Navigation lists are task cards (icon, title, one line), not inset groups; a chevron
   only on a row that goes to another screen, an action label ("Wijzigen") otherwise.
 - A row that opens its detail says so: "Bekijken" as the last cell of a table

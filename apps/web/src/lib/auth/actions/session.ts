@@ -1,6 +1,6 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 
 import { env } from "@/lib/env.server";
@@ -48,5 +48,6 @@ export async function chooseOrganization(formData: FormData): Promise<never> {
       ORG_TTL_SECONDS,
     );
   }
-  redirect("/start");
+  // Like the location picker: "back" goes past the choice, not to it.
+  redirect("/start", RedirectType.replace);
 }

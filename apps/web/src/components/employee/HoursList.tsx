@@ -46,6 +46,8 @@ function detailNotes(day: HoursDay): string | null {
 export function HoursList({ days }: HoursListProps) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const selected = days.find((day) => day.key === selectedKey) ?? null;
+  // Another week: the choice is gone, and does not come back with this one.
+  if (selectedKey !== null && selected === null) setSelectedKey(null);
   const listRef = useRef<HTMLUListElement>(null);
   const previousKey = useRef<string | null>(null);
 
@@ -78,7 +80,7 @@ export function HoursList({ days }: HoursListProps) {
         <ul
           ref={listRef}
           aria-label={t("hours.tableLabel")}
-          className="flex flex-col gap-2 @[43rem]:gap-1"
+          className="flex flex-col gap-2 @[43.5rem]:gap-1"
         >
           {days.map((day) => (
             <li key={day.key} data-day={day.key}>

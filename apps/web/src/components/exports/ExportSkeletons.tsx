@@ -27,32 +27,34 @@ export function ExportFormSkeleton() {
   );
 }
 
-/** The export history: heading, toolbar, rows below 1024px, the table above. */
+/** The export history: heading, toolbar, and rows or the table by the list's own width. */
 export function ExportHistorySkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <SkeletonRegion className="flex flex-col gap-5">
       <h2 className="text-section">{t("exports.listHeading")}</h2>
       <SkeletonToolbar search={false} />
-      <div className="lg:hidden">
-        <SkeletonList rows={Math.min(rows, 3)} subtitle />
-      </div>
-      <div className="hidden lg:block">
-        <SkeletonTable
-          label={t("exports.listHeading")}
-          rows={rows}
-          columns={[
-            { header: t("exports.periodColumn") },
-            { header: t("exports.sitesColumn"), twoLines: true },
-            { header: t("exports.rowsColumn"), align: "right", width: "w-8" },
-            { header: t("exports.createdColumn"), twoLines: true },
-            { header: t("exports.hashColumn"), twoLines: true },
-            {
-              header: t("exports.downloadColumn"),
-              twoLines: true,
-              className: "w-68",
-            },
-          ]}
-        />
+      <div className="@container">
+        <div className="@min-[57rem]:hidden">
+          <SkeletonList rows={Math.min(rows, 3)} subtitle />
+        </div>
+        <div className="hidden @min-[57rem]:block">
+          <SkeletonTable
+            label={t("exports.listHeading")}
+            rows={rows}
+            columns={[
+              { header: t("exports.periodColumn") },
+              { header: t("exports.sitesColumn"), twoLines: true },
+              { header: t("exports.rowsColumn"), align: "right", width: "w-8" },
+              { header: t("exports.createdColumn"), twoLines: true },
+              { header: t("exports.hashColumn"), twoLines: true },
+              {
+                header: t("exports.downloadColumn"),
+                twoLines: true,
+                className: "w-72",
+              },
+            ]}
+          />
+        </div>
       </div>
     </SkeletonRegion>
   );

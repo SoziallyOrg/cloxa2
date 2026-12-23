@@ -7,6 +7,7 @@ import { formatBrusselsDate, t, type CatalogKey } from "@cloxa/i18n";
 
 import { callAction } from "@/lib/actions/call";
 import type { ExportFormInput } from "@/lib/exports/form";
+import { isFilteredHere } from "@/lib/nav/address";
 
 import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
@@ -31,6 +32,8 @@ export interface ExportFormProps {
 }
 
 type Pick = "previous" | "this" | "custom";
+
+const EXPORTS_PATH = "/manage/meer/exports";
 
 // Noon UTC is the same calendar day in Brussels all year round.
 const day = (key: string) =>
@@ -102,7 +105,7 @@ export function ExportForm({
     }
     setDone(true);
     // The history's filters could hide the new export: back to the plain list.
-    router.replace("/manage/meer/exports", { scroll: false });
+    if (isFilteredHere(EXPORTS_PATH)) router.replace(EXPORTS_PATH, { scroll: false });
     router.refresh();
   }
 

@@ -1,13 +1,13 @@
 /**
  * "Nieuw antwoord" without a database column: this device remembers the
- * newest decision the employee has looked at (`decided_at` of a request that
- * is no longer pending, manager-made changes included). A decision newer than
- * that is unseen. Device-local on purpose for the pilot.
+ * newest answer the employee has looked at (`decided_at` of an own question that
+ * is no longer pending). An answer newer than that is unseen. Device-local on
+ * purpose for the pilot.
  *
- * A manager's change of the employee's hours is also kept one by one: it only
- * counts as seen once it was really on screen (its card on Klok, closed with
- * "Ik heb het gezien", or its item on Vragen). A date would also cover changes
- * that never were.
+ * A manager's change of the employee's hours is no answer: those are kept one by
+ * one, and each counts as seen once it was really on screen (its card on Klok,
+ * closed with "Ik heb het gezien", or its item on Vragen). One date for both
+ * would also cover an answer or a change that never was.
  */
 
 export const SEEN_EVENT = "cloxa:vragenSeen";
@@ -16,7 +16,7 @@ export function seenKey(employeeId: string): string {
   return `cloxa.vragenSeen.${employeeId}`;
 }
 
-/** True when the newest decision is later than the one last seen here. */
+/** True when the newest answer is later than the one last seen here. */
 export function hasUnseenAnswer(
   latestDecidedAt: string | null,
   seenAt: string | null,
@@ -79,13 +79,6 @@ export function writeSeen(employeeId: string, latestDecidedAt: string): void {
     window.dispatchEvent(new Event(SEEN_EVENT));
   } catch {
     // No storage: the marker simply stays.
-  }
-}
-
-/** Moves the marker forward only: an older card must not bring the dot back. */
-export function markDecisionSeen(employeeId: string, decidedAt: string): void {
-  if (hasUnseenAnswer(decidedAt, readSeen(employeeId))) {
-    writeSeen(employeeId, decidedAt);
   }
 }
 

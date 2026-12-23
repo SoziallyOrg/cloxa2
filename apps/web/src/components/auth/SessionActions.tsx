@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { LogOut, MonitorSmartphone } from "lucide-react";
 
 import { t, type CatalogKey } from "@cloxa/i18n";
@@ -153,36 +154,38 @@ export function useSignOut(queuedCount: () => Promise<number>) {
           .filter(Boolean)
           .join(" ");
 
-  const alert = (
-    <Alert
-      key={question?.id ?? 0}
-      open={question !== null}
-      onClose={() =>
-        setQuestion((current) => (current?.id === question?.id ? null : current))
-      }
-      title={
-        failed
-          ? t("session.logoutFailedTitle")
-          : everywhere
-            ? t("session.logoutEverywhere")
-            : t("session.logout")
-      }
-      message={message}
-      confirmLabel={
-        failed
-          ? t("errors.retry")
-          : everywhere
-            ? t("session.logoutEverywhere")
-            : t("offline.signOutAnyway")
-      }
-      cancelLabel={t("offline.signOutCancel")}
-      destructive={!failed}
-      onConfirm={() => {
-        const scope = question?.scope ?? "local";
-        startTransition(() => run(scope));
-      }}
-    />
-  );
+  // At the end of the page: the sidebar it was asked from is hidden in a narrow
+  // window, and a hidden dialog would leave a page that reacts to nothing.
+  const alert = question
+    ? createPortal(
+        <Alert
+          key={question.id}
+          open
+          onClose={() =>
+            setQuestion((current) => (current?.id === question.id ? null : current))
+          }
+          title={
+            failed
+              ? t("session.logoutFailedTitle")
+              : everywhere
+                ? t("session.logoutEverywhere")
+                : t("session.logout")
+          }
+          message={message}
+          confirmLabel={
+            failed
+              ? t("errors.retry")
+              : everywhere
+                ? t("session.logoutEverywhere")
+                : t("offline.signOutAnyway")
+          }
+          cancelLabel={t("offline.signOutCancel")}
+          destructive={!failed}
+          onConfirm={() => startTransition(() => run(question.scope))}
+        />,
+        document.body,
+      )
+    : null;
 
   return { pending, press, alert };
 }

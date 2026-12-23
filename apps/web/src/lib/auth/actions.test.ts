@@ -49,8 +49,9 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
 }));
 vi.mock("next/navigation", () => ({
-  redirect: (url: string) => {
-    throw new Error(`REDIRECT ${url}`);
+  RedirectType: { push: "push", replace: "replace" },
+  redirect: (url: string, type?: string) => {
+    throw new Error(`REDIRECT ${url}${type ? ` ${type}` : ""}`);
   },
 }));
 vi.mock("next/server", () => ({
@@ -153,7 +154,8 @@ describe("/auth/confirm", () => {
       ),
     );
     expect(state.verifyOtp).toHaveBeenCalledWith({ token_hash: TOKEN, type: "email" });
-    expect(result).toBe("REDIRECT /app");
+    // A used link never comes back with the browser's back button.
+    expect(result).toBe("REDIRECT /app replace");
     // Successes never count against the link limits.
     expect(state.linkFailures).toBe(0);
   });
@@ -165,7 +167,7 @@ describe("/auth/confirm", () => {
         form({ token_hash: TOKEN, type: "invite", next: "https://evil.example/app" }),
       ),
     );
-    expect(result).toBe("REDIRECT /start");
+    expect(result).toBe("REDIRECT /start replace");
   });
 
   it("POST is rate limited per IP and then spends no token", async () => {
@@ -182,7 +184,7 @@ describe("/auth/confirm", () => {
     const result = await outcome(() =>
       confirmEmailLink(INITIAL, form({ token_hash: TOKEN, type: "email" })),
     );
-    expect(result).toBe("REDIRECT /login?fout=link");
+    expect(result).toBe("REDIRECT /login?fout=link replace");
     expect(state.linkFailures).toBe(1);
   });
 
@@ -245,7 +247,7 @@ describe("requestCode", () => {
       token: "123456",
       type: "email",
     });
-    expect(result).toBe("REDIRECT /start");
+    expect(result).toBe("REDIRECT /start replace");
   });
 });
 
@@ -271,7 +273,7 @@ describe("Turnstile (when both keys are set)", () => {
       await outcome(() =>
         confirmEmailLink(INITIAL, form({ token_hash: TOKEN, type: "email" })),
       ),
-    ).toBe("REDIRECT /start");
+    ).toBe("REDIRECT /start replace");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

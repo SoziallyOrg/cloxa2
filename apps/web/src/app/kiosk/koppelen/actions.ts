@@ -1,6 +1,6 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 
 import { kioskPair, type KioskPairResult } from "@cloxa/db";
 import { t } from "@cloxa/i18n";
@@ -31,5 +31,6 @@ export async function pairKioskAction(
   if (!result.ok) return { error: t(pairErrorKey(result.error)) };
 
   await setKioskSecret(result.deviceSecret);
-  redirect("/kiosk");
+  // Replaces this step: a paired tablet has no way back to the code field.
+  redirect("/kiosk", RedirectType.replace);
 }

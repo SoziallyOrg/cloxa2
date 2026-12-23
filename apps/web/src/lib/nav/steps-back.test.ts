@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { stepsBack } from "./steps-back";
+import { isRightBefore, stepsBack } from "./steps-back";
 
 const at = (path: string) => ({ url: `https://cloxa.test${path}` });
 
@@ -28,5 +28,23 @@ describe("stepsBack", () => {
 
   it("does not guess when the browser hides an address", () => {
     expect(stepsBack([at("/a"), { url: null }, at("/p/1")], 2, "/a")).toBe(0);
+  });
+});
+
+describe("isRightBefore", () => {
+  const list = "https://cloxa.test/app/vragen";
+
+  it("is true only for the very same address", () => {
+    expect(isRightBefore([at("/app/vragen"), at("/form")], 1, list)).toBe(true);
+    expect(isRightBefore([at("/app/vragen?status=open"), at("/form")], 1, list)).toBe(
+      false,
+    );
+  });
+
+  it("is false for an older entry, or for the first one", () => {
+    expect(isRightBefore([at("/app/vragen"), at("/app/uren"), at("/f")], 2, list)).toBe(
+      false,
+    );
+    expect(isRightBefore([at("/form")], 0, list)).toBe(false);
   });
 });

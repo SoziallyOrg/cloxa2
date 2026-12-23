@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 
 import type { ShiftState } from "@cloxa/domain";
@@ -109,12 +109,13 @@ const siteIdSchema = z.uuid();
  * Remembers the employee's chosen site, after checking it's really theirs.
  * Never mid-shift: while a shift is open the site stays the shift's own, so a
  * stale picker (another tab) is refused and Klok shows why
- * (`sitePicker.changeBlocked`).
+ * (`sitePicker.changeBlocked`). Klok takes the picker's place in the history:
+ * "back" never asks again where somebody works.
  */
 export async function chooseSiteAction(formData: FormData): Promise<void> {
   const context = await requireEmployeeArea();
   const parsed = siteIdSchema.safeParse(formData.get("siteId"));
-  if (!parsed.success) redirect("/app");
+  if (!parsed.success) redirect("/app", RedirectType.replace);
 
   const supabase = await createClient();
   let sites: Awaited<ReturnType<typeof loadClockingSites>>;
@@ -125,7 +126,7 @@ export async function chooseSiteAction(formData: FormData): Promise<void> {
       myStatus(supabase),
     ]);
   } catch {
-    redirect("/app");
+    redirect("/app", RedirectType.replace);
   }
 
   const status = statusForEmployee(statusRows, context.employeeId);
@@ -135,8 +136,8 @@ export async function chooseSiteAction(formData: FormData): Promise<void> {
     openShiftSiteId: status?.last_event_site_id ?? null,
     siteId: parsed.data,
   });
-  if (!allowed) redirect("/app");
+  if (!allowed) redirect("/app", RedirectType.replace);
 
   await setChosenSiteId(parsed.data);
-  redirect("/app");
+  redirect("/app", RedirectType.replace);
 }

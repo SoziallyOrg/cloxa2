@@ -1,7 +1,7 @@
 "use server";
 
 import type { Route } from "next";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 
 import { t } from "@cloxa/i18n";
 
@@ -27,7 +27,8 @@ export async function confirmEmailLink(
   const tokenHash = parseTokenHash(formData.get("token_hash"));
   const type = parseConfirmType(formData.get("type"));
   const next = safeNextPath(formData.get("next")) ?? "/start";
-  if (!tokenHash || !type) redirect("/login?fout=link");
+  // A link works once: every way out of here replaces it in the history.
+  if (!tokenHash || !type) redirect("/login?fout=link", RedirectType.replace);
 
   const attempt = await checkLinkVerify();
   if (attempt.kind === "unavailable") return { error: t("login.unavailable") };
@@ -49,9 +50,9 @@ export async function confirmEmailLink(
       return { error: t("login.unavailable") };
     }
     await recordLinkFailure();
-    redirect("/login?fout=link");
+    redirect("/login?fout=link", RedirectType.replace);
   }
 
   // Passwordless app: a recovery link simply signs the user in.
-  redirect(next as Route);
+  redirect(next as Route, RedirectType.replace);
 }

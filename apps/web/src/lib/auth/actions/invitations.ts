@@ -1,6 +1,6 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 
 import { acceptInvitation, declineInvitation } from "@cloxa/db";
@@ -18,13 +18,13 @@ async function answer(
 ): Promise<never> {
   await requireSignedIn();
   const parsed = invitationId.safeParse(formData.get("invitationId"));
-  if (!parsed.success) redirect("/kies-organisatie?fout=1");
+  if (!parsed.success) redirect("/kies-organisatie?fout=1", RedirectType.replace);
   try {
     await run(parsed.data);
   } catch {
-    redirect("/kies-organisatie?fout=1");
+    redirect("/kies-organisatie?fout=1", RedirectType.replace);
   }
-  redirect("/start");
+  redirect("/start", RedirectType.replace);
 }
 
 /** The invitee accepts one invitation. The database checks that it is theirs and still open. */

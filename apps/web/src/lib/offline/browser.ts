@@ -7,6 +7,10 @@ import { indexedDbQueueStorage, pendingFor } from "./queue";
 
 /** Must match `CACHE` in `public/sw.js`. */
 export const SHELL_CACHE = "cloxa-shell-v1";
+/** The clock screen, and the worker's scope. */
+const SHELL_PATH = "/app";
+/** The message `public/sw.js` answers with a new copy of that screen. */
+const RENEW_SHELL = "renew-shell";
 
 /**
  * Queueing needs IndexedDB (the queue) and service workers (so the clock
@@ -26,9 +30,33 @@ export function supportsOfflineQueue(): boolean {
 export async function registerShellWorker(): Promise<void> {
   if (!supportsOfflineQueue()) return;
   try {
-    await navigator.serviceWorker.register("/sw.js", { scope: "/app" });
+    await navigator.serviceWorker.register("/sw.js", { scope: SHELL_PATH });
   } catch {
     // Offline shell unavailable (e.g. private mode); clocking still works online.
+  }
+}
+
+/**
+ * Asks the worker to fetch its copy of the clock screen again, because what it
+ * says has changed. Works from every page (Beheer too). True once it is up to
+ * date, also when there was no copy; false without a connection.
+ */
+export async function renewShellCopy(): Promise<boolean> {
+  if (!supportsOfflineQueue()) return true;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration(SHELL_PATH);
+    const worker = registration?.active;
+    if (!worker) return true;
+    const { port1, port2 } = new MessageChannel();
+    return await new Promise<boolean>((resolve) => {
+      port1.onmessage = (event) => {
+        port1.close();
+        resolve(event.data === true);
+      };
+      worker.postMessage(RENEW_SHELL, [port2]);
+    });
+  } catch {
+    return false;
   }
 }
 

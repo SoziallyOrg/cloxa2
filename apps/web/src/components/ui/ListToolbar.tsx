@@ -285,7 +285,7 @@ function SortSelect({ sort }: { sort: ToolbarSort }) {
   const id = useId();
   const current = `${values.sort ?? ""}:${values.dir ?? ""}`;
   return (
-    <div className={cx("w-full md:w-60", sort.mobileOnly && "lg:hidden")}>
+    <div className={cx("w-full md:w-80", sort.mobileOnly && "lg:hidden")}>
       <label htmlFor={id} className="sr-only">
         {t("list.sortLabel")}
       </label>

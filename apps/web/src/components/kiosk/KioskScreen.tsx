@@ -284,7 +284,7 @@ export function KioskScreen({ employees }: KioskScreenProps) {
       <div
         role="status"
         className={cx(
-          "flex min-h-dvh flex-col items-center justify-center gap-8 p-6 text-center motion-safe:animate-fade-in",
+          "flex min-h-dvh flex-col items-center justify-center gap-8 p-6 text-center",
           tone.block,
         )}
       >

@@ -1,6 +1,6 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 
 import { t } from "@cloxa/i18n";
@@ -39,7 +39,10 @@ async function limited(context: MemberContext): Promise<FormState | null> {
   return null;
 }
 
-/** A verified factor starts the idle clock and lands the manager in `/manage`. */
+/**
+ * A verified factor starts the idle clock and lands the manager in `/manage`.
+ * Every redirect here replaces the step it ends: "back" never opens it again.
+ */
 async function finishVerification(context: MemberContext): Promise<never> {
   await resetUserAttempts(context.claims.userId);
   await setCloxaCookie(
@@ -47,7 +50,7 @@ async function finishVerification(context: MemberContext): Promise<never> {
     mintActivity(context.claims.userId, env.FLOW_COOKIE_SECRET),
     IDLE_TIMEOUT_SECONDS,
   );
-  redirect("/manage");
+  redirect("/manage", RedirectType.replace);
 }
 
 /** Creates a fresh TOTP factor and returns its QR code, secret and app link. */
@@ -58,7 +61,7 @@ export async function startEnrolment(): Promise<EnrolState> {
   const { data: factors, error: listError } = await supabase.auth.mfa.listFactors();
   if (listError) return { error: t("mfa.setupFailed"), enrolment: null };
   if (factors.totp.some((factor) => factor.status === "verified")) {
-    redirect("/manage/beveiliging/controle");
+    redirect("/manage/beveiliging/controle", RedirectType.replace);
   }
 
   // Abandoned attempts leave unverified factors behind; start clean.
@@ -108,7 +111,7 @@ export async function confirmEnrolment(
   const { data: factors, error: listError } = await supabase.auth.mfa.listFactors();
   if (listError) return { error: t("mfa.setupFailed") };
   if (factors.totp.some((factor) => factor.status === "verified")) {
-    redirect("/manage/beveiliging/controle");
+    redirect("/manage/beveiliging/controle", RedirectType.replace);
   }
 
   const blocked = await limited(context);
@@ -149,7 +152,7 @@ export async function verifyTotp(
   const { data: factors, error: listError } = await supabase.auth.mfa.listFactors();
   if (listError) return { error: t("login.unavailable") };
   const factor = factors.totp.find((candidate) => candidate.status === "verified");
-  if (!factor) redirect("/manage/beveiliging/instellen");
+  if (!factor) redirect("/manage/beveiliging/instellen", RedirectType.replace);
 
   const blocked = await limited(context);
   if (blocked) return blocked;

@@ -36,11 +36,11 @@ import {
   ReinstateSection,
   SignOutSection,
 } from "@/components/manage/EmploymentActions";
+import { ArrivalNotice } from "@/components/ui/ArrivalNotice";
 import { buttonClassName } from "@/components/ui/Button";
 import { nextCount, pageLimit, parseListParams } from "@/lib/list/filter-state";
 import { ListItem, Row, Section } from "@/components/ui/List";
 import { SkeletonList, SkeletonRegion } from "@/components/ui/Skeleton";
-import { Notice } from "@/components/ui/Notice";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
 import { PartBoundary } from "@/components/ui/PartBoundary";
@@ -145,7 +145,11 @@ async function loadAppAccess(
 }
 
 const CORRECTIONS_PAGE = 30;
-const CORRECTIONS_MORE = { kind: "count", max: 10 } as const;
+// Not `meer`: Vragen counts its own pages with that, and its filters are in this
+// address too ("Terug naar Vragen").
+const CORRECTIONS_SPEC = { correcties: { kind: "count", max: 10 } } as const;
+/** Said once on arrival (`ArrivalNotice`): no link carries them on. */
+const ARRIVAL_PARAMS = ["gecorrigeerd", "uitgenodigd"];
 
 /** This same page with one more page of corrections; the other query values stay as they are. */
 function moreCorrectionsHref(
@@ -156,9 +160,12 @@ function moreCorrectionsHref(
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     const first = Array.isArray(value) ? value[0] : value;
-    if (first !== undefined && key !== "meer") params.set(key, first);
+    if (first === undefined || key === "correcties" || ARRIVAL_PARAMS.includes(key)) {
+      continue;
+    }
+    params.set(key, first);
   }
-  if (next) params.set("meer", next);
+  if (next) params.set("correcties", next);
   return `/manage/medewerker/${id}?${params.toString()}` as Route;
 }
 
@@ -265,7 +272,7 @@ export default async function ManageEmployeeDetailPage({
   const todayKey = brusselsDayKey(now);
   const toKey = brusselsDayKey(now + SCHEDULE_DAYS_AHEAD * DAY_MS);
   const query = await searchParams;
-  const corrections = parseListParams({ meer: CORRECTIONS_MORE }, query);
+  const { correcties } = parseListParams(CORRECTIONS_SPEC, query);
 
   // The plan of the next days has its own section: the read starts now but
   // nothing waits for it here; the section streams in under its own Suspense
@@ -286,6 +293,7 @@ export default async function ManageEmployeeDetailPage({
     // refuses for them anyway): an owner is never offered "Uit dienst".
     { data: targetMembership },
     { data: loadedCorrections, error: correctionsError },
+    { count: pendingCount, error: pendingError },
     { data: pinRow, error: pinError },
     { data: openInvitation, error: invitationError },
     appAccess,
@@ -317,7 +325,15 @@ export default async function ManageEmployeeDetailPage({
       .order("created_at", { ascending: false })
       // The id breaks ties, so "meer tonen" never repeats or skips a row.
       .order("id", { ascending: false })
-      .limit(pageLimit(corrections.meer, CORRECTIONS_PAGE)),
+      .limit(pageLimit(correcties, CORRECTIONS_PAGE)),
+    // Counted apart: an open question can be older than the page loaded above,
+    // and "Uit dienst" warns about it.
+    supabase
+      .from("correction_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", context.membership.organizationId)
+      .eq("employee_id", employee.id)
+      .eq("status", "pending"),
     supabase
       .from("employee_pins")
       .select("set_at")
@@ -364,7 +380,10 @@ export default async function ManageEmployeeDetailPage({
   if (correctionsError) {
     throw new Error(`correction_requests_unavailable:${correctionsError.code}`);
   }
-  const correctionsShown = CORRECTIONS_PAGE * Number(corrections.meer ?? 1);
+  if (pendingError) {
+    throw new Error(`correction_requests_unavailable:${pendingError.code}`);
+  }
+  const correctionsShown = CORRECTIONS_PAGE * Number(correcties ?? 1);
   const moreCorrections = loadedCorrections.length > correctionsShown;
   const correctionRows = loadedCorrections.slice(0, correctionsShown);
   if (pinError) throw new Error(`employee_pins_unavailable:${pinError.code}`);
@@ -605,16 +624,20 @@ export default async function ManageEmployeeDetailPage({
       {/* Two columns from 1280px: hours and plan right, facts and actions left.
           On a phone the hours come first. */}
       {justInvited ? (
-        <div className="px-gutter pb-5 md:px-gutter-desktop">
-          <Notice tone="success">{t("manageTeam.invited")}</Notice>
-        </div>
+        <ArrivalNotice
+          param="uitgenodigd"
+          className="px-gutter pb-5 md:px-gutter-desktop"
+        >
+          {t("manageTeam.invited")}
+        </ArrivalNotice>
       ) : null}
       {justCorrected ? (
-        <div className="px-gutter pb-5 md:px-gutter-desktop">
-          <Notice tone="success">
-            {t("manageCorrection.saved", { name: employee.display_name })}
-          </Notice>
-        </div>
+        <ArrivalNotice
+          param="gecorrigeerd"
+          className="px-gutter pb-5 md:px-gutter-desktop"
+        >
+          {t("manageCorrection.saved", { name: employee.display_name })}
+        </ArrivalNotice>
       ) : null}
       <div className="grid gap-7 px-gutter pb-10 md:px-gutter-desktop xl:grid-cols-2 xl:items-start">
         <div className="order-1 flex flex-col gap-7 xl:order-2">
@@ -777,13 +800,9 @@ export default async function ManageEmployeeDetailPage({
               })}
             </Section>
           ) : null}
-          {moreCorrections && nextCount(corrections.meer, 10) ? (
+          {moreCorrections && nextCount(correcties, 10) ? (
             <Link
-              href={moreCorrectionsHref(
-                employee.id,
-                query,
-                nextCount(corrections.meer, 10),
-              )}
+              href={moreCorrectionsHref(employee.id, query, nextCount(correcties, 10))}
               replace
               scroll={false}
               className={buttonClassName("secondary", "md")}
@@ -1027,9 +1046,7 @@ export default async function ManageEmployeeDetailPage({
               lines={offboardConfirmLines({
                 name: employee.display_name,
                 organizationName: context.membership.organizationName,
-                pendingRequests: correctionRows.filter(
-                  (row) => row.status === "pending",
-                ).length,
+                pendingRequests: pendingCount ?? 0,
                 hasLogin: employee.user_id !== null,
                 hasPin: pinRow !== null,
                 retentionYears: effectiveRetentionYears(organization?.settings),

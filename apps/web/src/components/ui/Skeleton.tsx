@@ -271,7 +271,7 @@ export function SkeletonToolbar({
             <Skeleton className="h-4 w-28" />
           </span>
           {sort ? (
-            <span className={cx(FIELD, "block w-full md:w-60 lg:hidden")} />
+            <span className={cx(FIELD, "block w-full md:w-80 lg:hidden")} />
           ) : null}
         </div>
       ) : null}

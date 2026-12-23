@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 
@@ -36,6 +35,7 @@ import {
 } from "@/lib/corrections/screens";
 
 import { ErrorNotice } from "../ui/ActionError";
+import { BackNavLink } from "../ui/BackNavLink";
 import { Button, buttonClassName } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { error as errorHaptic, tap } from "../ui/haptics";
@@ -337,13 +337,13 @@ export function CorrectionForm({
               </p>
             </div>
             <BottomAction>
-              <Link
+              <BackNavLink
                 href="/app/vragen"
-                replace
+                finished
                 className={buttonClassName("primary", "md", true)}
               >
                 {t("correctionForm.toQuestions")}
-              </Link>
+              </BackNavLink>
             </BottomAction>
           </>
         ) : (

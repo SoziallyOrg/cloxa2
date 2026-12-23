@@ -15,13 +15,23 @@ export default function EmployeeNoticeLoading() {
       />
       <SkeletonRegion className="flex flex-col gap-7 px-gutter pb-10 md:px-gutter-desktop lg:max-w-readable">
         <div className="rounded-group bg-surface p-5">
-          <Skeleton className="h-5 w-48" />
-          <SkeletonText lines={2} className="mt-2" />
+          <p className="text-headline text-attention">
+            {t("employeeNotice.conceptTitle")}
+          </p>
+          <p className="mt-1 text-subhead text-ink-2">
+            {t("employeeNotice.conceptNote")}
+          </p>
         </div>
-        <div>
-          <Skeleton className="h-5 w-40" />
-          <SkeletonText lines={2} className="mt-2" />
-        </div>
+        <section>
+          <h2 className="text-headline">{t("employeeNotice.featuresHeading")}</h2>
+          {/* Whether the text covers working from home depends on the company. */}
+          <span className="mt-1 flex h-[21px] items-center">
+            <Skeleton className="h-4 w-64" />
+          </span>
+          <p className="mt-2 text-subhead text-ink-2">
+            {t("employeeNotice.workRegulations")}
+          </p>
+        </section>
         <div className="flex flex-wrap gap-3">
           <Skeleton className="h-control w-40 rounded-control" />
           <Skeleton className="h-control w-40 rounded-control" />

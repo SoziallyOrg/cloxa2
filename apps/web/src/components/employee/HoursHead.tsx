@@ -10,7 +10,7 @@ export function HoursHead() {
   return (
     <div
       aria-hidden="true"
-      className={cx("hidden gap-x-3 px-4 pb-2 @[43rem]:grid", HOURS_TABLE_COLUMNS)}
+      className={cx("hidden gap-x-3 px-4 pb-2 @[43.5rem]:grid", HOURS_TABLE_COLUMNS)}
     >
       <span className={CELL}>{t("hours.colDay")}</span>
       <span className={CELL}>{t("hours.colStart")}</span>

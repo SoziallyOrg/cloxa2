@@ -83,7 +83,7 @@ export function WeekPager({
         <Link
           href={currentHref as Route}
           scroll={false}
-          className={cx(buttonClassName("plain", "sm"), "-mx-3 text-forest")}
+          className={cx(buttonClassName("plain", "sm"), "-mx-3 text-forest!")}
         >
           {t(words.current)}
         </Link>
@@ -107,7 +107,7 @@ function Step({
 }) {
   const className = cx(
     buttonClassName("secondary", "sm"),
-    "min-w-touch-target gap-2",
+    "min-w-touch-target gap-2!",
     after && "flex-row-reverse",
   );
   const words = (
