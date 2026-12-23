@@ -1,6 +1,6 @@
 # Cloxa — status
 
-Updated 2026-12-22. Older decisions and rounds: `docs/history.md`.
+Updated 2026-12-24. Older decisions and rounds: `docs/history.md`.
 
 ## Goal & direction
 
@@ -35,13 +35,13 @@ Updated 2026-12-22. Older decisions and rounds: `docs/history.md`.
 
 ## Done (recent)
 
-- 2026-12-22, page by page (P59): every page at eight window sizes, every dropdown and
-  panel, every link and the way back, checked by an automatic walk plus reviews, and
-  fixed. The main ones: filters, week and scroll position survive "Terug"; the browser's
-  back button works inside the correction wizard; decisions happen in the card; loading
-  screens have the shape of their page; one week switcher; "Bekijken" on rows that open;
-  exports, Vandaag and Week read planned hours in full for larger teams (they were cut
-  at 1000 rows since 2026-12-15, before anything was live).
+- 2026-12-24, page by page (P59): every page at eight window sizes, every dropdown and
+  panel, every link and the way back, checked by an automatic walk in a real Chrome plus
+  reviews, and fixed. The main ones: filters, week and scroll position survive "Terug";
+  the browser's back button works inside the correction wizard; decisions happen in the
+  card; loading screens have the shape of their page; one week switcher; "Bekijken" on
+  rows that open; exports, Vandaag and Week read planned hours in full for larger teams
+  (they were cut at 1000 rows since 2026-12-15, before anything was live).
 - 2026-12-22, wide pages (P60): every page uses the whole width of a large screen
   (`docs/design.md` "Layout"): settings, modules and locations as cards, the weekly
   schedule as one card, and what helps with a task beside it.
@@ -57,7 +57,7 @@ Updated 2026-12-22. Older decisions and rounds: `docs/history.md`.
 ## Next steps (before go-live)
 
 1. Owner tests round 3 (private page https://claude.ai/artifact/QRvoREb2om1iDkmo4meT2G,
-   42 tests, a short round of 22); Claude reads the answers there and fixes what comes
+   43 tests, a short round of 23); Claude reads the answers there and fixes what comes
    out.
 2. Owner: merge and deploy SoziallyOrg/sozially-hq#66, the HQ and Cloxa event secrets,
    one external pinger.
