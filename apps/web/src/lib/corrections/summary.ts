@@ -87,7 +87,11 @@ export function correctionFacts(
             ),
     },
     { labelKey: "correctionForm.summaryDay", value: dayLabel },
-    { labelKey: "correctionForm.summaryMoment", value: momentOf(input) },
+    // A moment can be filled in ahead for the first day: no answer before the day is one.
+    {
+      labelKey: "correctionForm.summaryMoment",
+      value: dayLabel === null ? null : momentOf(input),
+    },
   ];
   if (state.kind === "add" && isPairChoice(state.eventType)) {
     const end = addInstants(state)?.[1];

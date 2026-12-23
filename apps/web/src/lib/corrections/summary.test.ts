@@ -48,6 +48,16 @@ describe("correctionFacts", () => {
     });
   });
 
+  it("names no moment before the day is chosen", () => {
+    const facts = correctionFacts({
+      state: state({ kind: "adjust", targetEventId: "out" }),
+      targets: [clockOut],
+      dayLabel: null,
+      manager: false,
+    });
+    expect(facts.find(({ labelKey }) => t(labelKey) === "Moment")?.value).toBeNull();
+  });
+
   it("names both ends of a pair, with the day of the end when it is another one", () => {
     expect(
       values({

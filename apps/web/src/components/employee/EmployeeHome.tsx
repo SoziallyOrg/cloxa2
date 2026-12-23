@@ -74,7 +74,7 @@ function FactRows({ rows }: { rows: readonly HeroRow[] }) {
       {rows.map((row) => (
         <li key={row.key} className={WHITE_ROW}>
           <span className="text-body">{row.label}</span>
-          <span className="text-right text-body font-bold tabular-nums">
+          <span className="text-right text-body font-bold whitespace-nowrap tabular-nums">
             {row.value}
           </span>
         </li>
@@ -157,7 +157,7 @@ export function EmployeeHome({
   const weekWorked = week ? week.closedWorkedMs + hero.liveWorkedMs : null;
 
   return (
-    <div className="flex flex-1 flex-col lg:grid lg:grid-cols-[420px_minmax(0,1fr)] lg:content-start lg:items-start lg:gap-8 lg:p-8">
+    <div className="flex flex-1 flex-col lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:content-start lg:items-start lg:gap-8 lg:p-8 xl:grid-cols-[420px_minmax(0,1fr)]">
       <h1 className="sr-only">{t("app.heading")}</h1>
 
       <div className="flex flex-col gap-4">

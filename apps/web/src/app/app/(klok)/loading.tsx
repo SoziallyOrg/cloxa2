@@ -29,7 +29,7 @@ export default function KlokLoading() {
       <div className="flex flex-1 flex-col">
         <SkeletonRegion
           fill
-          className="lg:grid lg:grid-cols-[420px_minmax(0,1fr)] lg:content-start lg:items-start lg:gap-8 lg:p-8"
+          className="lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:content-start lg:items-start lg:gap-8 lg:p-8 xl:grid-cols-[420px_minmax(0,1fr)]"
         >
           <div className="flex flex-col gap-4">
             <div className="flex flex-col rounded-b-hero bg-card pt-[calc(env(safe-area-inset-top)+5.5rem)] pb-6 shadow-card md:pt-8 lg:rounded-clock">

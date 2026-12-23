@@ -16,6 +16,10 @@ const SETTLED = { timeout: 20_000 };
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
+/** Only the clock on screen: while a page streams in, a hidden copy is there too. */
+const working = (page: Page) =>
+  page.getByText("Je werkt", { exact: true }).filter({ visible: true });
+
 async function ensureOff(page: Page): Promise<void> {
   const start = button(page, "Start werk");
   const stop = button(page, "Stop werk");
@@ -51,14 +55,14 @@ test("a clock-in made offline is kept, synced when back online and marked offlin
     page.getByRole("status").filter({ hasText: "Gestart om" }),
   ).toContainText("Bewaard op je toestel, wordt verstuurd zodra je verbinding hebt.");
   await expect(page.getByText("Nog niet verstuurd")).toBeVisible();
-  await expect(page.getByText("Je werkt", { exact: true })).toBeVisible(SETTLED);
+  await expect(working(page)).toBeVisible(SETTLED);
   await expect(page.getByText(/^sinds \d{1,2}[:.]\d{2}$/)).toBeVisible();
 
   // Back online: the queue syncs by itself and the badge goes away.
   await context.setOffline(false);
   await expect(page.getByText("Nog niet verstuurd")).toHaveCount(0, SETTLED);
   await page.reload();
-  await expect(page.getByText("Je werkt", { exact: true })).toBeVisible();
+  await expect(working(page)).toBeVisible();
   await expect(button(page, "Stop werk")).toBeVisible();
 
   // Mijn uren: the open shift carries the offline badge.
@@ -95,9 +99,15 @@ test("another page opened without internet leads to the clock screen as it is no
   await loginWithEmailCode(page, EMPLOYEE);
   await expect(page).toHaveURL(/\/app$/);
   await ensureOff(page);
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-  });
+  // Not `serviceWorker.ready`: that one waits for the address the tab was opened on.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async () =>
+          (await navigator.serviceWorker.getRegistration("/app"))?.active?.state,
+      ),
+    )
+    .toBe("activated");
   // The first visit through the worker keeps the clock screen on the device.
   await page.reload();
   await expect(button(page, "Start werk")).toBeVisible();
@@ -105,7 +115,7 @@ test("another page opened without internet leads to the clock screen as it is no
 
   // The kept screen follows a press made with a connection.
   await button(page, "Start werk").click();
-  await expect(page.getByText("Je werkt", { exact: true })).toBeVisible(SETTLED);
+  await expect(working(page)).toBeVisible(SETTLED);
   await expect.poll(() => keptScreen(page), SETTLED).toContain("Stop werk");
 
   await context.setOffline(true);
@@ -173,7 +183,7 @@ test("a press after a deploy (unknown action) is kept, the page reloads and it s
   // The sync may already send it before a badge shows: assert the end state.
   await reloaded;
   await expect(page.getByText("Nog niet verstuurd")).toHaveCount(0, SETTLED);
-  await expect(page.getByText("Je werkt", { exact: true })).toBeVisible(SETTLED);
+  await expect(working(page)).toBeVisible(SETTLED);
 
   await ensureOff(page);
 });
@@ -191,7 +201,7 @@ test("a 502 on the press keeps it on the device instead of showing an error", as
   await button(page, "Start werk").click();
   await expect(page.getByText("Er ging iets mis")).toHaveCount(0);
   await expect(page.getByText("Nog niet verstuurd")).toHaveCount(0, SETTLED);
-  await expect(page.getByText("Je werkt", { exact: true })).toBeVisible(SETTLED);
+  await expect(working(page)).toBeVisible(SETTLED);
 
   await ensureOff(page);
 });
