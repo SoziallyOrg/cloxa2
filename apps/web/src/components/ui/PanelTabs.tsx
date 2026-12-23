@@ -63,7 +63,7 @@ export function PanelTabs<V extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="flex min-h-touch-target gap-1 rounded-[14px] bg-toggle p-1"
+      className="flex min-h-control gap-1 rounded-[14px] bg-toggle p-1"
     >
       {tabs.map((tab, position) => {
         const active = position === index;
@@ -85,7 +85,7 @@ export function PanelTabs<V extends string>({
               "focus-ring flex min-w-0 flex-1 items-center justify-center gap-2 rounded-[10px] px-2 text-subhead",
               active
                 ? "on-forest bg-forest font-bold text-white"
-                : "font-semibold text-ink-2",
+                : "font-semibold text-ink-2 pressable hover:text-ink",
             )}
           >
             <span className="truncate">{tab.label}</span>

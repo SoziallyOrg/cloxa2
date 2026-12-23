@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
+import { refreshWhenReachable } from "@/lib/net/refresh";
+
 import { startVisibleRefresh } from "./visible-refresh";
 
 const DEFAULT_INTERVAL_MS = 60_000;
@@ -23,7 +25,12 @@ export function AutoRefresh({
   const router = useRouter();
 
   useEffect(
-    () => startVisibleRefresh(document, () => router.refresh(), intervalMs),
+    () =>
+      startVisibleRefresh(
+        document,
+        () => void refreshWhenReachable(router),
+        intervalMs,
+      ),
     [router, intervalMs],
   );
 

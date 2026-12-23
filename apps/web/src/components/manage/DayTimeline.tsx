@@ -1,7 +1,8 @@
 "use client";
 
+import type { MouseEvent } from "react";
 import Link from "next/link";
-import { Users } from "lucide-react";
+import { MapPin, Users } from "lucide-react";
 
 import { t } from "@cloxa/i18n";
 
@@ -25,6 +26,8 @@ export interface DayTimelineProps {
   nowLabel: string;
   /** "06:00 – 18:00". */
   windowLabel: string;
+  /** A site is chosen: an empty list then means "nobody here", not "no team yet". */
+  siteScoped: boolean;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
 }
@@ -44,8 +47,8 @@ const GROUP_TONE: Record<StatusGroup, StatTone> = {
  * "Wie werkt wanneer": the day timeline. From 768px a card with one row per
  * person (name, track, hours); below that, people grouped under coloured
  * status headers with a mini bar each. Rows are buttons: choosing one fills
- * the side panel (a sheet on phones). Both layouts exist in the markup, CSS
- * shows one, so there is no flash on first paint.
+ * the side panel (a full screen on phones). Both layouts exist in the markup,
+ * CSS shows one, so there is no flash on first paint.
  */
 export function DayTimeline({
   people,
@@ -53,11 +56,20 @@ export function DayTimeline({
   ticks,
   nowLabel,
   windowLabel,
+  siteScoped,
   selectedId,
   onSelect,
 }: DayTimelineProps) {
   if (people.length === 0) {
-    return (
+    return siteScoped ? (
+      <div className="rounded-card bg-card shadow-card">
+        <EmptyState
+          icon={MapPin}
+          title={t("manageWeek.empty")}
+          body={t("manageWeek.emptyHint")}
+        />
+      </div>
+    ) : (
       <div className="rounded-card bg-card shadow-card">
         <EmptyState
           icon={Users}
@@ -73,7 +85,11 @@ export function DayTimeline({
     );
   }
 
-  const toggle = (id: string) => onSelect(selectedId === id ? null : id);
+  const toggle = (event: MouseEvent, id: string) => {
+    // The second click of a double click would close what the first opened.
+    if (event.detail > 1) return;
+    onSelect(selectedId === id ? null : id);
+  };
 
   return (
     <>
@@ -116,13 +132,13 @@ export function DayTimeline({
                   <button
                     type="button"
                     aria-pressed={selected}
-                    onClick={() => toggle(person.id)}
+                    onClick={(event) => toggle(event, person.id)}
                     className={cx(
-                      "focus-ring grid min-h-16 w-full items-center gap-x-4 rounded-card border-2 px-3 py-2.5 text-left",
+                      "focus-ring grid min-h-16 w-full items-center gap-x-4 rounded-card border-2 px-3 py-2.5 text-left transition-colors duration-(--duration-feedback)",
                       COLUMNS,
                       selected
                         ? "border-forest bg-working-tint"
-                        : "border-transparent group-not-first/row:border-t-line",
+                        : "border-transparent group-not-first/row:border-t-line hover:bg-fill",
                     )}
                   >
                     <span
@@ -155,9 +171,8 @@ export function DayTimeline({
                         )}
                       </span>
                       <span
-                        title={person.attentionSummary ?? person.status}
                         className={cx(
-                          // No clamp: a cut-off note hides the times a manager must check.
+                          // Short, and never cut off: the panel has the full note.
                           "w-full text-footnote break-words",
                           flagged ? "font-semibold text-danger" : "text-ink-2",
                         )}
@@ -194,10 +209,12 @@ export function DayTimeline({
                     <button
                       type="button"
                       aria-pressed={selected}
-                      onClick={() => toggle(person.id)}
+                      onClick={(event) => toggle(event, person.id)}
                       className={cx(
-                        "focus-ring flex min-h-touch-target w-full flex-col gap-2 rounded-card border-2 bg-card px-4 py-3 text-left shadow-card",
-                        selected ? "border-forest" : "border-transparent",
+                        "focus-ring flex min-h-touch-target w-full flex-col gap-2 rounded-card border-2 px-4 py-3 text-left shadow-card transition-colors duration-(--duration-feedback)",
+                        selected
+                          ? "border-forest bg-card"
+                          : "border-transparent bg-card hover:bg-fill",
                       )}
                     >
                       <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">

@@ -1,7 +1,8 @@
 /**
- * Calendar week (Monday-Sunday) ranges for the employee's "Mijn rooster"
- * section. Pure date-key math, like `lead-time.ts`.
+ * Calendar weeks (Monday-Sunday): their days and how they are written. Pure
+ * date-key math, like `lead-time.ts`.
  */
+import { t } from "@cloxa/i18n";
 
 function toUtcDate(dayKey: string): Date {
   return new Date(`${dayKey}T00:00:00Z`);
@@ -35,6 +36,45 @@ export function hoursWeekHref(dayKey: string | null): string {
     return "/app/uren";
   }
   return `/app/uren?week=${mondayOfWeek(dayKey)}`;
+}
+
+const DAY_PARTS = new Intl.DateTimeFormat("nl-BE", {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+function dayParts(dayKey: string): Record<"day" | "month" | "year", string> {
+  const parts = Object.fromEntries(
+    DAY_PARTS.formatToParts(toUtcDate(dayKey)).map((part) => [part.type, part.value]),
+  );
+  return {
+    day: parts["day"] ?? "",
+    month: (parts["month"] ?? "").replace(".", ""),
+    year: parts["year"] ?? "",
+  };
+}
+
+/**
+ * The week from `mondayKey` in as few words as it takes: "14 – 20 dec",
+ * "28 sep – 4 okt", and with the year only when it is not this year's.
+ */
+export function weekRangeLabel(mondayKey: string, todayKey: string): string {
+  const first = dayParts(mondayKey);
+  const last = dayParts(addDays(mondayKey, 6));
+  const thisYear = todayKey.slice(0, 4);
+  const withYear = first.year !== thisYear || last.year !== thisYear;
+  const from = [
+    first.day,
+    first.month === last.month ? null : first.month,
+    first.year === last.year ? null : first.year,
+  ];
+  const to = [last.day, last.month, withYear ? last.year : null];
+  return t("hours.weekRange", {
+    from: from.filter(Boolean).join(" "),
+    to: to.filter(Boolean).join(" "),
+  });
 }
 
 export interface WeekRange {

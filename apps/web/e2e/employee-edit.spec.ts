@@ -51,7 +51,7 @@ test("owner edits a person's name, code, sites and statute; the log shows both",
   await edit.getByLabel(/^Code/).fill(newCode);
   await edit.getByRole("checkbox", { name: SITE_NORTH }).uncheck();
   await edit.getByRole("checkbox", { name: SITE_SOUTH }).check();
-  await edit.getByRole("button", { name: "Bewaren", exact: true }).click();
+  await edit.getByRole("button", { name: "Opslaan", exact: true }).click();
   await expect(edit).toBeHidden({ timeout: 15_000 });
   await expect(page.getByRole("heading", { level: 1 })).toContainText(after, {
     timeout: 15_000,

@@ -65,7 +65,9 @@ export function TabBar({ items, label }: TabBarProps) {
                   aria-label={accessibleLabel}
                   className={cx(
                     "focus-ring flex h-full flex-col items-center justify-center gap-0.5 rounded-control pressable",
-                    current ? "on-forest bg-forest text-white" : "text-ink-2",
+                    current
+                      ? "on-forest bg-forest text-white"
+                      : "text-ink-2 hover:bg-fill",
                   )}
                 >
                   <span className="relative">

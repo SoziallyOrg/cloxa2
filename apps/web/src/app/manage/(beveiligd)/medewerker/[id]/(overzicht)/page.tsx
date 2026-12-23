@@ -76,7 +76,7 @@ import { previewHold } from "@/lib/preview";
 import { formatWeeklyHours } from "@/lib/schedule/hours";
 import { createClient } from "@/lib/supabase/server";
 
-import { signOutEverywhereAction } from "../../team/actions";
+import { signOutEverywhereAction } from "../../../team/actions";
 import {
   changeMemberRoleAction,
   inviteExistingEmployeeAction,
@@ -87,7 +87,7 @@ import {
   setModuleFieldsAction,
   setStatuteAction,
   updateEmployeeAction,
-} from "./actions";
+} from "../actions";
 
 const DAY_MS = 24 * 3600 * 1000;
 // The person page lists 14 Brussels days; `?tot=` pages back and forth.

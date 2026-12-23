@@ -24,8 +24,9 @@ export interface EditPanelProps {
  * The surface for editing and for contextual detail, so the list stays where
  * it is (docs/design.md, Motion and navigation):
  *
- * - 1280px and wider: fills the docked side-panel column (and may be wider
- *   while editing, 440px). The list stays visible beside it.
+ * - 1280px and wider: 440px over the right edge, where the detail column is.
+ *   The list beside it stays readable under a light shade: the page behind a
+ *   modal does not react, so it must not look as if it does.
  * - 768 to 1279px: a drawer from the right edge, 400px, the list still visible.
  * - Phones: a full screen that looks like a page, with "Terug" and the title.
  *
@@ -42,7 +43,11 @@ export function EditPanel({
   children,
   closeLabel,
 }: EditPanelProps) {
-  const { ref, requestClose } = useModalDialog(open, onClose);
+  const { ref, requestClose, shown } = useModalDialog(open, onClose, {
+    title,
+    description,
+    children,
+  });
   const titleId = useId();
   const descriptionId = useId();
 
@@ -50,18 +55,19 @@ export function EditPanel({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      aria-describedby={description ? descriptionId : undefined}
+      aria-describedby={shown.description ? descriptionId : undefined}
       className={cx(
         // Phone: a page. Fade only; pages never slide.
-        "fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col overflow-hidden rounded-none border-0 bg-paper p-0 text-ink open:flex",
+        "fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col overflow-hidden rounded-none border-0 bg-paper p-0 text-left text-ink open:flex",
         // Tablet: the drawer.
         "md:inset-y-0 md:right-0 md:left-auto md:w-edit-panel md:border-l md:border-line",
-        // Wide desktop: over the side-panel column; the list beside it stays unshaded.
         "xl:w-edit-panel-wide",
-        "data-closing:animate-fade-out open:motion-safe:animate-fade-in",
-        "md:data-closing:animate-panel-out md:open:motion-safe:animate-panel-in",
-        "backdrop:bg-ink/40 open:backdrop:animate-fade-in data-closing:backdrop:animate-fade-out",
-        "xl:backdrop:bg-transparent",
+        // The exit variants carry `motion-safe` too: that sorts them after the
+        // entry variants, which would otherwise win while the dialog is still open.
+        "motion-safe:open:animate-fade-in motion-safe:data-closing:animate-fade-out",
+        "md:motion-safe:open:animate-panel-in md:motion-safe:data-closing:animate-panel-out",
+        "backdrop:bg-ink/40 xl:backdrop:bg-ink/20",
+        "motion-safe:open:backdrop:animate-fade-in motion-safe:data-closing:backdrop:animate-fade-out",
       )}
     >
       <div className="flex shrink-0 flex-col gap-1 border-b border-line bg-card px-gutter pt-2 pb-3 md:px-6 md:pt-4">
@@ -79,7 +85,7 @@ export function EditPanel({
         </button>
         <div className="flex items-start justify-between gap-3">
           <h2 id={titleId} className="min-w-0 py-2 text-title-3 break-words">
-            {title}
+            {shown.title}
           </h2>
           <button
             type="button"
@@ -91,12 +97,12 @@ export function EditPanel({
         </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-gutter py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-6">
-        {description ? (
+        {shown.description ? (
           <div id={descriptionId} className="text-body text-ink-2">
-            {description}
+            {shown.description}
           </div>
         ) : null}
-        {children}
+        {shown.children}
       </div>
     </dialog>
   );

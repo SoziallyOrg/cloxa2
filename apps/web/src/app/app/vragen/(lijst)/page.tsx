@@ -23,11 +23,12 @@ import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
 import type { StatusTone } from "@/components/ui/StatusLine";
 import { requireEmployeeArea } from "@/lib/auth/context";
+import { nowMs } from "@/lib/clock/now";
 import { pageLimit, parseListParams, type ListSpec } from "@/lib/list/filter-state";
 import { previewHold } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
 
-import { withdrawCorrectionAction } from "./actions";
+import { withdrawCorrectionAction } from "../actions";
 
 const STATUS_LABEL_KEY = {
   pending: "questions.statusPending",
@@ -183,7 +184,7 @@ export default async function QuestionsPage({
       <div className="flex flex-1 flex-col">
         <NavBar
           title={t("questions.heading")}
-          refresh
+          refresh={{ at: nowMs() }}
           trailing={
             rows.length > 0 || filter !== null ? (
               <span className="hidden md:inline-flex">
@@ -259,10 +260,15 @@ export default async function QuestionsPage({
                 )}
               </ListResults>
               <div className="px-gutter pb-6 md:px-gutter-desktop">
-                <ListMore countKey="meer" max={MAX_PAGES} hasMore={hasMore} />
+                <ListMore
+                  countKey="meer"
+                  max={MAX_PAGES}
+                  shown={rows.length}
+                  hasMore={hasMore}
+                />
               </div>
             </ListNav>
-            <div className="sticky bottom-[calc(var(--spacing-tab-bar)+env(safe-area-inset-bottom))] mt-auto bg-paper px-gutter pt-2 pb-4 md:hidden">
+            <div className="sticky above-tab-bar mt-auto bg-paper px-gutter pt-2 pb-4 md:hidden">
               {newRequest}
             </div>
           </>

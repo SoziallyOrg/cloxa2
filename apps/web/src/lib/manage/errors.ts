@@ -17,6 +17,7 @@ export type DecideCorrectionErrorKey =
   | "manageVragen.errorEmployeeInactive"
   | "manageVragen.errorAfterLeft"
   | "manageVragen.errorOpenShift"
+  | "manageVragen.errorAlreadyDecided"
   | "manageVragen.errorGeneric";
 
 export function mapDecideCorrectionError(error: unknown): DecideCorrectionErrorKey {
@@ -32,7 +33,9 @@ export function mapDecideCorrectionError(error: unknown): DecideCorrectionErrorK
         return "manageVragen.errorAfterLeft";
       case "open_shift":
         return "manageVragen.errorOpenShift";
-      case "not_pending":
+      // A colleague was faster, or the employee took the question back.
+      case "correction_not_pending":
+        return "manageVragen.errorAlreadyDecided";
       case "target_not_effective":
       case "stale_target":
         return "manageVragen.errorStale";
@@ -51,6 +54,7 @@ export const DECIDE_ERROR_KEYS = [
   "manageVragen.errorEmployeeInactive",
   "manageVragen.errorAfterLeft",
   "manageVragen.errorOpenShift",
+  "manageVragen.errorAlreadyDecided",
   "manageVragen.errorGeneric",
   "manageVragen.rejectNoteRequired",
 ] as const;

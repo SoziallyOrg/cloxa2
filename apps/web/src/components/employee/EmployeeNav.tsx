@@ -5,7 +5,6 @@ import { CalendarDays, Clock, MessageSquare, UserRound } from "lucide-react";
 
 import { t } from "@cloxa/i18n";
 
-import { usesSidePanel } from "@/lib/manage/layout";
 import type { ClockBarData } from "@/lib/clock/bar";
 
 import { ClockBar, ClockBarProvider, ClockBarSpacer } from "../clock/ClockBar";
@@ -108,9 +107,10 @@ export function EmployeeFrame({
     canManage,
     organizationName,
   } as const;
-  // Klok draws its own top row inside the status block; Uren has a wide table.
+  // Klok draws its own top row inside the status block; Uren has a wide table and
+  // Vragen a grid of cards (a new question is a form, in the readable column).
   const onKlok = pathname === "/app";
-  const wide = onKlok || pathname.startsWith("/app/uren");
+  const wide = onKlok || pathname.startsWith("/app/uren") || pathname === "/app/vragen";
 
   return (
     <ClockBarProvider data={clockBar}>
@@ -118,7 +118,6 @@ export function EmployeeFrame({
         <CanManageProvider canManage={canManage} organizationName={organizationName}>
           <SidebarLayout
             wide={wide}
-            sidePanel={usesSidePanel(pathname)}
             {...(onKlok ? {} : { topBar: <PhoneTopBar {...roles} /> })}
             organization={
               organizationName ? <OrganizationName name={organizationName} /> : null

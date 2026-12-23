@@ -29,8 +29,8 @@ export interface ModuleConfigChoicesProps {
 }
 
 /**
- * A module's settings as choice rows (a check on the current one), like iOS
- * settings: a tap saves right away, the check moves back if that fails.
+ * A module's settings as choice rows, the current one marked: a tap saves right
+ * away, and the mark moves back if that fails.
  */
 export function ModuleConfigChoices({
   choices,

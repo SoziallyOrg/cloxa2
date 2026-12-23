@@ -22,9 +22,9 @@ const RING_TONE = {
 } as const;
 
 /**
- * The "Medewerker" tab: the person's clock block with the small ring, today's
- * events, indicative week totals and the two ways on (hours, correction).
- * Facts only: no pay, no legal outcome.
+ * One person's day, under their name (the panel's title): the clock block with
+ * the small ring, today's events, indicative week totals and the two ways on
+ * (hours, correction). Facts only: no pay, no legal outcome.
  */
 export function PersonPanel({ person }: { person: TodayPerson }) {
   const { block } = person;
@@ -32,9 +32,6 @@ export function PersonPanel({ person }: { person: TodayPerson }) {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* In a sheet (below 1280px) the name is already the title. */}
-      <h2 className="hidden text-title-2 break-words xl:block">{person.name}</h2>
-
       <div className={cx("flex items-center gap-4 rounded-clock p-4", tone.box)}>
         <CRing
           progress={block.progress}

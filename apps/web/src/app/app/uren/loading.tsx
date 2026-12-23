@@ -8,7 +8,12 @@ import {
 import { cx } from "@/components/ui/cx";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
-import { Skeleton, SkeletonList, SkeletonRegion } from "@/components/ui/Skeleton";
+import {
+  Skeleton,
+  SkeletonList,
+  SkeletonRegion,
+  SkeletonWeekPager,
+} from "@/components/ui/Skeleton";
 
 const DAY_CELLS = ["w-14", "w-16", "w-14", "w-12", "w-16", "w-12"];
 
@@ -22,11 +27,7 @@ export default function HoursLoading() {
     <PageContent>
       <NavBar title={t("hours.heading")} refresh />
       <SkeletonRegion className="flex flex-col gap-7 px-gutter pb-10 md:px-gutter-desktop">
-        <div className="flex flex-wrap items-center gap-3">
-          <Skeleton className="h-touch-target w-24 rounded-control" />
-          <Skeleton className="h-6 w-44" />
-          <Skeleton className="h-touch-target w-24 rounded-control" />
-        </div>
+        <SkeletonWeekPager />
         <section className="flex flex-wrap items-end justify-between gap-4 rounded-card bg-card p-5 shadow-card">
           <div className="flex flex-col gap-1">
             <Skeleton className="h-4 w-28" />

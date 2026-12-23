@@ -2,15 +2,10 @@ import Link from "next/link";
 import type { Route } from "next";
 
 import { brusselsDayKey, effectiveEvents, type ClockEvent } from "@cloxa/domain";
-import {
-  brusselsLocalToInstant,
-  formatBrusselsDate,
-  formatBrusselsShortDate,
-  t,
-} from "@cloxa/i18n";
+import { brusselsLocalToInstant, formatBrusselsShortDate, t } from "@cloxa/i18n";
 
 import { formatDurationMs } from "@/components/clock/format";
-import { buttonClassName } from "@/components/ui/Button";
+import { cx } from "@/components/ui/cx";
 import {
   ListNav,
   ListResults,
@@ -21,6 +16,7 @@ import {
 import { NavBar } from "@/components/ui/NavBar";
 import { Notice } from "@/components/ui/Notice";
 import { PageContent } from "@/components/ui/PageContent";
+import { WeekPager } from "@/components/ui/WeekPager";
 import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { addDays, correctionWindowDays } from "@/lib/corrections/days";
@@ -53,6 +49,7 @@ import {
 } from "@/lib/manage/week";
 import { previewHold } from "@/lib/preview";
 import { loadSchedules } from "@/lib/schedule/batch";
+import { weekRangeLabel } from "@/lib/schedule/week-range";
 import { createClient } from "@/lib/supabase/server";
 
 const DAY_MS = 24 * 3600 * 1000;
@@ -114,7 +111,8 @@ function Delta({ cell }: { cell: WeekCell }) {
   );
 }
 
-function CellBody({ cell }: { cell: WeekCell }) {
+/** One day of one person. `editable`: the hours are underlined, as the legend says. */
+function CellBody({ cell, editable = false }: { cell: WeekCell; editable?: boolean }) {
   const empty = cell.workedMs === 0 && cell.plannedMs === 0 && !cell.open;
   return (
     <span className="flex flex-col items-start gap-0.5">
@@ -127,7 +125,14 @@ function CellBody({ cell }: { cell: WeekCell }) {
         </>
       ) : (
         <>
-          <span className="text-body font-bold tabular-nums">
+          <span
+            className={cx(
+              "text-body font-bold tabular-nums",
+              editable &&
+                cell.workedMs > 0 &&
+                "underline decoration-ink-3 decoration-1 underline-offset-4 group-hover:decoration-forest",
+            )}
+          >
             {cell.workedMs > 0 ? formatDurationMs(cell.workedMs) : t("common.none")}
           </span>
           {cell.plannedMs > 0 ? (
@@ -297,8 +302,6 @@ export default async function ManageWeekPage({
       null)
     : null;
   const label = weekParam(monday);
-  const from = formatBrusselsDate(noon(days[0]!));
-  const to = formatBrusselsDate(noon(days[6]!));
   const hrefFor = (week: string) =>
     `/manage/week?${new URLSearchParams({
       week: weekParam(week),
@@ -346,38 +349,12 @@ export default async function ManageWeekPage({
           .join(" · ")}
       />
       <div className="flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
-        <nav
-          aria-label={t("manageWeek.pagerLabel")}
-          className="flex flex-wrap items-center gap-3"
-        >
-          {previous ? (
-            <Link
-              href={hrefFor(previous) as Route}
-              className={buttonClassName("secondary", "sm")}
-            >
-              {t("manageWeek.previous")}
-            </Link>
-          ) : null}
-          <p className="text-headline tabular-nums" aria-live="polite">
-            {t("manageWeek.rangeLabel", { from, to })}
-          </p>
-          {next ? (
-            <Link
-              href={hrefFor(next) as Route}
-              className={buttonClassName("secondary", "sm")}
-            >
-              {t("manageWeek.next")}
-            </Link>
-          ) : null}
-          {monday !== currentMonday ? (
-            <Link
-              href={hrefFor(currentMonday) as Route}
-              className={buttonClassName("plain", "sm")}
-            >
-              {t("manageWeek.thisWeek")}
-            </Link>
-          ) : null}
-        </nav>
+        <WeekPager
+          label={weekRangeLabel(monday, todayKey)}
+          previousHref={previous ? hrefFor(previous) : null}
+          nextHref={next ? hrefFor(next) : null}
+          currentHref={monday === currentMonday ? null : hrefFor(currentMonday)}
+        />
 
         <p className="text-subhead text-ink-2">{t("manageWeek.note")}</p>
 
@@ -411,7 +388,7 @@ export default async function ManageWeekPage({
               <div className="overflow-x-auto rounded-card bg-card shadow-card">
                 <table
                   aria-label={t("manageWeek.tableLabel", { week: label })}
-                  className="w-full min-w-[56rem] border-collapse text-left"
+                  className="w-full min-w-[46rem] border-collapse text-left xl:min-w-[56rem]"
                 >
                   <thead>
                     <tr className="border-b border-line">
@@ -491,7 +468,7 @@ export default async function ManageWeekPage({
                                       site: selectedSiteId,
                                     }) as Route
                                   }
-                                  className="focus-ring block min-h-[4.5rem] rounded-control px-2 py-2 pressable hover:bg-fill"
+                                  className="group focus-ring block min-h-[4.5rem] rounded-control px-2 py-2 pressable hover:bg-fill"
                                 >
                                   <span className="sr-only">
                                     {t("manageWeek.cellOpenLabel", {
@@ -500,7 +477,7 @@ export default async function ManageWeekPage({
                                     })}
                                     :{" "}
                                   </span>
-                                  <CellBody cell={cell} />
+                                  <CellBody cell={cell} editable />
                                 </Link>
                               ) : (
                                 <div
@@ -549,6 +526,7 @@ export default async function ManageWeekPage({
           aria-label={t("manageWeek.legendLabel")}
           className="flex flex-col gap-1 text-subhead text-ink-2"
         >
+          <li>{t("manageWeek.legendEditable")}</li>
           <li>{t("manageWeek.legendEdited")}</li>
           <li>{t("manageWeek.legendOpen")}</li>
           <li>{t("manageWeek.legendLong")}</li>

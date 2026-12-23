@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useOptimistic,
   useRef,
   useState,
   useTransition,
@@ -12,14 +13,7 @@ import {
 } from "react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronDown,
-  Search,
-  SlidersHorizontal,
-  X,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, Search, SlidersHorizontal, X } from "lucide-react";
 
 import { formatBrusselsDate, t } from "@cloxa/i18n";
 
@@ -27,16 +21,19 @@ import {
   activeCount,
   listHref,
   nextCount,
+  patchValues,
   type ListSpec,
   type ListValues,
 } from "@/lib/list/filter-state";
 
 import { ActivityIndicator } from "./ActivityIndicator";
+import { busyClass } from "./busy";
 import { Button } from "./Button";
 import { cx } from "./cx";
 import { Th } from "./DataTable";
 import { EmptyState } from "./EmptyState";
-import { FIELD } from "./field-styles";
+import { FIELD, TOOLBAR_SELECT_WIDTH } from "./field-styles";
+import { Select } from "./Select";
 
 /**
  * The one toolbar for lists (docs/design.md, "Lists"): search, the main
@@ -44,11 +41,13 @@ import { FIELD } from "./field-styles";
  * count and a sort. State lives in the URL as structured values only (see
  * `lib/list/filter-state.ts`); search text stays in the caller's own state.
  *
- * `ListNav` holds the URL state and a transition, so the current results stay
- * on screen while the server answers.
+ * `ListNav` holds the URL state and a transition: a choice shows at once in
+ * the controls, and the current results stay on screen, dimmed, until the
+ * server has answered.
  */
 
 interface ListNavValue {
+  /** What is chosen, including a choice the server is still working on. */
   values: ListValues;
   pending: boolean;
   /** Applies the patch to the URL; filter changes reset "meer tonen". */
@@ -89,10 +88,19 @@ export function ListNav({
 }: ListNavProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // The controls follow the person, not the server: a select that jumps back
+  // to its old value until the answer arrives looks like a refused choice. The
+  // next choice builds on this one too, so two quick filters both count.
+  const [shown, show] = useOptimistic(values);
 
   const navigate = (patch: Readonly<Record<string, string | null>>) => {
-    const href = listHref(basePath, spec, values, patch, keep);
-    startTransition(() => router.replace(href as Route, { scroll: false }));
+    const next = patchValues(spec, shown, patch);
+    startTransition(() => {
+      show(next);
+      router.replace(listHref(basePath, spec, next, {}, keep) as Route, {
+        scroll: false,
+      });
+    });
   };
   const clear = () =>
     navigate(Object.fromEntries(filterKeys.map((key) => [key, null] as const)));
@@ -100,11 +108,11 @@ export function ListNav({
   return (
     <ListNavContext.Provider
       value={{
-        values,
+        values: shown,
         pending,
         navigate,
         clear,
-        active: activeCount(spec, values, filterKeys),
+        active: activeCount(spec, shown, filterKeys),
       }}
     >
       {children}
@@ -112,7 +120,7 @@ export function ListNav({
   );
 }
 
-/** Wraps the results: they stay visible (slightly dimmed) while the server updates. */
+/** Wraps the results: they stay visible (dimmed) while the server updates. */
 export function ListResults({
   children,
   className,
@@ -122,14 +130,7 @@ export function ListResults({
 }) {
   const { pending } = useListNav();
   return (
-    <div
-      aria-busy={pending}
-      className={cx(
-        "transition-opacity duration-150",
-        pending && "opacity-60",
-        className,
-      )}
-    >
+    <div aria-busy={pending} className={cx(busyClass(pending), className)}>
       {children}
     </div>
   );
@@ -198,7 +199,7 @@ function SelectField({
       className={cx(
         "flex flex-col gap-1",
         // Phones: the primary select takes the row beside "Filters".
-        hideLabel && "min-w-0 flex-1 md:min-w-48 md:flex-none",
+        hideLabel && TOOLBAR_SELECT_WIDTH,
       )}
     >
       <label
@@ -207,11 +208,11 @@ function SelectField({
       >
         {filter.label}
       </label>
-      <select
+      <Select
+        variant="toolbar"
         id={id}
         value={values[filter.key] ?? ""}
         onChange={(event) => navigate({ [filter.key]: event.target.value || null })}
-        className={cx(FIELD, "px-3")}
       >
         <option value="">{filter.allLabel}</option>
         {filter.options.map((option) => (
@@ -219,7 +220,7 @@ function SelectField({
             {option.label}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }
@@ -284,34 +285,25 @@ function SortSelect({ sort }: { sort: ToolbarSort }) {
   const id = useId();
   const current = `${values.sort ?? ""}:${values.dir ?? ""}`;
   return (
-    <div
-      className={cx("flex items-center max-md:w-full", sort.mobileOnly && "lg:hidden")}
-    >
+    <div className={cx("w-full md:w-60", sort.mobileOnly && "lg:hidden")}>
       <label htmlFor={id} className="sr-only">
         {t("list.sortLabel")}
       </label>
-      <div className="relative max-md:w-full">
-        <select
-          id={id}
-          value={current}
-          onChange={(event) => {
-            const [key, dir] = event.target.value.split(":");
-            navigate({ sort: key ?? null, dir: dir ?? null });
-          }}
-          className={cx(FIELD, "appearance-none pr-9 pl-3 max-md:w-full")}
-        >
-          {sort.options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2"
-          strokeWidth={2.25}
-        />
-      </div>
+      <Select
+        variant="toolbar"
+        id={id}
+        value={current}
+        onChange={(event) => {
+          const [key, dir] = event.target.value.split(":");
+          navigate({ sort: key ?? null, dir: dir ?? null });
+        }}
+      >
+        {sort.options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </Select>
     </div>
   );
 }
@@ -400,7 +392,7 @@ export function ListToolbar({
                 onClick={() => setOpen((value) => !value)}
                 className={cx(
                   FIELD,
-                  "focus-ring inline-flex shrink-0 items-center gap-2 px-4 font-semibold pressable",
+                  "focus-ring inline-flex shrink-0 items-center gap-2 px-4 font-semibold pressable hover:bg-fill",
                   open && "bg-fill",
                 )}
               >
@@ -456,7 +448,7 @@ export function ListToolbar({
                 type="button"
                 onClick={chip.remove}
                 aria-label={t("list.chipRemove", { label: chip.text })}
-                className="focus-ring inline-flex min-h-touch-target items-center gap-2 rounded-control bg-fill pr-2 pl-3.5 text-subhead font-semibold text-ink pressable"
+                className="focus-ring inline-flex min-h-touch-target items-center gap-2 rounded-control bg-fill pr-2 pl-3.5 text-left text-subhead font-semibold text-ink pressable hover:bg-line"
               >
                 {chip.text}
                 <X aria-hidden="true" className="size-4" strokeWidth={2.25} />
@@ -470,7 +462,7 @@ export function ListToolbar({
                 search?.onChange("");
                 if (active > 0) clear();
               }}
-              className="focus-ring inline-flex min-h-touch-target items-center rounded-control px-3 text-subhead font-semibold text-forest underline underline-offset-4"
+              className="focus-ring inline-flex min-h-touch-target items-center rounded-control px-3 text-subhead font-semibold text-forest underline underline-offset-4 pressable hover:bg-fill"
             >
               {t("list.clear")}
             </button>
@@ -486,7 +478,14 @@ export function ListToolbar({
             className="flex items-center gap-2 text-callout font-semibold"
           >
             {count}
-            {pending ? <ActivityIndicator size="sm" label={t("list.busy")} /> : null}
+            {/* Like the dimming: only after a moment, so a quick answer never flickers. */}
+            {pending ? (
+              <ActivityIndicator
+                size="sm"
+                label={t("list.busy")}
+                className="motion-safe:animate-fade-in-late"
+              />
+            ) : null}
           </p>
           {sort ? <SortSelect sort={sort} /> : null}
         </div>
@@ -547,10 +546,13 @@ export function SortHeader({
 export function ListMore({
   countKey,
   max,
+  shown,
   hasMore,
 }: {
   countKey: string;
   max: number;
+  /** How many are on screen: said when the last page is reached and there is still more. */
+  shown: number;
   hasMore: boolean;
 }) {
   const { values, navigate, pending } = useListNav();
@@ -567,7 +569,9 @@ export function ListMore({
           {t("list.more")}
         </Button>
       ) : null}
-      <p className="text-subhead text-ink-2">{t("list.hasMore")}</p>
+      <p className="text-subhead text-ink-2">
+        {next ? t("list.hasMore") : t("list.maxReached", { count: shown })}
+      </p>
     </div>
   );
 }
@@ -575,19 +579,29 @@ export function ListMore({
 /** A search or filter that found nothing (not an empty list): says so and offers the way back. */
 export function NoResults({
   kind = "people",
+  search,
   onClear,
 }: {
   kind?: "people" | "items";
+  /** The search text, when that is (also) why nothing was found. */
+  search?: string | undefined;
   /** Also clear the caller's own search text. */
   onClear?: () => void;
 }) {
   const { clear, active } = useListNav();
+  const searched = search?.trim() ?? "";
+  // Only a search, no filters: talk about the word that was typed.
+  const onlySearch = searched !== "" && active === 0;
   return (
     <div role="status" className="rounded-card bg-card shadow-card">
       <EmptyState
         icon={Search}
-        title={t(kind === "people" ? "list.noResultsPeople" : "list.noResultsItems")}
-        body={t("list.noResultsBody")}
+        title={
+          onlySearch
+            ? t("list.noResultsSearch", { value: searched })
+            : t(kind === "people" ? "list.noResultsPeople" : "list.noResultsItems")
+        }
+        body={t(onlySearch ? "list.noResultsSearchBody" : "list.noResultsBody")}
         action={
           <Button
             variant="secondary"
@@ -596,7 +610,7 @@ export function NoResults({
               if (active > 0) clear();
             }}
           >
-            {t("list.clear")}
+            {t(onlySearch ? "list.clearSearch" : "list.clear")}
           </Button>
         }
       />

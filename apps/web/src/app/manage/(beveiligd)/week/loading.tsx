@@ -7,6 +7,7 @@ import {
   SkeletonRegion,
   SkeletonText,
   SkeletonToolbar,
+  SkeletonWeekPager,
 } from "@/components/ui/Skeleton";
 
 const DAYS = 7;
@@ -23,15 +24,11 @@ export default function WeekLoading() {
         subtitle={<Skeleton className="h-4 w-40" />}
       />
       <SkeletonRegion className="flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
-        <div className="flex flex-wrap items-center gap-3">
-          <Skeleton className="h-touch-target w-24 rounded-control" />
-          <Skeleton className="h-6 w-44" />
-          <Skeleton className="h-touch-target w-24 rounded-control" />
-        </div>
+        <SkeletonWeekPager />
         <SkeletonText lines={1} className="max-w-readable" />
         <SkeletonToolbar search={false} filters={false} />
         <div className="overflow-x-auto rounded-card bg-card shadow-card">
-          <table className="w-full min-w-[56rem] border-collapse text-left">
+          <table className="w-full min-w-[46rem] border-collapse text-left xl:min-w-[56rem]">
             <thead>
               <tr className="border-b border-line">
                 <th
@@ -84,7 +81,7 @@ export default function WeekLoading() {
           </table>
         </div>
         <div className="flex flex-col gap-1">
-          {[0, 1, 2, 3, 4].map((line) => (
+          {[0, 1, 2, 3, 4, 5].map((line) => (
             <Skeleton key={line} className="my-[3px] h-[15px] w-1/2 max-w-md" />
           ))}
         </div>

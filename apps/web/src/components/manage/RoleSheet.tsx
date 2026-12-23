@@ -17,7 +17,7 @@ import { Field } from "../ui/Field";
 import { Row } from "../ui/List";
 import { Notice } from "../ui/Notice";
 import { EditPanel } from "../ui/EditPanel";
-import { inputClassName } from "../ui/TextInput";
+import { Select } from "../ui/Select";
 
 export interface RoleSheetProps {
   employeeName: string;
@@ -108,9 +108,8 @@ export function RoleSheet({
               <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
             ) : null}
             <Field id="edit-role" label={t("manageEmployee.roleChoiceLabel")}>
-              <select
+              <Select
                 id="edit-role"
-                className={inputClassName}
                 value={role}
                 onChange={(event) => setRole(event.target.value)}
               >
@@ -119,7 +118,7 @@ export function RoleSheet({
                     {choice.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-card bg-card p-4 shadow-card">
               <dt className="text-subhead text-ink-2">{t("manageEmployee.roleNow")}</dt>

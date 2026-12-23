@@ -40,7 +40,11 @@ export function Alert({
   destructive = false,
   cancelLabel,
 }: AlertProps) {
-  const { ref, requestClose } = useModalDialog(open, onClose);
+  const { ref, requestClose, shown } = useModalDialog(open, onClose, {
+    title,
+    message,
+    confirmLabel,
+  });
   const titleId = useId();
   const messageId = useId();
 
@@ -49,20 +53,21 @@ export function Alert({
       ref={ref}
       role="alertdialog"
       aria-labelledby={titleId}
-      aria-describedby={message ? messageId : undefined}
+      aria-describedby={shown.message ? messageId : undefined}
       className={cx(
-        "m-auto w-[min(24rem,calc(100%-2rem))] max-w-none rounded-alert border-0 bg-card p-5 text-ink",
-        "data-closing:animate-fade-out open:motion-safe:animate-alert-in",
-        "backdrop:bg-ink/50 open:backdrop:animate-fade-in data-closing:backdrop:animate-fade-out",
+        "m-auto w-[min(24rem,calc(100%-2rem))] max-w-none rounded-alert border-0 bg-card p-5 text-left text-ink",
+        // Exit after entry in the CSS: see EditPanel.
+        "motion-safe:open:animate-alert-in motion-safe:data-closing:animate-fade-out",
+        "backdrop:bg-ink/50 motion-safe:open:backdrop:animate-fade-in motion-safe:data-closing:backdrop:animate-fade-out",
       )}
     >
       <div className="flex flex-col gap-2">
         <h2 id={titleId} className="text-title-3 break-words">
-          {title}
+          {shown.title}
         </h2>
-        {message ? (
+        {shown.message ? (
           <p id={messageId} className="text-body text-ink-2">
-            {message}
+            {shown.message}
           </p>
         ) : null}
       </div>
@@ -70,7 +75,10 @@ export function Alert({
         <button
           type="button"
           onClick={requestClose}
-          className={cx(BUTTON, "border-[1.5px] border-line bg-card text-ink")}
+          className={cx(
+            BUTTON,
+            "border-[1.5px] border-line bg-card text-ink hover:bg-fill",
+          )}
         >
           {cancelLabel ?? t("ui.cancel")}
         </button>
@@ -82,10 +90,12 @@ export function Alert({
           }}
           className={cx(
             BUTTON,
-            destructive ? "bg-danger text-white" : "bg-forest text-white",
+            destructive
+              ? "bg-danger text-white hover:bg-danger-deep"
+              : "bg-forest text-white hover:bg-forest-deep",
           )}
         >
-          {confirmLabel}
+          {shown.confirmLabel}
         </button>
       </div>
     </dialog>

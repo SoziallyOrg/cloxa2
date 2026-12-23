@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  activePanelTab,
   groupPeople,
   hasLiveAttention,
   matchesTodayFilter,
@@ -56,43 +55,6 @@ describe("groupPeople", () => {
     ]);
     expect(grouped.map((entry) => entry.group)).toEqual(["working", "break", "idle"]);
     expect(grouped[0]?.people.map((person) => person.id)).toEqual(["b", "d"]);
-  });
-});
-
-describe("activePanelTab", () => {
-  it("shows requests when some wait and nobody is selected", () => {
-    expect(activePanelTab({ choice: null, selectedId: null, pendingCount: 2 })).toBe(
-      "requests",
-    );
-  });
-
-  it("shows requests when only flagged people (attention items) wait", () => {
-    expect(
-      activePanelTab({
-        choice: null,
-        selectedId: null,
-        pendingCount: 0,
-        flaggedCount: 1,
-      }),
-    ).toBe("requests");
-  });
-
-  it("shows the person hint when nothing waits", () => {
-    expect(activePanelTab({ choice: null, selectedId: null, pendingCount: 0 })).toBe(
-      "person",
-    );
-  });
-
-  it("shows the person once one is selected, even with requests waiting", () => {
-    expect(activePanelTab({ choice: null, selectedId: "x", pendingCount: 2 })).toBe(
-      "person",
-    );
-  });
-
-  it("keeps a tab the user picked", () => {
-    expect(
-      activePanelTab({ choice: "requests", selectedId: "x", pendingCount: 0 }),
-    ).toBe("requests");
   });
 });
 

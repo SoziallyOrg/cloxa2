@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use, useState, type ReactNode } from "react";
+import { createContext, use, useCallback, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
 import { t } from "@cloxa/i18n";
@@ -22,7 +22,9 @@ const ClockBarContext = createContext(false);
 
 /**
  * Tells the frame whether a clock bar is (or may be) shown, so it can leave
- * room for it. Stable across navigation: it only carries a boolean.
+ * room for it: `ClockBarSpacer` at the end of the page, and
+ * `--clock-bar-space` for whatever else sticks to the bottom of the screen
+ * (`above-tab-bar` in globals.css). Stable across navigation.
  */
 export function ClockBarProvider({
   data,
@@ -31,31 +33,38 @@ export function ClockBarProvider({
   data: ClockBarData | null;
   children: ReactNode;
 }) {
-  return <ClockBarContext value={data !== null}>{children}</ClockBarContext>;
+  const shown = usePathname() !== KLOK_PATH && data !== null;
+  return (
+    <ClockBarContext value={shown}>
+      <div className="contents" {...(shown ? { "data-clock-bar-room": "" } : {})}>
+        {children}
+      </div>
+    </ClockBarContext>
+  );
 }
 
 /** Empty space the height of the bar, so nothing hides behind it. */
 export function ClockBarSpacer({ placement }: { placement: "content" | "sidebar" }) {
-  const active = use(ClockBarContext);
-  const pathname = usePathname();
-  if (!active || pathname === KLOK_PATH) return null;
+  if (!use(ClockBarContext)) return null;
   return (
     <div
       aria-hidden="true"
       className={cx(
         placement === "content"
-          ? "h-28 shrink-0 lg:hidden"
-          : "hidden h-52 shrink-0 lg:block",
+          ? "h-(--clock-bar-space) shrink-0"
+          : "hidden h-34 shrink-0 tall-desktop:block",
       )}
     />
   );
 }
 
 /**
- * Shown in both areas whenever the person is clocked in and not on Klok.
- * Phone: above the tab bar. Tablet: along the bottom. Desktop: docked at the
- * bottom of the sidebar. One instance, positioned by CSS, so there is one
- * offline queue and one set of idempotency keys.
+ * Shown in both areas whenever the person is clocked in and not on Klok, as
+ * one row: above the tab bar on phones, along the bottom from 768px. On a
+ * desktop window that is tall enough it sits in the sidebar, above the
+ * account; in a low window it would cover the menu there, so it stays along
+ * the bottom. One instance, positioned by CSS, so there is one offline queue
+ * and one set of idempotency keys.
  */
 export function ClockBar({ data }: { data: ClockBarData | null }) {
   const pathname = usePathname();
@@ -72,6 +81,20 @@ function ClockBarRunner({ data }: { data: ClockBarData }) {
     });
   const [pending, setPending] = useState<"break" | "stop" | null>(null);
   const [confirmStop, setConfirmStop] = useState(false);
+
+  // A message or an unsent press makes the bar taller: the room follows it.
+  const measure = useCallback((bar: HTMLElement) => {
+    const room = bar.closest<HTMLElement>("[data-clock-bar-room]");
+    if (!room) return;
+    const observer = new ResizeObserver(() => {
+      room.style.setProperty("--clock-bar-height", `${bar.offsetHeight}px`);
+    });
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      room.style.removeProperty("--clock-bar-height");
+    };
+  }, []);
 
   const displayed = displayedState(
     { state: data.state, since: data.since },
@@ -102,25 +125,29 @@ function ClockBarRunner({ data }: { data: ClockBarData }) {
 
   return (
     <section
+      ref={measure}
       aria-label={t("shell.clockBarLabel")}
       className={cx(
         "fixed z-40 flex flex-col gap-3 rounded-clock p-3",
-        // Phone: above the tab bar. Tablet: along the bottom, beside the icon sidebar.
+        // Phone: above the tab bar. From 768px: along the bottom, beside the sidebar.
         "inset-x-3 bottom-[calc(var(--spacing-tab-bar)+env(safe-area-inset-bottom)+0.5rem)]",
         "md:right-3 md:bottom-3 md:left-[calc(var(--spacing-sidebar-icons)+0.75rem)]",
-        // Desktop: in the sidebar, above the account entry.
-        "lg:inset-x-auto lg:bottom-20 lg:left-4 lg:w-[calc(var(--spacing-sidebar)-2rem)]",
+        "lg:right-auto lg:left-[calc(var(--spacing-sidebar)+0.75rem)] lg:w-104",
+        // Desktop with enough height: in the sidebar, above the account entry.
+        "tall-desktop:inset-x-auto tall-desktop:bottom-20 tall-desktop:left-4 tall-desktop:w-[calc(var(--spacing-sidebar)-2rem)]",
         onBreak ? "bg-break text-break-ink" : "on-forest bg-forest text-white",
       )}
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-stretch">
-        <div className="flex items-center gap-3">
-          <CRing
-            progress={model.progress}
-            size={46}
-            tone={onBreak ? "on-amber" : "on-forest"}
-            running={!onBreak}
-          />
+      <div className="flex items-center justify-between gap-3 tall-desktop:flex-col tall-desktop:items-stretch">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="hidden shrink-0 min-[390px]:block">
+            <CRing
+              progress={model.progress}
+              size={46}
+              tone={onBreak ? "on-amber" : "on-forest"}
+              running={!onBreak}
+            />
+          </span>
           <div className="min-w-0">
             <p
               className={cx(
@@ -136,14 +163,16 @@ function ClockBarRunner({ data }: { data: ClockBarData }) {
             </p>
           </div>
         </div>
-        <div className="flex gap-2 lg:flex-col">
+        <div className="flex shrink-0 gap-2">
           <button
             type="button"
             disabled={disabled}
             onClick={() => void press("break", onBreak ? "break_end" : "break_start")}
             className={cx(
               BUTTON,
-              onBreak ? "bg-forest text-white" : "bg-white/14 text-white",
+              onBreak
+                ? "bg-forest text-white hover:bg-forest-deep"
+                : "bg-white/14 text-white hover:bg-white/20",
             )}
           >
             {model.secondaryLabel}
@@ -154,7 +183,7 @@ function ClockBarRunner({ data }: { data: ClockBarData }) {
               type="button"
               disabled={disabled}
               onClick={() => setConfirmStop(true)}
-              className={cx(BUTTON, "bg-lime text-forest-deep")}
+              className={cx(BUTTON, "bg-lime text-forest-deep hover:bg-lime/90")}
             >
               {model.stopLabel}
             </button>
@@ -201,4 +230,4 @@ function ClockBarRunner({ data }: { data: ClockBarData }) {
 }
 
 const BUTTON =
-  "pressable-large focus-ring min-h-touch-target flex-1 rounded-control px-4 text-callout font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60";
+  "pressable-large focus-ring min-h-touch-target flex-1 rounded-control px-3 text-subhead font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60 sm:px-4 sm:text-callout tall-desktop:px-2.5";

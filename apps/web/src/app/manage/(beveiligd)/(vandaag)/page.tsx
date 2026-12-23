@@ -87,7 +87,7 @@ import { previewHold } from "@/lib/preview";
 import { loadSchedules } from "@/lib/schedule/batch";
 import { createClient } from "@/lib/supabase/server";
 
-import { approveCorrectionAction, rejectCorrectionAction } from "./vragen/actions";
+import { approveCorrectionAction, rejectCorrectionAction } from "../vragen/actions";
 
 // Wide enough to still catch a shift forgotten open from the previous
 // Brussels day, without loading unbounded history.
@@ -172,6 +172,15 @@ function noteFor(item: AttentionItem, context: NoteContext): string {
     default:
       return "";
   }
+}
+
+/** The same note for a timeline row: a long shift to check only names its day. */
+function shortNoteFor(item: AttentionItem, context: NoteContext): string {
+  return item.reason === "reviewShift"
+    ? t("manage.noteReviewShort", {
+        date: formatBrusselsShortDate(new Date(item.shiftStart ?? 0)),
+      })
+    : noteFor(item, context);
 }
 
 /** Looking is enough for patterns; a forgotten or missing clock-in needs a fix. */
@@ -571,7 +580,7 @@ export default async function ManagePage({
       : [];
     const attentionSummary = personAttention
       ? [
-          noteFor(personAttention.primary, noteContext),
+          shortNoteFor(personAttention.primary, noteContext),
           personAttention.extra > 0
             ? t("manage.attentionMore", { count: personAttention.extra })
             : null,
@@ -718,22 +727,21 @@ export default async function ManagePage({
 
   return (
     <PageContent>
-      <>
-        <RequestsPanelProvider>
+      <RequestsPanelProvider>
+        <ListNav
+          basePath="/manage"
+          spec={TODAY_SPEC}
+          values={{ ...listValues, site: selectedSiteId }}
+          filterKeys={["toon"]}
+        >
           <NavBar
             title={t("manageToday.heading")}
-            refresh={{ autoIntervalMs: 60_000 }}
+            refresh={{ at: now, autoIntervalMs: 60_000 }}
             subtitle={subtitle}
             wide
             trailing={
               <>
-                {siteRows.length > 1 ? (
-                  <SiteFilter
-                    sites={siteRows}
-                    selectedSiteId={selectedSiteId}
-                    keep={statusFilter ? { toon: statusFilter } : {}}
-                  />
-                ) : null}
+                {siteRows.length > 1 ? <SiteFilter sites={siteRows} /> : null}
                 <RequestsPanelButton count={pendingCount} />
                 <span className="hidden items-center gap-2 md:flex">
                   <NavBarButton href="/manage/meer/exports">
@@ -746,58 +754,51 @@ export default async function ManagePage({
               </>
             }
           />
-          <ListNav
-            basePath="/manage"
-            spec={TODAY_SPEC}
-            values={{ ...listValues, site: selectedSiteId }}
-            filterKeys={["toon"]}
-          >
-            <div className="@container flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
-              <TodayFilters counts={counts} />
-              {errorKey ? <Notice tone="error">{t(errorKey)}</Notice> : null}
-              {correctedName ? (
-                <Notice tone="success">
-                  {t("manageCorrection.saved", { name: correctedName })}
-                </Notice>
-              ) : null}
-              <TodayBoard
-                people={shownPeople}
-                allPeople={people}
-                siteScoped={selectedSiteId !== null}
-                nowPct={nowPct(now, day)}
-                ticks={windowTicks(day)}
-                nowLabel={time(now)}
-                windowLabel={
-                  brusselsDayKey(day.start) === brusselsDayKey(day.end)
-                    ? `${time(day.start)} – ${time(day.end)}`
-                    : // The window reaches back into yesterday (an open shift from
-                      // then): name both days, or "18:00 – 22:00" reads as 4 hours.
-                      `${formatBrusselsShortDate(new Date(day.start))} ${time(day.start)} – ${formatBrusselsShortDate(new Date(day.end))} ${time(day.end)}`
-                }
-                totalRequests={pendingCount}
-                requestsSlot={
-                  <Suspense
-                    fallback={
-                      <SkeletonRegion>
-                        <SkeletonPanel tabs={false} cards={Math.min(pendingCount, 2)} />
-                      </SkeletonRegion>
-                    }
-                  >
-                    <PendingRequestCards
-                      supabase={supabase}
-                      organizationId={organizationId}
-                      limit={PANEL_REQUESTS}
-                      total={pendingCount}
-                      approveAction={approveCorrectionAction}
-                      rejectAction={rejectCorrectionAction}
-                    />
-                  </Suspense>
-                }
-              />
-            </div>
-          </ListNav>
-        </RequestsPanelProvider>
-      </>
+          <div className="@container flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
+            <TodayFilters counts={counts} />
+            {errorKey ? <Notice tone="error">{t(errorKey)}</Notice> : null}
+            {correctedName ? (
+              <Notice tone="success">
+                {t("manageCorrection.saved", { name: correctedName })}
+              </Notice>
+            ) : null}
+            <TodayBoard
+              people={shownPeople}
+              allPeople={people}
+              siteScoped={selectedSiteId !== null}
+              nowPct={nowPct(now, day)}
+              ticks={windowTicks(day)}
+              nowLabel={time(now)}
+              windowLabel={
+                brusselsDayKey(day.start) === brusselsDayKey(day.end)
+                  ? `${time(day.start)} – ${time(day.end)}`
+                  : // The window reaches back into yesterday (an open shift from
+                    // then): name both days, or "18:00 – 22:00" reads as 4 hours.
+                    `${formatBrusselsShortDate(new Date(day.start))} ${time(day.start)} – ${formatBrusselsShortDate(new Date(day.end))} ${time(day.end)}`
+              }
+              totalRequests={pendingCount}
+              requestsSlot={
+                <Suspense
+                  fallback={
+                    <SkeletonRegion instant>
+                      <SkeletonPanel cards={Math.min(pendingCount, 2)} />
+                    </SkeletonRegion>
+                  }
+                >
+                  <PendingRequestCards
+                    supabase={supabase}
+                    organizationId={organizationId}
+                    limit={PANEL_REQUESTS}
+                    total={pendingCount}
+                    approveAction={approveCorrectionAction}
+                    rejectAction={rejectCorrectionAction}
+                  />
+                </Suspense>
+              }
+            />
+          </div>
+        </ListNav>
+      </RequestsPanelProvider>
     </PageContent>
   );
 }

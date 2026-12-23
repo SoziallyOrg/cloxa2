@@ -18,7 +18,13 @@ import { Notice } from "@/components/ui/Notice";
 import { PageContent } from "@/components/ui/PageContent";
 import { SegmentNav } from "@/components/ui/SegmentNav";
 import { requireManager } from "@/lib/auth/context";
-import { pageLimit, parseListParams, type ListSpec } from "@/lib/list/filter-state";
+import { nowMs } from "@/lib/clock/now";
+import {
+  listHref,
+  pageLimit,
+  parseListParams,
+  type ListSpec,
+} from "@/lib/list/filter-state";
 import { decideErrorKey } from "@/lib/manage/errors";
 import { loadRequests } from "@/lib/manage/requests";
 import { previewHold } from "@/lib/preview";
@@ -142,85 +148,90 @@ export default async function ManageVragenPage({
       : []),
   ];
 
+  // The site and the type stay when switching; "Besluit" only exists on one tab.
+  const tabHref = (next: "pending" | "decided") =>
+    listHref(
+      "/manage/vragen",
+      VRAGEN_SPEC,
+      { ...values, site: siteId, besluit: null },
+      {
+        tab: next,
+      },
+    );
   const tabs = [
-    { value: "pending", label: t("manageVragen.tabOpen"), href: "/manage/vragen" },
-    {
-      value: "decided",
-      label: t("manageVragen.tabDecided"),
-      href: "/manage/vragen?tab=decided",
-    },
+    { value: "pending", label: t("manageVragen.tabOpen"), href: tabHref("pending") },
+    { value: "decided", label: t("manageVragen.tabDecided"), href: tabHref("decided") },
   ] as const;
 
   return (
     <PageContent>
       <>
-        <NavBar title={t("manageVragen.heading")} refresh />
+        <NavBar title={t("manageVragen.heading")} refresh={{ at: nowMs() }} />
         <div className="flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
-          <div className="max-w-readable">
-            <SegmentNav
-              key={tab}
-              label={t("manageVragen.tabsLabel")}
-              options={tabs}
-              value={tab}
-            />
-          </div>
-          {errorKey ? <Notice tone="error">{t(errorKey)}</Notice> : null}
+          <SegmentNav label={t("manageVragen.tabsLabel")} options={tabs} value={tab}>
+            {errorKey ? <Notice tone="error">{t(errorKey)}</Notice> : null}
 
-          <ListNav
-            basePath="/manage/vragen"
-            spec={VRAGEN_SPEC}
-            values={{ ...values, tab, site: siteId, besluit: decision }}
-            filterKeys={["site", "type", "besluit"]}
-            keep={{}}
-          >
-            <ListToolbar
-              filters={filters}
-              count={
-                requests.length === 0
-                  ? null
-                  : [
-                      t("list.countRequests", { count: requests.length }),
-                      hasMore ? t("list.hasMore") : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")
-              }
-            />
-            <ListResults>
-              {requests.length === 0 ? (
-                filtered ? (
-                  <NoResults kind="items" />
+            <ListNav
+              basePath="/manage/vragen"
+              spec={VRAGEN_SPEC}
+              values={{ ...values, tab, site: siteId, besluit: decision }}
+              filterKeys={["site", "type", "besluit"]}
+              keep={{}}
+            >
+              <ListToolbar
+                filters={filters}
+                count={
+                  requests.length === 0
+                    ? null
+                    : [
+                        t("list.countRequests", { count: requests.length }),
+                        hasMore ? t("list.hasMore") : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
+                }
+              />
+              <ListResults>
+                {requests.length === 0 ? (
+                  filtered ? (
+                    <NoResults kind="items" />
+                  ) : (
+                    <div className="rounded-card bg-card shadow-card">
+                      {tab === "pending" ? (
+                        <EmptyState
+                          icon={CircleCheck}
+                          title={t("manageVragen.emptyOpenTitle")}
+                          body={t("manageVragen.emptyOpenBody")}
+                        />
+                      ) : (
+                        <EmptyState
+                          icon={Inbox}
+                          title={t("manageVragen.emptyDecided")}
+                          body={t("manageVragen.emptyDecidedBody")}
+                        />
+                      )}
+                    </div>
+                  )
                 ) : (
-                  <div className="rounded-card bg-card shadow-card">
-                    {tab === "pending" ? (
-                      <EmptyState
-                        icon={CircleCheck}
-                        title={t("manageVragen.emptyOpenTitle")}
-                        body={t("manageVragen.emptyOpenBody")}
-                      />
-                    ) : (
-                      <EmptyState
-                        icon={Inbox}
-                        title={t("manageVragen.emptyDecided")}
-                        body={t("manageVragen.emptyDecidedBody")}
-                      />
-                    )}
-                  </div>
-                )
-              ) : (
-                <RequestsBoard
-                  requests={requests}
-                  focusId={vraagId}
-                  staleId={staleId}
-                  approveAction={approveCorrectionAction}
-                  rejectAction={rejectCorrectionAction}
+                  <RequestsBoard
+                    requests={requests}
+                    focusId={vraagId}
+                    staleId={staleId}
+                    approveAction={approveCorrectionAction}
+                    rejectAction={rejectCorrectionAction}
+                  />
+                )}
+              </ListResults>
+              {tab === "decided" ? (
+                <ListMore
+                  countKey="meer"
+                  max={MAX_PAGES}
+                  shown={requests.length}
+                  hasMore={hasMore}
                 />
-              )}
-            </ListResults>
-            {tab === "decided" ? (
-              <ListMore countKey="meer" max={MAX_PAGES} hasMore={hasMore} />
-            ) : null}
-          </ListNav>
+              ) : null}
+            </ListNav>
+          </SegmentNav>
         </div>
       </>
     </PageContent>

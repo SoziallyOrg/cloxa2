@@ -83,10 +83,31 @@ function isDefault(field: ListField, value: string | null): boolean {
 }
 
 /**
- * The URL for `values` with `patch` applied. Default values are left out. A
- * patch that changes anything but the paging resets the paging, so a new
- * filter never lands on page 3 of something else.
+ * `values` with `patch` applied: what the list shows right after a choice,
+ * before the server has answered. A patch that changes anything but the paging
+ * resets the paging, so a new filter never lands on page 3 of something else.
  */
+export function patchValues(
+  spec: ListSpec,
+  values: ListValues,
+  patch: Readonly<Record<string, string | null>>,
+): ListValues {
+  const resetsPaging = Object.keys(patch).some((key) => spec[key]?.kind !== "count");
+  const next: Record<string, string | null> = {};
+  for (const [key, field] of Object.entries(spec)) {
+    const value =
+      resetsPaging && field.kind === "count"
+        ? null
+        : key in patch
+          ? (patch[key] ?? null)
+          : (values[key] ?? null);
+    // Re-validate: the patch comes from the browser.
+    next[key] = parseField(field, value ?? undefined);
+  }
+  return next;
+}
+
+/** The URL for `values` with `patch` applied. Default values are left out. */
 export function listHref(
   basePath: string,
   spec: ListSpec,
@@ -95,13 +116,10 @@ export function listHref(
   keep: Readonly<Record<string, string>> = {},
 ): string {
   const query = new URLSearchParams(keep);
-  const resetsPaging = Object.keys(patch).some((key) => spec[key]?.kind !== "count");
+  const next = patchValues(spec, values, patch);
   for (const [key, field] of Object.entries(spec)) {
-    if (resetsPaging && field.kind === "count") continue;
-    const value = key in patch ? (patch[key] ?? null) : (values[key] ?? null);
-    // Re-validate: the patch comes from the browser.
-    const clean = parseField(field, value ?? undefined);
-    if (clean !== null && !isDefault(field, clean)) query.set(key, clean);
+    const value = next[key] ?? null;
+    if (value !== null && !isDefault(field, value)) query.set(key, value);
   }
   const text = query.toString();
   return text ? `${basePath}?${text}` : basePath;

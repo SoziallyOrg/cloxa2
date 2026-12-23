@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, use, useMemo, type ReactNode } from "react";
-import { Clock, ShieldCheck } from "lucide-react";
+import { Clock } from "lucide-react";
 
 import { t } from "@cloxa/i18n";
 
@@ -59,16 +59,11 @@ export function ManageAccountButton({ account }: { account: ManageAccount }) {
       placement="sidebar"
       shortName={account.shortName}
       fullName={account.fullName}
-      links={[
-        ...(account.canClock
+      links={
+        account.canClock
           ? [{ href: "/app", icon: Clock, label: t("manageNav.switchToEmployee") }]
-          : []),
-        {
-          href: "/manage/beveiliging/instellen",
-          icon: ShieldCheck,
-          label: t("manageNav.security"),
-        },
-      ]}
+          : []
+      }
       queuedCount={queuedCount}
     />
   );

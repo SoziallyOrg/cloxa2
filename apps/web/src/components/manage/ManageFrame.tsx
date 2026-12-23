@@ -15,7 +15,7 @@ import {
 import { t } from "@cloxa/i18n";
 
 import type { ClockBarData } from "@/lib/clock/bar";
-import { isWideManagePage, usesSidePanel } from "@/lib/manage/layout";
+import { isWideManagePage } from "@/lib/manage/layout";
 
 import { ClockBar, ClockBarProvider, ClockBarSpacer } from "../clock/ClockBar";
 import { OrganizationName, PhoneTopBar, SidebarHead } from "../shell/FrameParts";
@@ -26,6 +26,7 @@ import {
   ManageAccountProvider,
   type ManageAccount,
 } from "./ManageAccount";
+import { PendingRequestsProvider } from "./PendingRequests";
 
 const EXPORTS = "/manage/meer/exports";
 const KIOSKS = "/manage/meer/kiosks";
@@ -158,7 +159,6 @@ export function ManageFrame({
       <ClockBarProvider data={clockBar}>
         <SidebarLayout
           wide={isWideManagePage(pathname)}
-          sidePanel={usesSidePanel(pathname)}
           topBar={<PhoneTopBar {...roles} />}
           organization={
             organizationName ? <OrganizationName name={organizationName} /> : null
@@ -184,7 +184,9 @@ export function ManageFrame({
             />
           }
         >
-          {children}
+          <PendingRequestsProvider count={pendingRequests}>
+            {children}
+          </PendingRequestsProvider>
         </SidebarLayout>
         <ClockBar data={clockBar} />
       </ClockBarProvider>

@@ -10,7 +10,7 @@ export default function PinLoading() {
     <PageContent className="flex flex-1 flex-col">
       <NavBar
         title={t("kiosk.pinSettingsHeading")}
-        back={{ href: "/app/instellingen", label: t("kiosk.settingsTitle") }}
+        back={{ href: "/app/instellingen", label: t("bottomNav.me") }}
       />
       <SkeletonRegion
         fill

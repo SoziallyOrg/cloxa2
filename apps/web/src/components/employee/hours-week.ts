@@ -315,15 +315,3 @@ export function parseWeekParam(
   if (date.getUTCDay() !== 1) return currentMonday;
   return value > currentMonday ? currentMonday : value;
 }
-
-const SHORT_DAY = new Intl.DateTimeFormat("nl-BE", {
-  timeZone: "Europe/Brussels",
-  day: "numeric",
-  month: "short",
-});
-
-/** "28 sep – 4 okt" for the week starting on `mondayKey`. */
-export function weekRangeLabel(mondayKey: string): string {
-  const at = (key: string) => SHORT_DAY.format(new Date(`${key}T12:00:00Z`));
-  return t("hours.weekRange", { from: at(mondayKey), to: at(addDays(mondayKey, 6)) });
-}

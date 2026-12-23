@@ -20,6 +20,7 @@ import {
 } from "@/app/kiosk/actions";
 import { classifyActionError, withActionTimeout } from "@/lib/kiosk/action-error";
 import { kioskErrorView, type KioskErrorView } from "@/lib/kiosk/error-view";
+import { refreshWhenReachable } from "@/lib/net/refresh";
 import {
   firstName,
   IDLE_PHASE,
@@ -179,18 +180,18 @@ export function KioskScreen({ employees }: KioskScreenProps) {
 
   useEffect(() => {
     if (phase.kind !== "idle") return;
-    // Offline: keep the roster on screen and try again at the next tick (a failed
-    // refresh would otherwise end on the error page). error.tsx retries by itself too.
-    const id = window.setInterval(() => {
-      if (!navigator.onLine) return;
-      router.refresh();
-    }, IDLE_REFRESH_MS);
+    // No connection: keep the roster on screen and try again at the next tick (a
+    // failed refresh would end on the browser's own error page, for good).
+    const id = window.setInterval(
+      () => void refreshWhenReachable(router),
+      IDLE_REFRESH_MS,
+    );
     return () => window.clearInterval(id);
   }, [phase.kind, router]);
 
   // Back online: check with the server. A roster that arrives clears the notice.
   useEffect(() => {
-    const check = () => router.refresh();
+    const check = () => void refreshWhenReachable(router);
     window.addEventListener("online", check);
     return () => window.removeEventListener("online", check);
   }, [router]);
@@ -203,7 +204,7 @@ export function KioskScreen({ employees }: KioskScreenProps) {
         setNetworkFailed(true);
         // A deploy or a server restart may be the cause: a refresh picks up the
         // new build. Offline it would only wait, so skip it then.
-        if (navigator.onLine) router.refresh();
+        void refreshWhenReachable(router);
       }
       // The action already forgot the secret; the page shows the pairing screen.
       if (view.unpaired) router.refresh();
@@ -389,7 +390,7 @@ export function KioskScreen({ employees }: KioskScreenProps) {
       return;
     }
     // "No PIN yet" may be stale: ask the server again.
-    if (employee.hasPin === false && navigator.onLine) router.refresh();
+    if (employee.hasPin === false) void refreshWhenReachable(router);
     dispatch({
       type: "select",
       person: {

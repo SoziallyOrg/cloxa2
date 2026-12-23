@@ -20,6 +20,8 @@ export interface SegmentedControlProps<V extends string> {
   onValueChange?: (value: V) => void;
   /** Form field name: the chosen value is posted with the form. */
   name?: string;
+  /** From 768px only as wide as its words, instead of the full width. */
+  fit?: boolean;
 }
 
 // Literal class names, so Tailwind finds them: one column per option.
@@ -37,6 +39,7 @@ export function SegmentedControl<V extends string>({
   defaultValue,
   onValueChange,
   name,
+  fit = false,
 }: SegmentedControlProps<V>) {
   const [internal, setInternal] = useState<V | undefined>(
     defaultValue ?? options[0]?.value,
@@ -80,8 +83,9 @@ export function SegmentedControl<V extends string>({
       role="radiogroup"
       aria-label={label}
       className={cx(
-        "grid min-h-touch-target gap-1 rounded-[14px] bg-toggle p-1",
+        "grid min-h-control gap-1 rounded-[14px] bg-toggle p-1",
         COLUMNS[count],
+        fit && "md:w-fit",
       )}
     >
       {options.map((option, position) => {
@@ -100,9 +104,10 @@ export function SegmentedControl<V extends string>({
             onKeyDown={onKeyDown}
             className={cx(
               "focus-ring min-w-0 rounded-[10px] px-1 py-1.5 text-center text-footnote leading-tight whitespace-nowrap min-[400px]:px-2 min-[400px]:text-subhead",
+              fit && "md:px-6",
               checked
                 ? "on-forest bg-forest font-bold text-white"
-                : "font-semibold text-ink-2",
+                : "font-semibold text-ink-2 pressable hover:text-ink",
             )}
           >
             {option.label}

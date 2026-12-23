@@ -109,7 +109,7 @@ test("owner turns on modules; a student's hours and a shift at home show up", as
         new Date(),
       ),
     );
-  await sheet.getByRole("button", { name: "Bewaren" }).click();
+  await sheet.getByRole("button", { name: "Opslaan" }).click();
   await expect(owner.getByRole("dialog")).toHaveCount(0, SETTLED);
   await expect(section.getByText("37 u 30 min").first()).toBeVisible(SETTLED);
 

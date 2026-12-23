@@ -496,7 +496,12 @@ async function ExportHistory({
           </>
         )}
       </ListResults>
-      <ListMore countKey="meer" max={MAX_PAGES} hasMore={hasMore} />
+      <ListMore
+        countKey="meer"
+        max={MAX_PAGES}
+        shown={exportRows.length}
+        hasMore={hasMore}
+      />
     </ListNav>
   );
 }

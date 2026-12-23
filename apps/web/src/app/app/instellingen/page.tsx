@@ -33,7 +33,7 @@ export default async function EmployeeSettingsPage() {
 
   return (
     <PageContent>
-      <NavBar title={t("kiosk.settingsTitle")} />
+      <NavBar title={t("bottomNav.me")} />
       <List className="gap-8 pb-10 lg:max-w-readable">
         <section className="flex flex-col gap-3">
           <h2 className="text-headline">{t("employeeSettings.sectionAccount")}</h2>
@@ -78,6 +78,7 @@ export default async function EmployeeSettingsPage() {
           />
           <Row
             href="/privacy#rollen"
+            newTab
             icon={Lock}
             title={t("myData.privacyLink")}
             subtitle={t("myData.privacyHint")}

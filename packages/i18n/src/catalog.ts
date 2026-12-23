@@ -40,7 +40,7 @@ export const catalog = {
       },
       safe: {
         title: "Betrouwbaar en veilig",
-        body: "Registraties kunnen niet ongemerkt worden aangepast: een correctie komt er altijd bij, met een spoor. Je gegevens staan in de EU. We gebruiken geen vingerafdruk of gezichtsherkenning.",
+        body: "Een correctie komt er altijd bij en laat een spoor na: de oude registratie blijft zichtbaar. Je gegevens staan in de EU. We gebruiken geen vingerafdruk of gezichtsherkenning.",
       },
       admin: {
         title: "Minder administratie",
@@ -198,7 +198,7 @@ export const catalog = {
   },
   clockErrors: {
     invalidTransition:
-      "Dit lukt niet vanuit je huidige status. Ververs de pagina en probeer opnieuw.",
+      "Dit lukt niet vanuit je huidige status. Vernieuw de pagina en probeer opnieuw.",
     notAssigned:
       "Je bent niet toegewezen aan deze locatie. Vraag je werkgever om hulp.",
     closed:
@@ -267,7 +267,7 @@ export const catalog = {
     withdrawFailed: "Intrekken lukte niet. Probeer het opnieuw.",
     alreadyDecided: "Deze vraag is al afgehandeld. Je kunt ze niet meer intrekken.",
     withdrawDone: "Je vraag is ingetrokken.",
-    withdrawHint: "Je leidinggevende ziet deze vraag dan niet meer.",
+    withdrawHint: "Je leidinggevende hoeft deze vraag dan niet meer te behandelen.",
     detailStatus: "Status",
     detailAsked: "Gevraagd op",
     detailReason: "Jouw reden",
@@ -342,6 +342,7 @@ export const catalog = {
     // A moment of a night shift that falls on the next day.
     targetOptionOtherDay: "{type} om {time} ({day})",
     noTargets: "Er zijn geen registraties op deze dag om te kiezen.",
+    noDaysWithHours: "Er zijn geen dagen met uren om te kiezen.",
     afterHint: "Je eindtijd is na {time}.",
     mustBeAfter: "Je eindtijd moet na {time} liggen. Dat is je vorige registratie.",
     step3Title: "Waarom?",
@@ -421,6 +422,8 @@ export const catalog = {
     logoutEverywhere: "Overal afmelden",
     logoutEverywhereHint:
       "Meld je af op al je toestellen. Doe dit als je je telefoon kwijt bent.",
+    logoutFailedTitle: "Afmelden lukte niet",
+    logoutError: "Er ging iets mis. Probeer het opnieuw.",
     logoutEverywhereMessage:
       "Je wordt overal afgemeld: op al je toestellen en bij alle organisaties waar je werkt. Daarna log je opnieuw in met een code.",
   },
@@ -562,7 +565,7 @@ export const catalog = {
     pinErrorFormat: "Een pincode heeft 4 tot 6 cijfers.",
     pinErrorSimple: "Deze pincode is te makkelijk te raden. Kies een andere.",
     pinErrorMismatch: "De twee pincodes zijn niet gelijk.",
-    pinErrorNotAllowed: "Je kan de pincode van deze persoon niet instellen.",
+    pinErrorNotAllowed: "Je kunt de pincode van deze persoon niet instellen.",
     pinErrorGeneric: "Opslaan lukte niet. Probeer het opnieuw.",
     managerPinSubmit: "Kiosk-pincode instellen",
     managerPinSaved:
@@ -597,6 +600,11 @@ export const catalog = {
     neverSeen: "Nog niet gekoppeld",
     statusActive: "Actief",
     statusPaused: "Gepauzeerd",
+    filterStatus: "Status",
+    filterInUse: "In gebruik",
+    filterRevoked: "Ingetrokken",
+    filterAll: "In gebruik en ingetrokken",
+    noneInUse: "Er is geen kiosk in gebruik.",
     statusSiteInactive: "Locatie niet actief",
     statusRevoked: "Ingetrokken",
     newCode: "Nieuwe koppelcode",
@@ -637,15 +645,21 @@ export const catalog = {
     busy: "De lijst wordt bijgewerkt",
     more: "Meer tonen",
     hasMore: "Er zijn er meer.",
+    maxReached: "Je ziet de laatste {count}. Gebruik de filters om oudere te vinden.",
     noResultsPeople: "Niemand gevonden voor deze filters.",
     noResultsItems: "Niets gevonden voor deze filters.",
     noResultsBody: "Probeer andere filters, of wis ze en begin opnieuw.",
+    noResultsSearch: "Niemand gevonden voor ‘{value}’.",
+    noResultsSearchBody:
+      "Kijk of je het juist schreef, of typ alleen een deel van de naam.",
+    clearSearch: "Wis zoekopdracht",
     dateFrom: "Vanaf",
     dateTo: "Tot",
     countPeople: "{count, plural, one {# medewerker} other {# medewerkers}}",
     countRequests: "{count, plural, one {# vraag} other {# vragen}}",
     countExports: "{count, plural, one {# export} other {# exports}}",
     countEvents: "{count, plural, one {# gebeurtenis} other {# gebeurtenissen}}",
+    countKiosks: "{count, plural, one {# kiosk} other {# kiosks}}",
   },
   manage: {
     heading: "Beheer",
@@ -690,6 +704,8 @@ export const catalog = {
     noteOfflineWeekly: "{count} keer offline deze week",
     noteReviewLong: "Nakijken: lange dienst op {date}, {range} ({value})",
     noteReviewPlanned: "Nakijken: lange dienst op {date}, {range} (gepland tot {time})",
+    // In a timeline row; the panel shows the full note.
+    noteReviewShort: "Nakijken: {date}",
     reviewAction: "Uren nakijken",
     fix: "Oplossen",
     // Starts with the visible button text (WCAG 2.5.3); the label tells days apart.
@@ -721,7 +737,6 @@ export const catalog = {
     panelTabsLabel: "Wat wil je zien?",
     tabPerson: "Medewerker",
     tabRequests: "Vragen",
-    personHint: "Kies een medewerker in de lijst om haar of zijn dag te zien.",
     allRequests: "Alle vragen bekijken",
     requestsCapped: "Hier staan de {shown} oudste van {total} vragen.",
     statusBreakSince: "Pauze sinds {time}",
@@ -776,18 +791,18 @@ export const catalog = {
       "Deze medewerker is aan geen enkele actieve locatie gekoppeld. Koppel eerst een locatie.",
     notAllowedTitle: "Dit kan je hier niet aanpassen",
     notAllowedBody:
-      "Je kan de uren van deze persoon niet aanpassen. Vraag het aan een beheerder.",
+      "Je kunt de uren van deze persoon niet aanpassen. Vraag het aan een beheerder.",
     inactiveBody:
       "Deze medewerker is uit dienst. Er zijn geen uren meer aan te passen.",
     graceNotice:
-      "{name} is uit dienst. Je kan tot en met {endDate} nog uren aanpassen, alleen van {lastDay} of vroeger.",
+      "{name} is uit dienst. Je kunt tot en met {endDate} nog uren aanpassen, alleen van {lastDay} of vroeger.",
     errorAfterLeft:
-      "Deze medewerker is uit dienst. Je kan alleen uren tot en met de laatste werkdag aanpassen.",
+      "Deze medewerker is uit dienst. Je kunt alleen uren tot en met de laatste werkdag aanpassen.",
     errorOpenShift:
       "Na deze aanpassing staat er nog een dienst open. Iemand die uit dienst is, kan geen open dienst hebben.",
     errorNotAuthorized:
       "Je mag de uren van deze persoon niet aanpassen. Misschien is die persoon beheerder of eigenaar, of werkt die buiten jouw locaties.",
-    errorSelf: "Je kan je eigen uren niet zelf aanpassen. Vraag het aan een collega.",
+    errorSelf: "Je kunt je eigen uren niet zelf aanpassen. Vraag het aan een collega.",
     errorSiteNotAssigned: "Deze medewerker werkt niet op die locatie. Kies een andere.",
     errorInvalid: "Vul alles correct in, inclusief een reden.",
     errorAnonymised:
@@ -843,7 +858,7 @@ export const catalog = {
     empty: "Geen openstaande vragen.",
     emptyBody: "Zodra een medewerker een vraag stelt, verschijnt die hier.",
     emptyDecided: "Nog geen behandelde vragen.",
-    emptyDecidedBody: "De laatst beoordeelde vragen komen hier te staan.",
+    emptyDecidedBody: "De laatst behandelde vragen komen hier te staan.",
     filterType: "Soort vraag",
     filterTypeAll: "Alle soorten",
     filterDecision: "Besluit",
@@ -851,8 +866,8 @@ export const catalog = {
     employeeLabel: "Medewerker",
     dateLabel: "Datum",
     kindAdd: "Vergeten te klokken",
-    kindAdjust: "Tijd aangepast",
-    kindRemove: "Registratie verwijderd",
+    kindAdjust: "Tijd aanpassen",
+    kindRemove: "Registratie verwijderen",
     eventTypeClockIn: "Gestart met werken",
     eventTypeClockOut: "Gestopt met werken",
     eventTypeBreakStart: "Pauze begonnen",
@@ -880,7 +895,7 @@ export const catalog = {
     decidedNote: "Notitie: {note}",
     errorInvalidSequence:
       "Deze vraag past niet meer bij de registraties van die dag (misschien al aangepast). Weiger ze met een korte reden.",
-    errorSelfDecision: "Je kan je eigen vraag niet zelf beoordelen.",
+    errorSelfDecision: "Je kunt je eigen vraag niet zelf behandelen.",
     errorStale:
       "Deze vraag past niet meer bij de registraties van die dag (misschien al aangepast). Weiger ze met een korte reden.",
     // Prefilled in the reject sheet after one of the two errors above.
@@ -893,11 +908,12 @@ export const catalog = {
     viewDay: "Bekijk dag",
     viewDayLabel: "Bekijk de dag van {name}: {day}",
     errorEmployeeInactive:
-      "Deze medewerker is uit dienst. Je kan de vraag alleen weigeren.",
+      "Deze medewerker is uit dienst. Je kunt de vraag alleen weigeren.",
     errorAfterLeft:
-      "Deze medewerker is uit dienst. Alleen uren tot de laatste werkdag kunnen nog aangepast worden. Je kan de vraag weigeren.",
+      "Deze medewerker is uit dienst. Alleen uren tot de laatste werkdag kunnen nog aangepast worden. Je kunt de vraag weigeren.",
     errorOpenShift:
-      "Na deze aanpassing staat er nog een dienst open. Iemand die uit dienst is, kan geen open dienst hebben. Je kan de vraag weigeren.",
+      "Na deze aanpassing staat er nog een dienst open. Iemand die uit dienst is, kan geen open dienst hebben. Je kunt de vraag weigeren.",
+    errorAlreadyDecided: "Deze vraag is intussen al behandeld. Vernieuw de pagina.",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",
   },
   manageTeam: {
@@ -932,9 +948,12 @@ export const catalog = {
       "Medewerker: klokt en ziet de eigen uren. Leidinggevende: ziet en corrigeert het team. Beheerder: ook instellingen, locaties en kiosks. Leidinggevenden en beheerders loggen in met een extra code uit een app op hun telefoon.",
     siteColumn: "Locatie",
     statusColumn: "Status",
-    lastClockColumn: "Laatste klok (2 weken)",
+    lastClockColumn: "Laatst geklokt",
+    // The column looks back two weeks; a dash would not say that.
+    lastClockNone: "niet in 2 weken",
     openDetail: "Alle gegevens bekijken",
-    showSummary: "Samenvatting van {name}",
+    // Starts with the visible word (WCAG 2.5.3).
+    showSummary: "Bekijken: samenvatting van {name}",
     summaryColumn: "Samenvatting",
     fieldRequired: "Vul dit veld correct in.",
     submit: "Uitnodiging versturen",
@@ -968,8 +987,8 @@ export const catalog = {
     sortLeft: "Vertrekdatum",
     sortNameAsc: "Naam, A tot Z",
     sortNameDesc: "Naam, Z tot A",
-    sortLastClockDesc: "Laatste klok, nieuwste eerst",
-    sortLastClockAsc: "Laatste klok, oudste eerst",
+    sortLastClockDesc: "Laatst geklokt, nieuwste eerst",
+    sortLastClockAsc: "Laatst geklokt, oudste eerst",
     sortLeftDesc: "Vertrekdatum, nieuwste eerst",
     sortLeftAsc: "Vertrekdatum, oudste eerst",
     noInvited: "Geen openstaande uitnodigingen",
@@ -998,7 +1017,7 @@ export const catalog = {
     errorResendTooSoon:
       "Wacht even. Je kunt de uitnodiging pas na een minuut opnieuw versturen.",
     errorRateLimited: "Je deed dit net te vaak. Probeer het later opnieuw.",
-    errorInviteClosed: "Deze uitnodiging is niet meer open. Ververs de pagina.",
+    errorInviteClosed: "Deze uitnodiging is niet meer open. Vernieuw de pagina.",
     errorSiteInvalid: "Kies een locatie die actief is.",
     errorSiteRequired: "Kies minstens één locatie.",
     errorCodeInUse: "Deze code gebruikt al iemand anders. Kies een andere code.",
@@ -1036,7 +1055,7 @@ export const catalog = {
     nameLabel: "Naam van de locatie",
     create: "Locatie toevoegen",
     editTitle: "Locatie wijzigen",
-    save: "Bewaren",
+    save: "Opslaan",
     statusActive: "Actief",
     statusInactive: "Niet actief",
     inactiveHint: "Niemand kan hier nu klokken.",
@@ -1074,7 +1093,7 @@ export const catalog = {
     auditHint: "Bekijk wie wat heeft aangepast.",
     sitesHint: "Voeg locaties toe of pas ze aan.",
     kiosksHint: "Tablets waarop je medewerkers samen klokken.",
-    settingsHint: "Regels en gegevens van je organisatie.",
+    settingsHint: "Regels voor bewaren, offline klokken en correcties.",
     modulesHint: "Zet extra onderdelen aan of uit.",
     securityHint: "Je inlogmethode en beveiliging.",
   },
@@ -1131,7 +1150,7 @@ export const catalog = {
     errorNotAuthorized: "Alleen de eigenaar of een beheerder kan modules aanpassen.",
     indicative: "Indicatief: berekend uit de registraties en de planning.",
     fieldsEdit: "Gegevens aanpassen",
-    fieldsSave: "Bewaren",
+    fieldsSave: "Opslaan",
     fieldsSaved: "De gegevens zijn bewaard.",
     fieldsInvalid: "Controleer dit veld.",
     fieldsError: "Bewaren lukte niet. Probeer het opnieuw.",
@@ -1239,7 +1258,7 @@ export const catalog = {
     empty: "Nog geen gebeurtenissen.",
     loadError: "Het activiteitenlog kon niet geladen worden. Probeer het opnieuw.",
     filterFrom: "Vanaf",
-    filterTo: "Tot",
+    filterTo: "Tot en met",
     filterCategory: "Soort gebeurtenis",
     filterCategoryAll: "Alle soorten",
     filterActor: "Persoon",
@@ -1292,7 +1311,7 @@ export const catalog = {
       export: "Exports",
       integrity: "Integriteitscontrole",
       kiosk: "Kiosks",
-      member: "Teamleden",
+      member: "Toegang en rollen",
       organization: "Organisatie",
       schedule: "Roosters",
       site: "Locaties",
@@ -1334,13 +1353,13 @@ export const catalog = {
       memberAccepted: "Uitnodiging aanvaard",
       memberInvitationRevoked: "Uitnodiging ingetrokken of geweigerd",
       memberInvitationResent: "Uitnodiging opnieuw verstuurd",
-      memberInvited: "Teamlid uitgenodigd",
+      memberInvited: "Medewerker uitgenodigd",
       memberLinked: "Uitnodiging gekoppeld aan account",
-      memberRoleChanged: "Rol van een teamlid gewijzigd",
+      memberRoleChanged: "Rol van een medewerker gewijzigd",
       memberSitesChanged: "Locaties van een leidinggevende gewijzigd",
-      memberSignedOutEverywhere: "Overal uitgelogd",
+      memberSignedOutEverywhere: "Overal afgemeld",
       organizationClosed:
-        "Organisatie gesloten door de beheerder van Cloxa (kiosken uit, geen wijzigingen meer)",
+        "Organisatie gesloten door de beheerder van Cloxa (kiosks uit, geen wijzigingen meer)",
       organizationCreated: "Organisatie aangemaakt",
       organizationAnonymised:
         "Namen en contactgegevens verwijderd, 30 dagen na het sluiten",
@@ -1365,7 +1384,7 @@ export const catalog = {
     filterTo: "Periode tot en met",
     periodColumn: "Periode",
     sitesColumn: "Locaties",
-    rowsColumn: "Rijen",
+    rowsColumn: "Regels",
     createdColumn: "Gemaakt",
     hashColumn: "Controlecode",
     downloadColumn: "Downloaden",
@@ -1406,6 +1425,8 @@ export const catalog = {
     allSites: "Alle locaties",
     rows: "{count, plural, one {# regel} other {# regels}}",
     createdBy: "Gemaakt door {name} op {date}",
+    // In a narrow column: "door jou", "door een andere beheerder", "door Els Peeters".
+    createdByShort: "door {name}",
     createdByYou: "jou",
     createdByOther: "een andere beheerder",
     hash: "Controlecode: {hash}",
@@ -1550,8 +1571,8 @@ export const catalog = {
     errorNotAllowed: "Je mag dit niet doen voor deze persoon.",
     errorOwner: "De eigenaar kan niet uit dienst gezet worden.",
     errorSelf: "Je kunt jezelf niet uit dienst zetten.",
-    errorAlreadyLeft: "Deze persoon is al uit dienst. Ververs de pagina.",
-    errorNotLeft: "Deze persoon is al in dienst. Ververs de pagina.",
+    errorAlreadyLeft: "Deze persoon is al uit dienst. Vernieuw de pagina.",
+    errorNotLeft: "Deze persoon is al in dienst. Vernieuw de pagina.",
     errorMembershipSuspended:
       "Dit account is al geschorst. Vraag de eigenaar om dit na te kijken.",
     errorLeftAtBeforeLastEvent:
@@ -1569,14 +1590,14 @@ export const catalog = {
     subjectExportFormat: "JSON-bestand",
     statusInService: "In dienst",
     statusLeft: "Uit dienst",
-    noShifts: "Geen uren in de laatste 14 dagen.",
+    noShifts: "Geen uren in deze periode.",
     upcomingHeading: "Rooster, komende 7 dagen",
     dayOff: "Vrij",
     accessHeading: "Toegang",
     pinRow: "Kiosk-pincode",
     editRow: "Gegevens",
     editTitle: "Gegevens wijzigen",
-    editSubmit: "Bewaren",
+    editSubmit: "Opslaan",
     editSitesHint: "Op welke locaties klokt deze persoon?",
     statuteRow: "Statuut",
     statuteTitle: "Statuut wijzigen",
@@ -1617,14 +1638,14 @@ export const catalog = {
     managedSitesRow: "Beheert locaties",
     managedSitesTitle: "Beheert locaties",
     managedSitesHint: "Welke locaties beheert deze leidinggevende?",
-    managedSitesSubmit: "Bewaren",
+    managedSitesSubmit: "Opslaan",
     roleReadOnlyHint: "Deze rol kun je hier niet wijzigen.",
     managedSitesNone: "Geen locatie",
     errorRoleSelf: "Je kunt je eigen rol niet wijzigen.",
     errorRoleNoSites:
       "Deze persoon werkt op geen enkele actieve locatie. Zet de persoon eerst op een locatie bij ‘Gegevens wijzigen’.",
-    errorRoleNotActive: "Deze persoon is niet meer actief. Ververs de pagina.",
-    errorNotManager: "Deze persoon is geen leidinggevende meer. Ververs de pagina.",
+    errorRoleNotActive: "Deze persoon is niet meer actief. Vernieuw de pagina.",
+    errorNotManager: "Deze persoon is geen leidinggevende meer. Vernieuw de pagina.",
     reinstateTitle: "{name} terug in dienst zetten?",
     reinstateBody:
       "{name} kan weer inloggen en klokken. De oude kiosk-pincode is gewist.",
@@ -1649,8 +1670,8 @@ export const catalog = {
     retentionShort: "Bewaren na uit dienst",
     retentionUnit: "jaar",
     offlineShort: "Klokken zonder internet",
-    skewShort: "Offline te laat na",
-    skewUnit: "min",
+    skewShort: "Te laat verstuurd na",
+    skewUnit: "minuten",
     correctionShort: "Correctie vragen tot",
     correctionUnit: "dagen terug",
     decrease: "{label}: minder",
@@ -1731,7 +1752,7 @@ export const catalog = {
       "Let op: voor {days} en {count, plural, one {nog # andere dag} other {nog # andere dagen}} geldt een aparte dagregeling.",
     errorInvalidValidFrom: 'Kies een geldige datum voor "Geldig vanaf".',
     errorInvalidPattern: "Het rooster klopt niet. Controleer de tijden per dag.",
-    errorNotAuthorized: "Je kan het rooster van deze medewerker niet aanpassen.",
+    errorNotAuthorized: "Je kunt het rooster van deze medewerker niet aanpassen.",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",
     errorTooManyBlocks: "Maximaal 3 blokken per dag.",
     errorInvalidTime: "Deze tijd klopt niet.",
@@ -1742,7 +1763,7 @@ export const catalog = {
       "Het blok van de vorige dag loopt door tot na dit startuur. Begin later of kort het blok van de vorige dag in.",
     plannedNotice: "Er staat al een nieuw rooster klaar vanaf {date}.",
     plannedNoticeDetail:
-      "Je past dat rooster aan. Je huidige rooster blijft tot dan gelden.",
+      "Je past dat rooster aan. Het huidige rooster blijft tot dan gelden.",
     beforePlannedWarning:
       "Let op: deze datum ligt vóór het rooster dat klaarstaat (vanaf {date}). Dat rooster blijft daarna gewoon gelden.",
     pastDateWarning:
@@ -1781,7 +1802,11 @@ export const catalog = {
     back: "Terug",
     backTo: "Terug naar {place}",
     breadcrumb: "Kruimelpad",
-    sidePanelEmpty: "Kies iets in de lijst om de details hier te zien.",
+    opensNewTab: "opent in een nieuw tabblad",
+    offline: "Geen verbinding",
+    updatedOffline: "Geen verbinding. Bijgewerkt om {time}",
+    // Starts with the visible word (WCAG 2.5.3).
+    viewNamed: "Bekijken: {name}",
   },
   bottomNav: {
     label: "Hoofdmenu",
@@ -1834,7 +1859,7 @@ export const catalog = {
     heroBreak: "Je bent op pauze",
     heroOff: "Niet aan het werk",
     heroDone: "Klaar voor vandaag",
-    forgottenTitle: "Vergeten af te stempelen?",
+    forgottenTitle: "Vergeten uit te klokken?",
     forgottenBody: "Stop je werk nu. Daarna geef je de echte eindtijd door.",
     forgottenAction: "Stop nu en geef eindtijd door",
     heroNotStarted: "Nog niet gestart",
@@ -1887,7 +1912,7 @@ export const catalog = {
   },
   offline: {
     banner:
-      "Geen internet. Je kan gewoon klokken: we bewaren het op je toestel en versturen het zodra je weer verbinding hebt.",
+      "Geen internet. Je kunt gewoon klokken: we bewaren het op je toestel en versturen het zodra je weer verbinding hebt.",
     bannerUnsupported:
       "Geen internet. Klokken lukt nu niet. Probeer opnieuw zodra je weer verbinding hebt.",
     savedOnDevice: "Bewaard op je toestel, wordt verstuurd zodra je verbinding hebt.",
@@ -1914,7 +1939,7 @@ export const catalog = {
     weeklyCount:
       "{count, plural, one {# offline registratie deze week} other {# offline registraties deze week}}",
     signOutWarning:
-      "{count, plural, one {Je hebt nog # registratie die niet verstuurd is. Als je nu afmeldt, blijft ze op dit toestel tot je opnieuw aanmeldt.} other {Je hebt nog # registraties die niet verstuurd zijn. Als je nu afmeldt, blijven ze op dit toestel tot je opnieuw aanmeldt.}}",
+      "{count, plural, one {Je hebt nog # registratie die niet verstuurd is. Als je nu afmeldt, blijft ze op dit toestel tot je opnieuw inlogt.} other {Je hebt nog # registraties die niet verstuurd zijn. Als je nu afmeldt, blijven ze op dit toestel tot je opnieuw inlogt.}}",
     oldOpenShift:
       "Volgens Cloxa werk je nog sinds {since}. Was je al klaar? Geef dan de echte eindtijd door.",
     oldOpenShiftLink: "Eindtijd doorgeven",
@@ -1945,6 +1970,8 @@ export const catalog = {
     appUpdated:
       "Cloxa is net bijgewerkt. Je wijziging is nog niet bewaard. Herlaad de pagina en probeer opnieuw.",
     noConnection: "Geen verbinding. Controleer je internet en probeer opnieuw.",
+    // One block of a page that could not be read; the rest of the page still works.
+    partFailed: "Dit deel laden lukte niet.",
     reload: "Herlaad",
   },
   preview: {
@@ -2017,13 +2044,13 @@ export const catalog = {
   // The team week view and the person page's 14-day paging (P30).
   manageWeek: {
     heading: "Week",
-    siteScopeLabel: "Medewerkers van deze locatie",
+    siteScopeLabel: "Locatie",
     siteScopeNote:
       "Je ziet de medewerkers van deze locatie, met al hun uren van deze week. Ook uren op een andere locatie tellen mee.",
     showLabel: "Toon",
     showAll: "Alle medewerkers",
     showOpen: "Met een dienst die nog loopt",
-    showMissing: "Met een dag niet geklokt",
+    showMissing: "Met een dag zonder uren",
     showEdited: "Met aangepaste uren",
     showLong: "Met een lange dienst",
     note: "Indicatief overzicht van de geregistreerde uren per dag, naast het rooster. Het verschil met het rooster is een telling, geen oordeel.",
@@ -2056,8 +2083,10 @@ export const catalog = {
     legendOpen: "Loopt nog: er is nog niet uitgeklokt.",
     legendLong:
       "Lang: meer dan 12 uur, of ruim na het geplande einde. De uren kunnen kloppen.",
+    legendEditable:
+      "Onderstreept: klik op de uren om ze te bekijken of aan te passen. Klik op een leeg vak om uren toe te voegen.",
     legendLocked:
-      "Grijs zonder knop: te oud om nog aan te passen, of na de laatste werkdag van iemand die uit dienst is.",
+      "Grijs: te oud om nog aan te passen, of na de laatste werkdag van iemand die uit dienst is.",
     legendMissing: "Niet geklokt: er stond een rooster, maar er zijn geen uren.",
     cellOpenLabel: "Uren van {name} op {day} bekijken en aanpassen",
     cellLocked: "Niet meer aan te passen",

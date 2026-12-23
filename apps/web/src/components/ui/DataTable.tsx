@@ -102,14 +102,17 @@ export function Tr({ children, selected = false, onSelect }: TrProps) {
         onSelect
           ? (event) => {
               if (isRowControl(event.target, event.currentTarget)) return;
+              // The second click of a double click would close what the first opened.
+              if (event.detail > 1) return;
               onSelect();
             }
           : undefined
       }
       className={cx(
-        "border-t border-line first:border-t-0",
+        "border-t border-line transition-colors duration-(--duration-feedback) first:border-t-0",
         selected && "bg-working-tint",
         onSelect && "cursor-pointer",
+        onSelect && !selected && "hover:bg-fill",
       )}
     >
       {children}

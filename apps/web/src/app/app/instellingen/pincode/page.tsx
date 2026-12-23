@@ -28,7 +28,7 @@ export default async function KioskPinPage() {
     <PageContent className="flex flex-1 flex-col">
       <NavBar
         title={t("kiosk.pinSettingsHeading")}
-        back={{ href: "/app/instellingen", label: t("kiosk.settingsTitle") }}
+        back={{ href: "/app/instellingen", label: t("bottomNav.me") }}
       />
       <List className="flex-1 lg:max-w-readable">
         <div className="flex flex-col gap-2 rounded-card bg-fill p-4 text-subhead text-ink-2">

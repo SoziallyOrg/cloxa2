@@ -9,6 +9,7 @@ import { t } from "@cloxa/i18n";
 import { TurnstileWidget } from "@/components/auth/TurnstileWidget";
 import { Field } from "@/components/ui/Field";
 import { SubmitButton } from "@/components/ui/SubmitButton";
+import { Select } from "@/components/ui/Select";
 import { TextInput, inputClassName } from "@/components/ui/TextInput";
 import { HONEYPOT_FIELD, INITIAL_PILOT_STATE } from "@/lib/pilot/form";
 import { submitPilot } from "@/lib/pilot/actions";
@@ -86,34 +87,24 @@ export function PilotForm({ turnstileSiteKey }: PilotFormProps) {
         />
       </Field>
       <Field id="pilot-employees" label={t("pilot.employees")} {...error("employees")}>
-        <select
-          name="employees"
-          className={inputClassName}
-          defaultValue={values.employees}
-          required
-        >
+        <Select name="employees" defaultValue={values.employees} required>
           <option value="">{t("pilot.employeesPlaceholder")}</option>
           {PILOT_EMPLOYEE_RANGES.map((range) => (
             <option key={range} value={range}>
               {t(`pilot.range.${range}`)}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
       <Field id="pilot-sector" label={t("pilot.sector")} {...error("sector")}>
-        <select
-          name="sector"
-          className={inputClassName}
-          defaultValue={values.sector}
-          required
-        >
+        <Select name="sector" defaultValue={values.sector} required>
           <option value="">{t("pilot.sectorPlaceholder")}</option>
           {PILOT_SECTORS.map((sector) => (
             <option key={sector} value={sector}>
               {t(`pilot.sectors.${sector}`)}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
       <Field
         id="pilot-message"

@@ -13,9 +13,7 @@ import {
   buildHoursWeek,
   groupManagerCorrections,
   parseWeekParam,
-  weekRangeLabel,
 } from "@/components/employee/hours-week";
-import { WeekSwitcher } from "@/components/employee/WeekSwitcher";
 import { ScheduleBlocksList } from "@/components/employee/ScheduleBlocksList";
 import { SelfExportLink } from "@/components/exports/SelfExportLink";
 import { ModuleSection } from "@/components/modules/ModuleSection";
@@ -23,6 +21,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { List } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
+import { WeekPager } from "@/components/ui/WeekPager";
 import { requireEmployeeArea } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
 import { clockEventFromRow } from "@/lib/modules/events";
@@ -30,7 +29,12 @@ import { loadEnabledModules, loadModuleData, loadYearFacts } from "@/lib/modules
 import { viewModule } from "@/lib/modules/message";
 import { nowMs } from "@/lib/clock/now";
 import { addDays } from "@/lib/corrections/days";
-import { mondayOfWeek, nextWeekRange, thisWeekRange } from "@/lib/schedule/week-range";
+import {
+  mondayOfWeek,
+  nextWeekRange,
+  thisWeekRange,
+  weekRangeLabel,
+} from "@/lib/schedule/week-range";
 import { createClient } from "@/lib/supabase/server";
 
 type EmployeeArea = Awaited<ReturnType<typeof requireEmployeeArea>>;
@@ -196,10 +200,10 @@ export default async function HoursPage({
   return (
     <PageContent>
       <>
-        <NavBar title={t("hours.heading")} refresh />
+        <NavBar title={t("hours.heading")} refresh={{ at: now }} />
         <List className="pb-10">
-          <WeekSwitcher
-            label={weekRangeLabel(mondayKey)}
+          <WeekPager
+            label={weekRangeLabel(mondayKey, todayKey)}
             previousHref={`/app/uren?week=${addDays(mondayKey, -7)}`}
             nextHref={isCurrent ? null : `/app/uren?week=${addDays(mondayKey, 7)}`}
             currentHref={isCurrent ? null : "/app/uren"}

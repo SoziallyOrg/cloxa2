@@ -15,7 +15,8 @@ import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { Row, Section } from "../ui/List";
 import { EditPanel } from "../ui/EditPanel";
-import { inputClassName, TextInput } from "../ui/TextInput";
+import { Select } from "../ui/Select";
+import { TextInput } from "../ui/TextInput";
 
 export interface InviteExistingProps {
   employeeName: string;
@@ -141,9 +142,8 @@ export function InviteExisting({
                 label={t("manageEmployee.inviteRoleLabel")}
                 hint={t("manageTeam.roleHint")}
               >
-                <select
+                <Select
                   id="invite-existing-role"
-                  className={inputClassName}
                   value={role}
                   onChange={(event) => setRole(event.target.value)}
                 >
@@ -152,7 +152,7 @@ export function InviteExisting({
                   {canInviteAdmins ? (
                     <option value="admin">{t("manageTeam.roleAdmin")}</option>
                   ) : null}
-                </select>
+                </Select>
               </Field>
             ) : null}
             <Button type="submit" wide loading={submitting}>

@@ -1,11 +1,12 @@
-import { ChevronsUpDown, Download } from "lucide-react";
+import { Download } from "lucide-react";
 
 import { t } from "@cloxa/i18n";
 
 import { nowMs } from "@/lib/clock/now";
 import { recentMonths } from "@/lib/exports/brussels";
 
-import { Row, Section } from "../ui/List";
+import { buttonClassName } from "../ui/Button";
+import { Select } from "../ui/Select";
 
 const MONTHS_SHOWN = 12;
 
@@ -21,45 +22,46 @@ function monthLabel(month: string): string {
 }
 
 /**
- * "Download mijn uren (voor Excel)" for a chosen month, as a settings-style group:
- * the month as a native picker in a row, then the download row. A plain GET
- * form, so it works without JavaScript; the route checks the session and
- * audits.
+ * "Download mijn uren (voor Excel)" for a chosen month: the month and one
+ * button. A plain GET form, so it works without JavaScript; the route checks
+ * the session and audits.
  */
 export function SelfExportLink({ heading }: { heading: string }) {
   const months = recentMonths(nowMs(), MONTHS_SHOWN);
 
   return (
-    <form action="/app/uren/export" method="get">
-      <Section header={heading}>
-        <Row
-          title={
-            <label htmlFor="self-export-month">{t("exports.selfMonthLabel")}</label>
-          }
-          accessory={
-            <span className="relative flex min-w-0 items-center">
-              <select
-                id="self-export-month"
-                name="maand"
-                defaultValue={months[0]}
-                className="focus-ring min-h-touch-target max-w-48 min-w-0 appearance-none truncate rounded-md bg-transparent pr-6 pl-2 text-right text-body text-ink-2"
-              >
-                {months.map((month) => (
-                  <option key={month} value={month}>
-                    {monthLabel(month)}
-                  </option>
-                ))}
-              </select>
-              <ChevronsUpDown
-                aria-hidden="true"
-                className="pointer-events-none absolute right-0 size-4 text-ink-3"
-                strokeWidth={2.25}
-              />
-            </span>
-          }
-        />
-        <Row type="submit" icon={Download} title={t("exports.selfDownload")} />
-      </Section>
-    </form>
+    <section className="flex flex-col gap-3">
+      <h2 className="px-1 text-title-3">{heading}</h2>
+      <form
+        action="/app/uren/export"
+        method="get"
+        className="flex flex-col gap-4 rounded-card bg-card p-4 shadow-card sm:flex-row sm:items-end"
+      >
+        <div className="flex flex-col gap-1 sm:w-60">
+          <label
+            htmlFor="self-export-month"
+            className="text-subhead font-semibold text-ink-2"
+          >
+            {t("exports.selfMonthLabel")}
+          </label>
+          <Select
+            variant="toolbar"
+            id="self-export-month"
+            name="maand"
+            defaultValue={months[0]}
+          >
+            {months.map((month) => (
+              <option key={month} value={month}>
+                {monthLabel(month)}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <button type="submit" className={buttonClassName("secondary", "sm")}>
+          <Download aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
+          {t("exports.selfDownload")}
+        </button>
+      </form>
+    </section>
   );
 }

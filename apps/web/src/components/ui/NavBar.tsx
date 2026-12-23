@@ -6,12 +6,19 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 import { t } from "@cloxa/i18n";
 
+import { BackNavLink } from "./BackNavLink";
 import { cx } from "./cx";
 import { RefreshButton } from "./RefreshButton";
 
 export type NavBarBack =
-  | { href: string; label: string; onClick?: never }
-  | { onClick: () => void; label: string; href?: never };
+  | {
+      href: string;
+      label: string;
+      /** Only below 768px: from there the page is in the sidebar itself (Exports). */
+      phoneOnly?: boolean;
+      onClick?: never;
+    }
+  | { onClick: () => void; label: string; href?: never; phoneOnly?: never };
 
 export interface NavBarProps {
   /** The page title (the page's `h1`). */
@@ -30,7 +37,7 @@ export interface NavBarProps {
    * A "Vernieuwen" button with the time of the last update, for live
    * screens. `autoIntervalMs` also refreshes by itself while the tab is shown.
    */
-  refresh?: boolean | { autoIntervalMs: number };
+  refresh?: boolean | { at: number; autoIntervalMs?: number };
   /** Kept for existing call sites; every page now sits on paper. */
   tone?: "grouped" | "plain";
   /** Kept for existing call sites; the frame (`SidebarLayout`) sets the column width. */
@@ -48,38 +55,49 @@ export function NavBar({ title, back, trailing, subtitle, refresh }: NavBarProps
       {back ? (
         <>
           {/* A step within one page (the wizard) keeps a plain "Terug" at every width. */}
-          <div className={cx("-ml-3", back.href !== undefined && "xl:hidden")}>
+          <div
+            className={cx(
+              "-ml-3",
+              back.phoneOnly ? "md:hidden" : back.href !== undefined && "xl:hidden",
+            )}
+          >
             <BackLink {...back} />
           </div>
-          {back.href !== undefined ? (
+          {back.href !== undefined && !back.phoneOnly ? (
             <Breadcrumbs href={back.href} label={back.label} title={title} />
           ) : null}
         </>
       ) : null}
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="flex max-w-full min-w-0 flex-col gap-1">
           <h1 className="text-large-title break-words focus:outline-none md:text-[40px] md:leading-[44px]">
             {title}
           </h1>
-          {subtitle ? <p className="text-subhead text-ink-2">{subtitle}</p> : null}
+          {subtitle || refresh ? (
+            // From 768px one line: the date, then when it was last updated.
+            <div className="flex flex-col gap-x-5 md:flex-row md:flex-wrap md:items-center">
+              {subtitle ? <p className="text-subhead text-ink-2">{subtitle}</p> : null}
+              {refresh ? (
+                <RefreshButton
+                  {...(typeof refresh === "object"
+                    ? { updatedAt: refresh.at, autoIntervalMs: refresh.autoIntervalMs }
+                    : {})}
+                />
+              ) : null}
+            </div>
+          ) : null}
         </div>
+        {/* Takes its own line when it does not fit beside the title, and wraps there. */}
         {trailing ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">{trailing}</div>
+          <div className="flex max-w-full flex-wrap items-center gap-2">{trailing}</div>
         ) : null}
       </div>
-      {refresh ? (
-        <RefreshButton
-          {...(typeof refresh === "object"
-            ? { autoIntervalMs: refresh.autoIntervalMs }
-            : {})}
-        />
-      ) : null}
     </header>
   );
 }
 
 const BACK =
-  "focus-ring inline-flex min-h-bar-button max-w-full min-w-0 items-center gap-2 rounded-control px-3 text-body font-semibold text-forest";
+  "focus-ring inline-flex min-h-bar-button max-w-full min-w-0 items-center gap-2 rounded-control px-3 text-body font-semibold text-forest pressable hover:bg-fill";
 
 /** Phones: a plain text link with an arrow, "Terug naar {plek}". */
 function BackLink({ href, onClick, label }: NavBarBack) {
@@ -99,9 +117,9 @@ function BackLink({ href, onClick, label }: NavBarBack) {
     );
   }
   return (
-    <Link href={href as Route} className={BACK}>
+    <BackNavLink href={href} className={BACK}>
       {content}
-    </Link>
+    </BackNavLink>
   );
 }
 
@@ -122,9 +140,9 @@ function Breadcrumbs({
     <nav aria-label={t("ui.breadcrumb")} className="-ml-1 hidden xl:block">
       <ol className="flex flex-wrap items-center gap-1 text-body">
         <li className="flex items-center">
-          <Link href={href as Route} className={CRUMB}>
+          <BackNavLink href={href} className={CRUMB}>
             {label}
-          </Link>
+          </BackNavLink>
         </li>
         <li className="flex min-w-0 items-center gap-1">
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-ink-3" />
@@ -168,7 +186,9 @@ export function NavBarButton(props: NavBarButtonProps) {
   const { strong = false, icon: Icon, label, children, ...rest } = props;
   const className = cx(
     "pressable focus-ring inline-flex min-h-bar-button min-w-bar-button items-center justify-center rounded-control px-4 text-body font-bold",
-    strong ? "bg-forest text-white" : "border-[1.5px] border-line bg-card text-ink",
+    strong
+      ? "bg-forest text-white not-disabled:hover:bg-forest-deep"
+      : "border-[1.5px] border-line bg-card text-ink not-disabled:hover:bg-fill",
   );
   const content = Icon ? (
     <Icon aria-hidden="true" className="size-6" strokeWidth={2} />

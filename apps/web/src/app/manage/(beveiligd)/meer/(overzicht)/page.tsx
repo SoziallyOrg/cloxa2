@@ -7,7 +7,6 @@ import {
   Puzzle,
   ScrollText,
   Settings,
-  ShieldCheck,
   Tablet,
 } from "lucide-react";
 
@@ -90,24 +89,19 @@ export default async function ManageMeerPage() {
             icon={Lock}
             title={t("manageMore.privacy")}
             description={t("manageMore.privacyHint")}
+            newTab
           />
         </TaskSection>
-        <TaskSection heading={t("manageMore.sectionAccount")}>
-          <TaskCard
-            href="/manage/beveiliging/instellen"
-            icon={ShieldCheck}
-            title={t("manageMore.security")}
-            description={t("manageMore.securityHint")}
-          />
-          {context.memberships.length > 1 ? (
+        {context.memberships.length > 1 ? (
+          <TaskSection heading={t("manageMore.sectionAccount")}>
             <TaskCard
               href="/kies-organisatie"
               icon={Building2}
               title={t("shell.switchOrganization")}
               description={context.membership.organizationName}
             />
-          ) : null}
-        </TaskSection>
+          </TaskSection>
+        ) : null}
         <ManageSessionRows heading={t("manageMore.sectionSignOut")} />
       </List>
     </PageContent>

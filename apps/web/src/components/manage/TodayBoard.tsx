@@ -1,18 +1,14 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Route } from "next";
-import { CircleCheck } from "lucide-react";
 
 import { t } from "@cloxa/i18n";
 
-import { activePanelTab, type PanelTabId } from "@/lib/manage/today-board";
-
 import { buttonClassName } from "../ui/Button";
-import { PanelTabs } from "../ui/PanelTabs";
+import { ListResults, NoResults } from "../ui/ListToolbar";
 import { SidePanel } from "../ui/SidePanel";
-import { NoResults } from "../ui/ListToolbar";
 import { DayOffButton } from "./DayOverrideSheet";
 import { DayTimeline, type DayTimelineProps } from "./DayTimeline";
 import { PersonPanel } from "./PersonPanel";
@@ -25,108 +21,112 @@ export interface TodayBoardProps extends Omit<
 > {
   /** Everybody on the board, also those a status filter hides: the panel's attention cards need them. */
   allPeople: readonly TodayPerson[];
-  /** A site is chosen: the open requests are still the whole organization's. */
-  siteScoped: boolean;
-  /** All open requests (the cached count): the tab's badge and its empty state. */
+  /** All open requests (the cached count): the tab's badge. */
   totalRequests: number;
   /** The oldest open requests as cards, streamed in by the page under its own Suspense. */
   requestsSlot: ReactNode;
 }
 
+type PanelView = "person" | "requests";
+
 /**
  * Vandaag's interactive half: the day timeline and the side panel it fills.
- * Selection is client state only. From 1280px: the panel in the right column
- * with two tabs. Below: the same content in a sheet, opened by choosing someone
- * or by the "Aanvragen" button in the title row.
+ * Selection is client state only.
+ *
+ * From 1280px the side column shows what waits (open questions, people with
+ * something to check) as long as nobody is chosen; choosing someone shows
+ * their day, with tabs to go back and forth. Nothing waits and nobody chosen:
+ * no column. Below 1280px the same content opens over the page, by choosing
+ * someone or by the "Vragen" button in the title row.
  */
 export function TodayBoard({
   allPeople,
-  siteScoped,
   totalRequests,
   requestsSlot,
   ...timeline
 }: TodayBoardProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [choice, setChoice] = useState<PanelTabId | null>(null);
-  const idPrefix = useId();
+  const [tab, setTab] = useState<PanelView>("person");
   const requestsPanel = useRequestsPanel();
 
-  const selected = timeline.people.find((person) => person.id === selectedId) ?? null;
+  // Among everybody, not only the people the filter shows: choosing a status
+  // must not close the panel somebody is reading.
+  const selected = allPeople.find((person) => person.id === selectedId) ?? null;
   const flagged = allPeople.filter((person) => person.attentionItems.length > 0);
-  const tab = activePanelTab({
-    choice,
-    selectedId: selected?.id ?? null,
-    pendingCount: totalRequests,
-    flaggedCount: flagged.length,
-  });
+  const waiting = totalRequests > 0 || flagged.length > 0;
+  const view: PanelView =
+    selected && !(waiting && (tab === "requests" || requestsPanel.open))
+      ? "person"
+      : "requests";
 
-  // Choosing someone means "show me them": drop an earlier tab choice.
+  // Choosing someone means "show me them": back to the first tab.
   const select = (id: string | null) => {
     setSelectedId(id);
-    setChoice(null);
+    setTab("person");
+    requestsPanel.setOpen(false);
   };
+
+  const requests = (
+    <RequestsTab
+      totalRequests={totalRequests}
+      requestsSlot={requestsSlot}
+      flagged={flagged}
+      siteScoped={timeline.siteScoped}
+    />
+  );
 
   return (
     <>
-      {allPeople.length > 0 && timeline.people.length === 0 ? (
-        <NoResults />
-      ) : (
-        <DayTimeline
-          {...timeline}
-          selectedId={selected?.id ?? null}
-          onSelect={select}
-        />
-      )}
-      <SidePanel
-        title={selected?.name ?? t("manageToday.panelTitle")}
-        pinned
-        open={selected !== null || requestsPanel.open}
-        onClose={() => {
-          select(null);
-          requestsPanel.setOpen(false);
-        }}
-      >
-        <div className="flex flex-col gap-5">
-          <PanelTabs
-            label={t("manageToday.panelTabsLabel")}
-            idPrefix={idPrefix}
-            value={tab}
-            onChange={setChoice}
-            tabs={[
-              { value: "person", label: t("manageToday.tabPerson") },
-              {
-                value: "requests",
-                label: t("manageToday.tabRequests"),
-                count: totalRequests,
-              },
-            ]}
+      <ListResults>
+        {allPeople.length > 0 && timeline.people.length === 0 ? (
+          <NoResults />
+        ) : (
+          <DayTimeline
+            {...timeline}
+            selectedId={selected?.id ?? null}
+            onSelect={select}
           />
-          <div
-            role="tabpanel"
-            id={`${idPrefix}-panel`}
-            aria-labelledby={`${idPrefix}-tab-${tab}`}
-          >
-            {tab === "person" ? (
-              selected ? (
-                <PersonPanel person={selected} />
-              ) : (
-                <p className="text-callout text-ink-2">{t("manageToday.personHint")}</p>
-              )
-            ) : (
-              <RequestsTab
-                totalRequests={totalRequests}
-                requestsSlot={requestsSlot}
-                flagged={flagged}
-                siteScoped={siteScoped}
-              />
-            )}
-          </div>
-        </div>
+        )}
+      </ListResults>
+      <SidePanel<PanelView>
+        title={
+          view === "person" && selected ? selected.name : t("manageToday.tabRequests")
+        }
+        open={selected !== null || (requestsPanel.open && waiting)}
+        onClose={() => select(null)}
+        idle={
+          waiting
+            ? { title: t("manageToday.tabRequests"), content: requests }
+            : undefined
+        }
+        tabs={
+          waiting && selected
+            ? {
+                label: t("manageToday.panelTabsLabel"),
+                value: view,
+                onChange: (next) => {
+                  setTab(next);
+                  requestsPanel.setOpen(false);
+                },
+                tabs: [
+                  { value: "person", label: t("manageToday.tabPerson") },
+                  {
+                    value: "requests",
+                    label: t("manageToday.tabRequests"),
+                    count: totalRequests,
+                  },
+                ],
+              }
+            : undefined
+        }
+      >
+        {view === "person" && selected ? <PersonPanel person={selected} /> : requests}
       </SidePanel>
     </>
   );
 }
 
+/** What waits: the oldest open questions, then the people with something to check. */
 function RequestsTab({
   totalRequests,
   requestsSlot,
@@ -138,23 +138,9 @@ function RequestsTab({
   flagged: readonly TodayPerson[];
   siteScoped: boolean;
 }) {
-  if (totalRequests === 0 && flagged.length === 0) {
-    return (
-      <div className="flex flex-col items-start gap-2 py-4">
-        <CircleCheck
-          aria-hidden="true"
-          className="size-8 text-forest"
-          strokeWidth={1.5}
-        />
-        <p className="text-callout font-semibold">{t("manageVragen.emptyOpenTitle")}</p>
-        <p className="text-subhead text-ink-2">{t("manageVragen.emptyOpenBody")}</p>
-      </div>
-    );
-  }
-
   return (
     <div className="flex flex-col gap-4">
-      {siteScoped ? (
+      {siteScoped && totalRequests > 0 ? (
         <p className="text-subhead text-ink-2">{t("manageToday.requestsScopeNote")}</p>
       ) : null}
       {totalRequests > 0 ? requestsSlot : null}

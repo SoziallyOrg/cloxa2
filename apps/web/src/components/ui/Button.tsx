@@ -31,12 +31,12 @@ export interface ButtonProps extends Omit<
 
 // `ghost-on-forest` and `action` carry `on-forest` so the focus ring turns lime.
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: "bg-forest text-white",
-  action: "on-forest bg-lime text-forest-deep",
-  secondary: "border-[1.5px] border-line bg-card text-ink",
-  "ghost-on-forest": "on-forest bg-white/14 text-white",
-  plain: "text-ink",
-  danger: "bg-danger text-white",
+  primary: "bg-forest text-white not-disabled:hover:bg-forest-deep",
+  action: "on-forest bg-lime text-forest-deep not-disabled:hover:bg-lime/90",
+  secondary: "border-[1.5px] border-line bg-card text-ink not-disabled:hover:bg-fill",
+  "ghost-on-forest": "on-forest bg-white/14 text-white not-disabled:hover:bg-white/20",
+  plain: "text-ink not-disabled:hover:bg-fill",
+  danger: "bg-danger text-white not-disabled:hover:bg-danger-deep",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -64,7 +64,7 @@ export function buttonClassName(
 
 /**
  * The one interactive primitive every screen builds on. One main action per
- * screen. Dims while pressed. Disabled buttons keep readable text
+ * screen. A shade darker under the mouse, dims while pressed. Disabled buttons keep readable text
  * (never a faded grey) so seniors can still read why nothing happens.
  */
 export function Button({

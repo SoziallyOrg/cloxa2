@@ -56,7 +56,7 @@ export function RoleSwitch({
               aria-label={item.label}
               className={cx(
                 "focus-ring flex min-h-touch-target items-center justify-center rounded-[10px] pressable",
-                active ? "bg-thumb text-ink shadow-card" : "text-ink-2",
+                active ? "bg-thumb text-ink shadow-card" : "text-ink-2 hover:text-ink",
               )}
             >
               <Icon aria-hidden="true" className="size-6" strokeWidth={1.75} />
@@ -90,8 +90,8 @@ export function RoleSwitch({
                   ? "bg-lime font-bold text-forest-deep"
                   : "bg-thumb font-bold text-ink shadow-card"
                 : onForest
-                  ? "font-semibold text-on-forest-2"
-                  : "font-semibold text-ink-2",
+                  ? "font-semibold text-on-forest-2 hover:text-white"
+                  : "font-semibold text-ink-2 hover:text-ink",
             )}
           >
             {item.label}

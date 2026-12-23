@@ -203,7 +203,7 @@ test("employee forgot to clock out: stops now, then sends the real end time", as
   // The browser clock runs 17 hours ahead: the open shift looks forgotten.
   await page.clock.install({ time: new Date(Date.now() + 17 * 3600 * 1000) });
   await page.goto("/app");
-  await expect(page.getByText("Vergeten af te stempelen?")).toBeVisible(SETTLED);
+  await expect(page.getByText("Vergeten uit te klokken?")).toBeVisible(SETTLED);
   // One obvious action: no Stop werk or Pauze next to it.
   await expect(button(page, "Stop werk")).toHaveCount(0);
   await button(page, "Stop nu en geef eindtijd door").click();

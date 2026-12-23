@@ -8,7 +8,7 @@ import { Skeleton, SkeletonList, SkeletonRegion } from "@/components/ui/Skeleton
 export default function SettingsLoading() {
   return (
     <PageContent>
-      <NavBar title={t("kiosk.settingsTitle")} />
+      <NavBar title={t("bottomNav.me")} />
       <SkeletonRegion className="flex flex-col gap-8 px-gutter pb-10 md:px-gutter-desktop lg:max-w-readable">
         <section className="flex flex-col gap-3">
           <h2 className="text-headline">{t("employeeSettings.sectionAccount")}</h2>

@@ -64,7 +64,7 @@ test("owner creates, renames and deactivates a location", async ({ page }) => {
   await page.getByRole("button", { name }).click();
   const edit = page.getByRole("dialog", { name: "Locatie wijzigen" });
   await edit.getByLabel("Naam van de locatie").fill(renamed);
-  await edit.getByRole("button", { name: "Bewaren", exact: true }).click();
+  await edit.getByRole("button", { name: "Opslaan", exact: true }).click();
   await expect(edit).toBeHidden({ timeout: 15_000 });
   await expect(page.getByRole("button", { name: renamed })).toBeVisible();
   await expect(page.getByText(name, { exact: true })).toHaveCount(0);

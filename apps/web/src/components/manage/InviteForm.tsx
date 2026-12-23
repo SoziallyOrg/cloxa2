@@ -10,7 +10,8 @@ import type { InviteFormInput } from "@/lib/manage/invite-form";
 import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
-import { inputClassName, TextInput } from "../ui/TextInput";
+import { Select } from "../ui/Select";
+import { TextInput } from "../ui/TextInput";
 import { SitePicker } from "./SitePicker";
 
 export interface InviteFormSite {
@@ -160,9 +161,8 @@ export function InviteForm({
       </Field>
 
       <Field id="invite-statute" label={t("manageTeam.statuteLabel")}>
-        <select
+        <Select
           id="invite-statute"
-          className={inputClassName}
           value={statute}
           onChange={(event) => setStatute(event.target.value)}
         >
@@ -171,7 +171,7 @@ export function InviteForm({
               {t(option.labelKey as Parameters<typeof t>[0])}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
 
       {canInvitePrivilegedRoles ? (
@@ -180,9 +180,8 @@ export function InviteForm({
           label={t("manageTeam.roleLabel")}
           hint={t("manageTeam.roleHint")}
         >
-          <select
+          <Select
             id="invite-role"
-            className={inputClassName}
             value={role}
             onChange={(event) => setRole(event.target.value)}
           >
@@ -191,7 +190,7 @@ export function InviteForm({
             {canInviteAdmins ? (
               <option value="admin">{t("manageTeam.roleAdmin")}</option>
             ) : null}
-          </select>
+          </Select>
         </Field>
       ) : null}
 

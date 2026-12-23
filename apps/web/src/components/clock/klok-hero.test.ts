@@ -150,7 +150,7 @@ describe("klokHero", () => {
     it("offers one question and action after 16 hours of work", () => {
       const hero = base(at(8, 0) + LONG_OPEN_SHIFT_MS + 60_000);
       expect(hero.forgotten).toEqual({
-        title: "Vergeten af te stempelen?",
+        title: "Vergeten uit te klokken?",
         body: "Stop je werk nu. Daarna geef je de echte eindtijd door.",
         action: "Stop nu en geef eindtijd door",
       });

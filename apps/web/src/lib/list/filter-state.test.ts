@@ -6,6 +6,7 @@ import {
   nextCount,
   pageLimit,
   parseListParams,
+  patchValues,
   type ListSpec,
 } from "./filter-state";
 
@@ -108,6 +109,37 @@ describe("listHref", () => {
     expect(listHref("/w", spec, values, {}, { week: "2026-W50" })).toBe(
       `/w?week=2026-W50&site=${SITE}&meer=3`,
     );
+  });
+});
+
+describe("patchValues", () => {
+  const values = parseListParams(spec, { site: SITE, sort: "klok", meer: "3" });
+
+  it("shows a choice next to what was already chosen, and starts at page one", () => {
+    expect(patchValues(spec, values, { toon: "uitgenodigd" })).toMatchObject({
+      toon: "uitgenodigd",
+      site: SITE,
+      sort: "klok",
+      meer: null,
+    });
+  });
+
+  it("keeps the page when only the page changes, and clears with null", () => {
+    expect(patchValues(spec, values, { meer: "4" }).meer).toBe("4");
+    expect(patchValues(spec, values, { site: null }).site).toBeNull();
+  });
+
+  it("checks what the browser sends: junk falls back to the default", () => {
+    expect(
+      patchValues(spec, values, { toon: "alles", site: "Anna Janssens", q: "anna" }),
+    ).toEqual({
+      toon: "actief",
+      site: null,
+      from: null,
+      to: null,
+      sort: "klok",
+      meer: null,
+    });
   });
 });
 

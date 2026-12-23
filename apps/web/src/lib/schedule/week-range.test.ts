@@ -5,6 +5,7 @@ import {
   mondayOfWeek,
   nextWeekRange,
   thisWeekRange,
+  weekRangeLabel,
 } from "./week-range";
 
 describe("mondayOfWeek", () => {
@@ -36,6 +37,18 @@ describe("nextWeekRange", () => {
       from: "2026-10-05",
       to: "2026-10-11",
     });
+  });
+});
+
+describe("weekRangeLabel", () => {
+  it("names the month once, and leaves this year out", () => {
+    expect(weekRangeLabel("2026-12-14", "2026-12-22")).toBe("14 – 20 dec");
+    expect(weekRangeLabel("2026-09-28", "2026-12-22")).toBe("28 sep – 4 okt");
+  });
+
+  it("says the year when it is another one, or when the week holds two", () => {
+    expect(weekRangeLabel("2025-12-15", "2026-01-05")).toBe("15 – 21 dec 2025");
+    expect(weekRangeLabel("2026-12-28", "2026-12-30")).toBe("28 dec 2026 – 3 jan 2027");
   });
 });
 

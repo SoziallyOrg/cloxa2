@@ -6,6 +6,7 @@ import { ChevronDown, LogOut, MonitorSmartphone, type LucideIcon } from "lucide-
 import { t } from "@cloxa/i18n";
 
 import { initials } from "../employee/account-name";
+import { ActivityIndicator } from "../ui/ActivityIndicator";
 import { cx } from "../ui/cx";
 import { Popover, PopoverButton, PopoverHeading, PopoverLink } from "../ui/Popover";
 import { useSignOut } from "./SessionActions";
@@ -33,7 +34,7 @@ export interface AccountMenuProps {
 
 const TRIGGER: Record<AccountMenuProps["placement"], string> = {
   sidebar:
-    "focus-ring flex min-h-touch-target w-full items-center justify-center gap-3 rounded-control px-2 text-left text-body font-semibold text-ink pressable lg:justify-start",
+    "focus-ring flex min-h-touch-target w-full items-center justify-center gap-3 rounded-control px-2 text-left text-body font-semibold text-ink pressable hover:bg-fill lg:justify-start",
   bar: "focus-ring -mr-1 inline-flex min-h-bar-button max-w-[45vw] items-center gap-2 rounded-control px-2 text-body font-semibold text-ink-2 pressable md:hidden",
 };
 
@@ -71,11 +72,16 @@ export function AccountMenu({
       >
         {shortName}
       </span>
-      <ChevronDown
-        aria-hidden="true"
-        className={cx("size-4 shrink-0 text-ink-3", sidebar && "hidden lg:block")}
-        strokeWidth={2.5}
-      />
+      {/* The menu closes on "Afmelden": the trigger then shows that it is working. */}
+      {pending ? (
+        <ActivityIndicator size="sm" />
+      ) : (
+        <ChevronDown
+          aria-hidden="true"
+          className={cx("size-4 shrink-0 text-ink-3", sidebar && "hidden lg:block")}
+          strokeWidth={2.5}
+        />
+      )}
     </>
   );
 

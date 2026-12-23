@@ -20,7 +20,8 @@ import { Row } from "../ui/List";
 import { NavBarButton } from "../ui/NavBar";
 import { Popover, PopoverButton, PopoverHeading } from "../ui/Popover";
 import { Modal } from "../ui/Modal";
-import { inputClassName, TextInput } from "../ui/TextInput";
+import { Select } from "../ui/Select";
+import { TextInput } from "../ui/TextInput";
 import { PairingCodeCard } from "./PairingCodeCard";
 
 interface ShownCode {
@@ -103,17 +104,16 @@ export function NewKiosk({ sites, pairUrl, action }: NewKioskProps) {
           <form onSubmit={submit} className="flex flex-col gap-6">
             {errorKey ? <ErrorNotice errorKey={errorKey} /> : null}
             <Field id="kiosk-site" label={t("manageKiosks.siteLabel")}>
-              <select
+              <Select
                 value={siteId}
                 onChange={(event) => setSiteId(event.target.value)}
-                className={inputClassName}
               >
                 {sites.map((site) => (
                   <option key={site.id} value={site.id}>
                     {site.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field
               id="kiosk-name"

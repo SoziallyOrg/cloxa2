@@ -13,6 +13,7 @@ import { Button } from "../ui/Button";
 import { ListItem, Row, Section } from "../ui/List";
 import { Notice } from "../ui/Notice";
 import { SegmentedControl } from "../ui/SegmentedControl";
+import { Select } from "../ui/Select";
 import { inputClassName } from "../ui/TextInput";
 import { cx } from "../ui/cx";
 
@@ -189,14 +190,13 @@ export function ExportForm({
               <span className="text-subhead text-ink-2">
                 {t("exports.agencyLabel")}
               </span>
-              <select
+              <Select
                 id="export-agency"
                 value={agency}
                 onChange={(event) => {
                   setAgency(event.target.value);
                   setDone(false);
                 }}
-                className={DATE_INPUT}
               >
                 <option value="">{t("exports.agencyAll")}</option>
                 {agencies.map((name) => (
@@ -204,7 +204,7 @@ export function ExportForm({
                     {name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           </ListItem>
         </Section>

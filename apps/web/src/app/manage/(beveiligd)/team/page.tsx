@@ -475,7 +475,7 @@ export default async function ManageTeamPage({
       <>
         <NavBar
           title={t("manageTeam.heading")}
-          refresh
+          refresh={{ at: now }}
           trailing={
             <InviteSheet
               sites={siteRows}
@@ -486,42 +486,40 @@ export default async function ManageTeamPage({
           }
         />
         <div className="flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
-          <div className="max-w-readable">
-            <SegmentNav
+          <SegmentNav
+            label={t("manageTeam.filterLabel")}
+            options={segments}
+            value={segment}
+          >
+            {justInvited && segment === "uitgenodigd" ? (
+              <Notice tone="success">{t("manageTeam.invited")}</Notice>
+            ) : null}
+            <div className="max-w-readable">
+              <StaffSheet
+                sites={staffSites}
+                addAction={addStaffAction}
+                pinAction={setEmployeePinAction}
+              />
+            </div>
+            <TeamList
               key={segment}
-              label={t("manageTeam.filterLabel")}
-              options={segments}
-              value={segment}
+              segment={segment}
+              rows={rows}
+              segmentIsEmpty={built.length === 0}
+              nav={{
+                basePath: "/manage/team",
+                spec: TEAM_SPEC,
+                values: navValues,
+                filterKeys: TEAM_FILTER_KEYS,
+              }}
+              filters={filters}
+              sort={sort}
+              empty={empty}
+              showRoles={canSeeRoles}
+              revokeAction={revokeInvitationAction}
+              resendAction={resendInvitationAction}
             />
-          </div>
-          {justInvited && segment === "uitgenodigd" ? (
-            <Notice tone="success">{t("manageTeam.invited")}</Notice>
-          ) : null}
-          <div className="max-w-readable">
-            <StaffSheet
-              sites={staffSites}
-              addAction={addStaffAction}
-              pinAction={setEmployeePinAction}
-            />
-          </div>
-          <TeamList
-            key={segment}
-            segment={segment}
-            rows={rows}
-            segmentIsEmpty={built.length === 0}
-            nav={{
-              basePath: "/manage/team",
-              spec: TEAM_SPEC,
-              values: navValues,
-              filterKeys: TEAM_FILTER_KEYS,
-            }}
-            filters={filters}
-            sort={sort}
-            empty={empty}
-            showRoles={canSeeRoles}
-            revokeAction={revokeInvitationAction}
-            resendAction={resendInvitationAction}
-          />
+          </SegmentNav>
         </div>
       </>
     </PageContent>

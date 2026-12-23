@@ -5,7 +5,7 @@ import { t } from "@cloxa/i18n";
 import { DAY_COLUMNS } from "../manage/day-columns";
 import { cx } from "./cx";
 import { DataHead, DataTable, Td, Th, Tr } from "./DataTable";
-import { FIELD } from "./field-styles";
+import { FIELD, TOOLBAR_SELECT_WIDTH } from "./field-styles";
 
 /*
  * Loading skeletons (docs/design.md, "Loading"). A skeleton has the geometry
@@ -33,6 +33,11 @@ export interface SkeletonRegionProps {
   className?: string;
   /** The region fills the page's height (Klok, the kiosk). */
   fill?: boolean;
+  /**
+   * Shows at once instead of after a moment: for a part that keeps loading
+   * where the page's own skeleton already was, so it never blinks away.
+   */
+  instant?: boolean;
 }
 
 /**
@@ -44,11 +49,15 @@ export function SkeletonRegion({
   children,
   className,
   fill = false,
+  instant = false,
 }: SkeletonRegionProps) {
   return (
     <div
       role="status"
-      className={cx("motion-safe:animate-skeleton", fill && "flex flex-1 flex-col")}
+      className={cx(
+        instant ? "motion-safe:animate-shimmer" : "motion-safe:animate-skeleton",
+        fill && "flex flex-1 flex-col",
+      )}
     >
       <span className="sr-only">{t("ui.loadingContent")}</span>
       <div aria-hidden="true" className={cx(fill && "flex flex-1 flex-col", className)}>
@@ -111,17 +120,17 @@ export function SkeletonList({
 }: SkeletonListProps) {
   return (
     <div className="flex flex-col">
-      {header ? <Skeleton className="mb-3 ml-4 h-3.5 w-24" /> : null}
-      <ul className="overflow-hidden rounded-list bg-surface">
+      {header ? <Skeleton className="mb-3 ml-1 h-3.5 w-24" /> : null}
+      <ul className="border-y border-line [&>li~li]:border-t [&>li~li]:border-line">
         {Array.from({ length: rows }, (_, row) => (
-          <li key={row} className="group/row flex items-center">
+          <li key={row} className="flex items-center">
             {icon ? (
-              <Skeleton className="ml-4 size-[22px] shrink-0 rounded-full" />
+              <Skeleton className="ml-2 size-[22px] shrink-0 rounded-full" />
             ) : null}
             <span
               className={cx(
-                "flex min-w-0 flex-1 items-center gap-3 py-2.5 pr-4 group-not-first/row:border-t-[0.5px] group-not-first/row:border-separator",
-                icon ? "ml-3" : "ml-4",
+                "flex min-w-0 flex-1 items-center gap-3 py-2.5 pr-2",
+                icon ? "ml-3" : "ml-2",
                 subtitle ? "min-h-row-two-line" : "min-h-row",
               )}
             >
@@ -153,7 +162,8 @@ export function SkeletonTitle({
   subtitle = false,
 }: {
   back?: boolean;
-  subtitle?: boolean;
+  /** One quiet line under the title, or two (a person: details, then the status). */
+  subtitle?: boolean | 2;
 }) {
   return (
     <div className="flex w-full flex-col gap-2 px-gutter pt-3 pb-5 md:px-gutter-desktop md:pt-8">
@@ -166,7 +176,16 @@ export function SkeletonTitle({
         <div className="flex h-10 items-center md:h-11">
           <Skeleton className="h-8 w-56 rounded-lg" />
         </div>
-        {subtitle ? <Skeleton className="mt-1 h-4 w-40" /> : null}
+        {subtitle ? (
+          <span className="flex h-[21px] items-center">
+            <Skeleton className="h-4 w-40" />
+          </span>
+        ) : null}
+        {subtitle === 2 ? (
+          <span className="mt-0.5 flex h-[21px] items-center">
+            <Skeleton className="h-4 w-52" />
+          </span>
+        ) : null}
       </div>
     </div>
   );
@@ -236,10 +255,7 @@ export function SkeletonToolbar({
         ) : null}
         <div className="flex items-end gap-3 md:contents">
           {Array.from({ length: selects }, (_, select) => (
-            <span
-              key={select}
-              className={cx(FIELD, "block min-w-0 flex-1 md:min-w-48 md:flex-none")}
-            />
+            <span key={select} className={cx(FIELD, "block", TOOLBAR_SELECT_WIDTH)} />
           ))}
           {filters ? (
             <span className={cx(FIELD, "flex shrink-0 items-center gap-2 px-4")}>
@@ -255,7 +271,7 @@ export function SkeletonToolbar({
             <Skeleton className="h-4 w-28" />
           </span>
           {sort ? (
-            <span className={cx(FIELD, "block w-full md:w-44 lg:hidden")} />
+            <span className={cx(FIELD, "block w-full md:w-60 lg:hidden")} />
           ) : null}
         </div>
       ) : null}
@@ -359,10 +375,14 @@ export function SkeletonTable({
 }
 
 /** A segmented control ("Actief / Uitgenodigd"): its real soft strip with a neutral thumb. */
+// From 768px as wide as its words (`SegmentedControl` `fit`): about 280px for two.
 export function SkeletonSegments({ className }: SkeletonProps) {
   return (
     <span
-      className={cx("flex min-h-touch-target rounded-[14px] bg-toggle p-1", className)}
+      className={cx(
+        "flex min-h-control rounded-[14px] bg-toggle p-1 md:w-72",
+        className,
+      )}
     >
       <Skeleton className="w-1/2 rounded-[10px]" />
     </span>
@@ -486,24 +506,23 @@ export function SkeletonTimeline({
 }
 
 /**
- * The docked detail column's content: the tab strip (its real soft strip) and
- * soft cards. Used inside `SkeletonSidePanel` and as the fallback of a
- * streamed requests tab.
+ * The docked detail column's content: soft cards, with a placeholder for the
+ * heading where the real one is not known yet. Used inside
+ * `SkeletonRequestsPanel` and as the fallback of the streamed requests.
  */
 export function SkeletonPanel({
   cards = 2,
-  tabs = true,
+  heading = false,
 }: {
   cards?: number;
-  tabs?: boolean;
+  heading?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-5">
-      {tabs ? (
-        <div className="flex min-h-touch-target gap-1 rounded-[14px] bg-toggle p-1">
-          <Skeleton className="flex-1 rounded-[10px]" />
-          <span className="flex-1" />
-        </div>
+    <div className="flex flex-col gap-4">
+      {heading ? (
+        <span className="flex h-[41px] items-center">
+          <Skeleton className="h-5 w-28" />
+        </span>
       ) : null}
       <div className="flex flex-col gap-4">
         {Array.from({ length: cards }, (_, card) => (
@@ -543,6 +562,19 @@ export function SkeletonForm({
         </div>
       ))}
       {submit ? <Skeleton className="h-control w-40 rounded-control" /> : null}
+    </div>
+  );
+}
+
+/** Week and Uren: the two week buttons (only arrows on phones) and the dates. */
+export function SkeletonWeekPager() {
+  return (
+    <div className="flex items-center gap-4">
+      <div className="flex gap-2">
+        <Skeleton className="h-touch-target w-touch-target rounded-control sm:w-36" />
+        <Skeleton className="h-touch-target w-touch-target rounded-control sm:w-42" />
+      </div>
+      <Skeleton className="h-5 w-28" />
     </div>
   );
 }

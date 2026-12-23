@@ -47,7 +47,7 @@ import { thisWeekRange } from "@/lib/schedule/week-range";
 import { blocksForOpenShift } from "@/lib/schedule/open-shift";
 import { createClient } from "@/lib/supabase/server";
 
-import { chooseSiteAction } from "./actions";
+import { chooseSiteAction } from "../actions";
 
 const RECENT_EVENTS_WINDOW_MS = 3 * 24 * 3600 * 1000;
 const DAY_MS = 24 * 3600 * 1000;

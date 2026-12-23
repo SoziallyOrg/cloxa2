@@ -1,76 +1,103 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 
 import { formatBrusselsTime, t } from "@cloxa/i18n";
 
+import { serverReachable } from "@/lib/net/refresh";
+
 import { startVisibleRefresh } from "../manage/visible-refresh";
 import { cx } from "./cx";
 
-/**
- * The time of the last fetch lives in a tiny per-button store, so it can be
- * written from an effect without `setState`, and reads as "unknown" while
- * server-rendering (the server and the first client render match).
- */
-function createUpdatedStore() {
-  let value: number | null = null;
-  const listeners = new Set<() => void>();
-  return {
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-    get: () => value,
-    set(next: number) {
-      value = next;
-      for (const listener of listeners) listener();
-    },
-  };
-}
-
 export interface RefreshButtonProps {
+  /**
+   * When the server read this data. It travels with the page, so going back to
+   * a page from twenty minutes ago says so. Left out while loading.
+   */
+  updatedAt?: number | undefined;
   /** Also refresh by itself this often while the tab is visible (Vandaag). */
-  autoIntervalMs?: number;
+  autoIntervalMs?: number | undefined;
   className?: string;
 }
 
+/** Someone is typing or has a dialog open: an automatic refresh can wait. */
+function isBusyWithForm(): boolean {
+  if (document.querySelector("dialog[open]")) return true;
+  const focused = document.activeElement;
+  return (
+    focused instanceof HTMLTextAreaElement ||
+    (focused instanceof HTMLInputElement && focused.value !== "")
+  );
+}
+
 /**
- * "Vernieuwen" with the time the data was last fetched, in a page header.
- * Replaces pull-to-refresh: nothing moves, the button reloads the server data
- * (`router.refresh()`) and the time says how fresh the page is.
+ * "Vernieuwen" with the time the data was read, in a page header. Replaces
+ * pull-to-refresh: nothing moves, the button reloads the server data
+ * (`router.refresh()`) and the time says how fresh the page is. Without a
+ * connection the page stays as it is and the text says so.
  */
-export function RefreshButton({ autoIntervalMs, className }: RefreshButtonProps) {
+export function RefreshButton({
+  updatedAt,
+  autoIntervalMs,
+  className,
+}: RefreshButtonProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [store] = useState(createUpdatedStore);
-  const updatedAt = useSyncExternalStore(store.subscribe, store.get, () => null);
+  const [offline, setOffline] = useState(false);
 
-  // Mount, and the end of every refresh (also the automatic ones).
-  useEffect(() => {
-    if (!pending) store.set(Date.now());
-  }, [pending, store]);
+  const refresh = () =>
+    startTransition(async () => {
+      const reachable = await serverReachable();
+      startTransition(() => {
+        setOffline(!reachable);
+        if (reachable) router.refresh();
+      });
+    });
 
   useEffect(() => {
     if (autoIntervalMs === undefined) return;
-    return startVisibleRefresh(
-      document,
-      () => startTransition(() => router.refresh()),
-      autoIntervalMs,
-    );
+    const auto = async () => {
+      if (isBusyWithForm()) return;
+      const reachable = await serverReachable();
+      startTransition(() => {
+        setOffline(!reachable);
+        if (reachable) router.refresh();
+      });
+    };
+    const run = () => void auto();
+    const stop = startVisibleRefresh(document, run, autoIntervalMs);
+    window.addEventListener("online", run);
+    return () => {
+      stop();
+      window.removeEventListener("online", run);
+    };
   }, [router, autoIntervalMs]);
 
+  const time = updatedAt === undefined ? null : formatBrusselsTime(new Date(updatedAt));
+
   return (
-    <div className={cx("flex flex-wrap items-center gap-x-3 gap-y-1", className)}>
+    // Beside the subtitle (from 768px) the 48px target overlaps the space around
+    // that line instead of making the header taller.
+    <div
+      className={cx(
+        "flex flex-wrap items-center gap-x-3 gap-y-1 md:-my-3.5",
+        className,
+      )}
+    >
       <button
         type="button"
         disabled={pending}
         aria-busy={pending || undefined}
-        onClick={() => startTransition(() => router.refresh())}
-        className="focus-ring -ml-3 inline-flex min-h-touch-target items-center gap-2 rounded-control px-3 text-body font-semibold text-forest disabled:opacity-60"
+        onClick={refresh}
+        className="focus-ring -ml-3 inline-flex min-h-touch-target items-center gap-2 rounded-control px-3 text-body font-semibold text-forest pressable not-disabled:hover:bg-fill disabled:opacity-60 md:text-subhead"
       >
-        <RefreshCw aria-hidden="true" className="size-5" strokeWidth={2.25} />
+        <RefreshCw
+          aria-hidden="true"
+          className={cx("size-5 md:size-4", pending && "motion-safe:animate-activity")}
+          strokeWidth={2.25}
+        />
         {t("ui.refresh")}
       </button>
       {/* Not a live region: Vandaag refreshes every minute, and announcing that
@@ -78,9 +105,13 @@ export function RefreshButton({ autoIntervalMs, className }: RefreshButtonProps)
       <p className="min-h-5 text-subhead text-ink-2">
         {pending
           ? t("ui.refreshing")
-          : updatedAt !== null
-            ? t("ui.updatedAt", { time: formatBrusselsTime(new Date(updatedAt)) })
-            : ""}
+          : offline
+            ? time
+              ? t("ui.updatedOffline", { time })
+              : t("ui.offline")
+            : time
+              ? t("ui.updatedAt", { time })
+              : ""}
       </p>
     </div>
   );

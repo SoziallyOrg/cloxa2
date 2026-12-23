@@ -177,7 +177,7 @@ test("login, and the employee app while working", async ({ page, context }) => {
   await capture(page, "vraag-vergeten");
 
   await page.goto("/app/instellingen");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Instellingen");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ik");
   await capture(page, "instellingen");
   await page.getByRole("link", { name: /Kiosk-pincode/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kiosk-pincode");

@@ -3,22 +3,33 @@
 import { useState, useTransition } from "react";
 import { LogOut, MonitorSmartphone } from "lucide-react";
 
-import { t } from "@cloxa/i18n";
+import { t, type CatalogKey } from "@cloxa/i18n";
 
+import { ErrorNotice } from "@/components/ui/ActionError";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Row, Section } from "@/components/ui/List";
+import { callAction, NO_CONNECTION_KEY } from "@/lib/actions/call";
 import { logout, logoutEverywhere } from "@/lib/auth/actions/session";
+import { serverReachable } from "@/lib/net/refresh";
 import { clearShellCache } from "@/lib/offline/browser";
 import { signOutDecision } from "@/lib/offline/sign-out";
 
 type Scope = "local" | "global";
 
-async function signOutNow(scope: Scope): Promise<void> {
+/** Signs out (the server then redirects), or returns why that did not work. */
+async function signOutNow(scope: Scope): Promise<CatalogKey | null> {
+  // Without a connection nothing changes: this person is still logged in, and
+  // the saved /app screen is what lets them clock offline.
+  if (!(await serverReachable())) return NO_CONNECTION_KEY;
   // Before the server action: it redirects, and the next person on a
   // shared phone must not get this person's cached /app screen.
   await clearShellCache();
-  await (scope === "global" ? logoutEverywhere() : logout());
+  const result = await callAction(
+    scope === "global" ? logoutEverywhere : logout,
+    "session.logoutError",
+  );
+  return result.ok ? null : result.errorKey;
 }
 
 export interface SessionActionsProps {
@@ -34,13 +45,14 @@ export function SessionActions({
   pendingCount = 0,
 }: SessionActionsProps) {
   const [warning, setWarning] = useState<Scope | null>(null);
+  const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
 
   async function signOut(scope: Scope, formData: FormData): Promise<void> {
     if (signOutDecision(pendingCount, formData.get("confirm") === "1") === "warn") {
       setWarning(scope);
       return;
     }
-    await signOutNow(scope);
+    setErrorKey(await signOutNow(scope));
   }
 
   if (warning !== null) {
@@ -49,6 +61,7 @@ export function SessionActions({
         <p role="alert" className="text-body font-medium">
           {t("offline.signOutWarning", { count: pendingCount })}
         </p>
+        {errorKey ? <ErrorNotice errorKey={errorKey} /> : null}
         <form action={(formData) => signOut(warning, formData)} className="contents">
           <input type="hidden" name="confirm" value="1" />
           <Button type="submit" variant="danger" wide>
@@ -64,6 +77,7 @@ export function SessionActions({
 
   return (
     <div className="flex flex-col gap-3">
+      {errorKey ? <ErrorNotice errorKey={errorKey} /> : null}
       <form action={(formData) => signOut("local", formData)}>
         <Button type="submit" variant="secondary" wide>
           {t("session.logout")}
@@ -86,15 +100,31 @@ export function SessionActions({
   );
 }
 
+type SignOutQuestion =
+  | { kind: "ask"; scope: Scope; count: number }
+  | { kind: "failed"; scope: Scope; errorKey: CatalogKey };
+
 /**
  * Signing out as a decision: `press(scope)` signs out at once, or first asks
  * in an alert (always for "everywhere"; for "here" when clock actions are
- * still queued on the device). Render `alert` outside any popover or panel
- * the press came from: that one is closed first, so the alert never stacks.
+ * still queued on the device). When it does not work the alert says why and
+ * offers to try again. Render `alert` outside any popover or panel the press
+ * came from: that one is closed first, so the alert never stacks.
  */
 export function useSignOut(queuedCount: () => Promise<number>) {
-  const [warning, setWarning] = useState<{ scope: Scope; count: number } | null>(null);
+  // `id` makes every question its own alert: a failed second try has to open
+  // again while the first alert is still closing.
+  const [question, setQuestion] = useState<(SignOutQuestion & { id: number }) | null>(
+    null,
+  );
   const [pending, startTransition] = useTransition();
+  const ask = (next: SignOutQuestion) =>
+    setQuestion((current) => ({ ...next, id: (current?.id ?? 0) + 1 }));
+
+  async function run(scope: Scope) {
+    const errorKey = await signOutNow(scope);
+    if (errorKey) ask({ kind: "failed", scope, errorKey });
+  }
 
   function press(scope: Scope) {
     startTransition(async () => {
@@ -102,44 +132,54 @@ export function useSignOut(queuedCount: () => Promise<number>) {
       // "Overal afmelden" always asks first: it ends every session, also for
       // other employers (the session belongs to the login, not to one organization).
       if (scope === "global" || signOutDecision(count, false) === "warn") {
-        setWarning({ scope, count });
+        ask({ kind: "ask", scope, count });
         return;
       }
-      await signOutNow(scope);
+      await run(scope);
     });
   }
 
-  const message = warning
-    ? [
-        warning.scope === "global" ? t("session.logoutEverywhereMessage") : null,
-        warning.count > 0
-          ? t("offline.signOutWarning", { count: warning.count })
-          : null,
-      ]
-        .filter(Boolean)
-        .join(" ")
-    : "";
+  const everywhere = question?.scope === "global";
+  const failed = question?.kind === "failed";
+  const message =
+    question?.kind === "failed"
+      ? t(question.errorKey)
+      : [
+          everywhere ? t("session.logoutEverywhereMessage") : null,
+          question && question.count > 0
+            ? t("offline.signOutWarning", { count: question.count })
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" ");
 
   const alert = (
     <Alert
-      open={warning !== null}
-      onClose={() => setWarning(null)}
+      key={question?.id ?? 0}
+      open={question !== null}
+      onClose={() =>
+        setQuestion((current) => (current?.id === question?.id ? null : current))
+      }
       title={
-        warning?.scope === "global"
-          ? t("session.logoutEverywhere")
-          : t("session.logout")
+        failed
+          ? t("session.logoutFailedTitle")
+          : everywhere
+            ? t("session.logoutEverywhere")
+            : t("session.logout")
       }
       message={message}
       confirmLabel={
-        warning?.scope === "global"
-          ? t("session.logoutEverywhere")
-          : t("offline.signOutAnyway")
+        failed
+          ? t("errors.retry")
+          : everywhere
+            ? t("session.logoutEverywhere")
+            : t("offline.signOutAnyway")
       }
       cancelLabel={t("offline.signOutCancel")}
-      destructive
+      destructive={!failed}
       onConfirm={() => {
-        const scope = warning?.scope ?? "local";
-        startTransition(() => signOutNow(scope));
+        const scope = question?.scope ?? "local";
+        startTransition(() => run(scope));
       }}
     />
   );

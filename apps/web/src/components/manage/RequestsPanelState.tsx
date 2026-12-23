@@ -14,8 +14,8 @@ interface RequestsPanelValue {
 const RequestsPanelContext = createContext<RequestsPanelValue | null>(null);
 
 /**
- * Lets the title row's "Aanvragen n" button and the board share one flag:
- * below 1280px the requests tab lives in a sheet, and this opens it.
+ * Lets the title row's "Vragen n" button and the board share one flag: below
+ * 1280px the open questions are in a panel, and this opens it.
  */
 export function RequestsPanelProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -31,8 +31,8 @@ export function useRequestsPanel(): RequestsPanelValue {
 }
 
 /**
- * "Aanvragen 2" in the title row, only below 1280px (the docked panel has the
- * tab itself) and only when something waits.
+ * "Vragen 2" in the title row, only below 1280px (from there the side column
+ * shows them) and only when something waits.
  */
 export function RequestsPanelButton({ count }: { count: number }) {
   const { setOpen } = useRequestsPanel();
@@ -43,7 +43,7 @@ export function RequestsPanelButton({ count }: { count: number }) {
       aria-haspopup="dialog"
       onClick={() => setOpen(true)}
       className={cx(
-        "focus-ring inline-flex min-h-bar-button items-center justify-center gap-2 rounded-control border-[1.5px] border-line bg-card px-4 text-body font-bold text-ink pressable xl:hidden",
+        "focus-ring inline-flex min-h-bar-button items-center justify-center gap-2 rounded-control border-[1.5px] border-line bg-card px-4 text-body font-bold text-ink pressable hover:bg-fill xl:hidden",
       )}
     >
       {t("manageToday.tabRequests")}

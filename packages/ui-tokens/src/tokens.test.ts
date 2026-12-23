@@ -73,6 +73,7 @@ describe("text on brand surfaces", () => {
   it("the primary button (white on forest) and destructive button (white on danger) reach AA", () => {
     expect(contrastRatio(c.card, c.forest)).toBeGreaterThanOrEqual(AA_TEXT);
     expect(contrastRatio(c.card, c.danger)).toBeGreaterThanOrEqual(AA_TEXT);
+    expect(contrastRatio(c.card, c.dangerDeep)).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
   it("the selected toggle label reaches AA on its white tile", () => {

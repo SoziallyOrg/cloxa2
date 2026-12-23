@@ -1,9 +1,6 @@
 "use client";
 
 import { createContext, use, type ReactNode } from "react";
-import { Settings } from "lucide-react";
-
-import { t } from "@cloxa/i18n";
 
 import { queuedCountFor } from "@/lib/offline/browser";
 
@@ -73,9 +70,8 @@ export function AccountButton({ placement }: AccountButtonProps) {
       placement={placement}
       shortName={account.shortName}
       fullName={account.fullName}
-      links={[
-        { href: "/app/instellingen", icon: Settings, label: t("account.settings") },
-      ]}
+      // "Ik" is in the menu bar already, on every screen.
+      links={[]}
       queuedCount={() => queuedCountFor(account.employeeId)}
     />
   );

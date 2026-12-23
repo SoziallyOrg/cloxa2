@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isWideManagePage, usesSidePanel } from "./layout";
+import { isWideManagePage } from "./layout";
 
 describe("isWideManagePage", () => {
   it("is wide for the timeline, tables and an employee's page", () => {
@@ -10,6 +10,7 @@ describe("isWideManagePage", () => {
       "/manage/team",
       "/manage/vragen",
       "/manage/medewerker/abc",
+      "/manage/meer",
       "/manage/meer/exports",
       "/manage/meer/kiosks",
       "/manage/meer/audit",
@@ -20,7 +21,6 @@ describe("isWideManagePage", () => {
 
   it("keeps forms and the schedule editor in the readable column", () => {
     for (const path of [
-      "/manage/meer",
       "/manage/meer/instellingen",
       "/manage/meer/modules",
       "/manage/meer/modules/student",
@@ -28,30 +28,6 @@ describe("isWideManagePage", () => {
       "/manage/beveiliging/instellen",
     ]) {
       expect(isWideManagePage(path), path).toBe(false);
-    }
-  });
-});
-
-describe("usesSidePanel", () => {
-  it("reserves the detail column only on Vandaag, where it always has content", () => {
-    for (const path of ["/manage", "/manage/"]) {
-      expect(usesSidePanel(path), path).toBe(true);
-    }
-  });
-
-  it("leaves every other page at its full width", () => {
-    for (const path of [
-      "/manage/team",
-      "/manage/vragen",
-      "/app/uren",
-      "/manage/week",
-      "/manage/medewerker/abc",
-      "/manage/meer",
-      "/app",
-      "/app/vragen",
-      "/app/instellingen",
-    ]) {
-      expect(usesSidePanel(path), path).toBe(false);
     }
   });
 });

@@ -131,7 +131,7 @@ function StepDots({ step }: { step: 1 | 2 | 3 }) {
 /** The bottom action, in reach of the thumb and above the tab bar on phones. */
 function BottomAction({ children }: { children: React.ReactNode }) {
   return (
-    <div className="sticky bottom-[calc(var(--spacing-tab-bar)+env(safe-area-inset-bottom))] mt-auto flex flex-col gap-3 bg-paper px-gutter pt-2 pb-4 md:static md:mt-0 md:bg-transparent md:px-gutter-desktop md:pb-10 lg:max-w-readable">
+    <div className="sticky above-tab-bar mt-auto flex flex-col gap-3 bg-paper px-gutter pt-2 pb-4 md:static md:mt-0 md:bg-transparent md:px-gutter-desktop md:pb-10 lg:max-w-readable">
       {children}
     </div>
   );

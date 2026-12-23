@@ -1,8 +1,10 @@
 import Link from "next/link";
 import type { Route } from "next";
 import type { LucideIcon } from "lucide-react";
-import { Check, ChevronRight } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+
+import { t } from "@cloxa/i18n";
 
 import { cx } from "./cx";
 
@@ -57,7 +59,10 @@ export function Section({
           {header}
         </Heading>
       ) : null}
-      <ul className="divide-y divide-line border-y border-line">{children}</ul>
+      {/* A line between two rows, not after each one: a row's dialogs may follow it. */}
+      <ul className="border-y border-line [&>li~li]:border-t [&>li~li]:border-line">
+        {children}
+      </ul>
       {footer ? (
         <div className="px-1 pt-2 text-subhead text-ink-2">{footer}</div>
       ) : null}
@@ -88,13 +93,13 @@ interface RowContent {
   /** Red title, for destructive rows ("Afmelden"). */
   tone?: "default" | "danger" | undefined;
   /**
-   * A choice row: a trailing checkmark when `true`, an empty slot when
-   * `false` (so titles don't shift). Pair with `aria-pressed`.
+   * A choice row: a round choice mark in front, filled when `true` and empty
+   * when `false`, so every option looks like one. Pair with `aria-pressed`.
    */
   checked?: boolean | undefined;
   /**
-   * Let a long title wrap instead of truncating, with the value and chevron
-   * at the top right. For rows whose text matters (an issue to fix).
+   * Let a long title take as many lines as it needs (others stop at two), with
+   * the value and chevron at the top right. For rows whose text matters.
    */
   wrap?: boolean | undefined;
 }
@@ -106,6 +111,8 @@ export type RowProps = RowContent &
         href: string;
         /** A plain file download (`<a download>`), not a navigation. */
         download?: boolean;
+        /** Opens in a new tab, so the app stays where it is (the privacy page). */
+        newTab?: boolean;
         accessory?: never;
       }
     | ({
@@ -119,12 +126,14 @@ export type RowProps = RowContent &
   );
 
 const INTERACTIVE =
-  "focus-ring flex w-full items-center text-left transition-colors duration-(--duration-feedback) select-none focus-visible:-outline-offset-3 active:bg-pressed active:duration-0 disabled:cursor-not-allowed disabled:opacity-60";
+  "focus-ring flex w-full items-center text-left transition-colors duration-(--duration-feedback) select-none not-disabled:hover:bg-fill focus-visible:-outline-offset-3 active:bg-pressed active:duration-0 disabled:cursor-not-allowed disabled:opacity-60";
 
 /**
  * One row: a link (`href`), a button (`onClick` or `type`), or static. 56px
- * (64px with a subtitle). A hairline separates rows. Long titles truncate with an ellipsis. Pressed rows get a
- * subtle highlight rather than dim.
+ * (64px with a subtitle). A hairline separates rows. Long titles take a second
+ * line. A row with both a value and a control puts the value under the title
+ * where it is narrow (phones, panels), so the name keeps its room. Rows light
+ * up under the mouse and when pressed; they never dim.
  */
 export function Row(props: RowProps) {
   const {
@@ -138,7 +147,10 @@ export function Row(props: RowProps) {
     checked,
     wrap,
   } = props;
-  const content = (withChevron: boolean, accessory?: ReactNode) => (
+  const content = (
+    withChevron: boolean,
+    { accessory, newTab }: { accessory?: ReactNode; newTab?: boolean } = {},
+  ) => (
     <RowBody
       title={title}
       subtitle={subtitle}
@@ -150,15 +162,20 @@ export function Row(props: RowProps) {
       checked={checked}
       wrap={wrap}
       accessory={accessory}
+      newTab={newTab}
     />
   );
 
   if (props.href !== undefined) {
     return (
-      <li className="group/row">
+      <li className="group/row @container/row">
         {props.download ? (
           <a href={props.href} download className={INTERACTIVE}>
             {content(false)}
+          </a>
+        ) : props.newTab ? (
+          <a href={props.href} target="_blank" rel="noopener" className={INTERACTIVE}>
+            {content(false, { newTab: true })}
           </a>
         ) : (
           <Link href={props.href as Route} className={INTERACTIVE}>
@@ -174,13 +191,13 @@ export function Row(props: RowProps) {
   const isButton = button.onClick !== undefined || button.type !== undefined;
 
   return (
-    <li className="group/row">
+    <li className="group/row @container/row">
       {isButton ? (
         <button {...button} type={button.type ?? "button"} className={INTERACTIVE}>
           {content(false)}
         </button>
       ) : (
-        <div className="flex w-full items-center">{content(false, accessory)}</div>
+        <div className="flex w-full items-center">{content(false, { accessory })}</div>
       )}
     </li>
   );
@@ -217,9 +234,24 @@ function RowBody({
   checked,
   wrap,
   accessory,
-}: RowContent & { accessory?: ReactNode }) {
+  newTab,
+}: RowContent & { accessory?: ReactNode; newTab?: boolean | undefined }) {
+  const hasValue = value !== undefined && value !== null;
+  // A value beside a button or an action word leaves too little for the name.
+  const stacks = hasValue && Boolean(accessory || action);
   return (
     <>
+      {checked === undefined ? null : (
+        <span
+          aria-hidden="true"
+          className={cx(
+            "ml-2 flex size-6 shrink-0 items-center justify-center rounded-full border-2 bg-card transition-colors duration-(--duration-feedback)",
+            checked ? "border-forest" : "border-field",
+          )}
+        >
+          {checked ? <span className="size-3 rounded-full bg-forest" /> : null}
+        </span>
+      )}
       {Icon ? (
         <Icon
           aria-hidden="true"
@@ -233,48 +265,63 @@ function RowBody({
       <span
         className={cx(
           "flex min-w-0 flex-1 gap-3 py-2.5 pr-2",
-          Icon ? "ml-3" : "ml-2",
+          Icon || checked !== undefined ? "ml-3" : "ml-2",
           wrap ? "items-start" : "items-center",
           subtitle ? "min-h-row-two-line" : "min-h-row",
         )}
       >
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span
-            className={cx(
-              wrap ? "text-body break-words" : "truncate text-body",
-              tone === "danger" ? "text-danger" : "text-ink",
-              checked && "font-bold",
-            )}
-          >
-            {title}
+        <span
+          className={cx(
+            "flex min-w-0 flex-1 gap-x-3",
+            stacks && "flex-col @md/row:flex-row",
+            stacks ? "@md/row:items-center" : wrap ? "items-start" : "items-center",
+          )}
+        >
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span
+              className={cx(
+                "text-body break-words",
+                !wrap && "line-clamp-2",
+                tone === "danger" ? "text-danger" : "text-ink",
+                checked && "font-bold",
+              )}
+            >
+              {title}
+            </span>
+            {subtitle ? (
+              <span className="line-clamp-2 text-subhead text-ink-2">{subtitle}</span>
+            ) : null}
           </span>
-          {subtitle ? (
-            <span className="line-clamp-2 text-subhead text-ink-2">{subtitle}</span>
+          {hasValue ? (
+            <span
+              className={cx(
+                "shrink-0 text-body text-ink-2 tabular-nums",
+                stacks ? "@md/row:text-right" : "text-right",
+                wrap
+                  ? "whitespace-nowrap"
+                  : stacks
+                    ? "truncate @md/row:max-w-[55%]"
+                    : "max-w-[55%] truncate",
+              )}
+            >
+              {value}
+            </span>
           ) : null}
         </span>
-        {value !== undefined && value !== null ? (
-          <span
-            className={cx(
-              "shrink-0 text-right text-body text-ink-2 tabular-nums",
-              wrap ? "whitespace-nowrap" : "max-w-[55%] truncate",
-            )}
-          >
-            {value}
-          </span>
-        ) : null}
         {accessory}
         {action ? (
           <span className="shrink-0 text-body font-semibold text-forest">{action}</span>
         ) : null}
-        {checked === undefined ? null : checked ? (
-          <Check
-            aria-hidden="true"
-            className="size-5 shrink-0 text-forest"
-            strokeWidth={2.75}
-          />
-        ) : (
-          <span aria-hidden="true" className="size-5 shrink-0" />
-        )}
+        {newTab ? (
+          <>
+            <span className="sr-only">{t("ui.opensNewTab")}</span>
+            <ExternalLink
+              aria-hidden="true"
+              className="size-5 shrink-0 text-ink-3"
+              strokeWidth={2}
+            />
+          </>
+        ) : null}
         {chevron ? (
           <ChevronRight
             aria-hidden="true"

@@ -45,7 +45,7 @@ test("a clock-in made offline is kept, synced when back online and marked offlin
 
   // Offline: the button still works and the action waits on the device.
   await context.setOffline(true);
-  await expect(page.getByText(/^Geen internet\. Je kan gewoon klokken/)).toBeVisible();
+  await expect(page.getByText(/^Geen internet\. Je kunt gewoon klokken/)).toBeVisible();
   await button(page, "Start werk").click();
   await expect(
     page.getByRole("status").filter({ hasText: "Gestart om" }),

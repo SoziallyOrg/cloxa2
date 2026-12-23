@@ -19,6 +19,8 @@ function siteHost(): string[] {
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Next's own badge sits on top of the account menu and the clock bar in dev.
+  devIndicators: false,
   typedRoutes: true,
   // Standalone server.js for the Docker image (see /Dockerfile). The repo
   // root, not this app's directory, is where the pnpm workspace's lockfile

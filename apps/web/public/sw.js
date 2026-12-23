@@ -5,6 +5,7 @@
  * queued in IndexedDB by the page itself, never here.
  *
  * Never cached: API calls, auth, server actions, RSC payloads, other pages.
+ * Another /app page opened without a connection leads back to the clock screen.
  * Everything is network-first, so a connected device always gets fresh
  * pages and code; the cache is only the fallback.
  *
@@ -44,6 +45,10 @@ function isShellNavigation(request, url) {
   return request.mode === "navigate" && url.pathname === SHELL_PATH;
 }
 
+function isOtherAppNavigation(request, url) {
+  return request.mode === "navigate" && url.pathname.startsWith(`${SHELL_PATH}/`);
+}
+
 function isStaticAsset(url) {
   return (
     url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/branding/")
@@ -70,6 +75,19 @@ async function networkFirst(request, cacheKey) {
   }
 }
 
+// Uren, Vragen and Ik need a connection. Without one the installed app would end
+// on the browser's own error page, with no way back: go to the saved clock
+// screen instead, which says that there is no internet.
+async function networkOrClock(request) {
+  try {
+    return await fetch(request);
+  } catch (error) {
+    const cache = await caches.open(CACHE);
+    if (await cache.match(SHELL_PATH)) return Response.redirect(SHELL_PATH, 302);
+    throw error;
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
@@ -78,6 +96,8 @@ self.addEventListener("fetch", (event) => {
 
   if (isShellNavigation(request, url)) {
     event.respondWith(networkFirst(request, SHELL_PATH));
+  } else if (isOtherAppNavigation(request, url)) {
+    event.respondWith(networkOrClock(request));
   } else if (isStaticAsset(url)) {
     event.respondWith(networkFirst(request, request));
   }

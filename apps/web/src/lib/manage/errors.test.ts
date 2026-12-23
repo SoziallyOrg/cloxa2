@@ -36,8 +36,11 @@ describe("mapDecideCorrectionError", () => {
     expect(mapDecideCorrectionError(rpcError("target_not_effective"))).toBe(
       "manageVragen.errorStale",
     );
-    expect(mapDecideCorrectionError(rpcError("not_pending"))).toBe(
-      "manageVragen.errorStale",
+  });
+
+  it("says when a colleague was faster, instead of advising to refuse", () => {
+    expect(mapDecideCorrectionError(rpcError("correction_not_pending"))).toBe(
+      "manageVragen.errorAlreadyDecided",
     );
   });
 
@@ -330,7 +333,7 @@ describe("decideErrorKey", () => {
     for (const message of [
       "invalid_sequence",
       "self_decision_not_allowed",
-      "not_pending",
+      "correction_not_pending",
       "whatever",
     ]) {
       const key = mapDecideCorrectionError(rpcError(message));

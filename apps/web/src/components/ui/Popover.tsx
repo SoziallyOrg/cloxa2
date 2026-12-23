@@ -51,7 +51,7 @@ export interface PopoverProps {
 }
 
 const PANEL =
-  "popover-panel flex min-w-56 max-w-[min(22rem,calc(100vw-1rem))] flex-col gap-0.5 rounded-card border border-line bg-card p-1.5 text-ink shadow-card open:motion-safe:animate-popover-in";
+  "popover-panel flex min-w-56 max-w-[min(22rem,calc(100vw-1rem))] flex-col gap-0.5 rounded-card border border-line bg-card p-1.5 text-left text-ink shadow-popover motion-safe:open:animate-popover-in";
 
 const supportsAnchors = () =>
   typeof CSS !== "undefined" && CSS.supports("position-area", "block-end");
@@ -182,7 +182,13 @@ const ITEM =
   "pressable focus-ring flex min-h-touch-target w-full items-center gap-3 rounded-control px-3 py-2 text-left text-body font-semibold";
 
 function itemClass(destructive: boolean, extra?: string) {
-  return cx(ITEM, destructive ? "text-danger" : "text-ink", extra);
+  return cx(
+    ITEM,
+    destructive
+      ? "text-danger not-disabled:hover:bg-danger-tint"
+      : "text-ink not-disabled:hover:bg-fill",
+    extra,
+  );
 }
 
 /** A link in a popover: closes it, then navigates. */
@@ -234,5 +240,7 @@ export function PopoverButton({
 
 /** A quiet heading line inside a popover (what the choice is about). */
 export function PopoverHeading({ children }: { children: ReactNode }) {
-  return <p className="px-3 pt-2 pb-1 text-subhead text-ink-2">{children}</p>;
+  return (
+    <p className="px-3 pt-2 pb-1 text-subhead break-words text-ink-2">{children}</p>
+  );
 }

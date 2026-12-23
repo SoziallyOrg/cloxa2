@@ -131,7 +131,9 @@ test("the manager area of a bakery with a team", async ({ page }) => {
   await capture(page, "beheer-team");
   await captureMid(page, "beheer-team");
   await page.setViewportSize(MID_VIEWPORT);
-  await page.getByRole("button", { name: `Samenvatting van ${DETAIL}` }).click();
+  await page
+    .getByRole("button", { name: `Bekijken: samenvatting van ${DETAIL}` })
+    .click();
   await expect(dialog(page)).toBeVisible();
   await captureMid(page, "beheer-team-samenvatting", false);
   await closeSheet(page);

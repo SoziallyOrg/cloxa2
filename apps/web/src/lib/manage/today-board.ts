@@ -1,8 +1,8 @@
 /**
  * Pure presentation rules for the Vandaag board (docs/design.md, "Day
- * timeline"): which status group a person is in, what colour their bar has,
- * which side-panel tab is showing. No I/O; the attention and count rules
- * themselves stay in `attention.ts` and `board-counts.ts`.
+ * timeline"): which status group a person is in and what colour their bar has.
+ * No I/O; the attention and count rules themselves stay in `attention.ts` and
+ * `board-counts.ts`.
  */
 import type { CatalogKey } from "@cloxa/i18n";
 
@@ -137,27 +137,6 @@ export function groupPeople<T extends { readonly group: StatusGroup }>(
     group,
     people: people.filter((person) => person.group === group),
   })).filter((entry) => entry.people.length > 0);
-}
-
-export type PanelTabId = "person" | "requests";
-
-/**
- * Which side-panel tab shows. A tab the user picked stays. Otherwise a
- * selected person shows "Medewerker"; with nobody selected, waiting
- * requests come first, else "Medewerker" with its hint.
- */
-export function activePanelTab(input: {
-  choice: PanelTabId | null;
-  selectedId: string | null;
-  pendingCount: number;
-  /** People flagged "aandacht nodig": their cards live in the requests tab. */
-  flaggedCount?: number;
-}): PanelTabId {
-  if (input.choice !== null) return input.choice;
-  if (input.selectedId !== null) return "person";
-  return input.pendingCount > 0 || (input.flaggedCount ?? 0) > 0
-    ? "requests"
-    : "person";
 }
 
 export interface TileChange {
