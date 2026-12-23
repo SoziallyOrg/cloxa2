@@ -17,7 +17,6 @@ interface FakeResponse {
   readonly type: string;
   clone(): FakeResponse;
   text(): Promise<string>;
-  arrayBuffer(): Promise<ArrayBuffer>;
 }
 
 function answer(body: string, over: Partial<FakeResponse> = {}): FakeResponse {
@@ -28,11 +27,12 @@ function answer(body: string, over: Partial<FakeResponse> = {}): FakeResponse {
     type: "basic",
     clone: () => answer(body, over),
     text: async () => body,
-    arrayBuffer: async () => new ArrayBuffer(0),
     ...over,
   };
   return response;
 }
+/** The clock screen carries a mark that a failed page has not. */
+const clock = (text: string) => answer(`<div data-clock-screen="">${text}</div>`);
 const toLogin = () => answer("", { ok: false, type: "opaqueredirect" });
 
 /** As in a browser: whoever holds a deleted cache writes to it, unseen. */
@@ -128,64 +128,79 @@ beforeEach(() => {
 
 /** The clock screen was opened with a connection, before "Start werk". */
 async function openedBeforeWork() {
-  worker.fetch.mockResolvedValueOnce(answer("Start werk"));
+  worker.fetch.mockResolvedValueOnce(clock("Start werk"));
   await worker.open("/app").settled();
-  expect(await worker.kept()).toBe("Start werk");
+  expect(await worker.kept()).toContain("Start werk");
 }
 
 describe("the kept clock screen", () => {
   it("opens without internet, also when another page was asked for", async () => {
     await openedBeforeWork();
     worker.fetch.mockRejectedValue(new TypeError("offline"));
-    expect((await worker.open("/app").shown).body).toBe("Start werk");
+    expect((await worker.open("/app").shown).body).toContain("Start werk");
     expect((await worker.open("/app/uren").shown).body).toBe("to /app");
   });
 
   it("is not replaced by a question on the same address", async () => {
     await openedBeforeWork();
-    worker.fetch.mockResolvedValueOnce(answer("Waar werk je?"));
+    worker.fetch.mockResolvedValueOnce(clock("Waar werk je?"));
     await worker.open("/app?locatie=kiezen").settled();
-    expect(await worker.kept()).toBe("Start werk");
+    expect(await worker.kept()).toContain("Start werk");
   });
 
   it("follows the clock after a press", async () => {
     await openedBeforeWork();
-    worker.fetch.mockResolvedValueOnce(answer("Stop werk"));
+    worker.fetch.mockResolvedValueOnce(clock("Stop werk"));
     expect(await worker.renew()).toBe(true);
-    expect(await worker.kept()).toBe("Stop werk");
+    expect(await worker.kept()).toContain("Stop werk");
   });
 
   it("is brought up to date when another page is loaded", async () => {
     await openedBeforeWork();
     worker.fetch
       .mockResolvedValueOnce(answer("Mijn uren"))
-      .mockResolvedValueOnce(answer("Stop werk"));
+      .mockResolvedValueOnce(clock("Stop werk"));
     await worker.open("/app/uren").settled();
-    expect(await worker.kept()).toBe("Stop werk");
+    expect(await worker.kept()).toContain("Stop werk");
   });
 
   it("stays as it was when the connection goes", async () => {
     await openedBeforeWork();
     worker.fetch.mockRejectedValue(new TypeError("offline"));
     expect(await worker.renew()).toBe(false);
-    expect(await worker.kept()).toBe("Start werk");
+    expect(await worker.kept()).toContain("Start werk");
+  });
+
+  it("stays as it was when the server fails", async () => {
+    await openedBeforeWork();
+    for (const failed of [
+      answer("", { ok: false }),
+      // The loading screen, and then an error instead of the clock: still a 200.
+      answer("<p>Er ging iets mis</p>"),
+    ]) {
+      worker.fetch.mockResolvedValueOnce(failed);
+      expect(await worker.renew()).toBe(false);
+      worker.fetch.mockResolvedValueOnce(failed);
+      await worker.open("/app").settled();
+      expect(await worker.kept()).toContain("Start werk");
+    }
   });
 
   it("stays as it was when a file of the new version does not arrive", async () => {
     await openedBeforeWork();
     const page = `<script src="/_next/static/chunks/new.js"></script>Stop werk`;
     worker.fetch
-      .mockResolvedValueOnce(answer(page))
+      .mockResolvedValueOnce(clock(page))
       .mockRejectedValueOnce(new TypeError("offline"));
     expect(await worker.renew()).toBe(false);
-    expect(await worker.kept()).toBe("Start werk");
+    expect(await worker.kept()).toContain("Start werk");
   });
 
   it("brings the files the new version names, once", async () => {
     await openedBeforeWork();
     const page = String.raw`<script src="/_next/static/chunks/a.js"></script><script>push("I[1,[\"/_next/static/chunks/a.js\",\"/_next/static/chunks/b.js\"]]")</script>`;
     worker.fetch.mockImplementation(async (request) =>
-      answer(request === "/app" ? page : "file"),
+      request === "/app" ? clock(page) : answer("file"),
     );
     await worker.renew();
     await worker.renew();
@@ -196,7 +211,7 @@ describe("the kept clock screen", () => {
     expect(asked.filter((path) => path === "/_next/static/chunks/b.js")).toHaveLength(
       1,
     );
-    expect(await worker.kept()).toBe(page);
+    expect(await worker.kept()).toContain(page);
   });
 
   it("asks for no other page that a text on the screen names, and never as the person", async () => {
@@ -205,7 +220,7 @@ describe("the kept clock screen", () => {
       "/_next/static/../../mijn-gegevens /_next/static/%2e%2e/%2e%2e/app/uren/export";
     const page = `<script src="/_next/static/chunks/a.js"></script><p>${reason}</p>`;
     worker.fetch.mockImplementation(async (request) =>
-      answer(request === "/app" ? page : "file"),
+      request === "/app" ? clock(page) : answer("file"),
     );
     expect(await worker.renew()).toBe(true);
     const files = worker.fetch.mock.calls.filter(([request]) => request !== "/app");
@@ -219,12 +234,12 @@ describe("the kept clock screen", () => {
     let answerLate: (response: FakeResponse) => void = () => undefined;
     worker.fetch
       .mockReturnValueOnce(new Promise((resolve) => (answerLate = resolve)))
-      .mockResolvedValueOnce(answer("Stop werk"));
+      .mockResolvedValueOnce(clock("Stop werk"));
     const slow = worker.renew();
     await worker.renew();
-    answerLate(answer("Start werk"));
+    answerLate(clock("Start werk"));
     await slow;
-    expect(await worker.kept()).toBe("Stop werk");
+    expect(await worker.kept()).toContain("Stop werk");
   });
 
   it("ignores a message from another origin", async () => {
@@ -250,7 +265,7 @@ describe("after signing out", () => {
     const slow = worker.renew();
     await vi.waitFor(() => expect(worker.fetch).toHaveBeenCalledTimes(2));
     await worker.caches.delete("cloxa-shell-v1");
-    answerLate(answer("Stop werk"));
+    answerLate(clock("Stop werk"));
     await slow;
     expect(await worker.kept()).toBeUndefined();
   });

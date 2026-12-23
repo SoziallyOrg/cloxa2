@@ -65,12 +65,17 @@ const EVENT_LABEL: Partial<Record<ClockEventType, CatalogKey>> = {
 /**
  * Klok is the hero page, so no large title. The status block draws the logo
  * and the role switch itself (see `KlokTopBar`); the account is the Ik tab.
+ *
+ * `data-clock-screen` tells `public/sw.js` that this answer really holds the
+ * clock, before it takes the place of the copy for a moment without internet.
  */
 function KlokFrame({ children }: { children: React.ReactNode }) {
   return (
     <PageContent className="flex flex-1 flex-col">
       {/* No refresh control: the clock is live, and Klok keeps one obvious action. */}
-      <div className="flex flex-1 flex-col">{children}</div>
+      <div data-clock-screen="" className="flex flex-1 flex-col">
+        {children}
+      </div>
     </PageContent>
   );
 }
@@ -129,7 +134,9 @@ export default async function EmployeeAppPage({
     return (
       <PageContent>
         <KlokTopBar onForest={false} />
-        <SitePicker sites={sites} currentSiteId={siteId} action={chooseSiteAction} />
+        <div data-clock-screen="">
+          <SitePicker sites={sites} currentSiteId={siteId} action={chooseSiteAction} />
+        </div>
       </PageContent>
     );
   }

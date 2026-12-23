@@ -414,7 +414,7 @@ export default async function ManageEmployeeDetailPage({
     },
   );
   const justCorrected = correctedEmployeeId(query.gecorrigeerd) === employee.id;
-  const justInvited = query.uitgenodigd === "1";
+  const justInvited = Number(query.uitgenodigd) > 0;
   // The overview this page was opened from, with its filters, so "back" and
   // the corrections lead there again.
   const origin = parseEmployeeReturn(query);

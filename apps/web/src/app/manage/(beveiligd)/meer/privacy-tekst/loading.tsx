@@ -37,9 +37,13 @@ export default function EmployeeNoticeLoading() {
               {t("employeeNotice.workRegulations")}
             </p>
           </section>
-          <div className="flex flex-wrap gap-3">
-            <Skeleton className="h-control w-44 rounded-control" />
-            <Skeleton className="h-control w-56 rounded-control" />
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap gap-3">
+              <Skeleton className="h-control w-49 rounded-control" />
+              <Skeleton className="h-control w-63 rounded-control" />
+            </div>
+            {/* The page's status line ("Gekopieerd"), empty at first. */}
+            <span />
           </div>
         </div>
         <div className={NOTICE_TEXT}>

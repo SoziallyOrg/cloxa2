@@ -3,15 +3,14 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { dropFromAddress } from "@/lib/nav/address";
+import { markDoneHere, useAskedOnce } from "@/lib/nav/once";
 
 import { Notice } from "./Notice";
 
 /**
  * "Opgeslagen", on the page a save leads to (`?gecorrigeerd=`, `?verstuurd=1`).
- * It is said once: the parameter leaves the address right away, so coming back
- * to this page ("Terug", the browser's back) never says it again, as if
- * something was saved just now.
+ * It is said once: coming back to this page ("Terug", the browser's back) never
+ * says it again, as if something was saved just now.
  */
 export function ArrivalNotice({
   param,
@@ -23,24 +22,31 @@ export function ArrivalNotice({
   className?: string;
   children: ReactNode;
 }) {
-  const search = useSearchParams();
-  const asked = search.has(param);
-  const others = new URLSearchParams(search);
+  const asked = useAskedOnce(param);
+  const others = new URLSearchParams(useSearchParams());
   others.delete(param);
   // It belongs to the view it was said on: another week or filter ends it.
   const here = others.toString();
-  const [saidOn, setSaidOn] = useState<string | null>(null);
-  if (asked && saidOn !== here) setSaidOn(here);
-  else if (!asked && saidOn !== null && saidOn !== here) setSaidOn(null);
+  const [said, setSaid] = useState<{ on: string; time: number } | null>(null);
+  const [wasAsked, setWasAsked] = useState<string | null>(null);
+  if (asked !== wasAsked) {
+    setWasAsked(asked);
+    if (asked !== null) setSaid({ on: here, time: (said?.time ?? 0) + 1 });
+  } else if (said !== null && said.on !== here) {
+    setSaid(null);
+  }
 
   useEffect(() => {
-    if (asked) dropFromAddress(param);
+    if (asked !== null) markDoneHere(param);
   }, [asked, param]);
 
-  if (saidOn !== here) return null;
+  if (said === null) return null;
   return (
     <div className={className}>
-      <Notice tone="success">{children}</Notice>
+      {/* The key: a second save on the same page is said again. */}
+      <Notice key={said.time} tone="success">
+        {children}
+      </Notice>
     </div>
   );
 }

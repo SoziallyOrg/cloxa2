@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { useSearchParams } from "next/navigation";
 
 import { t } from "@cloxa/i18n";
 
 import type { RequestModel } from "@/lib/manage/requests";
-import { dropFromAddress } from "@/lib/nav/address";
+import { markDoneHere, useAskedOnce } from "@/lib/nav/once";
 
 import { Badge, DataHead, DataTable, Td, Th, Tr } from "../ui/DataTable";
 import { RowOpen } from "../ui/RowOpen";
@@ -59,8 +58,8 @@ export function RequestsBoard({
   const table = useSyncExternalStore(subscribeTable, hasTable, noTableOnServer);
   // Undefined until somebody chooses: then `?vraag=` counts, but only beside
   // the table. The cards are already open, so a phone never gets a sheet. After
-  // that it is dropped: coming back does not open a question that was closed.
-  const asked = useSearchParams().has("vraag");
+  // that it is done: coming back does not open a question that was closed.
+  const asked = useAskedOnce("vraag") !== null;
   const [chosenId, setChosenId] = useState<string | null | undefined>(undefined);
   const selectedId =
     chosenId === undefined ? (table && asked ? focusId : null) : chosenId;
@@ -69,13 +68,13 @@ export function RequestsBoard({
   if (selectedId !== null && selected === null) setChosenId(null);
   const choose = (id: string | null) => {
     setChosenId(id);
-    dropFromAddress("vraag");
+    markDoneHere("vraag");
   };
 
   useEffect(() => {
     if (!focusId || !asked || hasTable()) return;
     document.getElementById(`vraag-${focusId}`)?.scrollIntoView({ block: "start" });
-    dropFromAddress("vraag");
+    markDoneHere("vraag");
   }, [focusId, asked]);
 
   const pending = requests.some((request) => request.decision === undefined);

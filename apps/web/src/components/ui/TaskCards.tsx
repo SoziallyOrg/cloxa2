@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { t } from "@cloxa/i18n";
 
 import { cx } from "./cx";
+import { PRESSABLE_SURFACE } from "./pressable";
 
 export interface TaskSectionProps {
   /** The section's heading (an `h2`). */
@@ -33,9 +34,12 @@ export function TaskSection({ heading, children, footer }: TaskSectionProps) {
   );
 }
 
+/** The card's box alone, for a loading screen. */
+export const TASK_CARD_BOX =
+  "flex min-h-[4.5rem] w-full items-start gap-4 rounded-card bg-card p-4 text-left shadow-card";
+
 /** The card itself, for a link or for a button that opens a panel. */
-export const TASK_CARD =
-  "focus-ring flex min-h-[4.5rem] w-full items-start gap-4 rounded-card bg-card p-4 text-left shadow-card transition-colors duration-(--duration-feedback) hover:bg-fill active:bg-pressed active:duration-0";
+export const TASK_CARD = cx("focus-ring", TASK_CARD_BOX, PRESSABLE_SURFACE);
 
 export interface TaskCardContentProps {
   icon: LucideIcon;

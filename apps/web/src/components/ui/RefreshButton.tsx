@@ -92,10 +92,11 @@ export function RefreshButton({
     >
       <button
         type="button"
-        disabled={pending}
+        // Not `disabled`: the button would lose the focus every time it is used.
+        aria-disabled={pending || undefined}
         aria-busy={pending || undefined}
-        onClick={refresh}
-        className="focus-ring -ml-3 inline-flex min-h-touch-target items-center gap-2 rounded-control px-3 text-body font-semibold text-forest pressable not-disabled:hover:bg-fill disabled:opacity-60 md:text-subhead"
+        onClick={pending ? undefined : refresh}
+        className="focus-ring -ml-3 inline-flex min-h-touch-target items-center gap-2 rounded-control px-3 text-body font-semibold text-forest pressable hover:bg-fill aria-disabled:opacity-60 md:text-subhead"
       >
         <RefreshCw
           aria-hidden="true"

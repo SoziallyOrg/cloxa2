@@ -197,9 +197,12 @@ export async function inviteExistingEmployeeAction(
   }
   revalidateEmployee(id.data);
   // Back on the person page with a confirmation (the sheet would be gone with the
-  // refreshed page); the page now shows "Staat open".
+  // refreshed page); the page now shows "Staat open". Said once per value
+  // (`ArrivalNotice`), so a new one every time.
   redirect(
-    returnHref(parseReturnPlace(back), id.data, { uitgenodigd: "1" }) as Route,
+    returnHref(parseReturnPlace(back), id.data, {
+      uitgenodigd: String(Date.now()),
+    }) as Route,
     RedirectType.replace,
   );
 }

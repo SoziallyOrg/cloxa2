@@ -37,7 +37,10 @@ export interface PopoverProps {
   triggerClassName: string;
   /** Names the trigger when its content is not a plain label (an avatar). */
   triggerLabel?: string;
-  /** Disables the trigger (e.g. while a choice made here is still being saved). */
+  /**
+   * The trigger does nothing (e.g. while a choice made here is still being saved). It
+   * keeps the focus it got back when the panel closed.
+   */
   disabled?: boolean;
   /** What the panel is, for assistive technology ("Account"). */
   label: string;
@@ -157,7 +160,8 @@ export function Popover({
         ref={triggerRef}
         type="button"
         aria-controls={id}
-        disabled={disabled}
+        aria-disabled={disabled || undefined}
+        onClick={disabled ? (event) => event.preventDefault() : undefined}
         {...(triggerLabel ? { "aria-label": triggerLabel } : {})}
         className={triggerClassName}
       >

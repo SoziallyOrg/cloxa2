@@ -25,6 +25,8 @@
 // clears it after sign-out).
 const CACHE = "cloxa-shell-v1";
 const SHELL_PATH = "/app";
+// On every clock screen (src/app/app/(klok)/page.tsx), never on its loading screen.
+const CLOCK_MARK = "data-clock-screen";
 
 // No warm-up fetch here: it could finish after sign-out cleared the cache and
 // put the previous employee's screen back (ADR 006). The shell is cached by
@@ -77,19 +79,24 @@ let settledTurn = 0;
 
 /**
  * Keeps the clock screen this answer brought, or forgets the old one when it
- * sent the person away. `cache` is opened before the request: when signing out
- * deletes the cache meanwhile, this writes to the deleted one and nothing comes
- * back.
+ * sent the person away. False when it brought no clock: a server error, or a page
+ * that failed halfway, which is still a 200. `cache` is opened before the request:
+ * when signing out deletes the cache meanwhile, this writes to the deleted one and
+ * nothing comes back.
  */
 async function settleShell(cache, response, turn) {
   const forget = isSentAway(response);
-  if (!forget && !isReal(response)) return;
-  // All of it first: an answer that breaks off halfway takes no turn.
-  if (!forget) await response.clone().arrayBuffer();
-  if (turn < settledTurn) return;
+  if (!forget) {
+    if (!isReal(response)) return false;
+    // All of it first: an answer that breaks off halfway takes no turn.
+    if (!(await response.clone().text()).includes(CLOCK_MARK)) return false;
+  }
+  // Late: a newer answer has been here already.
+  if (turn < settledTurn) return true;
   settledTurn = turn;
   if (forget) await cache.delete(SHELL_PATH);
   else await cache.put(SHELL_PATH, response);
+  return true;
 }
 
 async function clockScreen(event, url) {
@@ -132,8 +139,8 @@ async function keepFile(cache, path) {
 
 /**
  * Fetches the clock screen again and replaces the copy. Never a first copy: after
- * sign-out there is none, and it stays that way. Without a connection this fails
- * and the old copy stays.
+ * sign-out there is none, and it stays that way. Without a connection or a clock in
+ * the answer this fails and the old copy stays.
  */
 async function renewShell() {
   const cache = await caches.open(CACHE);
@@ -146,7 +153,7 @@ async function renewShell() {
     const html = await response.clone().text();
     await Promise.all(filesIn(html).map((path) => keepFile(cache, path)));
   }
-  await settleShell(cache, response, turn);
+  if (!(await settleShell(cache, response, turn))) throw new Error("no_clock_screen");
 }
 
 // Uren, Vragen and Ik need a connection. Without one the installed app would end
@@ -199,7 +206,7 @@ self.addEventListener("message", (event) => {
   event.waitUntil(
     renewShell().then(
       () => event.ports[0]?.postMessage(true),
-      // No connection: the page asks again at its next refresh.
+      // No connection or a server error: the page asks again at its next refresh.
       () => event.ports[0]?.postMessage(false),
     ),
   );

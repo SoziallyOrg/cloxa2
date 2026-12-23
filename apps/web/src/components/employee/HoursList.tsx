@@ -8,6 +8,7 @@ import { t } from "@cloxa/i18n";
 
 import { buttonClassName } from "../ui/Button";
 import { cx } from "../ui/cx";
+import { PRESSABLE_SURFACE } from "../ui/pressable";
 import { RowOpen } from "../ui/RowOpen";
 import { SidePanel } from "../ui/SidePanel";
 import { ShiftTags } from "../clock/ShiftTags";
@@ -183,7 +184,8 @@ function CompactDay({ day, selected, onToggle }: DayRowProps) {
       }}
       className={cx(
         HOURS_COMPACT_ROW,
-        "focus-ring w-full bg-card text-left pressable shadow-card",
+        "focus-ring w-full bg-card text-left shadow-card",
+        PRESSABLE_SURFACE,
         selected && SELECTED,
       )}
     >
@@ -219,7 +221,7 @@ function TableDay({ day, selected, onToggle }: DayRowProps) {
       }
       className={cx(
         HOURS_TABLE_ROW,
-        day.hasShifts && "cursor-pointer bg-card pressable shadow-card hover:bg-fill",
+        day.hasShifts && cx("cursor-pointer bg-card shadow-card", PRESSABLE_SURFACE),
         day.hasShifts && selected && SELECTED,
       )}
     >

@@ -20,6 +20,7 @@ import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { Notice } from "../ui/Notice";
 import { EditPanel } from "../ui/EditPanel";
+import { PRESSABLE_SURFACE } from "../ui/pressable";
 import type { StatusTone } from "../ui/StatusLine";
 import { ChangeTiles } from "./ChangeTiles";
 import type { RequestChange } from "./request-changes";
@@ -111,7 +112,11 @@ export function RequestsList({
   // Both belong to one question: another one can be open by the time the answer
   // comes in, and must not look as if it was withdrawn or refused.
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
-  const [failed, setFailed] = useState<{ id: string; key: CatalogKey } | null>(null);
+  const [failed, setFailed] = useState<{
+    id: string;
+    about: string;
+    key: CatalogKey;
+  } | null>(null);
   const [pending, startTransition] = useTransition();
   const selected = rows.find((row) => row.id === selectedId) ?? null;
   // The question whose panel is on screen, until it has really closed: the
@@ -122,20 +127,25 @@ export function RequestsList({
   useMarkShownChanges(employeeId, listRef, rows);
 
   function select(id: string) {
+    setFailed(null);
     setSelectedId(id);
     openId.current = id;
   }
 
   function closed() {
+    const id = openId.current;
     setSelectedId(null);
     openId.current = null;
+    // The reason was read in the panel. Not when it closed by itself, because the
+    // question left the (filtered) list: then it still has to be said.
+    if (failed?.id === id && rows.some((row) => row.id === id)) setFailed(null);
     if (announceOnClose.current) {
       announceOnClose.current = false;
       setWithdrawn(true);
     }
   }
 
-  function withdraw(id: string) {
+  function withdraw({ id, title, dayLabel, shortDate }: RequestRow) {
     setFailed(null);
     setWithdrawn(false);
     setWithdrawingId(id);
@@ -150,7 +160,14 @@ export function RequestsList({
       if (!result.ok) {
         // The panel stays open: the reason shows there, next to the (refreshed)
         // status, or above the list when this question is no longer open.
-        setFailed({ id, key: result.errorKey ?? "questions.withdrawFailed" });
+        setFailed({
+          id,
+          about: t("questions.withdrawFailedNotice", {
+            title,
+            day: dayLabel ?? shortDate,
+          }),
+          key: result.errorKey ?? "questions.withdrawFailed",
+        });
         return;
       }
       if (openId.current === id) {
@@ -170,7 +187,11 @@ export function RequestsList({
         </Notice>
       ) : null}
       {failed && selected === null ? (
-        <ErrorNotice errorKey={failed.key} onDismiss={() => setFailed(null)} />
+        <ErrorNotice
+          errorKey={failed.key}
+          about={failed.about}
+          onDismiss={() => setFailed(null)}
+        />
       ) : null}
       {rows.length === 0 ? (
         empty
@@ -183,10 +204,10 @@ export function RequestsList({
                 aria-haspopup="dialog"
                 onClick={() => select(row.id)}
                 className={cx(
-                  "focus-ring flex h-full w-full flex-col gap-3 rounded-card p-4 text-left pressable",
+                  "focus-ring flex h-full w-full flex-col gap-3 rounded-card p-4 text-left",
                   row.fromManager
-                    ? "border border-line bg-fill"
-                    : "bg-card shadow-card",
+                    ? "border border-line bg-fill pressable"
+                    : cx("bg-card shadow-card", PRESSABLE_SURFACE),
                 )}
               >
                 <span className="flex items-start justify-between gap-3">
@@ -260,7 +281,7 @@ export function RequestsList({
                   variant="danger"
                   wide
                   loading={pending && withdrawingId === selected.id}
-                  onClick={() => withdraw(selected.id)}
+                  onClick={() => withdraw(selected)}
                 >
                   {t("questions.withdraw")}
                 </Button>

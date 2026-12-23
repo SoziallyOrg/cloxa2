@@ -10,12 +10,13 @@ import { cx } from "../ui/cx";
  *   Bekijken), with a day's tags under the date.
  * - From 50.5rem: Status gets its own column, before Bekijken.
  *
- * The minimum widths fit "nog bezig" under Einde and "08:00–16:30" under Gepland on
- * one line; with the gaps and the padding they add up to those two points.
+ * The minimum widths fit "nog bezig" under Einde and "08:00–12:00," under Gepland (a
+ * day in two parts takes two lines) on one line; with the gaps and the padding they add
+ * up to those two points.
  */
 export const HOURS_TABLE_COLUMNS = cx(
-  "@[43.5rem]:grid-cols-[minmax(5.75rem,1.1fr)_minmax(3.5rem,.8fr)_minmax(5.25rem,1fr)_minmax(4rem,.8fr)_minmax(6rem,1.1fr)_minmax(6.5rem,1.2fr)_6rem]",
-  "@[50.5rem]:grid-cols-[minmax(5.75rem,1.1fr)_minmax(3.5rem,.8fr)_minmax(5.25rem,1fr)_minmax(4rem,.8fr)_minmax(6rem,1.1fr)_minmax(6.5rem,1.2fr)_minmax(6rem,1fr)_6rem]",
+  "@[43.5rem]:grid-cols-[minmax(5.75rem,1.1fr)_minmax(3.25rem,.8fr)_minmax(5.25rem,1fr)_minmax(4rem,.8fr)_minmax(6rem,1.1fr)_minmax(6.75rem,1.2fr)_6rem]",
+  "@[50.5rem]:grid-cols-[minmax(5.75rem,1.1fr)_minmax(3.25rem,.8fr)_minmax(5.25rem,1fr)_minmax(4rem,.8fr)_minmax(6rem,1.1fr)_minmax(6.75rem,1.2fr)_minmax(6rem,1fr)_6rem]",
 );
 export const HOURS_COMPACT_ROW =
   "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-control px-4 py-3 @[43.5rem]:hidden";

@@ -10,6 +10,7 @@ import { t } from "@cloxa/i18n";
 
 import { displayedState } from "@/lib/offline/queue";
 import { useShellCopy } from "@/lib/offline/use-shell-copy";
+import { useSilentServer } from "@/lib/offline/use-silent-server";
 
 import { Notice } from "../ui/Notice";
 import { StatusLine } from "../ui/StatusLine";
@@ -118,6 +119,8 @@ export function EmployeeHomeContainer({
     ]),
     initialNow,
   );
+  const silent = useSilentServer(initialNow);
+  const disconnected = !online || silent;
   // Read on the client only; the server (and hydration) assume "Op de werkplek".
   const preferred = useSyncExternalStore(
     subscribeNothing,
@@ -205,7 +208,7 @@ export function EmployeeHomeContainer({
         onStartBreak={() => run("break_start")}
         onStopBreak={() => run("break_end")}
         notice={
-          !online ||
+          disconnected ||
           queue.pending.length > 0 ||
           messages.length > 0 ||
           (earlierOpenShiftSince !== null && !forgotten) ? (
@@ -229,7 +232,7 @@ export function EmployeeHomeContainer({
                   )}
                 </Notice>
               ) : null}
-              {!online ? (
+              {disconnected ? (
                 <OfflineBanner
                   queueing={queue.supported}
                   updatedAt={initialNow}

@@ -31,6 +31,11 @@ export default function PinLoading() {
                   <Skeleton className="h-4 w-32" />
                 </span>
                 <span className="block min-h-row w-full rounded-control border border-field bg-card" />
+                {field === 0 ? (
+                  <p className="text-subhead text-ink-2">
+                    {t("kiosk.pinSettingsHint")}
+                  </p>
+                ) : null}
               </div>
             ))}
           </div>

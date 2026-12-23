@@ -8,7 +8,7 @@ import { t } from "@cloxa/i18n";
 
 import { buttonClassName } from "../ui/Button";
 import { ListResults, NoResults } from "../ui/ListToolbar";
-import { SidePanel } from "../ui/SidePanel";
+import { SidePanel, useIsDesktop } from "../ui/SidePanel";
 import { DayOffButton } from "./DayOverrideSheet";
 import { DayTimeline, type DayTimelineProps } from "./DayTimeline";
 import { PersonPanel } from "./PersonPanel";
@@ -77,6 +77,10 @@ function Board({
     selected && !(waiting && (tab === "requests" || requestsPanel.open))
       ? "person"
       : "requests";
+  // The questions are in the docked column, or below 1280px in the panel once it is open.
+  const desktop = useIsDesktop();
+  const requestsShown =
+    view === "requests" && (desktop || selected !== null || requestsPanel.open);
 
   // Choosing someone means "show me them": back to the first tab.
   const select = (id: string | null) => {
@@ -98,6 +102,8 @@ function Board({
 
   return (
     <>
+      {/* Refused after the panel was closed: say it here, or it looks decided. */}
+      {outcome && "errorKey" in outcome && !requestsShown ? <DecisionNotice /> : null}
       <ListResults>
         {allPeople.length > 0 && timeline.people.length === 0 ? (
           <NoResults />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { LogOut, MonitorSmartphone } from "lucide-react";
 
@@ -119,6 +119,9 @@ export function useSignOut(queuedCount: () => Promise<number>) {
     null,
   );
   const [pending, startTransition] = useTransition();
+  // The pressed button is off while it runs and loses the focus: it gets it back
+  // when the alert has closed.
+  const pressed = useRef<Element | null>(null);
   const ask = (next: SignOutQuestion) =>
     setQuestion((current) => ({ ...next, id: (current?.id ?? 0) + 1 }));
 
@@ -128,6 +131,7 @@ export function useSignOut(queuedCount: () => Promise<number>) {
   }
 
   function press(scope: Scope) {
+    pressed.current = document.activeElement;
     startTransition(async () => {
       const count = await queuedCount();
       // "Overal afmelden" always asks first: it ends every session, also for
@@ -161,9 +165,13 @@ export function useSignOut(queuedCount: () => Promise<number>) {
         <Alert
           key={question.id}
           open
-          onClose={() =>
-            setQuestion((current) => (current?.id === question.id ? null : current))
-          }
+          onClose={() => {
+            setQuestion((current) => (current?.id === question.id ? null : current));
+            // Not from the account menu: that one is closed, its button has the focus.
+            if (pressed.current instanceof HTMLElement) {
+              pressed.current.focus({ preventScroll: true });
+            }
+          }}
           title={
             failed
               ? t("session.logoutFailedTitle")

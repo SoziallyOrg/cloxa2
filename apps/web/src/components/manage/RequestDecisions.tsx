@@ -87,7 +87,7 @@ export function RequestDecisionsProvider({ children }: { children: ReactNode }) 
     const { id } = subject;
     // Read now, while the request is still in the list.
     const nextId = nextRequestId(listedIds(), id);
-    // Trying again: the old "Niet behandeld" no longer holds.
+    // Trying again: the old "Niet gelukt" no longer holds.
     setOutcome((current) =>
       current && "errorKey" in current && current.id === id ? null : current,
     );
@@ -188,10 +188,21 @@ function listedIds(): string[] {
   );
 }
 
+/** The first of these that is on screen: not in a closed panel, or in the other layout. */
+function firstShown(
+  selector: string,
+  within: ParentNode = document,
+): HTMLElement | null {
+  return (
+    [...within.querySelectorAll<HTMLElement>(selector)].find(
+      (element) => element.getClientRects().length > 0,
+    ) ?? null
+  );
+}
+
 /** A request's decision buttons (`data-decision={id}`), when they are on screen. */
 function shownButtons(id: string): HTMLElement | null {
-  const all = document.querySelectorAll<HTMLElement>(`[data-decision="${id}"]`);
-  return [...all].find((buttons) => buttons.getClientRects().length > 0) ?? null;
+  return firstShown(`[data-decision="${id}"]`);
 }
 
 /**
@@ -218,14 +229,12 @@ function focusAfterDecision(nextId: string | null): void {
   // Looking at or typing in something else by now: leave focus where it is.
   if (!notice || isBusyOutside(null)) return;
   // The cards and the table are both in the page; only one of them is shown.
-  const next = nextId
-    ? [...document.querySelectorAll<HTMLElement>(itemSelector(nextId))].find(
-        (item) => item.getClientRects().length > 0,
-      )
-    : undefined;
+  const next = nextId ? firstShown(itemSelector(nextId)) : null;
+  const panel = notice.closest("dialog, aside");
   const target =
     next?.querySelector<HTMLElement>("h3, button") ??
-    notice.closest("dialog, aside")?.querySelector<HTMLElement>("h2") ??
+    // A panel that was closed meanwhile cannot take the focus: then the page's title.
+    (panel ? firstShown("h2", panel) : null) ??
     document.querySelector<HTMLElement>("h1");
   if (!target) return;
   if (!target.matches("button")) target.tabIndex = -1;

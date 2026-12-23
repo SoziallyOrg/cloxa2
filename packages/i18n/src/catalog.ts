@@ -252,6 +252,7 @@ export const catalog = {
     newAnswerNotice: "Je leidinggevende heeft een antwoord voor je.",
     withdraw: "Intrekken",
     withdrawFailed: "Intrekken lukte niet. Probeer het opnieuw.",
+    withdrawFailedNotice: "Niet ingetrokken: {title}, {day}.",
     alreadyDecided: "Deze vraag is al afgehandeld. Je kunt ze niet meer intrekken.",
     withdrawDone: "Je vraag is ingetrokken.",
     withdrawHint: "Je leidinggevende hoeft deze vraag dan niet meer te behandelen.",
@@ -842,7 +843,7 @@ export const catalog = {
     // Shown above the list after a decision; the request itself is gone by then.
     approvedNotice: "Goedgekeurd: {name}, {day}.",
     rejectedNotice: "Geweigerd: {name}, {day}.",
-    notDecidedNotice: "Niet behandeld: {name}, {day}.",
+    notDecidedNotice: "Niet gelukt: {name}, {day}.",
     reasonLabelManager: "Reden van de leidinggevende",
     actorFallback: "een beheerder",
     changedBy: "Aangepast door {name}",

@@ -1,17 +1,15 @@
 // Which Team columns show at which width of the table's own container, and how
 // wide they are (the table is `table-fixed`). Shared by the table and its
-// loading skeleton so both have the same columns. Status and actions are as wide
-// as what they hold ("Nog geen pincode", "Bekijken"); at every breakpoint the
-// percentages fit in what those two leave, so nothing runs out of its cell.
+// loading skeleton so both have the same columns. Every column is as wide as the
+// longest word it holds ("Leidinggevende", "Hoofdvestiging", "Nog geen pincode"); the
+// name has no width of its own and takes all the room that is left.
 export const TEAM_COLUMN_CLASS = {
-  name: "w-[40%] @xl:w-[30%] @3xl:w-[24%] @4xl:w-[18%] @min-[60rem]:w-[15%] @min-[92rem]:w-[18%]",
-  role: "hidden @3xl:table-cell @3xl:w-[17%] @4xl:w-[15%] @min-[60rem]:w-[14%]",
-  statute:
-    "hidden @xl:table-cell @xl:w-[22%] @3xl:w-[19%] @4xl:w-[17%] @min-[60rem]:w-[15%] @min-[92rem]:w-[14%]",
-  site: "hidden @min-[60rem]:table-cell @min-[60rem]:w-[12%] @min-[92rem]:w-[18%]",
+  name: "",
+  role: "hidden @3xl:table-cell w-40",
+  statute: "hidden @xl:table-cell w-36",
+  site: "hidden @min-[65rem]:table-cell w-39 @min-[92rem]:w-[18%]",
   status: "w-44",
-  lastClock:
-    "hidden @4xl:table-cell @4xl:w-[16%] @min-[60rem]:w-[12%] @min-[92rem]:w-[15%]",
+  lastClock: "hidden @4xl:table-cell w-32 @min-[72rem]:w-42",
   actions: "w-32",
 } as const;
 
@@ -21,11 +19,10 @@ export const TEAM_COLUMN_CLASS = {
  * room, for the address and the end date under it.
  */
 export const TEAM_INVITED_COLUMN_CLASS = {
-  name: "w-[40%] @xl:w-[24%] @3xl:w-[22%] @4xl:w-[30%] @min-[60rem]:w-[23%] @min-[92rem]:w-[30%]",
-  role: "hidden @3xl:table-cell @3xl:w-[15%] @min-[60rem]:w-[14%]",
-  statute:
-    "hidden @xl:table-cell @xl:w-[21%] @3xl:w-[17%] @4xl:w-[15%] @min-[60rem]:w-[14%]",
-  site: "hidden @min-[60rem]:table-cell @min-[60rem]:w-[12%] @min-[92rem]:w-[17%]",
+  name: "",
+  role: "hidden @4xl:table-cell w-40",
+  statute: "hidden @2xl:table-cell w-36",
+  site: "hidden @min-[65rem]:table-cell w-39 @min-[92rem]:w-[17%]",
   status: "w-36",
   actions: "w-52",
 } as const;

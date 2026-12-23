@@ -181,7 +181,7 @@ export default async function ManageTeamPage({
     context.membership.role === "owner" || context.membership.role === "admin";
   const listValues = answerableValues(parseListParams(TEAM_SPEC, params), canSeeRoles);
   const segment = (listValues.toon ?? "actief") as TeamSegment;
-  const justInvited = params["verstuurd"] === "1";
+  const justInvited = Number(params["verstuurd"]) > 0;
   const supabase = await createClient();
   // A manager of several organizations can read all of them through RLS:
   // every query is scoped to the active one.
@@ -521,7 +521,6 @@ export default async function ManageTeamPage({
               canInvitePrivilegedRoles={canInvitePrivilegedRoles}
               canInviteAdmins={context.membership.role === "owner"}
               action={inviteMemberAction}
-              openOnArrival={params["uitnodigen"] === "1"}
             />
           }
         />

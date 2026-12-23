@@ -116,6 +116,19 @@ test("another page opened without internet leads to the clock screen as it is no
   const banner = page.getByText(/^Geen internet\. Je kunt gewoon klokken/);
   await expect(banner).toContainText(/Laatst bijgewerkt om \d{1,2}[:.]\d{2}\./);
 
+  // Wi-Fi without internet, two minutes later: the browser itself says "online".
+  const other = await context.newPage();
+  await other.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, "onLine", { get: () => true });
+    const real = Date.now;
+    Date.now = () => real() + 120_000;
+  });
+  await other.goto("/app");
+  await expect(
+    other.getByText(/^Geen internet\. Je kunt gewoon klokken/),
+  ).toBeVisible();
+  await other.close();
+
   await context.setOffline(false);
   await expect(banner).toHaveCount(0);
   await ensureOff(page);
