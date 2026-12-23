@@ -253,10 +253,10 @@ export default async function ManagePage({
     siteRaw && siteRows.some((site) => site.id === siteRaw) ? siteRaw : null;
 
   // This list as it is now: where a person's page and a correction lead back to.
-  const here: OverviewState = {
+  const here = {
     place: "vandaag",
     filters: { ...listValues, site: selectedSiteId },
-  };
+  } satisfies OverviewState;
 
   const visibleEmployees = selectedSiteId
     ? employeeRows.filter((employee) =>

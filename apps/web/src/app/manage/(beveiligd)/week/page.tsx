@@ -296,11 +296,11 @@ export default async function ManageWeekPage({
     : null;
   const label = weekParam(monday);
   // This list as it is now: where a person's page and a correction lead back to.
-  const here: OverviewState = {
+  const here = {
     place: "week",
     week: label,
     filters: { ...listValues, site: selectedSiteId },
-  };
+  } satisfies OverviewState;
   const hrefFor = (week: string) => overviewHref({ ...here, week: weekParam(week) });
   const siteName = selectedSiteId
     ? siteRows.find((site) => site.id === selectedSiteId)?.name

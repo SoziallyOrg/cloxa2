@@ -228,11 +228,11 @@ export default async function ManageTeamPage({
   if (sitesError) throw new Error(`sites_unavailable:${sitesError.code}`);
   const siteNames = new Map(siteRows.map((site) => [site.id, site.name]));
   /** The names of a person's active sites, in the sites' own (alphabetical) order. */
-  function siteNamesOf(employeeId: string): string[] {
+  const siteNamesOf = (employeeId: string): string[] => {
     const ids = siteIdsByEmployee.get(employeeId);
     if (!ids) return [];
     return siteRows.filter((site) => ids.has(site.id)).map((site) => site.name);
-  }
+  };
   const invitationByEmployee = new Map(
     invitationRows.map((invitation) => [invitation.employee_id, invitation]),
   );
