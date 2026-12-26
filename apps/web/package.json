@@ -11,7 +11,8 @@
     "dev:seed": "node --env-file-if-exists=.env.local scripts/dev-seed.ts",
     "setup:env": "node scripts/setup-local-env.mjs",
     "ops": "node scripts/ops.ts",
-    "demo": "node scripts/demo.ts"
+    "demo": "node scripts/demo.ts",
+    "db:migrate": "node scripts/migrate.ts"
   },
   "dependencies": {
     "@cloxa/db": "workspace:*",
