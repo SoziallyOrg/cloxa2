@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "dev:seed": "node --env-file-if-exists=.env.local scripts/dev-seed.ts",
     "setup:env": "node scripts/setup-local-env.mjs",
-    "ops": "node scripts/ops.ts"
+    "ops": "node scripts/ops.ts",
+    "demo": "node scripts/demo.ts"
   },
   "dependencies": {
     "@cloxa/db": "workspace:*",
@@ -22,7 +23,7 @@
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.0",
     "lucide-react": "1.86.0",
-    "next": "16.4.6",
+    "next": "16.5.3",
     "nodemailer": "10.6.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",

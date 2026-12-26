@@ -25,6 +25,7 @@
     "db:lint": "supabase db lint --local --schema public,private --level warning --fail-on warning",
     "db:types": "supabase gen types typescript --local > packages/db/src/database.types.ts && prettier --write packages/db/src/database.types.ts",
     "ops": "pnpm --filter @cloxa/web ops",
+    "demo": "pnpm --filter @cloxa/web demo",
     "e2e": "playwright test --project=chromium",
     "screens": "playwright test --project=screens"
   },
@@ -32,7 +33,7 @@
     "@playwright/test": "1.65.2",
     "@types/node": "24.19.0",
     "eslint": "9.39.5",
-    "eslint-config-next": "16.4.6",
+    "eslint-config-next": "16.5.3",
     "eslint-config-prettier": "10.1.9",
     "prettier": "3.10.1",
     "prettier-plugin-tailwindcss": "0.8.1",
