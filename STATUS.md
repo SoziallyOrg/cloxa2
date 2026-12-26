@@ -1,6 +1,6 @@
 # Cloxa — status
 
-Updated 2026-12-24. Older decisions and rounds: `docs/history.md`.
+Updated 2026-12-26. Older decisions and rounds: `docs/history.md`.
 
 ## Goal & direction
 
@@ -29,12 +29,18 @@ Updated 2026-12-24. Older decisions and rounds: `docs/history.md`.
 - Web first; phone-only work after the pilot. End of service = 30 days export access,
   then anonymise. A closed organization: names removed after 30 days, everything deleted
   after 1 year (lawyer to confirm).
+- 2026-12-26: a closed preview on `preview.cloxa.app`, on the owner's existing server,
+  set up through HQ like the other sites (`docs/preview.md`). Made-up data and one
+  shared password until the lawyer and the penetration test. `docs/deploy.md` is for a
+  server of its own and does not fit that one.
 - Repo stays public (free CodeQL and CI). Monitoring goes to Sozially HQ: signed counts
   only, no error texts.
 - TypeScript 7 / ESLint 10 postponed until the lint plugins support them.
 
 ## Done (recent)
 
+- 2026-12-26: Next.js 16.5.3 (security fixes of 15 December), `pnpm demo` and the
+  password layer of the preview, tested on the laptop behind nginx.
 - 2026-12-24, page by page (P59): every page at eight window sizes, every dropdown and
   panel, every link and the way back, checked by an automatic walk in a real Chrome plus
   reviews, and fixed. The main ones: filters, week and scroll position survive "Terug";
