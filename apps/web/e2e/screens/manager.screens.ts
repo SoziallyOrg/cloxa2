@@ -279,7 +279,9 @@ test("a new organization with nothing in it yet", async ({ page }) => {
   await expect(heading(page)).toHaveText("Vandaag");
   await capture(page, "beheer-leeg-vandaag");
   await open(page, "/manage/vragen", "Vragen");
-  await expect(page.getByText("Alles is behandeld")).toBeVisible();
+  await expect(
+    page.getByText("Alles is behandeld").filter({ visible: true }),
+  ).toBeVisible();
   await capture(page, "beheer-leeg-aanvragen");
   await open(page, "/manage/team?toon=uitgenodigd", "Team");
   await capture(page, "beheer-leeg-team-uitgenodigd");
