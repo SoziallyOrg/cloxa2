@@ -43,6 +43,16 @@ export function startVisibleRefresh(
   };
 }
 
+/** Someone is typing or has a dialog open: an automatic refresh can wait. */
+export function isBusyWithForm(): boolean {
+  if (document.querySelector("dialog[open]")) return true;
+  const focused = document.activeElement;
+  return (
+    focused instanceof HTMLTextAreaElement ||
+    (focused instanceof HTMLInputElement && focused.value !== "")
+  );
+}
+
 /**
  * Lets an open panel or a field that is being filled in hold up the automatic refresh,
  * at most `limitMs` after the last moment that nothing did. Ask it at every refresh.

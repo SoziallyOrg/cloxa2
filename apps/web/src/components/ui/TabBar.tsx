@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import type { LucideIcon } from "lucide-react";
 
+import { CountBadge } from "./CountBadge";
 import { cx } from "./cx";
 
 export interface NavItem {
@@ -73,12 +74,7 @@ export function TabBar({ items, label }: TabBarProps) {
                   <span className="relative">
                     <Icon aria-hidden="true" className="size-6" strokeWidth={1.75} />
                     {count !== undefined && count > 0 ? (
-                      <span
-                        aria-hidden="true"
-                        className="absolute -top-1 left-4 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-lime px-1 text-caption-2 text-forest-deep"
-                      >
-                        {count}
-                      </span>
+                      <CountBadge count={count} place="on-icon" />
                     ) : dot ? (
                       <span
                         aria-hidden="true"

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { COOKIE, cookieSecurity, isCloxaCookie, isSecureContext } from "./cookies";
+import {
+  COOKIE,
+  cookieSecurity,
+  hasSessionCookie,
+  isCloxaCookie,
+  isSecureContext,
+} from "./cookies";
 
 describe("isSecureContext", () => {
   it("is always secure in production, even over http", () => {
@@ -33,6 +39,19 @@ describe("cookieSecurity", () => {
     });
     expect(cookieSecurity(false).secure).toBe(false);
     expect(cookieSecurity(false).httpOnly).toBe(true);
+  });
+});
+
+describe("hasSessionCookie", () => {
+  it("knows a login, whole or in parts", () => {
+    expect(hasSessionCookie(["theme", "sb-127-auth-token"])).toBe(true);
+    expect(hasSessionCookie(["sb-127-auth-token.0", "sb-127-auth-token.1"])).toBe(true);
+  });
+
+  it("is not fooled by a login that is still under way, or by our own cookies", () => {
+    expect(hasSessionCookie(["sb-127-auth-token-code-verifier"])).toBe(false);
+    expect(hasSessionCookie(["cx_flow", "cx_kiosk", "cx_org"])).toBe(false);
+    expect(hasSessionCookie([])).toBe(false);
   });
 });
 

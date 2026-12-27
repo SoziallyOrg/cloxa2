@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { t } from "@cloxa/i18n";
 
+import { CountBadge } from "./CountBadge";
 import { cx } from "./cx";
 import { SidePanelHost } from "./SidePanel";
 import type { NavItem } from "./TabBar";
@@ -134,12 +135,7 @@ export function SidebarNav({ items, label }: SidebarNavProps) {
                       strokeWidth={1.75}
                     />
                     {showCount ? (
-                      <span
-                        aria-hidden="true"
-                        className="absolute -top-2 -right-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-lime px-1 text-caption-2 text-forest-deep lg:hidden"
-                      >
-                        {count}
-                      </span>
+                      <CountBadge count={count} place="on-icon" className="lg:hidden" />
                     ) : dot ? (
                       <span
                         aria-hidden="true"
@@ -151,11 +147,8 @@ export function SidebarNav({ items, label }: SidebarNavProps) {
                     {itemLabel}
                   </span>
                   {showCount ? (
-                    <span
-                      aria-hidden="true"
-                      className="hidden min-w-6 items-center justify-center rounded-full bg-lime px-2 text-caption text-forest-deep lg:flex"
-                    >
-                      {count}
+                    <span aria-hidden="true" className="hidden lg:flex">
+                      <CountBadge count={count} />
                     </span>
                   ) : null}
                 </Link>

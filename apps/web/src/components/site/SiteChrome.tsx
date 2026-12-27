@@ -5,6 +5,7 @@ import { filledCompany, t } from "@cloxa/i18n";
 
 import { Logo } from "@/components/brand/Logo";
 import { buttonClassName } from "@/components/ui/Button";
+import { signedInHint } from "@/lib/auth/signed-in-hint";
 
 /** The width and gutters every public page shares. */
 export const SITE_WIDTH = "mx-auto w-full max-w-5xl px-gutter md:px-10";
@@ -14,13 +15,15 @@ export const SITE_WIDTH = "mx-auto w-full max-w-5xl px-gutter md:px-10";
  * form, legal texts). The app itself (`/app`, `/manage`, `/kiosk`) has its own
  * frames; nothing here ships to it. When printed, only the page content shows.
  */
-export function SiteChrome({
+export async function SiteChrome({
   children,
   hero,
 }: {
   children: ReactNode;
   hero?: ReactNode;
 }) {
+  // Never who, or whether they are working: a public page stays fit for any screen.
+  const signedIn = await signedInHint();
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
       <a
@@ -35,8 +38,13 @@ export function SiteChrome({
             <Logo size="sm" tone="on-forest" />
           </Link>
           <nav aria-label={t("landing.headerNav")}>
-            <Link href="/login" className={buttonClassName("ghost-on-forest", "sm")}>
-              {t("landing.login")}
+            {/* No prefetch: it would run the login check for someone who only reads. */}
+            <Link
+              href={signedIn ? "/start" : "/login"}
+              prefetch={false}
+              className={buttonClassName("ghost-on-forest", "sm")}
+            >
+              {t(signedIn ? "landing.openApp" : "landing.login")}
             </Link>
           </nav>
         </header>

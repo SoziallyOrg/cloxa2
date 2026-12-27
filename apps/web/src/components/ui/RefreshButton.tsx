@@ -9,7 +9,11 @@ import { formatBrusselsTime, t } from "@cloxa/i18n";
 import { IDLE_TIMEOUT_SECONDS } from "@/lib/auth/mfa";
 import { serverReachable } from "@/lib/net/refresh";
 
-import { createHoldUp, startVisibleRefresh } from "../manage/visible-refresh";
+import {
+  createHoldUp,
+  isBusyWithForm,
+  startVisibleRefresh,
+} from "../manage/visible-refresh";
 import { cx } from "./cx";
 
 export interface RefreshButtonProps {
@@ -21,16 +25,6 @@ export interface RefreshButtonProps {
   /** Also refresh by itself this often while the tab is visible (Vandaag). */
   autoIntervalMs?: number | undefined;
   className?: string;
-}
-
-/** Someone is typing or has a dialog open: an automatic refresh can wait. */
-function isBusyWithForm(): boolean {
-  if (document.querySelector("dialog[open]")) return true;
-  const focused = document.activeElement;
-  return (
-    focused instanceof HTMLTextAreaElement ||
-    (focused instanceof HTMLInputElement && focused.value !== "")
-  );
 }
 
 /**
@@ -96,14 +90,21 @@ export function RefreshButton({
         aria-disabled={pending || undefined}
         aria-busy={pending || undefined}
         onClick={pending ? undefined : refresh}
-        className="focus-ring -ml-3 inline-flex min-h-touch-target items-center gap-2 rounded-control px-3 text-body font-semibold text-forest pressable hover:bg-fill aria-disabled:opacity-60 md:text-subhead"
+        className="group -ml-3 inline-flex min-h-touch-target items-center text-body font-semibold text-forest pressable outline-none aria-disabled:opacity-60 md:text-subhead"
       >
-        <RefreshCw
-          aria-hidden="true"
-          className={cx("size-5 md:size-4", pending && "motion-safe:animate-activity")}
-          strokeWidth={2.25}
-        />
-        {t("ui.refresh")}
+        {/* The hover and focus box hugs the words: the 48px target reaches over the
+            title above it, and a box that size would cover the title. */}
+        <span className="inline-flex items-center gap-2 rounded-[10px] px-3 py-1.5 outline-offset-0 outline-forest group-hover:bg-fill group-focus-visible:outline-2 md:py-0.5">
+          <RefreshCw
+            aria-hidden="true"
+            className={cx(
+              "size-5 md:size-4",
+              pending && "motion-safe:animate-activity",
+            )}
+            strokeWidth={2.25}
+          />
+          {t("ui.refresh")}
+        </span>
       </button>
       {/* Not a live region: Vandaag refreshes every minute, and announcing that
           each time would drown out the page for screen-reader users. */}

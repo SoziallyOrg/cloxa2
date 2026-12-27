@@ -7,6 +7,7 @@ import { t } from "@cloxa/i18n";
 import { SITE_WIDTH, SiteChrome } from "@/components/site/SiteChrome";
 import { buttonClassName } from "@/components/ui/Button";
 import { CRing } from "@/components/ui/CRing";
+import { signedInHint } from "@/lib/auth/signed-in-hint";
 import { TURNSTILE_PAGE } from "@/lib/auth/turnstile-config";
 
 export const metadata: Metadata = {
@@ -63,7 +64,8 @@ function Screenshot({
   );
 }
 
-function Hero() {
+async function Hero() {
+  const signedIn = await signedInHint();
   return (
     <div
       className={`${SITE_WIDTH} pt-8 pb-28 md:pt-16 md:pb-36 lg:flex lg:items-center lg:justify-between lg:gap-10`}
@@ -82,8 +84,12 @@ function Hero() {
           <a href={TURNSTILE_PAGE} className={buttonClassName("action")}>
             {t("landing.hero.primary")}
           </a>
-          <Link href="/login" className={buttonClassName("ghost-on-forest")}>
-            {t("landing.hero.secondary")}
+          <Link
+            href={signedIn ? "/start" : "/login"}
+            prefetch={false}
+            className={buttonClassName("ghost-on-forest")}
+          >
+            {t(signedIn ? "landing.openApp" : "landing.hero.secondary")}
           </Link>
         </div>
         <p className="mt-5 text-subhead text-on-forest-2">{t("landing.hero.note")}</p>

@@ -22,6 +22,7 @@ export const catalog = {
     skipToContent: "Ga naar de inhoud",
     headerNav: "Hoofdmenu",
     login: "Inloggen",
+    openApp: "Naar Cloxa",
     hero: {
       title: "Werktijd registreren, zo simpel dat iedereen het kan.",
       subtitle:
@@ -484,6 +485,7 @@ export const catalog = {
     noEmployees:
       "Er staat nog niemand op deze locatie. Vraag je leidinggevende om dit in orde te brengen.",
     pinTitle: "Voer je pincode in",
+    pinHint: "4 tot 6 cijfers, dan OK.",
     pinBack: "Terug",
     pinClear: "Wis",
     pinBackspace: "Wis laatste cijfer",

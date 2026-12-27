@@ -20,6 +20,11 @@ export function isCloxaCookie(name: string): boolean {
   return name.startsWith("cx_") || name.startsWith("sb-");
 }
 
+/** A Supabase session cookie (large ones come in parts: `.0`, `.1`). Not the short-lived code verifier. */
+export function hasSessionCookie(names: readonly string[]): boolean {
+  return names.some((name) => /^sb-.+-auth-token(\.\d+)?$/.test(name));
+}
+
 export interface SecureContextInput {
   /** `request.nextUrl.protocol`, e.g. `https:`, when known. */
   protocol?: string | null | undefined;

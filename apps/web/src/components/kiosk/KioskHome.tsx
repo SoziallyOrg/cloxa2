@@ -208,10 +208,11 @@ export function KioskHome({
 
   return (
     <KioskShell className="items-center justify-center p-6">
-      <div className="flex w-full max-w-md flex-col items-center gap-5 rounded-hero bg-card p-6 shadow-card md:p-8">
+      <div className="flex w-full max-w-md flex-col items-center gap-5 rounded-hero bg-card p-6 shadow-card md:p-8 [@media(max-height:840px)]:gap-3.5">
         <div className="flex flex-col items-center gap-1 text-center">
           <h1 className="text-title-1">{t("kiosk.pinTitle")}</h1>
           <p className="text-title-3 text-ink-2">{selected.name}</p>
+          <p className="text-subhead text-ink-2">{t("kiosk.pinHint")}</p>
         </div>
 
         {error ? <Notice tone="error">{error}</Notice> : null}

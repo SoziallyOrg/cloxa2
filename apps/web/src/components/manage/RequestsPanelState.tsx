@@ -4,6 +4,7 @@ import { createContext, use, useState, type ReactNode } from "react";
 
 import { t } from "@cloxa/i18n";
 
+import { CountBadge } from "../ui/CountBadge";
 import { cx } from "../ui/cx";
 
 interface RequestsPanelValue {
@@ -47,9 +48,7 @@ export function RequestsPanelButton({ count }: { count: number }) {
       )}
     >
       {t("manageToday.tabRequests")}
-      <span className="flex min-w-6 items-center justify-center rounded-full bg-lime px-2 text-caption text-forest-deep">
-        {count}
-      </span>
+      <CountBadge count={count} />
     </button>
   );
 }

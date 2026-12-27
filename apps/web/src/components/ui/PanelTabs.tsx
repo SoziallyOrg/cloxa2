@@ -2,6 +2,7 @@
 
 import { useRef, type KeyboardEvent } from "react";
 
+import { CountBadge } from "./CountBadge";
 import { cx } from "./cx";
 
 export interface PanelTab<V extends string> {
@@ -90,9 +91,7 @@ export function PanelTabs<V extends string>({
           >
             <span className="truncate">{tab.label}</span>
             {tab.count !== undefined && tab.count > 0 ? (
-              <span className="flex min-w-6 items-center justify-center rounded-full bg-lime px-1.5 text-caption text-forest-deep">
-                {tab.count}
-              </span>
+              <CountBadge count={tab.count} />
             ) : null}
           </button>
         );
