@@ -39,8 +39,9 @@ Updated 2026-12-26. Older decisions and rounds: `docs/history.md`.
 
 ## Done (recent)
 
-- 2026-12-26: Next.js 16.5.3 (security fixes of 15 December), `pnpm demo` and the
-  password layer of the preview, tested on the laptop behind nginx.
+- 2026-12-26: Next.js 16.5.3 (security fixes of 15 December), `pnpm demo` and
+  `db:migrate`; the server setup of the preview is a pull request in Sozially HQ,
+  rehearsed on a throwaway copy of the server.
 - 2026-12-24, page by page (P59): every page at eight window sizes, every dropdown and
   panel, every link and the way back, checked by an automatic walk in a real Chrome plus
   reviews, and fixed. The main ones: filters, week and scroll position survive "Terug";

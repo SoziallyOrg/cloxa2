@@ -4,10 +4,13 @@ A preview on `preview.cloxa.app` for a few invited people, with made-up data onl
 not the pilot: the legal texts are concepts and there has been no penetration test. No
 real company, no real staff.
 
-- **Password.** nginx asks one shared password in front of every page
-  (`deploy/preview/site.conf`). Open without it: `/healthz` for the monitor, and code
-  and icons that are public in this repository anyway. Search engines are told to stay
-  away.
+- **Password.** The web server asks one shared password in front of every page and keeps
+  search engines out. Open without it: `/healthz` for the monitor, and code and icons
+  that are public in this repository anyway. The server's own files are kept in Sozially
+  HQ.
+- **New versions.** HQ builds a commit of the working branch on the server when a person
+  presses Deploy. The build applies missing migrations itself
+  (`pnpm --filter @cloxa/web db:migrate`), in the same list the Supabase CLI keeps.
 - **Database.** A Supabase project of its own in Frankfurt. Before the pilot it is
   emptied or replaced, and every key is new.
 - **Company.** `pnpm demo` makes "Bakkerij De Korenaar (demo)": two locations, eight
