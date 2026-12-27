@@ -389,6 +389,12 @@ everything from the earliest affected event to the latest one, under the same lo
   `rpc_kiosk_clock(secret, employee, pin, type, key)`. Refusals are rows, not errors, so
   the failure record and its audit row survive. Anon sees uniform codes only
   (`pin_invalid` for a wrong PIN, an unknown employee, another site, no PIN).
+- What a tablet shows is a setting per device (ADR 019): `roster_view` (`names`,
+  `status`, `times`) and `show_own_hours`, changed with
+  `rpc_kiosk_set_display(device, view, own)`. The web uses `rpc_kiosk_board(secret)` for
+  the start screen and `rpc_kiosk_visit(secret, employee, pin)` for the PIN check plus
+  the own record; both leave out what the setting does not allow. `roster` and `status`
+  stay for one release.
 - Limits: 5 wrong PINs per employee per device in 15 minutes lock that pair for 15
   minutes; 30 per device pause the device 15 minutes. Calls during a lockout answer
   `pin_locked` silently (not recorded, not audited). PIN failures are audited

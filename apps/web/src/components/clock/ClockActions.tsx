@@ -83,6 +83,8 @@ export interface ClockActionsProps {
   onStopWork: ClockActionCallback;
   onStartBreak: ClockActionCallback;
   onStopBreak: ClockActionCallback;
+  /** The two buttons beside each other instead of under each other (a tablet on its side). */
+  row?: boolean;
   /** Disables every button, e.g. while offline. */
   disabled?: boolean;
   /** "Stop werk" first asks "Stop je werk?" (the employee app; the kiosk does not). */
@@ -123,6 +125,7 @@ export function ClockActions({
   onStopWork,
   onStartBreak,
   onStopBreak,
+  row = false,
   disabled = false,
   confirmStop = false,
   previewSuccess,
@@ -229,7 +232,7 @@ export function ClockActions({
 
     if (state === "working") {
       return (
-        <div className="flex flex-col gap-3">
+        <div className={cx("flex flex-col gap-3", row && "md:flex-row-reverse")}>
           <Button
             size="xl"
             variant={mainVariant}
@@ -256,7 +259,7 @@ export function ClockActions({
           />
           <Button
             variant={sideVariant}
-            wide
+            {...(row ? { size: "xl" } : { wide: true })}
             loading={pending === "startBreak"}
             disabled={busy}
             onClick={() => void run("startBreak", onStartBreak)}

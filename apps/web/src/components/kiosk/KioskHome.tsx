@@ -3,26 +3,37 @@
 import { useEffect, useMemo, useState } from "react";
 import { Delete, Search } from "lucide-react";
 
-import { t } from "@cloxa/i18n";
+import type { KioskShiftState } from "@cloxa/db";
+import { formatBrusselsTime, t } from "@cloxa/i18n";
 
-import { INACTIVITY_RETURN_MS } from "@/lib/kiosk/machine";
-import { applyPadKey, PIN_MIN_LENGTH } from "@/lib/kiosk/pin-pad";
+import type { KioskTileTime } from "@/lib/kiosk/day";
+import { firstName, INACTIVITY_RETURN_MS } from "@/lib/kiosk/machine";
+import { applyPadKey, PIN_MAX_LENGTH, PIN_MIN_LENGTH } from "@/lib/kiosk/pin-pad";
 
+import { Logo } from "../brand/Logo";
+import { formatBarTime } from "../clock/clock-bar";
+import { statusWord } from "../clock/format";
 import { Notice } from "../ui/Notice";
 import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { KioskShell } from "./KioskShell";
+import { KioskTop, type KioskPlace } from "./KioskTop";
 
 export interface KioskEmployee {
   readonly id: string;
   readonly name: string;
-  /** From the database; derived from the name when absent (preview data). */
-  readonly initials?: string;
   /** `false` shows "no PIN yet" instead of the pad. */
   readonly hasPin?: boolean;
+  /** Null when this tablet shows names only. */
+  readonly state?: KioskShiftState | null;
+  /** Null unless this tablet shows times, and for someone who did not work today. */
+  readonly time?: KioskTileTime | null;
 }
 
 export interface KioskHomeProps {
+  place: KioskPlace;
+  /** The time on the top bar. */
+  now: Date;
   employees: readonly KioskEmployee[];
   /** The tapped tile, or null for the name grid. Owned by the caller. */
   selected: KioskEmployee | null;
@@ -38,6 +49,10 @@ export interface KioskHomeProps {
 }
 
 const SEARCH_THRESHOLD = 12;
+/** Up to here the tiles are large (four by two on a tablet on its side). */
+const ROOMY_UP_TO = 8;
+/** Too few to fill the screen: tiles of a normal height, from the top. */
+const FEW = 4;
 const ZERO_DIGIT = "0";
 const DIGIT_ROWS = [
   ["1", "2", "3"],
@@ -45,17 +60,113 @@ const DIGIT_ROWS = [
   ["7", "8", "9"],
 ] as const;
 
-function initialsOf(name: string): string {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
+/** The tile takes the colour of the status, like everywhere in Cloxa; the words say it too. */
+const TILE_TONE: Record<KioskShiftState, { tile: string; words: string }> = {
+  working: { tile: "on-forest bg-forest text-white", words: "text-on-forest-2" },
+  on_break: { tile: "bg-break text-break-ink", words: "" },
+  off: { tile: "bg-card", words: "text-ink-2" },
+};
+
+function NameTile({
+  employee,
+  roomy,
+  onSelect,
+}: {
+  employee: KioskEmployee;
+  roomy: boolean;
+  onSelect: () => void;
+}) {
+  const state = employee.state ?? "off";
+  const tone = TILE_TONE[state];
+  const words =
+    state !== "off"
+      ? statusWord(state)
+      : employee.time?.stoppedAt
+        ? t("kiosk.tileStopped", {
+            time: formatBrusselsTime(new Date(employee.time.stoppedAt)),
+          })
+        : null;
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      // The name alone is what someone looks for; the rest is read after it.
+      aria-labelledby={`name-${employee.id}`}
+      aria-describedby={words === null ? undefined : `status-${employee.id}`}
+      className={cx(
+        "focus-ring flex h-full min-h-kiosk-tile w-full min-w-0 pressable-large flex-col justify-between gap-3 rounded-clock p-5 text-left shadow-card",
+        tone.tile,
+      )}
+    >
+      <span
+        id={`name-${employee.id}`}
+        className={cx(
+          "line-clamp-2 w-full break-words",
+          roomy ? "text-title-2" : "text-title-3",
+        )}
+      >
+        {employee.name}
+      </span>
+      {words !== null || employee.time ? (
+        <span className="flex flex-wrap items-baseline gap-x-3">
+          {employee.time ? (
+            <span className="text-title-2 font-extrabold tabular-nums">
+              {formatBarTime(employee.time.workedMs)}
+            </span>
+          ) : null}
+          {words !== null ? (
+            <span
+              id={`status-${employee.id}`}
+              className={cx("text-body font-semibold", tone.words)}
+            >
+              {words}
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+/** "4 aan het werk", "1 met pauze"; nothing on a tablet that shows names only. */
+function Counts({ employees }: { employees: readonly KioskEmployee[] }) {
+  const count = (state: KioskShiftState) =>
+    employees.filter((employee) => employee.state === state).length;
+  const parts = [
+    {
+      key: "working",
+      dot: "bg-forest",
+      count: count("working"),
+      text: "kiosk.countWorking",
+    },
+    {
+      key: "on_break",
+      dot: "bg-break",
+      count: count("on_break"),
+      text: "kiosk.countBreak",
+    },
+  ] as const;
+  return (
+    <p className="flex flex-wrap gap-x-6 gap-y-1 text-body font-semibold text-ink-2">
+      {parts.map((part) =>
+        part.count > 0 ? (
+          <span key={part.key} className="inline-flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className={cx("size-3.5 rounded-full", part.dot)}
+            />
+            {t(part.text, { count: part.count })}
+          </span>
+        ) : null,
+      )}
+    </p>
+  );
 }
 
 /** A wall-mounted tablet flow: pick your name, then enter your pincode. */
 export function KioskHome({
+  place,
+  now,
   employees,
   selected,
   onSelect,
@@ -120,9 +231,12 @@ export function KioskHome({
 
   if (selected === null) {
     return (
-      <KioskShell tagline className="items-center">
-        <div className="flex w-full max-w-5xl flex-col gap-6 p-6 md:p-8">
-          <h1 className="text-large-title">{t("kiosk.chooseEmployee")}</h1>
+      <KioskShell top={<KioskTop {...place} now={now} />}>
+        <div className="flex w-full flex-1 flex-col gap-5 px-6 pt-6 pb-4 md:px-10">
+          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
+            <h1 className="text-title-1 font-extrabold">{t("kiosk.chooseEmployee")}</h1>
+            <Counts employees={employees} />
+          </div>
 
           {/* No focus grab: it must not take the keyboard away from the search. */}
           {notice ? (
@@ -160,31 +274,35 @@ export function KioskHome({
             </div>
           ) : null}
 
-          <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+          {/* A small team fills the screen; a large one gets smaller tiles and scrolls. */}
+          <ul
+            className={cx(
+              "grid gap-4",
+              filtered.length <= FEW
+                ? "auto-rows-[220px]"
+                : "flex-1 auto-rows-[minmax(120px,1fr)]",
+              filtered.length <= ROOMY_UP_TO
+                ? "grid-cols-[repeat(auto-fit,minmax(240px,1fr))]"
+                : "grid-cols-[repeat(auto-fill,minmax(200px,1fr))]",
+            )}
+          >
             {filtered.map((employee) => (
               <li key={employee.id} className="min-w-0">
-                <button
-                  type="button"
-                  onClick={() => {
+                <NameTile
+                  employee={employee}
+                  roomy={filtered.length <= ROOMY_UP_TO}
+                  onSelect={() => {
                     setPin("");
                     setQuery("");
                     onSelect(employee);
                   }}
-                  className="focus-ring flex h-full min-h-kiosk-tile w-full min-w-0 pressable-large flex-col items-center justify-center gap-3 rounded-clock bg-card p-4 shadow-card"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="on-forest flex size-14 shrink-0 items-center justify-center rounded-clock bg-forest text-title-3 text-white"
-                  >
-                    {employee.initials ?? initialsOf(employee.name)}
-                  </span>
-                  <span className="line-clamp-2 w-full text-center text-title-3 break-words">
-                    {employee.name}
-                  </span>
-                </button>
+                />
               </li>
             ))}
           </ul>
+          <p className="mt-auto flex justify-end">
+            <Logo size="sm" />
+          </p>
         </div>
       </KioskShell>
     );
@@ -192,47 +310,65 @@ export function KioskHome({
 
   if (selected.hasPin === false) {
     return (
-      <KioskShell className="items-center justify-center p-6">
+      <KioskShell
+        top={<KioskTop {...place} now={now} />}
+        className="items-center justify-center p-6"
+      >
         <div className="flex w-full max-w-md flex-col items-center gap-6 rounded-hero bg-card p-8 text-center shadow-card">
           <h1 className="text-title-1">{selected.name}</h1>
           <p className="text-body">{t("kiosk.noPin")}</p>
           <Button variant="secondary" size="lg" onClick={back}>
-            {t("kiosk.pinBack")}
+            {t("kiosk.backToNames")}
           </Button>
         </div>
       </KioskShell>
     );
   }
 
-  const slots = Math.max(PIN_MIN_LENGTH, pin.length);
-
   return (
-    <KioskShell className="items-center justify-center p-6">
-      <div className="flex w-full max-w-md flex-col items-center gap-5 rounded-hero bg-card p-6 shadow-card md:p-8 [@media(max-height:840px)]:gap-3.5">
-        <div className="flex flex-col items-center gap-1 text-center">
-          <h1 className="text-title-1">{t("kiosk.pinTitle")}</h1>
-          <p className="text-title-3 text-ink-2">{selected.name}</p>
-          <p className="text-subhead text-ink-2">{t("kiosk.pinHint")}</p>
+    <KioskShell top={<KioskTop {...place} now={now} />}>
+      {/* On its side: who and how far on the left, the keys on the right. */}
+      <div className="mx-auto grid w-full max-w-md flex-1 content-center gap-6 p-6 lg:max-w-none lg:grid-cols-[1fr_1.25fr] lg:content-stretch lg:gap-10 lg:px-10">
+        <div className="flex flex-col items-center gap-4 text-center lg:items-start lg:justify-center lg:gap-6 lg:text-left">
+          <div className="flex flex-col gap-1 lg:gap-3">
+            <h1 className="text-title-1 font-extrabold break-words lg:text-[52px] lg:leading-[56px]">
+              {t("kiosk.pinTitle", { name: firstName(selected.name) })}
+            </h1>
+            <p className="text-body text-ink-2 lg:text-title-3 lg:font-normal">
+              {t("kiosk.pinHint")}
+            </p>
+          </div>
+
+          {error ? <Notice tone="error">{error}</Notice> : null}
+
+          {/* Six places, so a longer code is no surprise; the last two are not needed. */}
+          <div className="flex gap-3 lg:gap-4" aria-hidden="true">
+            {Array.from({ length: PIN_MAX_LENGTH }, (_, index) => (
+              <span
+                key={index}
+                className={cx(
+                  "size-5 rounded-full border-2 lg:size-8 lg:border-[3px]",
+                  index < pin.length
+                    ? "border-forest bg-forest"
+                    : index < PIN_MIN_LENGTH
+                      ? "border-forest"
+                      : "border-idle-bar",
+                )}
+              />
+            ))}
+          </div>
+          <p className="sr-only" role="status">
+            {t("kiosk.pinEntered", { count: pin.length })}
+          </p>
+
+          <div className="hidden lg:block">
+            <Button variant="secondary" size="lg" onClick={back}>
+              {t("kiosk.backToNames")}
+            </Button>
+          </div>
         </div>
 
-        {error ? <Notice tone="error">{error}</Notice> : null}
-
-        <div className="flex h-5 gap-3" aria-hidden="true">
-          {Array.from({ length: slots }, (_, index) => (
-            <span
-              key={index}
-              className={cx(
-                "size-5 rounded-full border-2 border-forest",
-                index < pin.length ? "bg-forest" : "bg-transparent",
-              )}
-            />
-          ))}
-        </div>
-        <p className="sr-only" role="status">
-          {t("kiosk.pinEntered", { count: pin.length })}
-        </p>
-
-        <div className="grid w-full grid-cols-3 gap-3">
+        <div className="grid w-full auto-rows-fr grid-cols-3 gap-3 rounded-hero bg-card p-5 shadow-card md:p-6">
           {DIGIT_ROWS.flat().map((digit) => (
             <button
               key={digit}
@@ -280,9 +416,11 @@ export function KioskHome({
           </button>
         </div>
 
-        <Button variant="secondary" size="md" wide onClick={back}>
-          {t("kiosk.pinBack")}
-        </Button>
+        <div className="lg:hidden">
+          <Button variant="secondary" size="md" wide onClick={back}>
+            {t("kiosk.backToNames")}
+          </Button>
+        </div>
       </div>
     </KioskShell>
   );

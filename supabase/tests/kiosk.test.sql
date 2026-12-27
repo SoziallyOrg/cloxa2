@@ -155,12 +155,14 @@ select is(
     order by 1
   ),
   array[
+    'rpc_kiosk_board(text)',
     'rpc_kiosk_clock(text,uuid,text,text,uuid,text)',
     'rpc_kiosk_pair(text)',
     'rpc_kiosk_roster(text)',
-    'rpc_kiosk_status(text,uuid,text)'
+    'rpc_kiosk_status(text,uuid,text)',
+    'rpc_kiosk_visit(text,uuid,text)'
   ],
-  'anon executes exactly the four kiosk RPCs'
+  'anon executes exactly the six kiosk RPCs'
 );
 select throws_ok(
   $$insert into public.clock_events (organization_id, site_id, employee_id, type, occurred_at, source, idempotency_key, prev_hash, hash)

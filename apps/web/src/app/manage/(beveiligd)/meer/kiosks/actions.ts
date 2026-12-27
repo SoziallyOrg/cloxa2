@@ -8,6 +8,8 @@ import {
   kioskCreate,
   kioskNewPairingCode,
   kioskRevoke,
+  kioskSetDisplay,
+  kioskSetDisplayInput,
   kioskUnpause,
   type KioskPairingCode,
 } from "@cloxa/db";
@@ -87,6 +89,25 @@ export async function newPairingCodeAction(id: string): Promise<PairingCodeResul
   } catch (error) {
     return { ok: false, errorKey: manageKioskErrorKey(error) };
   }
+}
+
+/** What this tablet shows. Owner/admin with fresh MFA, audited. */
+export async function setKioskDisplayAction(input: {
+  deviceId: string;
+  rosterView: string;
+  showOwnHours: boolean;
+}): Promise<{ ok: boolean; errorKey?: CatalogKey }> {
+  await requireKioskAdmin();
+  const parsed = kioskSetDisplayInput.safeParse(input);
+  if (!parsed.success) return { ok: false, errorKey: "manageKiosks.errorGeneric" };
+  const supabase = await createClient();
+  try {
+    await kioskSetDisplay(supabase, parsed.data);
+  } catch (error) {
+    return { ok: false, errorKey: manageKioskErrorKey(error) };
+  }
+  revalidatePath("/manage/meer/kiosks");
+  return { ok: true };
 }
 
 /** Lifts a pause after too many wrong PINs. Owner/admin with fresh MFA, audited. */

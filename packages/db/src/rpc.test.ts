@@ -23,7 +23,9 @@ import {
   inviteMember,
   kioskClock,
   kioskPair,
+  kioskBoard,
   kioskStatus,
+  kioskVisit,
   managerCorrect,
   managerCorrectInput,
   lastClockEvents,
@@ -766,6 +768,80 @@ describe("kiosk RPCs", () => {
         args: { p_device_secret: SECRET, p_employee_id: ID_A, p_pin: "2580" },
       },
     ]);
+  });
+
+  const board = {
+    organization_name: "Bakkerij",
+    site_name: "Centrum",
+    roster_view: "status",
+    people: [
+      {
+        employee_id: ID_A,
+        display_name: "Jan Demo",
+        initials: "JD",
+        has_pin: true,
+        state: "working",
+        events: null,
+      },
+    ],
+  };
+
+  it("maps a tablet's start screen", async () => {
+    const { client } = fakeClient({ data: board, error: null });
+    await expect(kioskBoard(client, { deviceSecret: SECRET })).resolves.toEqual({
+      organizationName: "Bakkerij",
+      siteName: "Centrum",
+      rosterView: "status",
+      people: [
+        {
+          employeeId: ID_A,
+          displayName: "Jan Demo",
+          initials: "JD",
+          hasPin: true,
+          state: "working",
+          events: null,
+        },
+      ],
+    });
+  });
+
+  it("refuses a start screen it does not understand", async () => {
+    const { client } = fakeClient({
+      data: { ...board, roster_view: "everything" },
+      error: null,
+    });
+    await expect(kioskBoard(client, { deviceSecret: SECRET })).rejects.toThrow();
+  });
+
+  const visit = (record: unknown) => [
+    {
+      ok: true,
+      error_code: null,
+      tries_left: null,
+      retry_after: null,
+      state: "off",
+      occurred_at: null,
+      record,
+    },
+  ];
+
+  it("gives the own record after the PIN only when the database sent it", async () => {
+    const input = { deviceSecret: SECRET, employeeId: ID_A, pin: "2580" };
+    const without = fakeClient({ data: visit(null), error: null });
+    await expect(kioskVisit(without.client, input)).resolves.toEqual({
+      result: { ok: true, state: "off", occurredAt: null },
+      record: null,
+    });
+    const events = [
+      { type: "clock_in", at: "2026-12-27T07:02:00+00:00", corrected: false },
+    ];
+    const withRecord = fakeClient({
+      data: visit({ week_start: "2026-12-20T23:00:00+00:00", events }),
+      error: null,
+    });
+    await expect(kioskVisit(withRecord.client, input)).resolves.toMatchObject({
+      record: { weekStart: "2026-12-20T23:00:00+00:00", events },
+    });
   });
 
   it("maps a recorded kiosk event to the new state and server time", async () => {

@@ -13,6 +13,8 @@ import {
   pairTablet,
   revokeKiosk,
   setKioskPin,
+  KIOSK_EMPLOYEE_NAME,
+  setKioskDisplay,
 } from "./kiosk-support";
 import { collectConsoleErrors } from "./support";
 
@@ -50,7 +52,12 @@ test("admin pairs a kiosk; an employee without login clocks in with a PIN", asyn
   // A wrong PIN is refused with a friendly message.
   await enterPin(tablet, WRONG_PIN);
   await expect(tablet.getByText("Deze pincode klopt niet.")).toBeVisible();
-  await button(tablet, "Terug").click();
+  await button(tablet, "Terug naar de namen").click();
+
+  // After the PIN the tablet shows the own week (the default of a new tablet).
+  await enterPin(tablet, PIN);
+  await expect(tablet.getByRole("heading", { name: "Deze week" })).toBeVisible();
+  await button(tablet, "Terug naar de namen").click();
 
   // Start work: the confirmation names the time and the first name, never hours.
   await enterPin(tablet, PIN);
@@ -60,9 +67,25 @@ test("admin pairs a kiosk; an employee without login clocks in with a PIN", asyn
   ).toBeVisible({ timeout: 15_000 });
 
   // Back to the name tiles on its own after 5 seconds.
-  await expect(tablet.getByRole("heading", { name: "Kies je naam" })).toBeVisible({
+  await expect(tablet.getByRole("heading", { name: "Tik op je naam" })).toBeVisible({
     timeout: 10_000,
   });
+
+  // The start screen says who is working, without times.
+  const tile = button(tablet, KIOSK_EMPLOYEE_NAME);
+  await expect(tile).toHaveAccessibleDescription("Aan het werk", { timeout: 15_000 });
+  await expect(tile).not.toContainText(/\du \d\d/);
+
+  // The admin turns everything off for this tablet: only the names are left.
+  await setKioskDisplay(admin, kioskName, "Alleen de namen");
+  await tablet.reload();
+  await expect(tile).toBeVisible();
+  await expect(tile).not.toContainText("Aan het werk");
+  await enterPin(tablet, PIN);
+  await expect(button(tablet, "Stop werk")).toBeVisible();
+  await expect(tablet.getByRole("heading", { name: "Deze week" })).toHaveCount(0);
+  await button(tablet, "Stop werk").click();
+  await button(tablet, "Klaar").click();
 
   // Tidy up: revoke this run's kiosk; the tablet then says so.
   await revokeKiosk(admin, kioskName);

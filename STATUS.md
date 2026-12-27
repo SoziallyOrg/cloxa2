@@ -39,6 +39,9 @@ Updated 2026-12-27. Older decisions and rounds: `docs/history.md`.
 
 ## Done (recent)
 
+- 2026-12-27 (branch `pkg/P62-kiosk`, not on the preview yet): the kiosk shows who is
+  working and, after the PIN, the own day and week and a forgotten stop; what a tablet
+  shows is a setting per tablet (ADR 019).
 - 2026-12-27, first remarks from the preview: an open employee page looks for news every
   minute, the pincode screen says 4 to 6 digits, the refresh button's box and the number
   badges fit, public pages show "Naar Cloxa" to someone with a login (no name, no
@@ -85,10 +88,6 @@ Updated 2026-12-27. Older decisions and rounds: `docs/history.md`.
 
 ## Open questions (owner)
 
-- Kiosk (owner's idea of 2026-12-27, from another employer): after the code, the
-  person's own day and what is missing in it; a list of who is working on the start
-  screen; the birthday as code. Advice: do the first, make the list a choice of the
-  company without times, no birthday (colleagues know it). Changes ADR 005.
 - An invited person who never opened the invite link cannot log in with a code (the
   login stays unconfirmed); the mail says to ask for a new invitation. Real fix after
   the pilot?

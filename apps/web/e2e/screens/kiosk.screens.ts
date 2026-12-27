@@ -24,7 +24,7 @@ import { captureAt, SETTLED, TABLET_VIEWPORTS } from "./helpers";
 const shot = (page: Page, name: string) =>
   captureAt(page, `kiosk-${name}`, TABLET_VIEWPORTS, false);
 
-const clockHeading = (page: Page) => page.getByRole("heading", { name: /^Hallo / });
+const clockHeading = (page: Page) => page.getByRole("heading", { name: /^Dag [^,]+$/ });
 
 test.use({ actionTimeout: 30_000 });
 
@@ -58,22 +58,20 @@ test("the shared tablet, from pairing to lock-out", async ({ browser }) => {
   await tablet.goto("/kiosk");
 
   await ensureOff(tablet);
-  await expect(tablet.getByRole("heading", { name: "Kies je naam" })).toBeVisible();
+  await expect(tablet.getByRole("heading", { name: "Tik op je naam" })).toBeVisible();
   await shot(tablet, "namen");
 
   // The pad: empty, half typed, a wrong PIN.
   await button(tablet, KIOSK_EMPLOYEE_NAME).click();
-  await expect(
-    tablet.getByRole("heading", { name: "Voer je pincode in" }),
-  ).toBeVisible();
+  await expect(tablet.getByRole("heading", { name: /typ je pincode$/ })).toBeVisible();
   await shot(tablet, "pincode");
   for (const digit of "25") await button(tablet, digit).click();
   await shot(tablet, "pincode-ingevuld");
-  await button(tablet, "Terug").click();
+  await button(tablet, "Terug naar de namen").click();
   await enterPin(tablet, KIOSK_WRONG_PIN);
   await expect(tablet.getByText("Deze pincode klopt niet.")).toBeVisible(SETTLED);
   await shot(tablet, "pincode-fout");
-  await button(tablet, "Terug").click();
+  await button(tablet, "Terug naar de namen").click();
 
   // Not working: Start werk (light block), then the forest confirmation.
   await enterPin(tablet, KIOSK_PIN);
@@ -82,7 +80,7 @@ test("the shared tablet, from pairing to lock-out", async ({ browser }) => {
   await button(tablet, "Start werk").click();
   await expect(tablet.getByText(/^Gestart om /)).toBeVisible(SETTLED);
   await shot(tablet, "klaar-gestart");
-  await expect(tablet.getByRole("heading", { name: "Kies je naam" })).toBeVisible({
+  await expect(tablet.getByRole("heading", { name: "Tik op je naam" })).toBeVisible({
     timeout: 10_000,
   });
 
@@ -93,7 +91,7 @@ test("the shared tablet, from pairing to lock-out", async ({ browser }) => {
   await button(tablet, "Pauze nemen").click();
   await expect(tablet.getByText(/^Pauze gestart om /)).toBeVisible(SETTLED);
   await shot(tablet, "klaar-pauze");
-  await expect(tablet.getByRole("heading", { name: "Kies je naam" })).toBeVisible({
+  await expect(tablet.getByRole("heading", { name: "Tik op je naam" })).toBeVisible({
     timeout: 10_000,
   });
 
@@ -104,7 +102,7 @@ test("the shared tablet, from pairing to lock-out", async ({ browser }) => {
   await button(tablet, "Verder werken").click();
   await expect(tablet.getByText(/^Pauze gestopt om /)).toBeVisible(SETTLED);
   await shot(tablet, "klaar-verder");
-  await expect(tablet.getByRole("heading", { name: "Kies je naam" })).toBeVisible({
+  await expect(tablet.getByRole("heading", { name: "Tik op je naam" })).toBeVisible({
     timeout: 10_000,
   });
 
@@ -114,7 +112,7 @@ test("the shared tablet, from pairing to lock-out", async ({ browser }) => {
   await button(tablet, "Stop werk").click();
   await expect(tablet.getByText(/^Gestopt om /)).toBeVisible(SETTLED);
   await shot(tablet, "klaar-gestopt");
-  await expect(tablet.getByRole("heading", { name: "Kies je naam" })).toBeVisible({
+  await expect(tablet.getByRole("heading", { name: "Tik op je naam" })).toBeVisible({
     timeout: 10_000,
   });
 
@@ -124,7 +122,7 @@ test("the shared tablet, from pairing to lock-out", async ({ browser }) => {
     const alert = tablet.getByRole("alert").filter({ hasText: /pincode/i });
     await expect(alert).toBeVisible(SETTLED);
     if (/te veel verkeerde pincodes/i.test(await alert.innerText())) break;
-    await button(tablet, "Terug").click();
+    await button(tablet, "Terug naar de namen").click();
   }
   await shot(tablet, "pincode-geblokkeerd");
 

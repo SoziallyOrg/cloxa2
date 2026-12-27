@@ -24,6 +24,11 @@ import { Popover, PopoverButton, PopoverHeading } from "../ui/Popover";
 import { Modal } from "../ui/Modal";
 import { Select } from "../ui/Select";
 import { TextInput } from "../ui/TextInput";
+import {
+  KioskDisplayPanel,
+  type KioskDisplay,
+  type KioskDisplayAction,
+} from "./KioskDisplayPanel";
 import { PairingCodeCard } from "./PairingCodeCard";
 
 const KIOSKS_PATH = "/manage/meer/kiosks";
@@ -157,6 +162,8 @@ export interface KioskRowProps {
   siteActive: boolean;
   /** Locked after too many wrong PINs: offers "Pauze opheffen". */
   paused: boolean;
+  display: KioskDisplay;
+  displayAction: KioskDisplayAction;
   pairUrl: string;
   newCodeAction: (deviceId: string) => Promise<PairingCodeResult>;
   unpauseAction: (formData: FormData) => Promise<DeviceActionResult>;
@@ -165,20 +172,23 @@ export interface KioskRowProps {
 
 /**
  * The choices for one tablet, shared by the phone row and the desktop table
- * row: lifting a pause, a new pairing code (for a replacement tablet) or
- * revoking it, which asks once more in an alert.
+ * row: lifting a pause, what the tablet shows, a new pairing code (for a replacement
+ * tablet) or revoking it, which asks once more in an alert.
  */
 function useKioskDevice({
   deviceId,
   deviceName,
   siteActive,
   paused,
+  display,
+  displayAction,
   pairUrl,
   newCodeAction,
   unpauseAction,
   revokeAction,
 }: KioskRowProps) {
   const [confirming, setConfirming] = useState(false);
+  const [changingDisplay, setChangingDisplay] = useState(false);
   const [code, setCode] = useState<ShownCode | null>(null);
   const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
   const [pending, startTransition] = useTransition();
@@ -229,6 +239,9 @@ function useKioskDevice({
           {t("manageKiosks.unpause")}
         </PopoverButton>
       ) : null}
+      <PopoverButton onClick={() => setChangingDisplay(true)}>
+        {t("manageKiosks.display")}
+      </PopoverButton>
       {siteActive ? (
         <PopoverButton onClick={newCode}>{t("manageKiosks.newCode")}</PopoverButton>
       ) : null}
@@ -252,6 +265,16 @@ function useKioskDevice({
         destructive
         onConfirm={() => change(revokeAction)}
       />
+      {changingDisplay ? (
+        <KioskDisplayPanel
+          open
+          onClose={() => setChangingDisplay(false)}
+          deviceId={deviceId}
+          deviceName={deviceName}
+          display={display}
+          action={displayAction}
+        />
+      ) : null}
       <Modal
         open={code !== null}
         onClose={() => setCode(null)}
@@ -275,7 +298,10 @@ function useKioskDevice({
     menu,
     pending,
     errorKey,
-    dialogs: confirming || code !== null ? createPortal(dialogs, document.body) : null,
+    dialogs:
+      confirming || changingDisplay || code !== null
+        ? createPortal(dialogs, document.body)
+        : null,
   };
 }
 

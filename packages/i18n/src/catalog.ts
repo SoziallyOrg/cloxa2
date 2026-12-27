@@ -480,13 +480,29 @@ export const catalog = {
     },
   },
   kiosk: {
-    chooseEmployee: "Kies je naam",
+    chooseEmployee: "Tik op je naam",
+    countWorking: "{count} aan het werk",
+    countBreak: "{count} met pauze",
+    tileStopped: "Gestopt om {time}",
+    workedToday: "vandaag gewerkt",
+    weekDays: "Dagen",
+    completeTitle: "Alles is ingevuld",
+    completeBody: "Niets te melden over je laatste 7 dagen.",
+    forgottenTitle: "Vergeten uit te klokken?",
+    forgottenBody:
+      "Je klok loopt nog sinds {day} om {time}. Stop eerst je werk. Zeg daarna aan je leidinggevende hoe laat je echt gestopt bent.",
+    forgottenDone:
+      "Zeg aan je leidinggevende hoe laat je echt gestopt bent. Begin je nu te werken? Tik dan opnieuw op je naam.",
+    longTitle: "{day}: {value} aan één stuk",
+    longBody:
+      "Klopt dat niet? Zeg aan je leidinggevende hoe laat je echt gestopt bent.",
     searchPlaceholder: "Zoek een naam",
     noEmployees:
       "Er staat nog niemand op deze locatie. Vraag je leidinggevende om dit in orde te brengen.",
-    pinTitle: "Voer je pincode in",
+    pinTitle: "Dag {name}, typ\u00a0je\u00a0pincode",
     pinHint: "4 tot 6 cijfers, dan OK.",
     pinBack: "Terug",
+    backToNames: "Terug naar de namen",
     pinClear: "Wis",
     pinBackspace: "Wis laatste cijfer",
     noMatches: "Geen naam gevonden. Probeer een andere zoekterm.",
@@ -494,7 +510,7 @@ export const catalog = {
     pinConfirm: "OK",
     pinEntered: "{count, plural, one {# cijfer} other {# cijfers}} ingevuld",
     noPin: "Je hebt nog geen pincode. Vraag je leidinggevende om er een in te stellen.",
-    actionTitle: "Hallo {name}",
+    actionTitle: "Dag {name}",
     doneClockIn: "Gestart om {time}, {name}",
     doneClockOut: "Gestopt om {time}, {name}",
     doneBreakStart: "Pauze gestart om {time}, {name}",
@@ -559,7 +575,6 @@ export const catalog = {
     stateWorking: "Je werkt",
     stateBreak: "Je bent op pauze",
     stateOff: "Je bent niet aan het werk",
-    brandTagline: "Kies je naam om te klokken",
   },
   manageKiosks: {
     nameColumn: "Tablet",
@@ -591,6 +606,19 @@ export const catalog = {
     newCodeWarning:
       "Gebruik je deze code op een andere tablet, dan stopt de huidige tablet.",
     unpause: "Pauze opheffen",
+    display: "Wat de tablet toont",
+    displayBody:
+      "Iedereen die langs de tablet loopt, ziet het startscherm. Kies wat daar mag staan.",
+    displayRosterLabel: "Op het startscherm",
+    displayNames: "Alleen de namen",
+    displayStatus: "Namen en wie aan het werk is",
+    displayTimes: "Namen, wie werkt en hoelang al",
+    displayTimesHint:
+      "Ook klanten en collega's zien dan hoelang iemand werkt. Vertel dit vooraf aan je team.",
+    displayOwnLabel: "Eigen uren na de pincode",
+    displayOwnHint:
+      "De medewerker ziet de eigen uren van vandaag en deze week, en of er iets ontbreekt.",
+    displaySave: "Opslaan",
     revoke: "Intrekken",
     revokeTitle: "{name} intrekken?",
     revokeBody: "De tablet werkt dan meteen niet meer.",
@@ -1267,6 +1295,7 @@ export const catalog = {
       kioskCreated: "Kiosk aangemaakt",
       kioskDevicePaused: "Kiosk tijdelijk gepauzeerd na te veel foute pincodes",
       kioskDeviceUnpaused: "Pauze van kiosk opgeheven",
+      kioskDisplayChanged: "Gewijzigd wat de kiosk toont",
       kioskPaired: "Kiosk gekoppeld",
       kioskPairingCodeCreated: "Nieuwe koppelcode voor kiosk aangemaakt",
       kioskPinFailed: "Verkeerde kiosk-pincode ingevoerd",

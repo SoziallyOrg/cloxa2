@@ -517,7 +517,9 @@ export type Database = {
           name: string;
           organization_id: string;
           paused_until: string | null;
+          roster_view: string;
           secret_hash: string | null;
+          show_own_hours: boolean;
           site_id: string;
           status: string;
         };
@@ -529,7 +531,9 @@ export type Database = {
           name: string;
           organization_id: string;
           paused_until?: string | null;
+          roster_view?: string;
           secret_hash?: string | null;
+          show_own_hours?: boolean;
           site_id: string;
           status?: string;
         };
@@ -541,7 +545,9 @@ export type Database = {
           name?: string;
           organization_id?: string;
           paused_until?: string | null;
+          roster_view?: string;
           secret_hash?: string | null;
+          show_own_hours?: boolean;
           site_id?: string;
           status?: string;
         };
@@ -1186,7 +1192,24 @@ export type Database = {
           tries_left: number;
         }[];
       };
+      rpc_kiosk_board: { Args: { p_device_secret: string }; Returns: Json };
+      rpc_kiosk_set_display: {
+        Args: { p_device_id: string; p_roster_view: string; p_show_own_hours: boolean };
+        Returns: undefined;
+      };
       rpc_kiosk_unpause: { Args: { p_device_id: string }; Returns: undefined };
+      rpc_kiosk_visit: {
+        Args: { p_device_secret: string; p_employee_id: string; p_pin: string };
+        Returns: {
+          error_code: string;
+          occurred_at: string;
+          ok: boolean;
+          record: Json;
+          retry_after: number;
+          state: string;
+          tries_left: number;
+        }[];
+      };
       rpc_link_invited_user: {
         Args: { p_invitation_id: string; p_user_id: string };
         Returns: string;

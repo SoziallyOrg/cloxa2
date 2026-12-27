@@ -85,7 +85,7 @@ test("owner adds staff without a login; the PIN clocks them in at the kiosk", as
   await expect(tablet.getByText(/^Gestart om \d{2}:\d{2}, /)).toBeVisible({
     timeout: 15_000,
   });
-  await expect(tablet.getByRole("heading", { name: "Kies je naam" })).toBeVisible({
+  await expect(tablet.getByRole("heading", { name: "Tik op je naam" })).toBeVisible({
     timeout: 10_000,
   });
   await enterPinFor(tablet, withPin, PIN);
@@ -93,7 +93,7 @@ test("owner adds staff without a login; the PIN clocks them in at the kiosk", as
   await expect(tablet.getByText(/^Gestopt om \d{2}:\d{2}, /)).toBeVisible({
     timeout: 15_000,
   });
-  await expect(tablet.getByRole("heading", { name: "Kies je naam" })).toBeVisible({
+  await expect(tablet.getByRole("heading", { name: "Tik op je naam" })).toBeVisible({
     timeout: 10_000,
   });
 

@@ -1,6 +1,6 @@
 # 005: Kiosk (shared tablet)
 
-**Status:** accepted · 2026-09-29
+**Status:** accepted · 2026-09-29 · amended by [019](019-kiosk-display.md)
 
 **Context.** Some staff have no smartphone or email: seniors, horeca, construction. A
 tablet at the entrance must let them clock in, without personal sessions and without the
@@ -39,8 +39,8 @@ service key in a request path.
     pairing code is issued for it.
 - **Facts.** Kiosk events have `source='kiosk'` and `device_id` set to the kiosk, and
   `actor_user_id` may be null (a CHECK allows this only for kiosk). Server time stays
-  authoritative. The kiosk never shows hours, only the confirmation, and it returns to
-  the tiles after 5 seconds.
+  authoritative. What the tablet shows is a setting per tablet since
+  [019](019-kiosk-display.md); it returns to the tiles 5 seconds after a confirmation.
 
 **Consequences.** A PIN is weaker than a personal login. The limits bound guessing to
 roughly 480 tries per day per employee per device, which is acceptable for a low-value,

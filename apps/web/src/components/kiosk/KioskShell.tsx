@@ -1,16 +1,13 @@
 import type { ReactNode } from "react";
 
-import { t } from "@cloxa/i18n";
-
 import { Logo } from "../brand/Logo";
 import { cx } from "../ui/cx";
 
-/** The tablet's brand bar: the logo on forest, and one quiet line on the right. */
-export function KioskHeader({ children }: { children?: ReactNode }) {
+/** The tablet's brand bar, for as long as it belongs to nobody (pairing, loading). */
+function KioskHeader() {
   return (
-    <header className="on-forest flex items-center justify-between gap-6 bg-forest px-8 py-5 text-white">
+    <header className="on-forest flex items-center bg-forest px-6 py-5 text-white md:px-10">
       <Logo size="lg" tone="on-forest" />
-      {children ? <p className="text-title-3 text-on-forest-2">{children}</p> : null}
     </header>
   );
 }
@@ -18,17 +15,17 @@ export function KioskHeader({ children }: { children?: ReactNode }) {
 /** Header plus content on paper: for the name tiles, the PIN pad and the setup screens. */
 export function KioskShell({
   children,
-  tagline = false,
+  top,
   className,
 }: {
   children: ReactNode;
-  /** Shows "Kies je naam om te klokken" in the bar. */
-  tagline?: boolean;
+  /** A paired tablet's own bar (`KioskTop`) instead of the logo. */
+  top?: ReactNode;
   className?: string;
 }) {
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
-      <KioskHeader>{tagline ? t("kiosk.brandTagline") : null}</KioskHeader>
+      {top ?? <KioskHeader />}
       <div className={cx("flex flex-1 flex-col", className)}>{children}</div>
     </div>
   );

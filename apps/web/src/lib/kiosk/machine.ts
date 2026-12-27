@@ -1,12 +1,13 @@
 /**
  * The kiosk screen as a pure state machine: idle (name tiles) → pin → action
  * → done → back to idle. Timers live in the component; this only says how
- * long each phase may stay on screen. Never holds hours, only the new state
- * and the server time of the event just recorded.
+ * long each phase may stay on screen. The person's own hours (`day`) live only in the
+ * action phase: they are gone with it.
  */
 import type { KioskShiftState } from "@cloxa/db";
 
 import { ACTION_TIMEOUT_MS } from "./action-error";
+import type { KioskDay } from "./day";
 import type { KioskErrorView } from "./error-view";
 
 export type KioskClockType = "clock_in" | "clock_out" | "break_start" | "break_end";
@@ -31,6 +32,8 @@ export type KioskPhase =
       /** Kept only until done or timeout: the clock call needs it again. */
       readonly pin: string;
       readonly state: KioskShiftState;
+      /** Null when this tablet does not show own hours. */
+      readonly day: KioskDay | null;
       readonly busy: boolean;
       readonly error: KioskErrorView | null;
     }
@@ -40,6 +43,8 @@ export type KioskPhase =
       readonly clockType: KioskClockType;
       /** Brussels wall time of the recorded event, e.g. `08:02`. */
       readonly time: string;
+      /** This stop ended a shift that was forgotten: the real time still has to be said. */
+      readonly forgotten: boolean;
     };
 
 export type KioskEvent =
@@ -51,6 +56,7 @@ export type KioskEvent =
       readonly employeeId: string;
       readonly pin: string;
       readonly state: KioskShiftState;
+      readonly day: KioskDay | null;
     }
   | { readonly type: "submitAction" }
   | {
@@ -70,6 +76,8 @@ export const IDLE_PHASE: KioskPhase = { kind: "idle" };
 
 /** The confirmation stays 5 seconds; any other screen 30 seconds without a touch. */
 export const DONE_RETURN_MS = 5_000;
+/** After a forgotten stop there is something to read. */
+export const DONE_FORGOTTEN_RETURN_MS = 15_000;
 export const INACTIVITY_RETURN_MS = 30_000;
 /**
  * While a call is in flight the screen waits for its answer (the call itself
@@ -83,7 +91,7 @@ export function returnDelayMs(phase: KioskPhase): number | null {
     case "idle":
       return null;
     case "done":
-      return DONE_RETURN_MS;
+      return phase.forgotten ? DONE_FORGOTTEN_RETURN_MS : DONE_RETURN_MS;
     default:
       return phase.busy ? BUSY_RETURN_MS : INACTIVITY_RETURN_MS;
   }
@@ -128,6 +136,7 @@ export function kioskReducer(phase: KioskPhase, event: KioskEvent): KioskPhase {
             person: phase.person,
             pin: event.pin,
             state: event.state,
+            day: event.day,
             busy: false,
             error: null,
           }
@@ -143,6 +152,9 @@ export function kioskReducer(phase: KioskPhase, event: KioskEvent): KioskPhase {
             person: phase.person,
             clockType: event.clockType,
             time: event.time,
+            forgotten:
+              event.clockType === "clock_out" &&
+              phase.day?.notice?.kind === "forgotten",
           }
         : phase;
 
