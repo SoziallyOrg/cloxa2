@@ -1,6 +1,6 @@
 # Cloxa — status
 
-Updated 2026-12-26. Older decisions and rounds: `docs/history.md`.
+Updated 2026-12-27. Older decisions and rounds: `docs/history.md`.
 
 ## Goal & direction
 
@@ -39,9 +39,11 @@ Updated 2026-12-26. Older decisions and rounds: `docs/history.md`.
 
 ## Done (recent)
 
+- 2026-12-27: `preview.cloxa.app` is live behind its password (first deploy 16fabce, put
+  live from HQ). Still empty: the Supabase login settings and the demo company come
+  next.
 - 2026-12-26: Next.js 16.5.3 (security fixes of 15 December), `pnpm demo` and
-  `db:migrate`; the server setup of the preview is a pull request in Sozially HQ,
-  rehearsed on a throwaway copy of the server.
+  `db:migrate`; the server's part is in Sozially HQ (98 and 99, merged).
 - 2026-12-24, page by page (P59): every page at eight window sizes, every dropdown and
   panel, every link and the way back, checked by an automatic walk in a real Chrome plus
   reviews, and fixed. The main ones: filters, week and scroll position survive "Terug";
@@ -63,6 +65,8 @@ Updated 2026-12-26. Older decisions and rounds: `docs/history.md`.
 
 ## Next steps (before go-live)
 
+0. Preview: Supabase settings (`docs/preview.md`), then `pnpm demo`, then add the site
+   to HQ's monitoring (`/healthz`).
 1. Owner tests round 3 (private page https://claude.ai/artifact/QRvoREb2om1iDkmo4meT2G,
    43 tests, a short round of 23); Claude reads the answers there and fixes what comes
    out.

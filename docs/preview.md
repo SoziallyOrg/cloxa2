@@ -13,6 +13,9 @@ real company, no real staff.
   (`pnpm --filter @cloxa/web db:migrate`), in the same list the Supabase CLI keeps.
 - **Database.** A Supabase project of its own in Frankfurt. Before the pilot it is
   emptied or replaced, and every key is new.
+- **Supabase settings.** As in `docs/deploy.md` section 3, with Site URL
+  `https://preview.cloxa.app` and only `https://preview.cloxa.app/auth/confirm` as
+  redirect URL. The free plan has no limit on the length of a session.
 - **Company.** `pnpm demo` makes "Bakkerij De Korenaar (demo)": two locations, eight
   people, six weeks of hours, schedules and one open question. Only the addresses given
   get a login.
