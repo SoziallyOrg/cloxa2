@@ -16,6 +16,7 @@ import { callAction } from "@/lib/actions/call";
 import { formStateToPattern } from "@/lib/schedule/form-state";
 import { dayMinutes, formatWeeklyHours, weeklyMinutes } from "@/lib/schedule/hours";
 import { isLeadTimeShort } from "@/lib/schedule/lead-time";
+import { nextWeeklyStart } from "@/lib/schedule/versions";
 import {
   copyMondayToWorkdays,
   emptyTemplate,
@@ -58,6 +59,10 @@ export interface ScheduleEditorProps {
   plannedFrom?: string | null;
   /** A first version may start in the past without confirmation. */
   hasVersions?: boolean;
+  /** Start dates of the weekly schedules there are: a later one keeps counting from its own date. */
+  weeklyStarts?: readonly string[];
+  /** Days with their own arrangement: they stay as they are, whatever is saved here. */
+  changedDays?: readonly string[];
   /** Exceptions of the base version, carried over when saving. */
   baseExceptions?: SchedulePattern["exceptions"];
   /** The versions before and after this one, beside the start date on a wide screen. */
@@ -108,6 +113,8 @@ export function ScheduleEditor({
   defaultValidFrom,
   plannedFrom = null,
   hasVersions = false,
+  weeklyStarts = [],
+  changedDays = [],
   baseExceptions,
   history,
   action,
@@ -129,8 +136,7 @@ export function ScheduleEditor({
     [todayKey, validFrom],
   );
   const isPastDate = hasVersions && validFrom !== "" && validFrom < todayKey;
-  const beforePlanned =
-    plannedFrom !== null && validFrom !== "" && validFrom < plannedFrom;
+  const nextStart = validFrom === "" ? null : nextWeeklyStart(weeklyStarts, validFrom);
   const hasErrors = Object.keys(dayErrors).length > 0;
 
   function updateDay(day: ScheduleDayKey, blocks: readonly ScheduleFormBlock[]) {
@@ -196,7 +202,12 @@ export function ScheduleEditor({
       setErrorKey(result.errorKey ?? "schedule.errorGeneric");
       return;
     }
-    setKeptDays((pattern.exceptions ?? []).map((item) => item.date));
+    // Until the next weekly schedule: what comes after that is not about this one.
+    setKeptDays(
+      changedDays.filter(
+        (day) => day >= validFrom && (nextStart === null || day < nextStart),
+      ),
+    );
     setSaved(true);
     router.refresh();
   }
@@ -429,10 +440,10 @@ export function ScheduleEditor({
               id="schedule-valid-from-hint"
               className="flex flex-col gap-1 text-subhead text-ink-2"
             >
-              {beforePlanned && plannedFrom ? (
+              {nextStart ? (
                 <p role="alert" className="font-medium text-attention">
                   {t("schedule.beforePlannedWarning", {
-                    date: formatBrusselsDate(new Date(`${plannedFrom}T12:00:00Z`)),
+                    date: formatBrusselsDate(new Date(`${nextStart}T12:00:00Z`)),
                   })}
                 </p>
               ) : null}

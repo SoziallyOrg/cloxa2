@@ -805,7 +805,7 @@ async function setDailySchedule(
   if (latest) {
     await sql.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
-      await tx`update public.schedules set pattern = ${tx.json(pattern)} where id = ${latest.id}`;
+      await tx`update public.schedules set pattern = ${tx.json(pattern)}, day_change = false where id = ${latest.id}`;
     });
     return;
   }

@@ -17,8 +17,9 @@ function version(
   valid_from: string,
   n: number,
   pattern: SchedulePattern = weekly,
+  day_change = false,
 ): DayOverrideVersion {
-  return { valid_from, version: n, pattern };
+  return { valid_from, version: n, pattern, day_change };
 }
 
 describe("versionInForce", () => {
@@ -32,6 +33,19 @@ describe("versionInForce", () => {
     expect(versionInForce(versions, "2026-07-01")?.version).toBe(4);
     expect(versionInForce(versions, "2026-05-01")?.version).toBe(1);
     expect(versionInForce(versions, "2025-12-31")).toBeNull();
+  });
+
+  it("does not take a day off for a weekly schedule", () => {
+    const versions = [
+      version("2026-01-01", 1),
+      version(
+        "2026-06-06",
+        2,
+        { exceptions: [{ date: "2026-06-06", blocks: [] }] },
+        true,
+      ),
+    ];
+    expect(versionInForce(versions, "2026-06-10")?.version).toBe(1);
   });
 });
 
@@ -54,20 +68,19 @@ describe("buildDayOverride", () => {
     ]);
   });
 
-  it("keeps later exceptions, replaces the same day and prunes past ones", () => {
+  it("speaks for its own day only: exceptions of the weekly version stay there", () => {
     const base = version("2026-01-05", 1, {
       ...weekly,
       exceptions: [
-        { date: "2026-12-01", blocks: [] },
         { date: "2026-12-14", blocks: [{ start: "09:00", end: "12:00" }] },
         { date: "2026-12-20", blocks: [] },
       ],
     });
     const result = buildDayOverride([base], "2026-12-14", []);
-    expect(result.ok && result.pattern.exceptions).toEqual([
-      { date: "2026-12-14", blocks: [] },
-      { date: "2026-12-20", blocks: [] },
-    ]);
+    expect(result.ok && result.pattern).toEqual({
+      ...weekly,
+      exceptions: [{ date: "2026-12-14", blocks: [] }],
+    });
   });
 
   it("builds on the version in force on that day, and leaves a later version alone", () => {
@@ -110,23 +123,5 @@ describe("buildDayOverride", () => {
         { start: "11:00", end: "13:00" },
       ]),
     ).toEqual({ ok: false, error: "overlap" });
-  });
-
-  it("respects the 100-exception cap by dropping the oldest others", () => {
-    const exceptions = Array.from({ length: 100 }, (_, i) => ({
-      date: `2027-${String(1 + Math.floor(i / 28)).padStart(2, "0")}-${String((i % 28) + 1).padStart(2, "0")}`,
-      blocks: [],
-    }));
-    const result = buildDayOverride(
-      [version("2026-01-05", 1, { ...weekly, exceptions })],
-      "2026-12-14",
-      [],
-    );
-    expect(result.ok).toBe(true);
-    const kept = result.ok ? (result.pattern.exceptions ?? []) : [];
-    expect(kept).toHaveLength(100);
-    expect(kept[0]?.date).toBe("2026-12-14");
-    expect(kept[1]?.date).toBe(exceptions[1]?.date);
-    expect(kept.at(-1)?.date).toBe(exceptions.at(-1)?.date);
   });
 });

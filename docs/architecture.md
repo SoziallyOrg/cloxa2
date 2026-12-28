@@ -163,17 +163,23 @@ everything from the earliest affected event to the latest one, under the same lo
 **`schedules`** (versioned, never overwritten)
 
 - Columns: `employee_id`, `version` (per employee), `valid_from`, `pattern` jsonb,
-  `notified_at` (server time the version was published to the employee), `created_by`.
-  Append-only through triggers; audit rows record who set what.
+  `notified_at` (server time the version was published to the employee), `created_by`,
+  `day_change` (one day off or other hours, not a weekly schedule). Append-only through
+  triggers; audit rows record who set what.
 - `pattern`:
   `{ "mon": [{ "start": "08:00", "end": "12:00" }], …, "exceptions": [{ "date", "blocks" }] }`.
   Local wall times in the org timezone; per day at most 6 sorted, non-overlapping
   blocks; only the last may cross midnight; `24:00` is a valid end; at most 100
   exceptions; at most 16 KiB. Checked by `private.is_valid_schedule_pattern`.
-- The version in force on a day has the latest `valid_from` on or before it (highest
-  `version` on ties). An exception replaces that day's blocks (`[]` = day off).
-- `rpc_set_schedule(employee, valid_from, pattern)`: privileged with fresh MFA,
-  manager-scoped. `valid_from` within one year back and two years ahead.
+- The weekly version in force on a day has the latest `valid_from` on or before it
+  (highest `version` on ties). A `day_change` version counts for the day `valid_from`
+  only, over any weekly version (the newest for that day wins). An exception replaces
+  that day's blocks (`[]` = day off). Nothing is planned after `employees.left_at` or on
+  `employees.away_periods` (the days between leaving and coming back).
+- `rpc_set_schedule(employee, valid_from, pattern, day_change = false)`: privileged with
+  fresh MFA, manager-scoped; a manager only for employees and people without a login,
+  never themselves (the rule of `rpc_manager_correct`; `rpc_set_employee_module_data`
+  has it too). `valid_from` within one year back and two years ahead.
 - `rpc_schedule_for(employee, from, to)`: at most 93 days, rows
   `{day, start_at, end_at}` expanded in the org timezone, so DST days get their real
   length. A nonexistent local time moves forward by the gap; an ambiguous one resolves

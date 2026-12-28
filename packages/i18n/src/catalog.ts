@@ -674,6 +674,7 @@ export const catalog = {
     yesterdayAt: "gisteren {time}",
     attentionMore: "+{count}",
     noteForgotLong: "Al {value} aan het werk",
+    stopMissingSince: "Stop ontbreekt sinds {date} {time}",
     noteForgotPlanned: "Niet uitgeklokt (gepland tot {time})",
     noteLongBreak: "Lange pauze",
     noteNotStarted: "Nog niet gestart (gepland {time})",
@@ -1107,6 +1108,8 @@ export const catalog = {
     fieldsSaved: "De gegevens zijn opgeslagen.",
     fieldsInvalid: "Controleer dit veld.",
     fieldsError: "Opslaan lukte niet. Probeer het opnieuw.",
+    fieldsLocked:
+      "Deze gegevens kun je niet aanpassen. Die van jezelf, een andere leidinggevende, een beheerder of de eigenaar past alleen een beheerder of de eigenaar aan.",
     fieldsDisabled: "Deze module staat uit. Zet ze eerst aan in Meer, Modules.",
     fieldNotSet: "Niet ingevuld",
     value: "{value}",
@@ -1148,6 +1151,7 @@ export const catalog = {
       dayLabel: "{day}",
       dayValue: "{range} · {net}",
       dayValueOpen: "{start}, nog bezig",
+      dayValueStopMissing: "{start}, stop ontbreekt",
       hintDiffersManager:
         "{day}: {part, select, start {het begin wijkt} end {het einde wijkt} other {begin en einde wijken}} meer dan 15 min af van gepland ({planned}). Controleer je Dimona.",
       hintDiffersEmployee:
@@ -1512,6 +1516,10 @@ export const catalog = {
     reinstateButton: "Terug in dienst",
     reinstateNote:
       'Klokt deze persoon op de kiosk? Stel na "Terug in dienst" een nieuwe pincode in: de oude is gewist.',
+    reinstateScheduleNote:
+      "Voor de dagen dat deze persoon weg was, is er niets gepland. Vanaf de dag dat je op de knop klikt, telt het oude rooster weer. Kijk het na en pas het aan als dat nodig is.",
+    planLocked:
+      "Je eigen rooster kun je niet aanpassen. Vraag het aan een beheerder of de eigenaar.",
     errorNotAllowed: "Je mag dit niet doen voor deze persoon.",
     errorOwner: "De eigenaar kan niet uit dienst gezet worden.",
     errorSelf: "Je kunt jezelf niet uit dienst zetten.",
@@ -1591,7 +1599,7 @@ export const catalog = {
     errorNotManager: "Deze persoon is geen leidinggevende meer. Vernieuw de pagina.",
     reinstateTitle: "{name} terug in dienst zetten?",
     reinstateBody:
-      "{name} kan weer inloggen en klokken. De oude kiosk-pincode is gewist.",
+      "{name} kan weer inloggen en klokken. De oude kiosk-pincode is gewist. Vanaf vandaag telt het oude rooster weer: kijk na of het nog klopt.",
     reinstateConfirm: "Ja, zet terug in dienst",
     signOutDone: "{name} is op alle toestellen afgemeld.",
     signOutError: "Afmelden lukte niet. Probeer het opnieuw.",
@@ -1686,7 +1694,8 @@ export const catalog = {
       "Let op: voor {days} en {count, plural, one {nog # andere dag} other {nog # andere dagen}} geldt een aparte dagregeling.",
     errorInvalidValidFrom: 'Kies een geldige datum voor "Geldig vanaf".',
     errorInvalidPattern: "Het rooster klopt niet. Controleer de tijden per dag.",
-    errorNotAuthorized: "Je kunt het rooster van deze medewerker niet aanpassen.",
+    errorNotAuthorized:
+      "Je kunt dit rooster niet aanpassen. Het rooster van een leidinggevende, een beheerder of de eigenaar past alleen een beheerder of de eigenaar aan.",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",
     errorTooManyBlocks: "Maximaal 3 blokken per dag.",
     errorInvalidTime: "Deze tijd klopt niet.",
@@ -1699,7 +1708,7 @@ export const catalog = {
     plannedNoticeDetail:
       "Je past dat rooster aan. Het huidige rooster blijft tot dan gelden.",
     beforePlannedWarning:
-      "Let op: deze datum ligt vóór het rooster dat klaarstaat (vanaf {date}). Dat rooster blijft daarna gewoon gelden.",
+      "Let op: vanaf {date} geldt een ander rooster, en dat blijft zo. Wat je nu opslaat, telt alleen voor de dagen daarvoor.",
     pastDateWarning:
       "Deze datum ligt in het verleden. Het nieuwe rooster verandert ook voor dagen die al voorbij zijn (ook in nieuwe exports).",
     pastConfirmTitle: "Rooster ook voor het verleden aanpassen?",
@@ -1793,6 +1802,7 @@ export const catalog = {
     forgottenBody: "Stop je werk nu. Daarna geef je de echte eindtijd door.",
     forgottenAction: "Stop nu en geef eindtijd door",
     heroNotStarted: "Nog niet gestart",
+    stopMissing: "Stop ontbreekt",
     heroSince: "sinds {time}",
     heroStoppedAt: "gestopt om {time}",
     heroLabel: "Jouw klok",
@@ -1833,6 +1843,7 @@ export const catalog = {
   },
   shifts: {
     openEnd: "nog bezig",
+    stopMissing: "stop ontbreekt",
     edited: "aangepast",
   },
   offline: {
@@ -1993,12 +2004,15 @@ export const catalog = {
     deltaShortLess: "-{value}",
     markerEdited: "Aangepast",
     markerOpen: "Loopt nog",
+    markerStopMissing: "Stop ontbreekt",
     markerLong: "Lang",
     markerMissing: "Niet geklokt",
     legendLabel: "Uitleg bij de tekens",
     legendEdited:
       "Aangepast: een leidinggevende of een goedgekeurde vraag veranderde deze uren.",
     legendOpen: "Loopt nog: er is nog niet uitgeklokt.",
+    legendStopMissing:
+      "Stop ontbreekt: de dienst loopt al meer dan 16 uur. Die uren tellen pas mee als de echte eindtijd is ingevuld.",
     legendLong:
       "Lang: meer dan 12 uur, of ruim na het geplande einde. De uren kunnen kloppen.",
     legendEditable:

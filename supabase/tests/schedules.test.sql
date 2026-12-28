@@ -102,8 +102,8 @@ grant select, insert on r to authenticated;
 
 select columns_are(
   'public', 'schedules',
-  array['id', 'organization_id', 'employee_id', 'version', 'valid_from', 'pattern', 'notified_at', 'created_by', 'created_at'],
-  'schedules has the contract columns plus a version number'
+  array['id', 'organization_id', 'employee_id', 'version', 'valid_from', 'pattern', 'notified_at', 'created_by', 'created_at', 'day_change'],
+  'schedules has the contract columns plus a version number and the day-change mark'
 );
 
 -- Pattern shape --------------------------------------------------------------------------
