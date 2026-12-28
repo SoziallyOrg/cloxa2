@@ -11,6 +11,8 @@ import {
   dayChoiceLabel,
   dayOffsetOf,
   endLimit,
+  lateBreakEnd,
+  lateBreakOf,
   INITIAL_CORRECTION_FORM_STATE,
   siteOf,
   withOnlyTarget,
@@ -454,6 +456,79 @@ describe("the day of a changed time", () => {
       tooEarly: true,
     });
     expect(endLimit(adjust("in", { time: "07:00" }), late)).toBeNull();
+  });
+});
+
+describe("a stop that was given after a forgotten break", () => {
+  const at = (
+    id: string,
+    type: CorrectionTargetOption["type"],
+    occurredAtIso: string,
+  ) => ({ id, type, occurredAtIso }) as const;
+  // Started Friday 08:00, break at 12:00, both ends only given on Monday morning.
+  const forgotten = [
+    at("in", "clock_in", "2026-12-25T07:00:00.000Z"),
+    at("bs", "break_start", "2026-12-25T11:00:00.000Z"),
+    at("be", "break_end", "2026-12-28T07:05:00.000Z"),
+    at("out", "clock_out", "2026-12-28T07:06:00.000Z"),
+  ];
+  const stop = (extra: Partial<CorrectionFormState>): CorrectionFormState => ({
+    ...INITIAL_CORRECTION_FORM_STATE,
+    step: 2,
+    kind: "adjust",
+    date: "2026-12-25",
+    targetEventId: "out",
+    time: "17:00",
+    ...extra,
+  });
+
+  it("asks when the break ended and sends both times together", () => {
+    expect(lateBreakOf(stop({}), forgotten)?.end.id).toBe("be");
+    expect(endLimit(stop({}), forgotten)?.tooEarly).toBe(false);
+    expect(canAdvance(stop({}), forgotten)).toBe(false);
+    expect(buildCorrectionPayload(stop({}), null, {}, forgotten)).toBeNull();
+
+    const answered = stop({ breakEndTime: "12:30" });
+    expect(canAdvance(answered, forgotten)).toBe(true);
+    expect(buildCorrectionPayload(answered, null, {}, forgotten)).toMatchObject({
+      kind: "adjust",
+      events: [
+        { targetEventId: "be", occurredAt: "2026-12-25T11:30:00.000Z" },
+        { targetEventId: "out", occurredAt: "2026-12-25T16:00:00.000Z" },
+      ],
+    });
+  });
+
+  it("wants the break to end after it began and before the stop", () => {
+    for (const breakEndTime of ["11:59", "12:00", "17:00", "18:00"]) {
+      expect(lateBreakEnd(stop({ breakEndTime }), forgotten)).toBeNull();
+    }
+  });
+
+  it("follows a break past midnight", () => {
+    const night = [
+      at("in", "clock_in", "2026-12-25T21:00:00.000Z"),
+      at("bs", "break_start", "2026-12-25T22:50:00.000Z"),
+      at("be", "break_end", "2026-12-28T07:05:00.000Z"),
+      at("out", "clock_out", "2026-12-28T07:06:00.000Z"),
+    ];
+    const answers = stop({ time: "05:00", dayOffset: 1, breakEndTime: "00:20" });
+    expect(lateBreakEnd(answers, night)?.toISOString()).toBe(
+      "2026-12-25T23:20:00.000Z",
+    );
+  });
+
+  it("does not ask when the stop is before the break, or after its end", () => {
+    expect(lateBreakOf(stop({ time: "11:00" }), forgotten)).toBeNull();
+    expect(endLimit(stop({ time: "11:00" }), forgotten)?.tooEarly).toBe(true);
+    const normal = [
+      forgotten[0]!,
+      forgotten[1]!,
+      at("be", "break_end", "2026-12-25T11:30:00.000Z"),
+      forgotten[3]!,
+    ];
+    expect(lateBreakOf(stop({}), normal)).toBeNull();
+    expect(canAdvance(stop({}), normal)).toBe(true);
   });
 });
 

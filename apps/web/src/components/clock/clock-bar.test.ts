@@ -65,6 +65,17 @@ describe("clockBarModel", () => {
     expect(model?.progress).toBeCloseTo((4 * 60 + 12) / (8 * 60), 5);
   });
 
+  it("a forgotten stop leads to Klok", () => {
+    const input = {
+      state: "working",
+      since: at(8, 0),
+      todayShifts: [],
+      pending: [],
+    } as const;
+    expect(clockBarModel({ ...input, now: at(20, 0) })?.stopMissing).toBe(false);
+    expect(clockBarModel({ ...input, now: at(48, 0) })?.stopMissing).toBe(true);
+  });
+
   it("on break: 'Je bent op pauze', the break so far, Verder werken + Stop werk", () => {
     const model = clockBarModel({
       state: "on_break",

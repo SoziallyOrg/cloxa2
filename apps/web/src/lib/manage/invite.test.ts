@@ -192,6 +192,18 @@ describe("sendInvite", () => {
     expect(state.deleteUser).toHaveBeenCalledWith(USER);
   });
 
+  it("reports a login it could not remove again", async () => {
+    state.signInWithOtp.mockResolvedValueOnce({
+      error: { code: "smtp_error", status: 500, message: "x" },
+    });
+    state.deleteUser.mockResolvedValueOnce({ error: { code: "unexpected_failure" } });
+    await expect(sendInvite(CALLER, INPUT)).rejects.toBeInstanceOf(InviteDeliveryError);
+    expect(state.opsReports).toEqual([
+      ["invite_delivery", "unexpected_failure"],
+      ["invite_delivery", "smtp_error"],
+    ]);
+  });
+
   it("links the existing login and sends the same invitation mail on email_exists", async () => {
     state.createUser.mockResolvedValue(emailExists);
 

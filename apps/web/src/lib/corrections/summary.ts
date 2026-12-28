@@ -13,6 +13,8 @@ import {
   describeMoment,
   describeSpan,
   isPairChoice,
+  lateBreakEnd,
+  lateBreakOf,
   type CorrectionFormState,
   type CorrectionTargetOption,
 } from "./form";
@@ -113,6 +115,13 @@ export function correctionFacts(
       labelKey: "correctionForm.summaryNewTime",
       value: newTimeOf(input),
     });
+    if (lateBreakOf(state, input.targets)) {
+      const end = lateBreakEnd(state, input.targets);
+      facts.push({
+        labelKey: "correctionForm.summaryBreakEnd",
+        value: end ? describeInstant(end, state.date) : null,
+      });
+    }
   }
   if (state.kind === "add" && siteName !== undefined) {
     facts.push({ labelKey: "manageCorrection.siteLabel", value: siteName });

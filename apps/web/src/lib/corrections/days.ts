@@ -8,6 +8,7 @@ import { DEFAULT_CORRECTION_MAX_AGE_DAYS } from "@cloxa/db/limits";
 import {
   brusselsDayKey,
   deriveShifts,
+  isForgottenShift,
   type ClockEvent,
   type Shift,
 } from "@cloxa/domain";
@@ -122,6 +123,7 @@ export function correctionDays({
     const dayShifts = shifts.filter((shift) => brusselsDayKey(shift.start) === key);
     const ranges = dayShifts.map((shift) => {
       const start = formatBrusselsTime(new Date(shift.start));
+      if (isForgottenShift(shift, now)) return `${start}–${t("shifts.stopMissing")}`;
       const end =
         shift.end !== null
           ? formatBrusselsTime(new Date(shift.end))

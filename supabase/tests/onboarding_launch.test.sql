@@ -53,7 +53,7 @@ begin
 end;
 $$;
 
-select plan(26);
+select plan(31);
 
 -- Fixtures (rolled back). Org A: owner u1, site A1. Org B: owner u2, where u6 works.
 -- u3-u7 are logins of people who are invited into A.
@@ -287,6 +287,56 @@ select is(
   0::bigint, 'an unknown organization gives nothing'
 );
 reset role;
+
+-- 5. Closing an invitation also removes the login made for it -------------------------------------------
+
+-- u8: made for the invitation. u9: the same, but came in once. u10: a login from before it.
+insert into auth.users (id, email, created_at, last_sign_in_at) values
+  ('00000000-0000-4000-8000-000000002808', 'launch-u8@example.test', clock_timestamp(), null),
+  ('00000000-0000-4000-8000-000000002809', 'launch-u9@example.test', clock_timestamp(), clock_timestamp()),
+  ('00000000-0000-4000-8000-000000002810', 'launch-u10@example.test', now() - interval '2 days', null),
+  ('00000000-0000-4000-8000-000000002811', 'launch-u11@example.test', clock_timestamp(), null);
+
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000002801', '1 minute');
+insert into inv
+select 'u' || n, public.rpc_invite_member(
+  '10000000-0000-4000-8000-00000000280a', 'launch-u' || n || '@example.test', 'employee', 'Persoon ' || n,
+  array['20000000-0000-4000-8000-0000000028a1']::uuid[], 'L-1' || n)
+from unnest(array[8, 9, 10, 11]) as n;
+reset role;
+set local role service_role;
+set local "request.jwt.claims" = '{"role":"service_role"}';
+select lives_ok(
+  $$select public.rpc_link_invited_user(inv.id, ('00000000-0000-4000-8000-0000000028' || lpad(substr(inv.label, 2), 2, '0'))::uuid)
+    from inv where inv.label in ('u8', 'u9', 'u10', 'u11')$$,
+  'the logins are linked to their invitations'
+);
+reset role;
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000002801', '1 minute');
+select lives_ok(
+  $$select public.rpc_revoke_invitation(inv.id) from inv where inv.label in ('u8', 'u9', 'u10')$$,
+  'the invitations are withdrawn'
+);
+select lives_ok(
+  $$select public.rpc_offboard_employee(pg_temp.person('u11'))$$,
+  'someone who never accepted is taken out of service'
+);
+reset role;
+select set_eq(
+  $$select email::text from auth.users where id in (
+    '00000000-0000-4000-8000-000000002808', '00000000-0000-4000-8000-000000002809',
+    '00000000-0000-4000-8000-000000002810', '00000000-0000-4000-8000-000000002811')$$,
+  $$values ('launch-u9@example.test'), ('launch-u10@example.test')$$,
+  'an unused login made for the invitation goes; a used one or one from before it stays'
+);
+select results_eq(
+  $$select label, employee_code from inv join public.employees as employee on employee.id = pg_temp.person(label)
+    where label in ('u8', 'u11') order by label$$,
+  $$values ('u11'::text, 'L-111'::text), ('u8', null)$$,
+  'someone taken out of service keeps their code, a withdrawn invitation frees it'
+);
 
 select * from finish();
 rollback;

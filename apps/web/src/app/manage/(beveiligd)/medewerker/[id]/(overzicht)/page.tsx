@@ -1067,6 +1067,7 @@ export default async function ManageEmployeeDetailPage({
           ) : leftDate ? (
             <ReinstateSection
               employeeName={employee.display_name}
+              hasLogin={employee.user_id !== null}
               footer={
                 <span className="flex flex-col gap-1">
                   <span>{t("manageEmployee.leftSince", { date: leftDate })}</span>

@@ -285,6 +285,8 @@ export interface ReinstateSectionProps {
   employeeName: string;
   /** "Uit dienst sinds …", then the PIN note. */
   footer: React.ReactNode;
+  /** Whether the person has a login that works again. */
+  hasLogin: boolean;
   action: () => Promise<ActionResult>;
 }
 
@@ -292,6 +294,7 @@ export interface ReinstateSectionProps {
 export function ReinstateSection({
   employeeName,
   footer,
+  hasLogin,
   action,
 }: ReinstateSectionProps) {
   const router = useRouter();
@@ -331,7 +334,12 @@ export function ReinstateSection({
         open={asking}
         onClose={() => setAsking(false)}
         title={t("manageEmployee.reinstateTitle", { name: employeeName })}
-        message={t("manageEmployee.reinstateBody", { name: employeeName })}
+        message={t(
+          hasLogin
+            ? "manageEmployee.reinstateBody"
+            : "manageEmployee.reinstateBodyNoLogin",
+          { name: employeeName },
+        )}
         confirmLabel={t("manageEmployee.reinstateConfirm")}
         onConfirm={reinstate}
       />

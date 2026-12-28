@@ -64,6 +64,10 @@ jobs:
         with:
           version: 3.5.0
 
+      # Linux may hand Supabase's ports to a download that is still going on.
+      - name: Keep the ports of Supabase free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       # As in ci.yml, but with mailpit: the login codes are read from there.
       - name: Start local Supabase stack
         run: >-

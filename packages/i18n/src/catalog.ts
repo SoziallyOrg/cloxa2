@@ -337,6 +337,10 @@ export const catalog = {
     noTargets: "Er zijn geen registraties op deze dag om te kiezen.",
     noDaysWithHours: "Er zijn geen dagen met uren om te kiezen.",
     afterHint: "Je eindtijd is na {day} {time}.",
+    // The real stop is before a break end that was only given days later.
+    breakEndLabel: "Wanneer was je pauze gedaan?",
+    breakEndHint: "Dat is na {start}, toen de pauze begon, en vóór {stop}.",
+    summaryBreakEnd: "Einde pauze",
     mustBeAfter:
       "Je eindtijd moet na {day} {time} liggen. Dat is je vorige registratie.",
     step3Title: "Waarom?",
@@ -781,6 +785,7 @@ export const catalog = {
   },
   manageCorrection: {
     title: "Correctie voor {name}",
+    breakEndLabel: "Wanneer was de pauze gedaan?",
     pendingRequestNotice: "{name} vroeg zelf al een aanpassing voor deze dag.",
     pendingRequestLink: "Bekijk de vraag",
     kindAdd: "Een registratie ontbreekt",
@@ -1428,6 +1433,9 @@ export const catalog = {
       "Werkte iemand die dag ook op een locatie die je niet kiest? Dan blijven gepland en verschil voor die dag leeg.",
     submit: "Export maken",
     created: "De export is klaar. Je vindt hem hieronder.",
+    toReview:
+      "{count, plural, one {Let op: 1 dienst in deze export heeft geen stop of duurt langer dan 12 uur.} other {Let op: # diensten in deze export hebben geen stop of duren langer dan 12 uur.}} Kijk na of dat klopt. Pas je iets aan? Maak dan een nieuwe export.",
+    toReviewLink: "Naar de week",
     listHeading: "Eerdere exports",
     empty: "Er zijn nog geen exports.",
     period: "{from} tot en met {to}",
@@ -1662,6 +1670,9 @@ export const catalog = {
     reinstateTitle: "{name} terug in dienst zetten?",
     reinstateBody:
       "{name} kan weer inloggen en klokken. De oude kiosk-pincode is gewist. Vanaf vandaag telt het oude rooster weer: kijk na of het nog klopt.",
+    // Never had a login, or the invitation closed when they left.
+    reinstateBodyNoLogin:
+      "{name} kan weer klokken op de kiosk. Maak daarvoor een nieuwe pincode. Moet {name} ook met een eigen toestel kunnen klokken? Nodig dan opnieuw uit. Vanaf vandaag telt het oude rooster weer: kijk na of het nog klopt.",
     reinstateConfirm: "Ja, zet terug in dienst",
     signOutDone: "{name} is op alle toestellen afgemeld.",
     signOutError: "Afmelden lukte niet. Probeer het opnieuw.",
@@ -1834,6 +1845,8 @@ export const catalog = {
     clockBarPause: "Pauze",
     clockBarResume: "Verder werken",
     clockBarStop: "Stop werk",
+    // The stop was forgotten: Klok asks for the real end.
+    clockBarFillIn: "Invullen",
     clockBarStopTitle: "Stop je werk?",
     clockBarStopMessage: "Je klokt nu uit. Daarna kan je opnieuw starten.",
     clockBarStopConfirm: "Ja, stop werk",
@@ -1971,6 +1984,7 @@ export const catalog = {
     savedClockBody:
       "Wil je klokken? Dat kan nu ook. We bewaren het op je toestel en versturen het later.",
     savedClock: "Naar de klok",
+    savedClockNotYours: "Klokte iemand anders op dit toestel? Meld dan eerst af.",
     appUpdated:
       "Cloxa is net bijgewerkt. Je wijziging is nog niet bewaard. Herlaad de pagina en probeer opnieuw.",
     noConnection: "Geen verbinding. Controleer je internet en probeer opnieuw.",
@@ -2081,7 +2095,7 @@ export const catalog = {
       "Aangepast: een leidinggevende of een goedgekeurde vraag veranderde deze uren.",
     legendOpen: "Loopt nog: er is nog niet uitgeklokt.",
     legendStopMissing:
-      "Stop ontbreekt: de dienst loopt al meer dan 16 uur. Die uren tellen pas mee als de echte eindtijd is ingevuld.",
+      "Stop ontbreekt: de dienst loopt al meer dan 16 uur. Die uren tellen pas mee als er een stop is.",
     legendLong:
       "Lang: meer dan 12 uur, of ruim na het geplande einde. De uren kunnen kloppen.",
     legendEditable:

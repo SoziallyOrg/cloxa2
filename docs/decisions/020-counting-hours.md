@@ -13,7 +13,9 @@ file. A person must be able to work a total out again from the times shown.
   sum. Stored and exported event times stay exact. On a DST night the real time counts.
 - **Open shift.** Live screens count up to now, without breaks; a break stands still.
 - **Forgotten stop.** Open for more than 16 hours: it counts for nothing and is marked
-  "stop ontbreekt" until someone gives the real end.
+  "stop ontbreekt". Once a stop is given, even days later, the shift counts as
+  registered: Cloxa does not rewrite facts. Week and Vandaag mark it, and who makes an
+  export is told how many such shifts are in it.
 - **Day.** A shift belongs to the Brussels day (and week) it started on, night shifts
   too; one still running after midnight also shows as today.
 - **Period.** A page or export reads on to the stop of a shift that started in it.

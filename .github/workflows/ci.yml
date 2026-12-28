@@ -213,6 +213,10 @@ jobs:
         with:
           version: 3.5.0
 
+      # Linux may hand Supabase's ports to a download that is still going on.
+      - name: Keep the ports of Supabase free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       # Only what pgTAP and the integration tests need: fewer image pulls (Docker
       # Hub rate limits) and fewer host ports.
       - name: Start local Supabase stack

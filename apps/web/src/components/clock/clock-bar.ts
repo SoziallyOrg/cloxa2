@@ -30,6 +30,8 @@ export interface ClockBarModel {
   /** "4u 12": worked time, or the break so far while on break; words for a forgotten stop. */
   time: string;
   spoken: string;
+  /** Open for longer than a shift can be: Klok asks for the real end, the bar only leads there. */
+  stopMissing: boolean;
   /** Worked time against the plan (or 8 hours), 0-1. */
   progress: number;
   /** The first button: "Pauze", or "Verder werken" on break. */
@@ -63,6 +65,7 @@ export function clockBarModel(input: ClockBarInput): ClockBarModel | null {
     title: onBreak ? t("shell.clockBarOnBreak") : t("shell.clockBarWorking"),
     time: face.stopMissing ? t("clock.stopMissing") : formatBarTime(face.timerMs),
     spoken: face.timerSpoken ?? "",
+    stopMissing: face.stopMissing,
     progress: Math.min(1, face.workedMs / target),
     secondaryAction: onBreak ? "stopBreak" : "startBreak",
     secondaryLabel: onBreak ? t("shell.clockBarResume") : t("shell.clockBarPause"),

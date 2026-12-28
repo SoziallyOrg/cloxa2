@@ -492,13 +492,14 @@ closed organization, except through the jobs' own bypass rows. Steps and failure
 All run only when `pg_cron` is available (see [deploy.md](deploy.md) §6); none is
 granted to an API role.
 
-| Job                      | When   | Function                          | ADR |
-| ------------------------ | ------ | --------------------------------- | --- |
-| `cloxa-purge-attempts`   | hourly | `private.purge_attempts()`        | 003 |
-| `cloxa-retention`        | 01:15  | `private.run_retention()`         | 007 |
-| `cloxa-anonymise-closed` | 01:45  | `private.run_org_anonymisation()` | 018 |
-| `cloxa-purge-closed`     | 02:00  | `private.run_org_purge()`         | 018 |
-| `cloxa-integrity`        | 02:30  | `private.run_integrity_check()`   | 017 |
+| Job                      | When                     | Function                          | ADR |
+| ------------------------ | ------------------------ | --------------------------------- | --- |
+| `cloxa-purge-attempts`   | hourly                   | `private.purge_attempts()`        | 003 |
+| `cloxa-retention`        | 01:15                    | `private.run_retention()`         | 007 |
+| `cloxa-anonymise-closed` | 01:45                    | `private.run_org_anonymisation()` | 018 |
+| `cloxa-purge-closed`     | 02:00                    | `private.run_org_purge()`         | 018 |
+| `cloxa-integrity-step`   | 03:00–05:00, every 2 min | `private.integrity_step()`        | 017 |
+| `cloxa-integrity`        | 05:00                    | `private.integrity_report()`      | 017 |
 
 ## Auth and sessions
 

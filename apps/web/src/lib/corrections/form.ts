@@ -72,6 +72,8 @@ export interface CorrectionFormState {
   readonly endTime: string;
   /** Pairs: the end falls on the day after the start (a night shift). */
   readonly endNextDay: boolean;
+  /** Changing a stop to before the end of the last break: when that break ended, `HH:mm`. */
+  readonly breakEndTime: string;
   /** The effective event being changed; `remove`: the first one of what goes. */
   readonly targetEventId: string | null;
   readonly reason: string;
@@ -86,6 +88,7 @@ export const INITIAL_CORRECTION_FORM_STATE: CorrectionFormState = {
   dayOffset: null,
   endTime: "",
   endNextDay: false,
+  breakEndTime: "",
   targetEventId: null,
   reason: "",
 };
@@ -169,6 +172,42 @@ export function adjustedInstant(
   return brusselsLocalToInstant(date, state.time);
 }
 
+/**
+ * The break a new stop falls in. Somebody who forgot both the end of a break and the
+ * stop gives them days later, one after the other: the real stop is then before that
+ * late "break ended", so both have to move, in one question.
+ */
+export function lateBreakOf(
+  state: CorrectionFormState,
+  targets: readonly CorrectionTargetOption[],
+): { start: Date; end: CorrectionTargetOption } | null {
+  const target = state.kind === "adjust" ? targetOf(state, targets) : undefined;
+  if (target?.type !== "clock_out") return null;
+  const index = targets.indexOf(target);
+  const end = targets[index - 1];
+  const start = targets[index - 2];
+  if (end?.type !== "break_end" || start?.type !== "break_start") return null;
+  const stop = adjustedInstant(state, targets)?.getTime();
+  if (stop === undefined || stop > Date.parse(end.occurredAtIso)) return null;
+  const startAt = new Date(start.occurredAtIso);
+  return stop > startAt.getTime() ? { start: startAt, end } : null;
+}
+
+/** The real end of that break: after its start and before the stop, else `null`. */
+export function lateBreakEnd(
+  state: CorrectionFormState,
+  targets: readonly CorrectionTargetOption[],
+): Date | null {
+  const late = lateBreakOf(state, targets);
+  const stop = adjustedInstant(state, targets);
+  if (!late || !stop || !TIME_PATTERN.test(state.breakEndTime)) return null;
+  const day = brusselsDayKey(late.start.getTime());
+  const end = [0, 1]
+    .map((offset) => brusselsLocalToInstant(shiftDate(day, offset), state.breakEndTime))
+    .find((at) => at.getTime() > late.start.getTime());
+  return end && end.getTime() < stop.getTime() ? end : null;
+}
+
 export interface EndLimit {
   /** "vrijdag" and "08:00": the registration the end must come after. */
   readonly day: string;
@@ -186,7 +225,7 @@ export function endLimit(
   if (target?.type !== "clock_out") return null;
   const previous = targets[targets.indexOf(target) - 1];
   if (!previous || previous.type === "clock_out") return null;
-  const at = new Date(previous.occurredAtIso);
+  const at = lateBreakOf(state, targets)?.start ?? new Date(previous.occurredAtIso);
   const end = adjustedInstant(state, targets);
   return {
     day: formatBrusselsLongDay(at).toLowerCase().split(" ")[0]!,
@@ -222,7 +261,8 @@ export function canAdvance(
       return (
         state.targetEventId !== null &&
         DATE_PATTERN.test(state.date) &&
-        TIME_PATTERN.test(state.time)
+        TIME_PATTERN.test(state.time) &&
+        (lateBreakOf(state, targets) === null || lateBreakEnd(state, targets) !== null)
       );
     }
     if (state.kind === "remove") {
@@ -364,9 +404,20 @@ export function buildCorrectionPayload(
   if (state.kind === "adjust") {
     const instant = adjustedInstant(state, targets);
     if (state.targetEventId === null || instant === null) return null;
+    const lateBreak = lateBreakOf(state, targets);
+    const breakEnd = lateBreakEnd(state, targets);
+    if (lateBreak && !breakEnd) return null;
     return {
       kind: "adjust",
       events: [
+        ...(lateBreak && breakEnd
+          ? [
+              {
+                targetEventId: lateBreak.end.id,
+                occurredAt: breakEnd.toISOString(),
+              },
+            ]
+          : []),
         { targetEventId: state.targetEventId, occurredAt: instant.toISOString() },
       ],
       reason,

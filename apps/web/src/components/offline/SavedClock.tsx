@@ -4,12 +4,15 @@ import { useEffect, useState } from "react";
 
 import { t } from "@cloxa/i18n";
 
+import { SessionActions } from "@/components/auth/SessionActions";
 import { buttonClassName } from "@/components/ui/Button";
 import { hasShellCopy, SAVED_CLOCK_PATH } from "@/lib/offline/browser";
 
 /**
  * On an error page of `/app`: the way to the clock screen kept on this device. A press
- * there waits on the device until Cloxa answers again. Shows nothing without a copy.
+ * there waits on the device until Cloxa answers again. Signing out has to work here as
+ * well: on a shared phone the kept screen can be somebody else's. Shows nothing without
+ * a copy.
  */
 export function SavedClock() {
   const [kept, setKept] = useState(false);
@@ -31,6 +34,8 @@ export function SavedClock() {
       <a href={SAVED_CLOCK_PATH} className={buttonClassName("secondary")}>
         {t("errors.savedClock")}
       </a>
+      <p className="mt-3 text-body text-ink-2">{t("errors.savedClockNotYours")}</p>
+      <SessionActions />
     </div>
   );
 }

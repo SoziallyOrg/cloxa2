@@ -86,10 +86,24 @@ async function deliverToNewLogin(
     }
     await linkInvitedUser(service, { invitationId, userId });
   } catch (error) {
-    await service.auth.admin.deleteUser(userId).catch(() => undefined);
+    await removeNewLogin(service, userId);
     throw error;
   }
   if (limited !== null) throw limited;
+}
+
+/** Reported when it fails: no invitation points at that login, so nothing else finds it. */
+async function removeNewLogin(service: ServiceClient, userId: string): Promise<void> {
+  let failure: AuthErrorLike | null;
+  try {
+    failure = (await service.auth.admin.deleteUser(userId)).error;
+  } catch (error) {
+    failure = error as AuthErrorLike;
+  }
+  if (!failure) return;
+  const code = failure.code ?? "delete_login_failed";
+  console.error("invite_login_left_behind", code);
+  void reportOpsFailure("invite_delivery", code);
 }
 
 /**

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { formatBrusselsDate, t, type CatalogKey } from "@cloxa/i18n";
@@ -10,7 +11,7 @@ import type { ExportFormInput } from "@/lib/exports/form";
 import { isFilteredHere } from "@/lib/nav/address";
 
 import { ErrorNotice } from "../ui/ActionError";
-import { Button } from "../ui/Button";
+import { Button, buttonClassName } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { Notice } from "../ui/Notice";
 import { CARD } from "../ui/page-columns";
@@ -29,7 +30,11 @@ export interface ExportFormProps {
   /** Interim agencies to export one of (ADR 008); empty hides the choice. */
   agencies?: readonly string[];
   quickPicks: { previousMonth: Period; thisMonth: Period };
-  action: (input: ExportFormInput) => Promise<{ ok: boolean; errorKey?: CatalogKey }>;
+  action: (input: ExportFormInput) => Promise<{
+    ok: boolean;
+    errorKey?: CatalogKey;
+    toReview?: number;
+  }>;
 }
 
 type Pick = "previous" | "this" | "custom";
@@ -61,6 +66,7 @@ export function ExportForm({
   const [submitting, setSubmitting] = useState(false);
   const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
   const [done, setDone] = useState(false);
+  const [toReview, setToReview] = useState(0);
 
   function choose(next: Pick) {
     setPick(next);
@@ -105,6 +111,7 @@ export function ExportForm({
       return;
     }
     setDone(true);
+    setToReview(("toReview" in result && result.toReview) || 0);
     // The history's filters could hide the new export: back to the plain list.
     if (isFilteredHere(EXPORTS_PATH)) router.replace(EXPORTS_PATH, { scroll: false });
     router.refresh();
@@ -226,6 +233,19 @@ export function ExportForm({
       {done ? (
         <Notice tone="success" onDismiss={() => setDone(false)}>
           {t("exports.created")}
+        </Notice>
+      ) : null}
+      {done && toReview > 0 ? (
+        <Notice
+          tone="info"
+          autoFocus={false}
+          action={
+            <Link href="/manage/week" className={buttonClassName("secondary", "sm")}>
+              {t("exports.toReviewLink")}
+            </Link>
+          }
+        >
+          {t("exports.toReview", { count: toReview })}
         </Notice>
       ) : null}
       {errorKey ? (

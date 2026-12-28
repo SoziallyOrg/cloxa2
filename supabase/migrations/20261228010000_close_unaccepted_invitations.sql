@@ -8,6 +8,9 @@
 -- 2. offboard_employee: closes the person's open invitation (cause 'offboarded').
 -- 3. invite_member: a code in use is 'employee_code_in_use' instead of a raw unique
 --    violation, as in create_staff and update_employee.
+-- 4. close_invitation also deletes the login that was made for this invitation, when the
+--    person never came in. Such a login is confirmed from the start (invite.ts), so with a
+--    mistyped address anybody could have login codes mailed to a stranger for years.
 --
 -- Bodies are copied from 20261211012000_invite_existing_employee.sql (close_invitation),
 -- 20261211012100_offboarding_leavers.sql (offboard_employee) and
@@ -21,6 +24,8 @@ volatile
 security definer
 set search_path = ''
 as $$
+declare
+  v_unused boolean;
 begin
   update public.invitations as invitation
   set status = 'revoked',
@@ -47,12 +52,13 @@ begin
   -- (on the kiosk), so the record stays as it was.
   -- The employee code is free again for the next try, unless hours were registered
   -- on it (someone invited can already clock on the kiosk): then it stays with them.
+  -- Taken out of service: they keep it like everyone who leaves, for "Terug in dienst".
   if not p_invitation.for_existing_employee then
     update public.employees as employee
     set active = false,
         left_at = coalesce(employee.left_at, private.org_today(employee.organization_id)),
         employee_code = case
-          when exists (
+          when p_cause = 'offboarded' or exists (
             select 1
             from public.clock_events as event
             where event.organization_id = employee.organization_id
@@ -61,6 +67,35 @@ begin
         end
     where employee.organization_id = p_invitation.organization_id
       and employee.id = p_invitation.employee_id;
+  end if;
+
+  -- Only a login this invitation brought (not one from before it; a minute for clocks that
+  -- differ), never used and needed by nobody else. The row lock comes first, so a membership being added right now is
+  -- seen: its foreign key check waits for the same row.
+  if p_invitation.user_id is not null then
+    select auth_user.last_sign_in_at is null
+      and auth_user.created_at >= p_invitation.created_at - interval '1 minute'
+    into v_unused
+    from auth.users as auth_user
+    where auth_user.id = p_invitation.user_id
+    for update;
+
+    if v_unused
+      and not exists (
+        select 1
+        from public.memberships as member
+        where member.user_id = p_invitation.user_id
+      )
+      and not exists (
+        select 1
+        from public.invitations as other
+        where other.email = p_invitation.email
+          and other.status in ('pending', 'linked')
+          and other.expires_at > pg_catalog.clock_timestamp()
+      )
+    then
+      perform private._release_login(p_invitation.organization_id, p_invitation.user_id);
+    end if;
   end if;
 
   perform private.write_audit(

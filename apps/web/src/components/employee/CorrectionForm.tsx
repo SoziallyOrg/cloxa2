@@ -22,6 +22,8 @@ import {
   endLimit,
   INITIAL_CORRECTION_FORM_STATE,
   isPairChoice,
+  lateBreakEnd,
+  lateBreakOf,
   siteOf,
   withOnlyTarget,
   type CorrectionFormState,
@@ -514,6 +516,7 @@ function MomentStep({
         ? dayOffsetsFor(adjusted.type)
         : [];
   const dayOffset = dayOffsetOf(state, targets);
+  const lateBreak = lateBreakOf(state, targets);
 
   return (
     <>
@@ -630,6 +633,40 @@ function MomentStep({
                 setState((current) => ({ ...current, dayOffset: offset }))
               }
             />
+          ) : null}
+          {lateBreak ? (
+            <>
+              <TimeField
+                id="break-end-time"
+                label={t(
+                  manager
+                    ? "manageCorrection.breakEndLabel"
+                    : "correctionForm.breakEndLabel",
+                )}
+                value={state.breakEndTime}
+                onChange={(breakEndTime) =>
+                  setState((current) => ({ ...current, breakEndTime }))
+                }
+              />
+              <p
+                role={
+                  state.breakEndTime && !lateBreakEnd(state, targets)
+                    ? "alert"
+                    : undefined
+                }
+                className={cx(
+                  "px-1 text-body",
+                  state.breakEndTime && !lateBreakEnd(state, targets)
+                    ? "font-bold"
+                    : "text-ink-2",
+                )}
+              >
+                {t("correctionForm.breakEndHint", {
+                  start: formatBrusselsTime(lateBreak.start),
+                  stop: state.time,
+                })}
+              </p>
+            </>
           ) : null}
           {pair ? (
             <>

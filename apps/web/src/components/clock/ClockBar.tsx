@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, use, useCallback, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { t } from "@cloxa/i18n";
@@ -200,32 +201,45 @@ function ClockBarRunner({
             </p>
           </div>
         </div>
-        <div className="flex shrink-0 gap-2">
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => void press("break", onBreak ? "break_end" : "break_start")}
+        {model.stopMissing ? (
+          <Link
+            href={KLOK_PATH}
             className={cx(
               BUTTON,
-              onBreak
-                ? "bg-forest text-white hover:bg-forest-deep"
-                : "bg-white/14 text-white hover:bg-white/20",
+              "inline-flex shrink-0 items-center justify-center",
+              onBreak ? "bg-forest text-white" : "bg-lime text-forest-deep",
             )}
           >
-            {model.secondaryLabel}
-          </button>
-          {/* On a break only "Verder werken" works (stopping is refused), as on Klok. */}
-          {onBreak ? null : (
+            {t("shell.clockBarFillIn")}
+          </Link>
+        ) : (
+          <div className="flex shrink-0 gap-2">
             <button
               type="button"
               disabled={disabled}
-              onClick={() => setConfirmStop(true)}
-              className={cx(BUTTON, "bg-lime text-forest-deep hover:bg-lime/90")}
+              onClick={() => void press("break", onBreak ? "break_end" : "break_start")}
+              className={cx(
+                BUTTON,
+                onBreak
+                  ? "bg-forest text-white hover:bg-forest-deep"
+                  : "bg-white/14 text-white hover:bg-white/20",
+              )}
             >
-              {model.stopLabel}
+              {model.secondaryLabel}
             </button>
-          )}
-        </div>
+            {/* On a break only "Verder werken" works (stopping is refused), as on Klok. */}
+            {onBreak ? null : (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => setConfirmStop(true)}
+                className={cx(BUTTON, "bg-lime text-forest-deep hover:bg-lime/90")}
+              >
+                {model.stopLabel}
+              </button>
+            )}
+          </div>
+        )}
       </div>
       {queue.pending.length > 0 ? (
         <p className="text-callout font-semibold">{t("shell.clockBarNotSent")}</p>

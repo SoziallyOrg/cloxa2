@@ -427,7 +427,7 @@ create function private.integrity_report(
 )
 returns text
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$

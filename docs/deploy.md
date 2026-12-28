@@ -253,6 +253,10 @@ de grootte van de pilot geen probleem is.
   leeg, dan wordt het de release die vóór de huidige draaide (`~/cloxa/PREVIOUS_TAG`).
   Na goedkeuring wisselt de workflow de image, controleert hij `/healthz` en zet hij de
   huidige release terug als dat mislukt. De database blijft ongemoeid.
+- Ging je terug naar een release van vóór 28 december 2026? Dan geeft een export die de
+  nieuwere release maakte met een dienst zonder stop een fout bij CSV en controlebestand
+  (JSON werkt), tot je weer vooruit gaat. Een vrije dag die iemand in die tijd opslaat,
+  wordt een nieuw weekrooster: kijk die na.
 - Start voor een rollback **niet** de deploy-workflow vanaf een oude tag: die stopt bij
   `supabase db push`, omdat de database al nieuwere migraties heeft.
 - De image van de huidige en van de vorige release blijven altijd op de server staan.
