@@ -914,6 +914,18 @@ export type Database = {
           state: string;
         }[];
       };
+      rpc_admin_owner_login_info: {
+        Args: { p_org: string };
+        Returns: {
+          closed_at: string | null;
+          email: string;
+          email_confirmed: boolean;
+          last_sign_in_at: string | null;
+          name: string;
+          organization_id: string;
+          user_id: string;
+        }[];
+      };
       rpc_admin_mfa_reset_info: {
         Args: { p_email: string };
         Returns: {
