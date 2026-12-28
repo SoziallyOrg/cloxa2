@@ -31,6 +31,9 @@ import { hoursWeekHref } from "@/lib/schedule/week-range";
 import { createClient } from "@/lib/supabase/server";
 
 import { submitCorrectionAction } from "../actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("correctionForm.step1Title");
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

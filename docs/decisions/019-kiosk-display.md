@@ -13,7 +13,8 @@ MFA, audited (`kiosk.display_changed`):
   `times` (also how long today).
 - `show_own_hours` (default on): after a correct PIN the person sees today, this week
   and what needs a look (a clock that still runs after 16 hours, or a stop that came
-  that late and was not corrected).
+  that late and was not corrected). It never says that all is well: it cannot know that
+  a whole day is missing.
 
 The database enforces it: `rpc_kiosk_board` and `rpc_kiosk_visit` leave out what the
 tablet may not show. With `times` the board does hold the clock times of today's shifts:

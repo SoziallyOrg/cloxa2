@@ -35,6 +35,9 @@ import { allPages } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 
 import { approveCorrectionAction, rejectCorrectionAction } from "./actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("manageVragen.heading");
 
 const PAGE_SIZE = 30;
 

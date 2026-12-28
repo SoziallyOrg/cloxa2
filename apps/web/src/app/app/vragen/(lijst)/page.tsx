@@ -29,6 +29,9 @@ import { previewHold } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
 
 import { withdrawCorrectionAction } from "../actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("questions.heading");
 
 const STATUS_LABEL_KEY = {
   pending: "questions.statusPending",

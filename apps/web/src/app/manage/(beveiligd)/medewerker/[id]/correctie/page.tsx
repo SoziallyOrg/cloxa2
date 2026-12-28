@@ -43,6 +43,9 @@ import { plannedEndForOpenShift } from "@/lib/schedule/open-shift";
 import { createClient } from "@/lib/supabase/server";
 
 import { managerCorrectAction } from "../actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("pageTitles.correction");
 
 const DAY_MS = 24 * 3600 * 1000;
 

@@ -11,6 +11,9 @@ import { currentSettings } from "@/lib/manage/settings-form";
 import { createClient } from "@/lib/supabase/server";
 
 import { updateSettingsAction } from "./actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("orgSettings.heading");
 
 /** Owners and admins: retention, offline clocking and the correction window. */
 export default async function ManageSettingsPage() {

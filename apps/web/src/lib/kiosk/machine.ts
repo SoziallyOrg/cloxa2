@@ -43,7 +43,7 @@ export type KioskPhase =
       readonly clockType: KioskClockType;
       /** Brussels wall time of the recorded event, e.g. `08:02`. */
       readonly time: string;
-      /** This stop ended a shift that was forgotten: the real time still has to be said. */
+      /** The shift was forgotten: there is still something to do or to say after this. */
       readonly forgotten: boolean;
     };
 
@@ -153,7 +153,7 @@ export function kioskReducer(phase: KioskPhase, event: KioskEvent): KioskPhase {
             clockType: event.clockType,
             time: event.time,
             forgotten:
-              event.clockType === "clock_out" &&
+              (event.clockType === "clock_out" || event.clockType === "break_end") &&
               phase.day?.notice?.kind === "forgotten",
           }
         : phase;

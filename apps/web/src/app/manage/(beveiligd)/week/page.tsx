@@ -54,6 +54,9 @@ import { loadSchedules } from "@/lib/schedule/batch";
 import { weekRangeLabel } from "@/lib/schedule/week-range";
 import { allPages } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("manageWeek.heading");
 
 const DAY_MS = 24 * 3600 * 1000;
 

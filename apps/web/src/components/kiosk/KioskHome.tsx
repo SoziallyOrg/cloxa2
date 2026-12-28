@@ -337,6 +337,7 @@ export function KioskHome({
             <p className="text-body text-ink-2 lg:text-title-3 lg:font-normal">
               {t("kiosk.pinHint")}
             </p>
+            <p className="text-body text-ink-2">{t("kiosk.pinForgotten")}</p>
           </div>
 
           {error ? <Notice tone="error">{error}</Notice> : null}

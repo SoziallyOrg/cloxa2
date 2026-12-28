@@ -33,6 +33,9 @@ import {
   unpauseKioskAction,
 } from "./actions";
 import { shownDevices } from "./filter";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("manageKiosks.heading");
 
 /** Location (an id) and status. "In gebruik" is the default: no value in the URL. */
 const KIOSKS_SPEC = {

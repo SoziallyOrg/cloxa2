@@ -5,6 +5,9 @@ import { t } from "@cloxa/i18n";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { ConfirmLinkForm } from "@/components/auth/ConfirmLinkForm";
 import { parseConfirmType, parseTokenHash, safeNextPath } from "@/lib/auth/redirects";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("auth.confirm.title");
 
 type SearchParams = Record<string, string | string[] | undefined>;
 

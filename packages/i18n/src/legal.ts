@@ -84,8 +84,8 @@ export interface LegalDocument {
 }
 
 const UPDATED = {
-  updatedIso: "2026-12-11",
-  updatedLabel: "11 december 2026",
+  updatedIso: "2026-12-28",
+  updatedLabel: "28 december 2026",
 } as const;
 
 const company = {
@@ -194,7 +194,8 @@ export const privacyDocument: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Om misbruik te beperken bewaren we een afgeleide code van je IP-adres en e-mailadres (een hash, dus niet leesbaar), ongeveer 24 uur. Ook mislukte pogingen met een kioskcode bewaren we ongeveer 24 uur.",
+            "Om misbruik te beperken bewaren we een afgeleide code van je IP-adres en e-mailadres (een hash, dus niet leesbaar), ongeveer 24 uur.",
+            "Typt iemand een verkeerde kioskcode? Dan staat in het logboek van de organisatie bij welke naam, op welke tablet en wanneer. De code zelf bewaren we niet. Dat logboek bewaren we even lang als de tijdsregistraties.",
             "Onze inlogdienst houdt technische gegevens over het inloggen bij, zoals het tijdstip, het IP-adres en de browser. Die dienen alleen om het inloggen te beveiligen en om storingen op te lossen.",
             "Cookies die nodig zijn om je aangemeld te houden. Je leest er meer over bij “Cookies en gegevens op je toestel”.",
           ],
@@ -274,6 +275,8 @@ export const privacyDocument: LegalDocument = {
           kind: "list",
           items: [
             "Een start, stop of pauze als je even geen verbinding hebt. Zodra er weer verbinding is, sturen we die door en verdwijnt ze van je toestel.",
+            "Een kopie van je klokscherm, zodat je ook zonder verbinding kunt klokken. Ze verdwijnt als je uitlogt.",
+            "Welke antwoorden en wijzigingen je al zag, zodat we ze niet opnieuw als nieuw tonen.",
             "Als de werkgever dat aanzet: je laatste keuze tussen “op locatie” en “thuis”, zodat je die niet elke keer opnieuw moet kiezen.",
           ],
         },
@@ -332,10 +335,7 @@ export const privacyDocument: LegalDocument = {
               "Pilotaanvragen",
               "12 maanden na de aanvraag. Daarna worden ze automatisch verwijderd. Vraag je het eerder, dan verwijderen we je aanvraag eerder.",
             ],
-            [
-              "Afgeleide codes en mislukte pogingen, tegen misbruik",
-              "Ongeveer 24 uur.",
-            ],
+            ["Afgeleide codes tegen misbruik", "Ongeveer 24 uur."],
             [
               "Technische gegevens over het inloggen en de server",
               "Kort, alleen zo lang als nodig is voor de beveiliging en om storingen op te lossen.",
@@ -388,7 +388,7 @@ export const privacyDocument: LegalDocument = {
         },
         {
           kind: "p",
-          text: "We bewaren gegevens in de EU. Als een partij gegevens buiten de EU zou verwerken, zorgen we voor een geldig doorgiftemechanisme en vermelden we dat hier.",
+          text: "De database staat in de EU (Frankfurt). Als een partij gegevens buiten de EU zou verwerken, zorgen we voor een geldig doorgiftemechanisme en vermelden we dat hier.",
         },
       ],
     },
@@ -401,7 +401,7 @@ export const privacyDocument: LegalDocument = {
           items: [
             "Al het verkeer loopt via een beveiligde verbinding (HTTPS).",
             "Elke organisatie ziet alleen haar eigen gegevens.",
-            "Leidinggevenden en beheerders moeten inloggen met een tweede stap (een beveiligingsapp of passkey).",
+            "Leidinggevenden en beheerders moeten inloggen met een tweede stap (een code uit een beveiligingsapp).",
             "Correcties komen bij de registraties, ze vervangen niets. Zo blijft zichtbaar wat er gebeurde.",
           ],
         },
@@ -860,6 +860,10 @@ export interface EmployeeNoticeOptions {
   employer: string;
   /** The telework module is on: staff pick "op locatie" or "thuis" when they start. */
   telework: boolean;
+  /** The student module is on: hours at other employers can be filled in. */
+  student?: boolean;
+  /** The interim module is on: the agency and its reference can be filled in. */
+  interim?: boolean;
 }
 
 /**
@@ -871,17 +875,28 @@ export interface EmployeeNoticeOptions {
  */
 export function employeeNoticeDocument(options: EmployeeNoticeOptions): LegalDocument {
   const recorded = [
-    "Je naam, je statuut (bijvoorbeeld bediende of arbeider), je taal en je rol in Cloxa.",
+    "Je naam, je statuut (bijvoorbeeld bediende of arbeider), je taal en je rol in Cloxa. Ook je personeelsnummer en je e-mailadres, als je werkgever die invult.",
+    "Op welke locaties je werkt.",
     "Je geplande uren.",
     "Je echte registraties: starten, stoppen en pauzes. We bewaren de tijd van de server van Cloxa. Daarnaast bewaren we apart de tijd die je toestel gaf.",
     "Bij een registratie op een kiosk-tablet: welke tablet het was.",
     "Correcties, met de reden die jij of je leidinggevende opgaf. Een correctie komt erbij. De oorspronkelijke registratie blijft zichtbaar.",
     "Een logboek van wat er in de organisatie gebeurde, zoals wie een correctie goedkeurde.",
-    "Een persoonlijke kioskcode, alleen in een afgeleide vorm die niemand kan teruglezen.",
+    "Een persoonlijke kioskcode, alleen in een afgeleide vorm die niemand kan teruglezen. Verkeerde pogingen staan in het logboek, zonder de code zelf.",
   ];
   if (options.telework) {
     recorded.push(
       "Bij het starten kies je of je op de locatie of thuis werkt. Die keuze bewaren we bij je registratie.",
+    );
+  }
+  if (options.student) {
+    recorded.push(
+      "Werk je als student? Dan kan je werkgever ook het aantal uren noteren dat je dit jaar al bij andere werkgevers werkte.",
+    );
+  }
+  if (options.interim) {
+    recorded.push(
+      "Werk je via een uitzendkantoor? Dan kan je werkgever ook de naam van het kantoor en een referentie noteren.",
     );
   }
   return {
@@ -909,6 +924,23 @@ export function employeeNoticeDocument(options: EmployeeNoticeOptions): LegalDoc
         blocks: [{ kind: "list", items: recorded }],
       },
       {
+        id: "wie-ziet",
+        heading: "Wie ziet je gegevens?",
+        blocks: [
+          {
+            kind: "list",
+            items: [
+              "Jij ziet je eigen gegevens.",
+              "Je leidinggevende ziet de gegevens van de mensen op de locaties die hij of zij leidt. De eigenaar en de beheerders zien die van iedereen in de organisatie.",
+              "Hangt er een tablet (kiosk) om te klokken? Iedereen die ervoor staat, ziet de namen van de mensen op die locatie. Je werkgever kiest per tablet of er ook staat wie er werkt of pauze heeft, en hoelang al. Dat kunnen ook collega's en klanten zien.",
+              "Je eigen uren komen op die tablet pas na je pincode in beeld, als je werkgever dat aanzet.",
+              "Je werkgever kan de uren in een bestand opslaan en doorgeven, bijvoorbeeld aan het sociaal secretariaat.",
+              "Cloxa en de bedrijven die voor Cloxa werken, verwerken de gegevens voor je werkgever. Welke dat zijn, staat in de privacyverklaring van Cloxa.",
+            ],
+          },
+        ],
+      },
+      {
         id: "wat-niet",
         heading: "Wat gebeurt er niet?",
         blocks: [
@@ -930,7 +962,7 @@ export function employeeNoticeDocument(options: EmployeeNoticeOptions): LegalDoc
           { kind: "p", text: RETENTION_RECORDS },
           {
             kind: "p",
-            text: `Ga je uit dienst, dan kun je je gegevens nog downloaden tot Cloxa je naam weghaalt. Als een werkgever stopt met Cloxa, kan die werkgever de gegevens nog ${GRACE_DAYS} dagen bekijken en exporteren. Daarna verwijdert Cloxa de namen, en een jaar na het einde van de dienst alles.`,
+            text: `Ga je uit dienst en had je een login, dan kun je je gegevens nog downloaden tot Cloxa je naam weghaalt. Als een werkgever stopt met Cloxa, kan die werkgever de gegevens nog ${GRACE_DAYS} dagen bekijken en exporteren. Daarna verwijdert Cloxa de namen, en een jaar na het einde van de dienst alles.`,
           },
         ],
       },
@@ -941,12 +973,16 @@ export function employeeNoticeDocument(options: EmployeeNoticeOptions): LegalDoc
           {
             kind: "list",
             items: [
-              "Zolang je in dienst bent, zie je je eigen uren in de app onder Uren.",
-              "Onder Instellingen, bij “Download al mijn gegevens”, haal je alles op wat je werkgever via Cloxa over jou bewaart.",
+              "Heb je een login? Zolang je in dienst bent, zie je je eigen uren in de app onder Uren.",
+              "Onder Ik, bij “Download al mijn gegevens”, haal je alles op wat je werkgever via Cloxa over jou bewaart.",
               "Klopt een registratie niet? Vraag een correctie in de app. Je leidinggevende beoordeelt ze.",
               "Verandert een leidinggevende iets aan je registraties, dan zie je dat in de app.",
               "Voor andere vragen over je gegevens, of om je rechten te gebruiken, vraag je het aan je werkgever.",
             ],
+          },
+          {
+            kind: "p",
+            text: "Klok je alleen op de tablet en heb je geen login? Dan heb je dezelfde rechten. Vraag aan je leidinggevende om je uren te tonen of te verbeteren. Wil je al je gegevens? De eigenaar of een beheerder kan ze uit Cloxa halen en aan jou geven. Je werkgever vertelt het je ook als er iets aan je uren verandert.",
           },
           {
             kind: "p",

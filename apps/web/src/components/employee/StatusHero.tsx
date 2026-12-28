@@ -42,7 +42,7 @@ export function StatusHero({ hero, children }: StatusHeroProps) {
       )}
     >
       <KlokTopBar onForest={hero.surface === "forest"} />
-      <div className="relative mx-auto mt-5 flex size-[300px] items-center justify-center">
+      <div className="relative mx-auto mt-5 flex aspect-square w-full max-w-[300px] items-center justify-center">
         <CRing
           progress={hero.progress}
           size={300}
@@ -54,7 +54,8 @@ export function StatusHero({ hero, children }: StatusHeroProps) {
                 : "on-light"
           }
           running={hero.running}
-          className="absolute inset-0"
+          // Smaller than its 300px when the text is enlarged on a small phone.
+          className="absolute inset-0 size-full"
         />
         <div className="relative flex max-w-[10rem] flex-col items-center gap-1 pr-4 text-center">
           <p aria-live="polite" className={cx("text-headline", text)}>

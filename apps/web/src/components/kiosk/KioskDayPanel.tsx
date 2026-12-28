@@ -1,5 +1,3 @@
-import { Check } from "lucide-react";
-
 import { formatBrusselsLongDay, formatBrusselsTime, t } from "@cloxa/i18n";
 
 import type { KioskDay, KioskNotice } from "@/lib/kiosk/day";
@@ -35,7 +33,13 @@ function Rows({
 }
 
 /** What went wrong and who can fix it. The words carry it, the colour only helps. */
-export function KioskNoticeCard({ notice }: { notice: KioskNotice }) {
+export function KioskNoticeCard({
+  notice,
+  onBreak = false,
+}: {
+  notice: KioskNotice;
+  onBreak?: boolean;
+}) {
   return (
     <section
       role="status"
@@ -51,7 +55,7 @@ export function KioskNoticeCard({ notice }: { notice: KioskNotice }) {
       </h2>
       <p className="mt-1 text-body">
         {notice.kind === "forgotten"
-          ? t("kiosk.forgottenBody", {
+          ? t(onBreak ? "kiosk.forgottenPauseBody" : "kiosk.forgottenBody", {
               day: day(notice.since).toLowerCase(),
               time: time(notice.since),
             })
@@ -97,20 +101,8 @@ export function KioskDayPanel({ day: own }: { day: KioskDay }) {
           { label: t("kiosk.weekDays"), value: String(own.weekDays) },
         ]}
       />
-      {own.notice === null ? (
-        <section className={`${CARD} flex items-center gap-4`}>
-          <span
-            aria-hidden="true"
-            className="flex size-12 shrink-0 items-center justify-center rounded-control bg-lime text-forest-deep"
-          >
-            <Check className="size-7" strokeWidth={3} />
-          </span>
-          <div>
-            <h2 className="text-title-3">{t("kiosk.completeTitle")}</h2>
-            <p className="text-body text-ink-2">{t("kiosk.completeBody")}</p>
-          </div>
-        </section>
-      ) : null}
+      {/* The tablet cannot know what is missing, so it never says that all is well. */}
+      <p className="px-1 text-body text-ink-2">{t("kiosk.missingHint")}</p>
     </div>
   );
 }

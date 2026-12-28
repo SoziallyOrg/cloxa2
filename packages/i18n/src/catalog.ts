@@ -39,7 +39,7 @@ export const catalog = {
       },
       safe: {
         title: "Betrouwbaar en veilig",
-        body: "Een correctie komt er altijd bij en laat een spoor na: de oude registratie blijft zichtbaar. Je gegevens staan in de EU. We gebruiken geen vingerafdruk of gezichtsherkenning.",
+        body: "Een correctie komt er altijd bij en laat een spoor na: de oude registratie blijft zichtbaar. De database staat in Frankfurt (EU). We gebruiken geen vingerafdruk of gezichtsherkenning.",
       },
       admin: {
         title: "Minder administratie",
@@ -74,7 +74,7 @@ export const catalog = {
       data: {
         question: "Waar staan mijn gegevens?",
         answer:
-          "In de EU. De database staat bij Supabase in Frankfurt en de website draait op een server van Hostinger in een Europees datacenter. Lees er meer over in de privacyverklaring.",
+          "De database staat bij Supabase in Frankfurt en de website draait op een server van Hostinger in een Europees datacenter. Lees er meer over in de privacyverklaring.",
       },
       secretariat: {
         question: "Kan ik de uren doorgeven aan mijn sociaal secretariaat?",
@@ -194,7 +194,7 @@ export const catalog = {
   },
   clockErrors: {
     invalidTransition:
-      "Dit lukt niet vanuit je huidige status. Vernieuw de pagina en probeer opnieuw.",
+      "Dit lukt niet vanuit je huidige status. Sluit Cloxa, open het opnieuw en probeer nog eens.",
     notAssigned:
       "Je bent niet toegewezen aan deze locatie. Vraag je werkgever om hulp.",
     closed:
@@ -448,10 +448,17 @@ export const catalog = {
     answerError: "Dat lukte niet. Probeer het opnieuw.",
     backTo: "Terug naar {organization}",
   },
+  // Browser tabs that have no fixed heading on the page.
+  pageTitles: {
+    employee: "Medewerker",
+    correction: "Uren verbeteren",
+  },
   mfa: {
     setupTitle: "Extra beveiliging instellen",
     setupIntro:
       "Als beheerder zie je gegevens van je team. Daarom log je ook in met een code uit een app op je telefoon, zoals Google Authenticator of Microsoft Authenticator.",
+    setupInstall:
+      "Heb je nog geen app? Installeer dan eerst Google Authenticator of Microsoft Authenticator. Ze zijn gratis in de Play Store en de App Store.",
     setupStart: "Start met instellen",
     scanStep:
       "Zit je aan een computer? Open de app op je telefoon en scan deze QR-code.",
@@ -460,7 +467,8 @@ export const catalog = {
     openInApp: "Open in je authenticator-app",
     secretLabel: "Lukt het niet? Typ dan deze sleutel over in de app:",
     codeLabel: "Code uit je app",
-    codeHint: "6 cijfers. De code verandert elke 30 seconden.",
+    codeHint:
+      "6 cijfers. De code verandert elke 30 seconden. Staat Cloxa twee keer in je app? Neem dan de nieuwste.",
     setupSubmit: "Bevestig en ga verder",
     setupFailed: "Instellen lukte niet. Probeer het opnieuw.",
     verifyTitle: "Bevestig dat jij het bent",
@@ -480,14 +488,19 @@ export const catalog = {
     },
   },
   kiosk: {
+    appName: "Cloxa kiosk",
     chooseEmployee: "Tik op je naam",
     countWorking: "{count} aan het werk",
     countBreak: "{count} met pauze",
     tileStopped: "Gestopt om {time}",
     workedToday: "vandaag gewerkt",
     weekDays: "Dagen",
-    completeTitle: "Alles is ingevuld",
-    completeBody: "Niets te melden over je laatste 7 dagen.",
+    missingHint:
+      "Klopt er iets niet, of ontbreekt er een dag? Zeg het aan je leidinggevende.",
+    forgottenPauseBody:
+      "Je pauze loopt nog sinds {day} om {time}. Tik op Verder werken. Tik daarna opnieuw op je naam en kies Stop werk.",
+    forgottenPauseDone:
+      "Je klok loopt nog van de vorige keer. Tik opnieuw op je naam en kies Stop werk.",
     forgottenTitle: "Vergeten uit te klokken?",
     forgottenBody:
       "Je klok loopt nog sinds {day} om {time}. Stop eerst je werk. Zeg daarna aan je leidinggevende hoe laat je echt gestopt bent.",
@@ -501,6 +514,7 @@ export const catalog = {
       "Er staat nog niemand op deze locatie. Vraag je leidinggevende om dit in orde te brengen.",
     pinTitle: "Dag {name}, typ\u00a0je\u00a0pincode",
     pinHint: "4 tot 6 cijfers, dan OK.",
+    pinForgotten: "Code vergeten? Vraag je leidinggevende om een nieuwe.",
     pinBack: "Terug",
     backToNames: "Terug naar de namen",
     pinClear: "Wis",
@@ -591,6 +605,8 @@ export const catalog = {
     codeHeading: "Koppelcode voor {name}",
     codeInstruction: "Open op de tablet: {url}",
     codeExpires: "De code werkt één keer, tot {time}.",
+    codeHomeScreen:
+      "Gekoppeld? Zet de pagina dan op het startscherm van de tablet. Zo open je de kiosk later met één tik.",
     lastSeen: "Laatst gezien: {date} om {time}",
     neverSeen: "Nog niet gekoppeld",
     statusActive: "Actief",
@@ -611,13 +627,15 @@ export const catalog = {
       "Iedereen die langs de tablet loopt, ziet het startscherm. Kies wat daar mag staan.",
     displayRosterLabel: "Op het startscherm",
     displayNames: "Alleen de namen",
-    displayStatus: "Namen en wie aan het werk is",
-    displayTimes: "Namen, wie werkt en hoelang al",
+    displayStatus: "Namen en wie werkt of pauze heeft",
+    displayTimes: "Namen, wie werkt of pauze heeft, en hoelang",
+    displayStatusHint:
+      "Ook klanten en collega's zien dan wie er werkt of pauze heeft. Vertel dit vooraf aan je team.",
     displayTimesHint:
       "Ook klanten en collega's zien dan hoelang iemand werkt. Vertel dit vooraf aan je team.",
     displayOwnLabel: "Eigen uren na de pincode",
     displayOwnHint:
-      "De medewerker ziet de eigen uren van vandaag en deze week, en of er iets ontbreekt.",
+      "De medewerker ziet de eigen uren van vandaag en deze week, en of de klok nog liep van een vorige keer.",
     displaySave: "Opslaan",
     revoke: "Intrekken",
     revokeTitle: "{name} intrekken?",

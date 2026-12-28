@@ -25,6 +25,9 @@ import {
 import { createClient } from "@/lib/supabase/server";
 
 import { setScheduleAction } from "./actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("schedule.heading");
 
 const HISTORY_GROUPS: readonly {
   statuses: readonly ScheduleVersionStatus[];

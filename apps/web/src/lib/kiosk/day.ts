@@ -75,7 +75,7 @@ export function tileTime(
 }
 
 export type KioskNotice =
-  /** Still clocked in since long ago: stop first. */
+  /** Still clocked in (or on a break) since long ago: stop first. */
   | { readonly kind: "forgotten"; readonly since: number }
   /** A stop that came far too late and that nobody corrected yet. */
   | { readonly kind: "long"; readonly start: number; readonly end: number };
@@ -129,7 +129,7 @@ export function ownDay(
     weekDays: new Set(week.map((shift) => brusselsDayKey(shift.start))).size,
     notice:
       open !== null && isForgotten(open, now)
-        ? { kind: "forgotten", since: open.start }
+        ? { kind: "forgotten", since: pause?.start ?? open.start }
         : tooLong && tooLong.end !== null
           ? { kind: "long", start: tooLong.start, end: tooLong.end }
           : null,

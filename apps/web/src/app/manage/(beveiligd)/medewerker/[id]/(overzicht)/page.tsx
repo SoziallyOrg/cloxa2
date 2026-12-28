@@ -94,6 +94,9 @@ import {
   setStatuteAction,
   updateEmployeeAction,
 } from "../actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("pageTitles.employee");
 
 const DAY_MS = 24 * 3600 * 1000;
 // The person page lists 14 Brussels days; `?tot=` pages back and forth.

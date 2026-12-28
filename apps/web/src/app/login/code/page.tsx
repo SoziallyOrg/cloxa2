@@ -5,6 +5,9 @@ import { t } from "@cloxa/i18n";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { CodeForm } from "@/components/auth/CodeForm";
 import { verifyCode } from "@/lib/auth/actions/login";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("loginCode.title");
 
 /**
  * Always rendered the same way, with or without a (valid) flow cookie: a

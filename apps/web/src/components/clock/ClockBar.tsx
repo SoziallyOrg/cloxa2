@@ -15,6 +15,11 @@ import { cx } from "../ui/cx";
 import { Notice } from "../ui/Notice";
 import { clockBarModel } from "./clock-bar";
 import { useClockRunner } from "./use-clock-runner";
+import {
+  ClockConfirmation,
+  clockSuccess,
+  type ClockSuccess,
+} from "./ClockConfirmation";
 
 /** The Klok screen has its own big clock: the bar stays away from it. */
 const KLOK_PATH = "/app";
@@ -74,11 +79,33 @@ export function ClockBar({ data }: { data: ClockBarData | null }) {
     data,
     onClock,
   );
-  if (data === null || onClock) return null;
-  return <ClockBarRunner data={data} />;
+  // Here and not in the bar: after a stop the bar is gone before anyone could read it.
+  const [recorded, setRecorded] = useState<ClockSuccess | null>(null);
+  return (
+    <>
+      {data === null || onClock ? null : (
+        <ClockBarRunner data={data} onRecorded={setRecorded} />
+      )}
+      {recorded ? (
+        <ClockConfirmation success={recorded} onDone={() => setRecorded(null)} />
+      ) : null}
+    </>
+  );
 }
 
-function ClockBarRunner({ data }: { data: ClockBarData }) {
+const ACTION = {
+  break_start: "startBreak",
+  break_end: "stopBreak",
+  clock_out: "stopWork",
+} as const;
+
+function ClockBarRunner({
+  data,
+  onRecorded,
+}: {
+  data: ClockBarData;
+  onRecorded: (success: ClockSuccess) => void;
+}) {
   const { now, online, queue, error, setError, messages, setMessages, run } =
     useClockRunner({
       employeeId: data.employeeId,
@@ -127,8 +154,10 @@ function ClockBarRunner({ data }: { data: ClockBarData }) {
   ) {
     if (pending !== null) return;
     setPending(kind);
-    await run(type);
+    const result = await run(type);
     setPending(null);
+    if (result && result !== "cancelled")
+      onRecorded(clockSuccess(ACTION[type], result));
   }
 
   return (

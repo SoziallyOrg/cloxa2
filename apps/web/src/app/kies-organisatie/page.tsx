@@ -17,6 +17,9 @@ import {
 import { requireSignedIn } from "@/lib/auth/context";
 import { loadPendingInvitations } from "@/lib/auth/pending-invitations";
 import { createClient } from "@/lib/supabase/server";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("chooseOrg.title");
 
 const ROLE_KEY: Record<string, CatalogKey> = {
   owner: "manageTeam.roleOwner",

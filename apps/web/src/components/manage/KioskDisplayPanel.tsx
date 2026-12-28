@@ -78,9 +78,15 @@ export function KioskDisplayPanel({
         <Field
           id="kiosk-roster-view"
           label={t("manageKiosks.displayRosterLabel")}
-          {...(rosterView === "times"
-            ? { hint: t("manageKiosks.displayTimesHint") }
-            : {})}
+          {...(rosterView === "names"
+            ? {}
+            : {
+                hint: t(
+                  rosterView === "times"
+                    ? "manageKiosks.displayTimesHint"
+                    : "manageKiosks.displayStatusHint",
+                ),
+              })}
         >
           <Select
             value={rosterView}

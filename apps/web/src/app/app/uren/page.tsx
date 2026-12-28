@@ -36,6 +36,9 @@ import {
   weekRangeLabel,
 } from "@/lib/schedule/week-range";
 import { createClient } from "@/lib/supabase/server";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("hours.heading");
 
 type EmployeeArea = Awaited<ReturnType<typeof requireEmployeeArea>>;
 

@@ -13,6 +13,9 @@ import { TaskCard, TaskSection } from "@/components/ui/TaskCards";
 import { requireEmployeeArea } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("bottomNav.me");
 
 /** `/app/instellingen`: account, then security, one's own data and sign-out, each with labelled actions. */
 export default async function EmployeeSettingsPage() {

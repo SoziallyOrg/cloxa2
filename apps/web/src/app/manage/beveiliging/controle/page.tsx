@@ -8,6 +8,9 @@ import { MfaHelp } from "@/components/auth/MfaHelp";
 import { SessionActions } from "@/components/auth/SessionActions";
 import { verifyTotp } from "@/lib/auth/actions/mfa";
 import { hasVerifiedTotp, requirePrivilegedRole } from "@/lib/auth/context";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("mfa.verifyTitle");
 
 export default async function MfaVerifyPage() {
   const context = await requirePrivilegedRole();

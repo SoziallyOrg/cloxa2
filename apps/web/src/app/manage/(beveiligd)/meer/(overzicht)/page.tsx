@@ -20,6 +20,9 @@ import { PageContent } from "@/components/ui/PageContent";
 import { TaskCard, TaskSection } from "@/components/ui/TaskCards";
 import { requireManager } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("manageMore.heading");
 
 /** Meer: a directory of tasks in named sections, not a settings list. */
 export default async function ManageMeerPage() {

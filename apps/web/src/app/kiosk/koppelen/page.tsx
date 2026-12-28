@@ -5,6 +5,9 @@ import { PairForm } from "@/components/kiosk/PairForm";
 import { Heading } from "@/components/ui/Heading";
 
 import { pairKioskAction } from "./actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("kiosk.pairTitle");
 
 /** Pairing a tablet: one big field for the code the admin got in `/manage`. */
 export default function KioskPairPage() {

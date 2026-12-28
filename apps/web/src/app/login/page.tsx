@@ -8,6 +8,9 @@ import { LoginForm } from "@/components/auth/LoginForm";
 import { ClearShellCache } from "@/components/offline/ShellWorker";
 import { getAuthContext } from "@/lib/auth/context";
 import { safeNextPath } from "@/lib/auth/redirects";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("login.title");
 
 export default async function LoginPage({
   searchParams,

@@ -15,6 +15,9 @@ import { previewHold } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
 
 import { setModuleConfigAction, setModuleEnabledAction } from "../actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("modules.heading");
 
 /** One module: the switch and its settings (if it has any), with what it does beside them. */
 export default async function ManageModuleDetailPage({

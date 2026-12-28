@@ -340,7 +340,11 @@ export function KioskScreen({ place, serverNow, employees }: KioskScreenProps) {
         </p>
         {phase.forgotten ? (
           <p className="max-w-2xl text-title-3 font-normal">
-            {t("kiosk.forgottenDone")}
+            {t(
+              phase.clockType === "clock_out"
+                ? "kiosk.forgottenDone"
+                : "kiosk.forgottenPauseDone",
+            )}
           </p>
         ) : null}
         <div className="w-full max-w-sm">
@@ -404,7 +408,7 @@ export function KioskScreen({ place, serverNow, employees }: KioskScreenProps) {
               {status}
             </div>
             {day === null ? null : day.notice?.kind === "forgotten" ? (
-              <KioskNoticeCard notice={day.notice} />
+              <KioskNoticeCard notice={day.notice} onBreak={day.onBreak} />
             ) : day.workedMs > 0 ? (
               <BigFigure value={formatBarTime(day.workedMs)}>
                 {t("kiosk.workedToday")}
