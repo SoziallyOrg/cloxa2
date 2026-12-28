@@ -34,3 +34,26 @@ updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
         applies-to: version-updates
+  # The Node image of the Dockerfile. A new major is a decision (LTS), not an update.
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps"
+    labels:
+      - "dependencies"
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+  # The Caddy image on the server.
+  - package-ecosystem: "docker-compose"
+    directory: "/deploy"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps"
+    labels:
+      - "dependencies"
