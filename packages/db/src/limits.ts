@@ -25,6 +25,9 @@ export const ORG_SETTING_BOUNDS = {
   correctionMaxAgeDays: { min: 1, max: 365 },
 } as const;
 
+/** How far back a last day in service may lie, mirrored from `private.offboard_employee`. */
+export const MAX_LAST_DAY_AGE_DAYS = 366;
+
 /**
  * Correction window (days) when `correction_max_age_days` was never set,
  * mirrored from `private.correction_max_age_days`.

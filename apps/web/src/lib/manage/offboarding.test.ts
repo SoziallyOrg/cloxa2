@@ -21,6 +21,7 @@ describe("offboardConfirmLines", () => {
         organizationName: "Bakkerij Peeters",
         pendingRequests: 0,
         hasLogin: true,
+        hasOpenInvitation: false,
         hasPin: true,
         retentionYears: 7,
       }),
@@ -42,6 +43,7 @@ describe("offboardConfirmLines", () => {
       organizationName: "Bakkerij Peeters",
       pendingRequests: 0,
       hasLogin: false,
+      hasOpenInvitation: false,
       hasPin: false,
       retentionYears: 5,
     }).map((line) => line.key);
@@ -49,6 +51,21 @@ describe("offboardConfirmLines", () => {
     expect(keys).not.toContain("manageEmployee.offboardConsequenceExport");
     expect(keys).not.toContain("manageEmployee.offboardConsequencePin");
     expect(keys[0]).toBe("manageEmployee.offboardConsequenceClock");
+  });
+
+  it("says that an invitation nobody accepted is withdrawn", () => {
+    const text = render(
+      offboardConfirmLines({
+        name: "Els",
+        organizationName: "Bakkerij Peeters",
+        pendingRequests: 0,
+        hasLogin: false,
+        hasOpenInvitation: true,
+        hasPin: false,
+        retentionYears: 5,
+      }),
+    );
+    expect(text[0]).toBe("De open uitnodiging wordt ingetrokken.");
   });
 
   it("asks to decide open requests first, in the singular and the plural", () => {
@@ -59,6 +76,7 @@ describe("offboardConfirmLines", () => {
           organizationName: "Bakkerij Peeters",
           pendingRequests,
           hasLogin: false,
+          hasOpenInvitation: false,
           hasPin: false,
           retentionYears: 5,
         }),
@@ -78,6 +96,7 @@ describe("offboardConfirmLines", () => {
       organizationName: "Bakkerij Peeters",
       pendingRequests: 0,
       hasLogin: false,
+      hasOpenInvitation: false,
       hasPin: false,
       retentionYears: 2,
     }).find((line) => line.key === "manageEmployee.offboardConsequenceRetention");
@@ -117,6 +136,9 @@ describe("mapOffboardError", () => {
     );
     expect(mapOffboardError(rpc("left_at_before_last_event"))).toBe(
       "manageEmployee.errorLeftAtBeforeLastEvent",
+    );
+    expect(mapOffboardError(rpc("invalid_left_at"))).toBe(
+      "manageEmployee.errorLeftAtInvalid",
     );
     expect(mapOffboardError(rpc("open_shift"))).toBe("manageEmployee.errorOpenShift");
     expect(mapOffboardError(new Error("boom"))).toBe("manageEmployee.errorGeneric");
