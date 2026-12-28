@@ -13,6 +13,11 @@
  * only in a site-filtered export, on a day the person also worked at a site
  * outside the export. The plan has no site, so comparing it with part of the
  * day would show a false shortfall. Every v2 export made before still parses.
+ *
+ * Counting (ADR 020): instants are exact, durations are whole minutes, the
+ * difference of the minutes shown. A shift that is still open has null durations
+ * and its day a null `deviation_ms`. Exports made before that have durations to
+ * the millisecond and count an open shift up to its last event; they still parse.
  */
 import { hasControlCharacter, MODULE_IDS } from "@cloxa/modules";
 import { z } from "zod";
@@ -28,16 +33,17 @@ const day = z.iso.date();
 const instant = z.iso.datetime();
 const localInstant = z.iso.datetime({ offset: true });
 
-export const exportShiftSchema = z.strictObject({
+const shiftShape = z.strictObject({
   site_id: z.uuid(),
   site_name: z.string(),
   start_utc: instant,
   end_utc: instant.nullable(),
   start_local: localInstant,
   end_local: localInstant.nullable(),
-  break_ms: int,
-  gross_ms: int,
-  net_ms: int,
+  /** The three durations are null together, and only while the shift is open. */
+  break_ms: int.nullable(),
+  gross_ms: int.nullable(),
+  net_ms: int.nullable(),
   /** A correction added, moved or removed an event of this shift. */
   edited: z.boolean(),
   /** Still running (no clock-out yet) when the export was made. */
@@ -45,12 +51,26 @@ export const exportShiftSchema = z.strictObject({
   /** Crosses midnight in Brussels; the shift belongs to the day it started. */
   overnight: z.boolean(),
 });
+const durationsOrOpen = (shift: {
+  open: boolean;
+  break_ms: number | null;
+  gross_ms: number | null;
+  net_ms: number | null;
+}) => {
+  const empty = [shift.break_ms, shift.gross_ms, shift.net_ms].filter(
+    (value) => value === null,
+  ).length;
+  return empty === 0 || (empty === 3 && shift.open);
+};
+const DURATIONS_MESSAGE = "only an open shift leaves its durations empty";
+
+export const exportShiftSchema = shiftShape.refine(durationsOrOpen, DURATIONS_MESSAGE);
 export type ExportShift = z.output<typeof exportShiftSchema>;
 
 /** v2: a v1 shift plus the corrections that touched it (approved ones, sorted by request time). */
-export const exportShiftV2Schema = exportShiftSchema.extend({
-  correction_ids: z.array(z.uuid()),
-});
+export const exportShiftV2Schema = shiftShape
+  .extend({ correction_ids: z.array(z.uuid()) })
+  .refine(durationsOrOpen, DURATIONS_MESSAGE);
 export type ExportShiftV2 = z.output<typeof exportShiftV2Schema>;
 
 export const CORRECTION_EVENT_TYPES = [
@@ -132,9 +152,10 @@ export const exportRowSchema = z.strictObject({
   employee_name: z.string(),
   shifts: z.array(exportShiftSchema),
   planned_ms: int,
+  /** Finished shifts only. */
   worked_net_ms: int,
-  /** worked_net_ms - planned_ms. Factual, no judgement. */
-  deviation_ms: int,
+  /** worked_net_ms - planned_ms. Factual, no judgement. Null while a shift of the day is open. */
+  deviation_ms: int.nullable(),
   edited: z.boolean(),
   modules: exportRowModulesSchema.optional(),
 });
@@ -144,8 +165,6 @@ export const exportRowV2Schema = exportRowSchema.extend({
   shifts: z.array(exportShiftV2Schema),
   /** Null: not comparable, the person also worked at a site outside the export. */
   planned_ms: int.nullable(),
-  /** Null exactly when `planned_ms` is. */
-  deviation_ms: int.nullable(),
 });
 export type ExportRowV2 = z.output<typeof exportRowV2Schema>;
 
@@ -188,11 +207,14 @@ export const exportContentV2Schema = z
   .superRefine((content, ctx) => {
     content.rows.forEach((row, index) => {
       const plannedNull = row.planned_ms === null;
-      if (plannedNull !== (row.deviation_ms === null)) {
+      const open = row.shifts.some((shift) => shift.open);
+      if (
+        plannedNull ? row.deviation_ms !== null : row.deviation_ms === null && !open
+      ) {
         ctx.addIssue({
           code: "custom",
           path: ["rows", index, "deviation_ms"],
-          message: "planned_ms and deviation_ms are null together",
+          message: "deviation_ms is null with planned_ms, or while a shift is open",
         });
       } else if (plannedNull && content.site_ids === null) {
         ctx.addIssue({
