@@ -2,20 +2,21 @@
  * What the correction wizard has so far, in words: the facts of its summary and the
  * "was / wordt" the other side will decide on. Pure.
  */
-import { brusselsDayKey } from "@cloxa/domain";
 import { formatBrusselsTime, t, type CatalogKey } from "@cloxa/i18n";
 
 import {
   addInstants,
   addSummaryKey,
   adjustedInstant,
+  chosenRemoval,
   describeInstant,
   describeMoment,
+  describeSpan,
   isPairChoice,
   type CorrectionFormState,
   type CorrectionTargetOption,
 } from "./form";
-import { eventLabel, KIND_KEYS } from "./labels";
+import { eventLabel, KIND_KEYS, REMOVE_KEYS, REMOVED_KEYS } from "./labels";
 
 export interface CorrectionFact {
   readonly labelKey: CatalogKey;
@@ -41,21 +42,24 @@ const targetOf = ({ state, targets }: Pick<SummaryInput, "state" | "targets">) =
 const timeOf = (target: CorrectionTargetOption) =>
   formatBrusselsTime(new Date(target.occurredAtIso));
 
-/** The new time of an "adjust", with its day when that is not the registration's own. */
-function newTimeOf(
-  state: CorrectionFormState,
-  target: CorrectionTargetOption | undefined,
-): string | null {
-  if (!target) return state.time || null;
-  const instant = adjustedInstant(state, target);
-  return instant
-    ? describeInstant(instant, brusselsDayKey(Date.parse(target.occurredAtIso)))
-    : null;
+/** The new time of an "adjust", with its day when that is not the chosen one. */
+function newTimeOf(input: SummaryInput): string | null {
+  const { state, targets } = input;
+  if (!targetOf(input)) return state.time || null;
+  const instant = adjustedInstant(state, targets);
+  return instant ? describeInstant(instant, state.date) : null;
 }
 
 function momentOf(input: SummaryInput): string | null {
   const { state } = input;
   if (state.kind !== "add") {
+    const removal = chosenRemoval(state, input.targets);
+    if (removal && removal.kind !== "moment") {
+      return t("correctionForm.removeOption", {
+        what: t(REMOVE_KEYS[removal.kind]),
+        range: describeSpan(removal.events, state.date),
+      });
+    }
     const target = targetOf(input);
     return target
       ? describeMoment(eventLabel(target.type), timeOf(target), target.dayLabel)
@@ -71,9 +75,13 @@ function momentOf(input: SummaryInput): string | null {
 
 /** The facts in the order the wizard asks for them. */
 export function correctionFacts(
-  input: SummaryInput & { readonly dayLabel: string | null },
+  input: SummaryInput & {
+    readonly dayLabel: string | null;
+    /** `add` with more than one site to choose from: the one it goes to, or `null`. */
+    readonly siteName?: string | null | undefined;
+  },
 ): CorrectionFact[] {
-  const { state, manager, dayLabel } = input;
+  const { state, manager, dayLabel, siteName } = input;
   const facts: CorrectionFact[] = [
     {
       labelKey: "correctionForm.summaryKind",
@@ -103,8 +111,11 @@ export function correctionFacts(
   if (state.kind === "adjust") {
     facts.push({
       labelKey: "correctionForm.summaryNewTime",
-      value: newTimeOf(state, targetOf(input)),
+      value: newTimeOf(input),
     });
+  }
+  if (state.kind === "add" && siteName !== undefined) {
+    facts.push({ labelKey: "manageCorrection.siteLabel", value: siteName });
   }
   const reason = state.reason.trim();
   facts.push({
@@ -132,10 +143,18 @@ export function correctionChange(input: SummaryInput): CorrectionChange | null {
   const target = targetOf(input);
   if (!target || state.kind === null) return null;
   const label = eventLabel(target.type);
-  const was = timeOf(target);
+  const was = describeInstant(new Date(target.occurredAtIso), state.date);
   if (state.kind === "remove") {
-    return { label, was, willBe: t("questions.willBeRemoved") };
+    const removal = chosenRemoval(state, input.targets);
+    const willBe = t("questions.willBeRemoved");
+    return removal && removal.kind !== "moment"
+      ? {
+          label: t(REMOVED_KEYS[removal.kind]),
+          was: describeSpan(removal.events, state.date),
+          willBe,
+        }
+      : { label, was, willBe };
   }
-  const willBe = newTimeOf(state, target);
+  const willBe = newTimeOf(input);
   return willBe ? { label, was, willBe } : null;
 }

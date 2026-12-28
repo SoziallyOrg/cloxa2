@@ -31,6 +31,31 @@ export function earliestTargetMs(
   return earliest;
 }
 
+/**
+ * The moment a request is about, or null when nothing in it is known. A changed
+ * time counts as well as the old one: a stop forgotten on Friday and given on
+ * Monday is about Friday, where the rest of the shift is.
+ */
+export function requestAnchorMs(
+  request: {
+    readonly kind: string;
+    readonly target_event_ids: readonly string[];
+    readonly proposed: unknown;
+  },
+  occurredAtById: ReadonlyMap<string, string>,
+): number | null {
+  const { events = [] } = (request.proposed ?? {}) as {
+    events?: readonly { occurred_at?: string }[];
+  };
+  const proposed = events.flatMap((event) =>
+    event.occurred_at ? [Date.parse(event.occurred_at)] : [],
+  );
+  if (request.kind === "add") return proposed[0] ?? null;
+  const target = earliestTargetMs(request.target_event_ids, occurredAtById);
+  if (target === null || request.kind !== "adjust") return target;
+  return Math.min(target, ...proposed);
+}
+
 export interface WindowSpan {
   readonly employeeId: string;
   readonly fromMs: number;

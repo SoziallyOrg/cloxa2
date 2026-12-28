@@ -58,6 +58,11 @@ export function RequestCard({
           <p className="text-subhead text-ink-2">
             {request.dayLabel} · {request.kindLabel}
           </p>
+          {request.siteName ? (
+            <p className="text-subhead text-ink-2">
+              {t("manageVragen.siteLine", { site: request.siteName })}
+            </p>
+          ) : null}
           {request.actorLine ? (
             <p className="text-caption text-ink-2">{request.actorLine}</p>
           ) : null}
@@ -101,6 +106,8 @@ export function RequestCard({
           </span>
         </div>
       </div>
+
+      {request.removes ? <p className="text-subhead">{request.removes}</p> : null}
 
       {request.resultingShiftLabel ? (
         <p className="text-subhead text-ink-2">

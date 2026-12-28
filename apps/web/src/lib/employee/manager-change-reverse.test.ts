@@ -4,10 +4,22 @@ import { reverseOfManagerChange, type ReverseInput } from "./manager-change-reve
 
 // Late September 2026 is CEST (UTC+2): 06:00Z is 08:00 in Brussels.
 const DAY = "2026-09-29";
-const days = (...ids: string[]): ReverseInput["days"] => [
-  { key: DAY, targets: ids.map((id) => ({ id })) },
+type Target = ReverseInput["days"][number]["targets"][number];
+const days = (...targets: Target[]): ReverseInput["days"] => [
+  { key: DAY, targets },
   { key: "2026-09-28", targets: [] },
 ];
+const target = (id: string, type: Target["type"], time: string): Target => ({
+  id,
+  type,
+  occurredAtIso: `2026-09-29T${time}:00Z`,
+});
+const written = (event: Target) => ({
+  id: event.id,
+  type: event.type,
+  occurredAt: event.occurredAtIso,
+  supersedesEventId: null,
+});
 
 describe("reverseOfManagerChange", () => {
   it("adjust: adjusts the manager's event back to the old time", () => {
@@ -22,7 +34,7 @@ describe("reverseOfManagerChange", () => {
           supersedesEventId: "old",
         },
       ],
-      days: days("new"),
+      days: days(target("new", "clock_out", "15:30")),
     });
     expect(result).toEqual({
       step: 3,
@@ -49,10 +61,31 @@ describe("reverseOfManagerChange", () => {
           supersedesEventId: "old",
         },
       ],
-      days: days("new"),
+      days: days(target("new", "clock_out", "21:30")),
     });
     // 00:30 on the 30th (Brussels) vs the new event at 23:30 on the 29th.
     expect(result).toMatchObject({ time: "00:30", dayOffset: 1, targetEventId: "new" });
+  });
+
+  it("adjust: counts from the shift's day for the end of a night shift", () => {
+    const result = reverseOfManagerChange({
+      kind: "adjust",
+      oldEvents: [{ id: "old", type: "clock_out", occurredAt: "2026-09-30T03:12:00Z" }],
+      newEvents: [
+        {
+          id: "new",
+          type: "clock_out",
+          occurredAt: "2026-09-30T04:00:00Z",
+          supersedesEventId: "old",
+        },
+      ],
+      days: days({
+        id: "new",
+        type: "clock_out",
+        occurredAtIso: "2026-09-30T04:00:00Z",
+      }),
+    });
+    expect(result).toMatchObject({ date: DAY, time: "05:12", dayOffset: 1 });
   });
 
   it("add: removes the one event the manager added", () => {
@@ -67,7 +100,7 @@ describe("reverseOfManagerChange", () => {
           supersedesEventId: null,
         },
       ],
-      days: days("added"),
+      days: days(target("added", "clock_in", "06:00")),
     });
     expect(result).toMatchObject({
       step: 3,
@@ -75,6 +108,55 @@ describe("reverseOfManagerChange", () => {
       date: DAY,
       targetEventId: "added",
     });
+  });
+
+  const shift = [
+    target("in", "clock_in", "06:00"),
+    target("bs", "break_start", "10:00"),
+    target("be", "break_end", "10:30"),
+    target("out", "clock_out", "14:00"),
+  ];
+
+  it("add: removes the pause or the shift the manager added as a pair", () => {
+    expect(
+      reverseOfManagerChange({
+        kind: "add",
+        oldEvents: [],
+        // The rows come in no useful order.
+        newEvents: [written(shift[2]!), written(shift[1]!)],
+        days: days(...shift),
+      }),
+    ).toMatchObject({ step: 3, kind: "remove", date: DAY, targetEventId: "bs" });
+
+    const pair = [shift[0]!, shift[3]!];
+    expect(
+      reverseOfManagerChange({
+        kind: "add",
+        oldEvents: [],
+        newEvents: pair.map(written),
+        days: days(...pair),
+      }),
+    ).toMatchObject({ step: 3, kind: "remove", date: DAY, targetEventId: "in" });
+  });
+
+  it("add: asks the real time of a stop that cannot go on its own", () => {
+    expect(
+      reverseOfManagerChange({
+        kind: "add",
+        oldEvents: [],
+        newEvents: [written(shift[3]!)],
+        days: days(...shift),
+      }),
+    ).toMatchObject({ step: 2, kind: "adjust", date: DAY, targetEventId: "out" });
+    // The newest registration of all can.
+    expect(
+      reverseOfManagerChange({
+        kind: "add",
+        oldEvents: [],
+        newEvents: [written(shift[3]!)],
+        days: days(...shift.slice(0, 3), { ...shift[3]!, last: true }),
+      }),
+    ).toMatchObject({ step: 3, kind: "remove", targetEventId: "out" });
   });
 
   it("remove: adds the old time back (one event)", () => {
@@ -140,19 +222,14 @@ describe("reverseOfManagerChange", () => {
   });
 
   it("gives up (null) when it cannot be one simple request", () => {
-    const written = (id: string, supersedes: string | null) => ({
-      id,
-      type: "clock_in",
-      occurredAt: "2026-09-29T06:00:00Z",
-      supersedesEventId: supersedes,
-    });
-    // Two events added: the form removes one at a time.
+    const first = target("a", "clock_in", "06:00");
+    // Two events that are no pause or shift together.
     expect(
       reverseOfManagerChange({
         kind: "add",
         oldEvents: [],
-        newEvents: [written("a", null), written("b", null)],
-        days: days("a", "b"),
+        newEvents: [written(shift[0]!), written(shift[1]!)],
+        days: days(...shift),
       }),
     ).toBeNull();
     // The manager's event is not selectable any more (changed again, or out of the window).
@@ -160,7 +237,7 @@ describe("reverseOfManagerChange", () => {
       reverseOfManagerChange({
         kind: "add",
         oldEvents: [],
-        newEvents: [written("a", null)],
+        newEvents: [written(first)],
         days: days(),
       }),
     ).toBeNull();

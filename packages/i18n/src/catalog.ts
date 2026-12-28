@@ -297,6 +297,16 @@ export const catalog = {
     summaryAddShiftPair: "Ik vergat een hele dienst te registreren",
     kindAdjust: "Een tijd klopt niet",
     kindRemove: "Deze registratie hoort er niet bij",
+    // What can go: one press, a pause (start and end) or everything of one shift.
+    removeLabel: "Wat moet weg?",
+    removeBreak: "Deze pauze",
+    removeShift: "Deze dienst helemaal",
+    removeOption: "{what}: {range}",
+    removedBreak: "Pauze",
+    removedShift: "Hele dienst",
+    // The database takes at most 10 registrations in one request.
+    removeTooLong:
+      "De dienst van {range} heeft meer dan 10 registraties. Die kan niet in één keer weg. Vraag eerst om een paar pauzes te verwijderen. Is dat goedgekeurd? Vraag dan om de hele dienst te verwijderen.",
     step2Title: "Welk moment?",
     step2TitleRemove: "Welke registratie?",
     eventTypeLabel: "Wat gebeurde er?",
@@ -309,12 +319,11 @@ export const catalog = {
     startTimeLabel: "Begintijd",
     endTimeLabel: "Eindtijd",
     dayOffsetLabel: "Op welke dag?",
-    sameDay: "Dezelfde dag",
-    nextDay: "Volgende dag",
-    previousDay: "Dag ervoor",
-    endDayLabel: "Eindigt het op een andere dag?",
+    // The day after the shift's first day: "zaterdag 26 december (na middernacht)".
+    dayAfterMidnight: "{day} (na middernacht)",
+    endDayLabel: "Op welke dag eindigt het?",
     endBeforeStart:
-      "De eindtijd moet na de begintijd liggen. Eindigt het de volgende dag? Kies dan Volgende dag.",
+      "De eindtijd moet na de begintijd liggen. Eindigt het na middernacht? Kies dan de volgende dag.",
     dayTitle: "Welke dag?",
     today: "Vandaag",
     yesterday: "Gisteren",
@@ -327,8 +336,9 @@ export const catalog = {
     targetOptionOtherDay: "{type} om {time} ({day})",
     noTargets: "Er zijn geen registraties op deze dag om te kiezen.",
     noDaysWithHours: "Er zijn geen dagen met uren om te kiezen.",
-    afterHint: "Je eindtijd is na {time}.",
-    mustBeAfter: "Je eindtijd moet na {time} liggen. Dat is je vorige registratie.",
+    afterHint: "Je eindtijd is na {day} {time}.",
+    mustBeAfter:
+      "Je eindtijd moet na {day} {time} liggen. Dat is je vorige registratie.",
     step3Title: "Waarom?",
     reasonLabel: "Reden",
     reasonHint: "Geen medische details. Dit is niet verplicht.",
@@ -352,7 +362,10 @@ export const catalog = {
       "Deze tijd ligt te ver in het verleden om er nog een vraag over te stellen.",
     inFuture: "Deze tijd ligt in de toekomst.",
     invalidSequence: "Deze wijziging past niet bij je andere uren. Kijk de tijden na.",
-    tooManyPending: "Je hebt al te veel vragen in behandeling.",
+    timeConflict:
+      "Op dat moment staat al een andere registratie. Kies een andere tijd.",
+    tooManyPending:
+      "Je hebt al te veel vragen in behandeling. Wacht op een antwoord, of trek een vraag in bij Vragen.",
     rateLimited: "Je stelde veel vragen na elkaar. Probeer het over een uur opnieuw.",
     toQuestions: "Naar mijn vragen",
     doneTitle: "Verstuurd",
@@ -752,6 +765,8 @@ export const catalog = {
     summaryAddBreakPair: "Een pauze ontbreekt",
     summaryAddShiftPair: "Een hele dienst ontbreekt",
     siteLabel: "Locatie",
+    removeTooLong:
+      "De dienst van {range} heeft meer dan 10 registraties. Die kan niet in één keer weg. Verwijder eerst een paar pauzes en daarna de hele dienst.",
     reasonLabel: "Reden",
     reasonRequired: "verplicht",
     reasonHint:
@@ -837,6 +852,14 @@ export const catalog = {
     kindAdd: "Vergeten te klokken",
     kindAdjust: "Tijd aanpassen",
     kindRemove: "Registratie verwijderen",
+    kindRemoveBreak: "Pauze verwijderen",
+    kindRemoveShift: "Hele dienst verwijderen",
+    // What a removal takes away, in full: the day and the times.
+    removes: "Dit verdwijnt op {day}: {what}.",
+    removesBreak: "de pauze {range}",
+    removesShift: "de hele dienst {range}",
+    removesShiftBreaks: "de hele dienst {range}, met pauze {breaks}",
+    siteLine: "Locatie: {site}",
     eventTypeClockIn: "Gestart met werken",
     eventTypeClockOut: "Gestopt met werken",
     eventTypeBreakStart: "Pauze begonnen",
@@ -868,7 +891,9 @@ export const catalog = {
       "Dit is je eigen vraag. Een andere leidinggevende of beheerder behandelt ze.",
     errorStale:
       "Deze vraag past niet meer bij de registraties van die dag (misschien al aangepast). Weiger ze met een korte reden.",
-    // Prefilled in the reject sheet after one of the two errors above.
+    errorConflict:
+      "Op dat moment staat al een registratie. Waarschijnlijk is dit al aangepast. Weiger de vraag met een korte reden.",
+    // Prefilled in the reject sheet after one of the three errors above.
     rejectNotePrefill: "Al aangepast door je leidinggevende",
     // Shown above the list after a decision; the request itself is gone by then.
     approvedNotice: "Goedgekeurd: {name}, {day}.",
@@ -887,6 +912,8 @@ export const catalog = {
       "Deze medewerker is uit dienst. Alleen uren tot de laatste werkdag kunnen nog aangepast worden. Je kunt de vraag weigeren.",
     errorOpenShift:
       "Na deze aanpassing staat er nog een dienst open. Iemand die uit dienst is, kan geen open dienst hebben. Je kunt de vraag weigeren.",
+    errorSiteInactive:
+      "De locatie van deze vraag is niet meer actief. Goedkeuren kan daarom niet meer. Weiger de vraag met een korte reden.",
     errorAlreadyDecided: "Deze vraag is intussen al behandeld. Vernieuw de pagina.",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",
   },

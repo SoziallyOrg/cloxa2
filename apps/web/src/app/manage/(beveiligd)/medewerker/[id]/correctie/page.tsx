@@ -35,7 +35,7 @@ import {
   type ReturnPlace,
 } from "@/lib/manage/correction-link";
 import { overviewLabel } from "@/lib/manage/overviews";
-import { earliestTargetMs } from "@/lib/manage/request-batch";
+import { requestAnchorMs } from "@/lib/manage/request-batch";
 import { mondayOf, weekParam } from "@/lib/manage/week";
 import { CLOCK_EVENT_COLUMNS, clockEventFromRow } from "@/lib/modules/events";
 import { previewHold } from "@/lib/preview";
@@ -75,14 +75,8 @@ async function pendingRequestIdForDay(
     for (const row of targets ?? []) targetTimes.set(row.id, row.occurred_at);
   }
   for (const row of rows) {
-    const proposed = (row.proposed ?? {}) as { events?: { occurred_at?: string }[] };
-    const anchor =
-      row.kind === "add"
-        ? proposed.events?.[0]?.occurred_at
-          ? Date.parse(proposed.events[0].occurred_at)
-          : null
-        : earliestTargetMs(row.target_event_ids, targetTimes);
-    if (brusselsDayKey(anchor ?? Date.parse(row.created_at)) === date) return row.id;
+    const anchor = requestAnchorMs(row, targetTimes) ?? Date.parse(row.created_at);
+    if (brusselsDayKey(anchor) === date) return row.id;
   }
   return null;
 }
@@ -230,10 +224,11 @@ export default async function ManagerCorrectionPage({
 
   // A forgotten clock-out: start at the time, with the planned end proposed
   // when the schedule has one (and it is not in the future).
-  let date = prefill.date;
+  const date = prefill.date;
   let initial: Partial<CorrectionFormState> = {};
   if (prefill.forgotClockOut && date !== null) {
     let time = "";
+    let dayOffset: CorrectionFormState["dayOffset"] = null;
     const open =
       deriveShifts(effective).find(
         (shift) => shift.open && brusselsDayKey(shift.start) === date,
@@ -251,11 +246,12 @@ export default async function ManagerCorrectionPage({
       }));
       const plannedEnd = plannedEndForOpenShift(open.start, blocks);
       if (plannedEnd !== null && plannedEnd <= now) {
-        date = brusselsDayKey(plannedEnd);
+        // The day stays the one the shift started on; a night shift ends the day after.
+        dayOffset = brusselsDayKey(plannedEnd) === date ? 0 : 1;
         time = formatBrusselsTime(new Date(plannedEnd));
       }
     }
-    initial = { step: 2, kind: "add", eventType: "clock_out", date, time };
+    initial = { step: 2, kind: "add", eventType: "clock_out", date, time, dayOffset };
   }
 
   const days = correctionDays({
@@ -329,7 +325,8 @@ export default async function ManagerCorrectionPage({
         ) : null
       }
       siteId={siteId ?? siteRows[0]!.id}
-      manager={{ employeeName: employee.display_name, sites: siteRows }}
+      sites={siteRows}
+      manager={{ employeeName: employee.display_name }}
       initial={initial}
       days={days}
       preselectedDate={date}

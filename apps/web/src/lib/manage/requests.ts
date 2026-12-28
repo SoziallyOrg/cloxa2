@@ -4,24 +4,25 @@ import {
   type ClockEventSource,
   type ClockEventType,
 } from "@cloxa/domain";
-import {
-  formatBrusselsLongDay,
-  formatBrusselsTime,
-  t,
-  type CatalogKey,
-} from "@cloxa/i18n";
+import { formatBrusselsLongDay, t, type CatalogKey } from "@cloxa/i18n";
 
 import type { StatusTone } from "@/components/ui/StatusLine";
+import { describeInstant, describeRange, describeSpan } from "@/lib/corrections/form";
+import { removedKind } from "@/lib/corrections/removal";
 import { idGroups, mapWithLimit } from "@/lib/supabase/groups";
 import type { createClient } from "@/lib/supabase/server";
 
 import {
   eventsInWindow,
-  earliestTargetMs,
+  requestAnchorMs,
   rowsBeforeCorrection,
   windowSpans,
 } from "./request-batch";
-import { buildCorrectionDiff, type CorrectionRequestLike } from "./correction-diff";
+import {
+  buildCorrectionDiff,
+  type CorrectionRequestLike,
+  type EventChange,
+} from "./correction-diff";
 import { resultingShiftLabel } from "./shift-label";
 import { requestTiles } from "./today-board";
 
@@ -44,6 +45,62 @@ const DECISION_TONE: Record<string, StatusTone> = {
   approved: "working",
   rejected: "danger",
 };
+
+const eventTypeLabel = (type: string) =>
+  t(EVENT_TYPE_LABEL_KEY[type] ?? "manageVragen.kindAdd");
+
+/**
+ * A removal in words: a pause or a whole shift as one thing, and one sentence with the
+ * day and every time that disappears. `changes` are the removed registrations.
+ */
+export function removalWords(
+  changes: readonly EventChange[],
+  dayKey: string,
+  day: string,
+): { kindLabel: string | null; was: string | null; removes: string } | null {
+  const removed = changes
+    .flatMap(({ type, beforeIso }) =>
+      beforeIso === null ? [] : [{ type: type as string, occurredAtIso: beforeIso }],
+    )
+    .sort((a, b) => Date.parse(a.occurredAtIso) - Date.parse(b.occurredAtIso));
+  if (removed.length === 0) return null;
+  const sentence = (what: string) =>
+    t("manageVragen.removes", { day: day.toLowerCase(), what });
+
+  const kind = removedKind(removed.map(({ type }) => type));
+  if (kind === null || kind === "moment") {
+    const moments = removed.map(({ type, occurredAtIso }) =>
+      t("correctionForm.targetOption", {
+        type: eventTypeLabel(type),
+        time: describeInstant(new Date(occurredAtIso), dayKey),
+      }),
+    );
+    return { kindLabel: null, was: null, removes: sentence(moments.join(", ")) };
+  }
+  const range = describeSpan(removed, dayKey);
+  if (kind === "break") {
+    return {
+      kindLabel: t("manageVragen.kindRemoveBreak"),
+      was: range,
+      removes: sentence(t("manageVragen.removesBreak", { range })),
+    };
+  }
+  const breaks = removed.flatMap(({ type, occurredAtIso }, index) => {
+    if (type !== "break_start") return [];
+    const next = removed[index + 1];
+    const end = next?.type === "break_end" ? new Date(next.occurredAtIso) : null;
+    return [describeRange(new Date(occurredAtIso), end, dayKey)];
+  });
+  return {
+    kindLabel: t("manageVragen.kindRemoveShift"),
+    was: range,
+    removes: sentence(
+      breaks.length === 0
+        ? t("manageVragen.removesShift", { range })
+        : t("manageVragen.removesShiftBreaks", { range, breaks: breaks.join(", ") }),
+    ),
+  };
+}
 
 /** Event reads in flight at once for one list: a long queue must not fan out into the database. */
 const READ_CONCURRENCY = 4;
@@ -74,6 +131,10 @@ export interface RequestModel {
   /** The times before and after; `null` = nothing there. */
   readonly was: string | null;
   readonly wordt: string | null;
+  /** A removal: the day and every time that disappears. Null for anything else. */
+  readonly removes: string | null;
+  /** Where it is about, for a person with more than one site; null otherwise. */
+  readonly siteName: string | null;
   readonly resultingShiftLabel: string | null;
   /** Null once the requester was anonymised (ADR 007). */
   readonly reason: string | null;
@@ -253,7 +314,11 @@ export async function loadRequests(
   // ±1 day out of that in memory.
   const proposedOf = (request: CorrectionRow) =>
     (request.proposed ?? {}) as {
-      events?: readonly { occurred_at?: string; target_event_id?: string }[];
+      events?: readonly {
+        occurred_at?: string;
+        target_event_id?: string;
+        site_id?: string;
+      }[];
     };
   const targetIds = [
     ...new Set(
@@ -262,8 +327,14 @@ export async function loadRequests(
         .flatMap((request) => request.target_event_ids),
     ),
   ];
-  // The names and the targets need nothing from each other.
-  const [employeeResults, actorResults, targetResults] = await Promise.all([
+  // The names, the targets and the sites need nothing from each other.
+  const [
+    employeeResults,
+    actorResults,
+    targetResults,
+    assignmentResults,
+    { data: siteRows, error: sitesError },
+  ] = await Promise.all([
     mapWithLimit(idGroups(employeeIds), READ_CONCURRENCY, (ids) =>
       supabase
         .from("employees")
@@ -285,7 +356,24 @@ export async function loadRequests(
         .eq("organization_id", organizationId)
         .in("id", ids),
     ),
+    mapWithLimit(idGroups(employeeIds), READ_CONCURRENCY, (ids) =>
+      supabase
+        .from("site_assignments")
+        .select("employee_id, site_id")
+        .eq("organization_id", organizationId)
+        .in("employee_id", ids),
+    ),
+    supabase.from("sites").select("id, name").eq("organization_id", organizationId),
   ]);
+  if (sitesError) throw new Error(`sites_unavailable:${sitesError.code}`);
+  const siteNames = new Map(siteRows.map((site) => [site.id, site.name]));
+  const siteCounts = new Map<string | null, number>();
+  for (const { data, error } of assignmentResults) {
+    if (error) throw new Error(`site_assignments_unavailable:${error.code}`);
+    for (const row of data ?? []) {
+      siteCounts.set(row.employee_id, (siteCounts.get(row.employee_id) ?? 0) + 1);
+    }
+  }
   const employeeNames = new Map<string, string>();
   for (const { data, error } of employeeResults) {
     if (error) throw new Error(`employees_unavailable:${error.code}`);
@@ -312,18 +400,10 @@ export async function loadRequests(
     }
   }
 
-  const anchors = requests.map((request) => {
-    const proposed = proposedOf(request);
-    let anchorMs: number | null = null;
-    if (request.kind === "add") {
-      anchorMs = proposed.events?.[0]?.occurred_at
-        ? Date.parse(proposed.events[0]!.occurred_at!)
-        : null;
-    } else if (request.target_event_ids.length > 0) {
-      anchorMs = earliestTargetMs(request.target_event_ids, targetTimes);
-    }
-    return anchorMs ?? Date.parse(request.created_at);
-  });
+  const anchors = requests.map(
+    (request) =>
+      requestAnchorMs(request, targetTimes) ?? Date.parse(request.created_at),
+  );
 
   const spans = windowSpans(
     requests.map((request, index) => ({
@@ -353,15 +433,16 @@ export async function loadRequests(
       employeeId: request.employee_id,
       anchorMs: anchor,
     });
+    // A target may lie outside the window, so it is added from its own read.
+    const read = new Set(windowRows.map((row) => row.id));
+    const missing = request.target_event_ids.flatMap((id) => {
+      const row = targetRows.get(id);
+      return row && !read.has(id) ? [row] : [];
+    });
+    windowRows = [...windowRows, ...missing];
     if (tab === "decided") {
-      // "Was" and "wordt" are about the moment of the decision. A target may lie
-      // outside the window, so it is added from its own read.
-      const read = new Set(windowRows.map((row) => row.id));
-      const missing = request.target_event_ids.flatMap((id) => {
-        const row = targetRows.get(id);
-        return row && !read.has(id) ? [row] : [];
-      });
-      windowRows = rowsBeforeCorrection([...windowRows, ...missing], {
+      // "Was" and "wordt" are about the moment of the decision.
+      windowRows = rowsBeforeCorrection(windowRows, {
         id: request.id,
         targetEventIds: request.target_event_ids,
       });
@@ -374,16 +455,29 @@ export async function loadRequests(
     };
     const diff = buildCorrectionDiff(requestLike, windowRows.map(toClockEvent));
 
+    const dayKey = brusselsDayKey(anchor);
+    const dayLabel = formatBrusselsLongDay(new Date(anchor));
     const changes = diff.changes.map((change) => ({
-      typeLabel: t(EVENT_TYPE_LABEL_KEY[change.type] ?? "manageVragen.kindAdd"),
+      typeLabel: eventTypeLabel(change.type),
       beforeLabel: change.beforeIso
-        ? formatBrusselsTime(new Date(change.beforeIso))
+        ? describeInstant(new Date(change.beforeIso), dayKey)
         : null,
       afterLabel: change.afterIso
-        ? formatBrusselsTime(new Date(change.afterIso))
+        ? describeInstant(new Date(change.afterIso), dayKey)
         : null,
     }));
     const tiles = requestTiles(changes);
+    const removal =
+      request.kind === "remove" ? removalWords(diff.changes, dayKey, dayLabel) : null;
+
+    const siteIds =
+      request.kind === "add"
+        ? (proposed.events ?? []).flatMap((event) => event.site_id ?? [])
+        : request.target_event_ids.flatMap((id) => targetRows.get(id)?.site_id ?? []);
+    const siteName =
+      (siteCounts.get(request.employee_id) ?? 0) > 1
+        ? [...new Set(siteIds)].flatMap((id) => siteNames.get(id) ?? []).join(", ")
+        : "";
 
     const employeeName = employeeNames.get(request.employee_id) ?? "?";
     const requestedByName = resolveActorName(actorNames, request.requested_by);
@@ -397,7 +491,7 @@ export async function loadRequests(
       origin: request.origin === "manager" ? "manager" : "employee",
       requestedByName,
       decidedByName,
-      dayKey: brusselsDayKey(anchor),
+      dayKey,
       actorLine: actorLine({
         origin: request.origin === "manager" ? "manager" : "employee",
         status:
@@ -408,15 +502,18 @@ export async function loadRequests(
         requestedByName,
         decidedByName,
       }),
-      dayLabel: formatBrusselsLongDay(new Date(anchor)),
+      dayLabel,
       kindLabel: request.offline
         ? // Queued offline and did not fit: say so, not "vergeten".
           t("offline.requestLabel")
-        : t(KIND_LABEL_KEY[request.kind] ?? "manageVragen.kindAdd"),
+        : (removal?.kindLabel ??
+          t(KIND_LABEL_KEY[request.kind] ?? "manageVragen.kindAdd")),
       offline: request.offline,
       touches: [...new Set(changes.map((change) => change.typeLabel))].join(", "),
-      was: tiles.was,
+      was: removal?.was ?? tiles.was,
       wordt: tiles.wordt,
+      removes: removal?.removes ?? null,
+      siteName: siteName || null,
       resultingShiftLabel: resultingShiftLabel(diff.affectedShifts),
       reason: request.reason,
     };

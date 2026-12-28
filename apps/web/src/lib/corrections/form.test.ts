@@ -8,7 +8,11 @@ import {
   describeInstant,
   describeMoment,
   canAdvance,
+  dayChoiceLabel,
+  dayOffsetOf,
+  endLimit,
   INITIAL_CORRECTION_FORM_STATE,
+  siteOf,
   withOnlyTarget,
   type CorrectionFormState,
   type CorrectionTargetOption,
@@ -195,7 +199,7 @@ describe("buildCorrectionPayload", () => {
       targetEventId: EVENT_ID,
       reason: "Dubbele registratie",
     };
-    expect(buildCorrectionPayload(state, SITE_ID)).toEqual({
+    expect(buildCorrectionPayload(state, SITE_ID, {}, TARGETS)).toEqual({
       kind: "remove",
       targetEventIds: [EVENT_ID],
       reason: "Dubbele registratie",
@@ -324,6 +328,157 @@ describe("pairs and day offsets", () => {
     expect(at({ ...base, dayOffset: 1 })).toBe("2026-09-27T22:05:00.000Z");
     expect(at({ ...base, dayOffset: 0 })).toBe("2026-09-26T22:05:00.000Z");
     expect(at({ ...base, dayOffset: -1 })).toBe("2026-09-25T22:05:00.000Z");
+  });
+});
+
+const target = (
+  id: string,
+  type: CorrectionTargetOption["type"],
+  occurredAtIso: string,
+): CorrectionTargetOption => ({ id, type, occurredAtIso });
+
+describe("removing a pause or a whole shift", () => {
+  // Brussels is UTC+1 in December.
+  const shift = [
+    target("in", "clock_in", "2026-12-25T07:00:00.000Z"),
+    target("bs", "break_start", "2026-12-25T11:00:00.000Z"),
+    target("be", "break_end", "2026-12-25T11:30:00.000Z"),
+    target("out", "clock_out", "2026-12-25T16:00:00.000Z"),
+  ];
+  const remove = (targetEventId: string): CorrectionFormState => ({
+    ...INITIAL_CORRECTION_FORM_STATE,
+    step: 2,
+    kind: "remove",
+    date: "2026-12-25",
+    targetEventId,
+  });
+  const removed = (targetEventId: string) => {
+    const payload = buildCorrectionPayload(remove(targetEventId), null, {}, shift);
+    return payload?.kind === "remove" ? payload.targetEventIds : null;
+  };
+
+  it("sends every registration of what was chosen in one request", () => {
+    expect(removed("bs")).toEqual(["bs", "be"]);
+    expect(removed("in")).toEqual(["in", "bs", "be", "out"]);
+  });
+
+  it("refuses half a pause or half a shift, which the database would refuse too", () => {
+    expect(canAdvance(remove("be"), shift)).toBe(false);
+    expect(removed("be")).toBeNull();
+    expect(canAdvance(remove("out"), shift)).toBe(false);
+    expect(canAdvance(remove("bs"), shift)).toBe(true);
+  });
+});
+
+describe("the day of a changed time", () => {
+  const adjust = (
+    targetEventId: string,
+    fields: Partial<CorrectionFormState> = {},
+  ): CorrectionFormState => ({
+    ...INITIAL_CORRECTION_FORM_STATE,
+    step: 2,
+    kind: "adjust",
+    date: "2026-12-25",
+    targetEventId,
+    ...fields,
+  });
+  // Friday 25 December 08:00, the stop only given on Monday 28 December 08:05.
+  const late = [
+    target("in", "clock_in", "2026-12-25T07:00:00.000Z"),
+    target("out", "clock_out", "2026-12-28T07:05:00.000Z"),
+  ];
+  // Friday 22:00 to Saturday 05:12, with a pause after midnight.
+  const night = [
+    target("in", "clock_in", "2026-12-25T21:00:00.000Z"),
+    target("bs", "break_start", "2026-12-25T23:30:00.000Z"),
+    target("be", "break_end", "2026-12-25T23:50:00.000Z"),
+    target("out", "clock_out", "2026-12-26T04:12:00.000Z"),
+  ];
+  const sent = (
+    state: CorrectionFormState,
+    targets: readonly CorrectionTargetOption[],
+  ) => {
+    const payload = buildCorrectionPayload(state, null, {}, targets);
+    return payload?.kind === "adjust" ? payload.events[0]?.occurredAt : null;
+  };
+
+  it("starts from the shift's day for a stop given days later", () => {
+    expect(sent(adjust("out", { time: "17:00" }), late)).toBe(
+      "2026-12-25T16:00:00.000Z",
+    );
+    expect(sent(adjust("out", { time: "01:15", dayOffset: 1 }), late)).toBe(
+      "2026-12-26T00:15:00.000Z",
+    );
+  });
+
+  it("does so as well when the stop was given the next morning", () => {
+    const morning = [late[0]!, target("out", "clock_out", "2026-12-26T07:00:00.000Z")];
+    expect(dayOffsetOf(adjust("out"), morning)).toBe(0);
+  });
+
+  it("leaves the times of a night shift on the day after", () => {
+    expect(sent(adjust("out", { time: "05:30" }), night)).toBe(
+      "2026-12-26T04:30:00.000Z",
+    );
+    expect(sent(adjust("bs", { time: "00:20" }), night)).toBe(
+      "2026-12-25T23:20:00.000Z",
+    );
+    // The pause began before midnight after all.
+    expect(sent(adjust("bs", { time: "23:50", dayOffset: 0 }), night)).toBe(
+      "2026-12-25T22:50:00.000Z",
+    );
+    expect(sent(adjust("in", { time: "21:45" }), night)).toBe(
+      "2026-12-25T20:45:00.000Z",
+    );
+  });
+
+  it("names the days", () => {
+    expect(dayChoiceLabel("2026-12-25", 0)).toBe("vrijdag 25 december");
+    expect(dayChoiceLabel("2026-12-25", 1)).toBe(
+      "zaterdag 26 december (na middernacht)",
+    );
+    expect(dayChoiceLabel("2026-12-25", -1)).toBe("donderdag 24 december");
+  });
+
+  it("says after which day and time the end must come", () => {
+    const limit = endLimit(adjust("out", { time: "07:00" }), late);
+    expect(limit).toEqual({ day: "vrijdag", time: "08:00", tooEarly: true });
+    expect(
+      t("correctionForm.mustBeAfter", { day: limit!.day, time: limit!.time }),
+    ).toContain("Je eindtijd moet na vrijdag 08:00 liggen");
+    expect(endLimit(adjust("out", { time: "17:00" }), late)?.tooEarly).toBe(false);
+    expect(endLimit(adjust("out"), late)?.tooEarly).toBe(false);
+    expect(endLimit(adjust("out", { time: "00:45" }), night)).toEqual({
+      day: "zaterdag",
+      time: "00:50",
+      tooEarly: true,
+    });
+    expect(endLimit(adjust("in", { time: "07:00" }), late)).toBeNull();
+  });
+});
+
+describe("siteOf", () => {
+  const sites = [{ id: "a" }, { id: "b" }];
+
+  it("takes the choice, else where the day was clocked, else the only site", () => {
+    expect(siteOf("a", "b", sites)).toBe("a");
+    expect(siteOf(null, "b", sites)).toBe("b");
+    expect(siteOf(null, null, [{ id: "a" }])).toBe("a");
+  });
+
+  it("is not known otherwise, and nothing is sent then", () => {
+    expect(siteOf(null, null, sites)).toBeNull();
+    // Not a site of this person any more.
+    expect(siteOf(null, "gone", sites)).toBeNull();
+    const add: CorrectionFormState = {
+      ...INITIAL_CORRECTION_FORM_STATE,
+      kind: "add",
+      eventType: "clock_in",
+      date: "2026-12-25",
+      time: "08:00",
+    };
+    expect(buildCorrectionPayload(add, null)).toBeNull();
+    expect(buildCorrectionPayload(add, "a")).not.toBeNull();
   });
 });
 

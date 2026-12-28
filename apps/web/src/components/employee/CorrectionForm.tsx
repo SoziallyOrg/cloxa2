@@ -13,19 +13,30 @@ import {
   addInstants,
   buildCorrectionPayload,
   canAdvance,
+  dayChoiceLabel,
+  dayOffsetOf,
+  dayOffsetsFor,
+  describeInstant,
   describeMoment,
+  describeSpan,
+  endLimit,
   INITIAL_CORRECTION_FORM_STATE,
   isPairChoice,
+  siteOf,
   withOnlyTarget,
   type CorrectionFormState,
   type CorrectionTargetOption,
+  type DayOffset,
+  type EndLimit,
 } from "@/lib/corrections/form";
 import {
   ADD_CHOICES,
   CORRECTION_KINDS,
   eventLabel,
   KIND_KEYS,
+  REMOVE_KEYS,
 } from "@/lib/corrections/labels";
+import { removalsOf } from "@/lib/corrections/removal";
 import {
   clampScreen,
   furthestScreen,
@@ -52,21 +63,17 @@ import { useWizardHistory } from "./useWizardHistory";
 /** The manager's variant (ADR 010): a correction for someone else, reason required. */
 export interface ManagerFormConfig {
   employeeName: string;
-  /** The employee's assigned, active sites; `siteId` is the one proposed. */
-  sites: readonly { id: string; name: string }[];
 }
 
 export interface CorrectionFormProps {
-  siteId: string;
+  /** The employee's assigned, active sites (at least one). */
+  sites: readonly { id: string; name: string }[];
+  /** The site proposed for an added registration; `null` when it is not known. */
+  siteId: string | null;
   /** Set for a manager correcting an employee; the employee wizard leaves it out. */
   manager?: ManagerFormConfig;
   /** A starting point, e.g. a forgotten clock-out (kind, type, day and time filled in). */
   initial?: Partial<CorrectionFormState>;
-  /**
-   * Forgotten clock-out: the new time must be after this instant (the shift's
-   * last other registration), ISO.
-   */
-  notBefore?: { targetEventId: string; iso: string };
   /** The last 14 days, newest first, each with its events. */
   days: readonly CorrectionDay[];
   /** Set when started from a day or shift ("Klopt er iets niet?"): no day list then. */
@@ -135,10 +142,10 @@ function BottomAction({
  * The step logic lives in `lib/corrections/form` and `screens`.
  */
 export function CorrectionForm({
-  siteId: defaultSiteId,
+  sites,
+  siteId: proposedSiteId,
   manager,
   initial,
-  notBefore,
   days,
   preselectedDate,
   notice,
@@ -151,7 +158,7 @@ export function CorrectionForm({
     date: preselectedDate ?? days[0]?.key ?? "",
     ...initial,
   });
-  const [siteId, setSiteId] = useState(defaultSiteId);
+  const [chosenSiteId, setChosenSiteId] = useState(proposedSiteId);
   const reasonRequired = manager !== undefined;
   // Step 2 starts with "Welke dag?" unless the day came with the link.
   const askDay = preselectedDate === null;
@@ -166,24 +173,17 @@ export function CorrectionForm({
   const targets = useMemo(() => day?.targets ?? [], [day]);
   // What the screens show and send: the state, with a day's only registration chosen.
   const answers = useMemo(() => withOnlyTarget(state, targets), [state, targets]);
+  const siteId = siteOf(chosenSiteId, day?.siteId ?? null, sites);
   const payload = useMemo(
     () => buildCorrectionPayload(answers, siteId, { reasonRequired }, targets),
     [answers, siteId, reasonRequired, targets],
   );
 
-  // Forgotten clock-out: "after the shift's last registration" is the only
-  // thing the time may not be.
-  // Only for the adjusted clock-out itself, not for another row picked later.
-  const notBeforeMs =
-    notBefore &&
-    answers.kind === "adjust" &&
-    answers.targetEventId === notBefore.targetEventId
-      ? Date.parse(notBefore.iso)
-      : null;
-  const tooEarly =
-    notBeforeMs !== null &&
-    payload?.kind === "adjust" &&
-    Date.parse(payload.events[0]!.occurredAt) <= notBeforeMs;
+  // An employee's new end time comes after the registration before it, and an
+  // added registration has a site: until then the moment is not complete.
+  const after = manager ? null : endLimit(answers, targets);
+  const momentOpen =
+    (after?.tooEarly ?? false) || (answers.kind === "add" && siteId === null);
 
   const view: View = done ? "done" : screenOf(state.step, dayChosen);
 
@@ -215,7 +215,7 @@ export function CorrectionForm({
     clamp: (wanted) =>
       clampScreen(
         wanted,
-        furthestScreen(answers, targets, { askDay, tooEarly }),
+        furthestScreen(answers, targets, { askDay, tooEarly: momentOpen }),
         askDay,
       ),
   });
@@ -346,7 +346,7 @@ export function CorrectionForm({
                           ...current,
                           kind,
                           targetEventId: null,
-                          dayOffset: 0,
+                          dayOffset: null,
                         }))
                       }
                     />
@@ -372,6 +372,7 @@ export function CorrectionForm({
                           ...current,
                           date: candidate.key,
                           targetEventId: null,
+                          dayOffset: null,
                           // An open shift has no "forgotten clock-out" to add.
                           eventType:
                             !manager &&
@@ -393,15 +394,12 @@ export function CorrectionForm({
                   state={answers}
                   targets={targets}
                   setState={setState}
-                  sites={manager?.sites ?? []}
+                  manager={manager !== undefined}
+                  sites={sites}
                   siteId={siteId}
-                  setSiteId={setSiteId}
+                  setSiteId={setChosenSiteId}
                   noClockOutAdd={!manager && (day?.hasOpenShift ?? false)}
-                  after={
-                    notBeforeMs !== null
-                      ? { time: formatBrusselsTime(new Date(notBeforeMs)), tooEarly }
-                      : null
-                  }
+                  after={after}
                 />
               ) : null}
 
@@ -420,6 +418,11 @@ export function CorrectionForm({
               state={answers}
               targets={targets}
               dayLabel={pickedDay?.longLabel ?? null}
+              siteName={
+                sites.length > 1
+                  ? (sites.find((site) => site.id === siteId)?.name ?? null)
+                  : undefined
+              }
               managerFor={manager?.employeeName}
             />
 
@@ -447,7 +450,7 @@ export function CorrectionForm({
                     wide
                     disabled={
                       !canAdvance(answers, targets, { reasonRequired }) ||
-                      (view === "moment" && tooEarly)
+                      (view === "moment" && momentOpen)
                     }
                     onClick={() => {
                       const next = nextScreen(view, askDay);
@@ -477,23 +480,40 @@ function MomentStep({
   state,
   targets,
   setState,
+  manager,
   sites,
   siteId,
   setSiteId,
   noClockOutAdd,
   after,
 }: StepProps & {
+  manager: boolean;
   sites: readonly { id: string; name: string }[];
-  siteId: string;
+  siteId: string | null;
   setSiteId: (id: string) => void;
   /** The shift is still open: a clock-out is not "forgotten", it is not there yet. */
   noClockOutAdd: boolean;
-  /** Forgotten clock-out: the time must be after this one. */
-  after: { time: string; tooEarly: boolean } | null;
+  /** A new end time must be after this one. */
+  after: EndLimit | null;
 }) {
   const needsTime =
     state.kind === "add" || (state.kind === "adjust" && targets.length > 0);
   const pair = state.kind === "add" && isPairChoice(state.eventType);
+  const adjusted =
+    state.kind === "adjust"
+      ? targets.find((target) => target.id === state.targetEventId)
+      : undefined;
+  // A whole shift starts on the chosen day itself; a time to change has a day once
+  // it is clear which one it is.
+  const dayOffsets: readonly DayOffset[] =
+    state.kind === "add"
+      ? state.eventType === "shift_pair"
+        ? []
+        : [0, 1]
+      : adjusted
+        ? dayOffsetsFor(adjusted.type)
+        : [];
+  const dayOffset = dayOffsetOf(state, targets);
 
   return (
     <>
@@ -520,6 +540,13 @@ function MomentStep({
         </Section>
       ) : targets.length === 0 ? (
         <p className="px-1 text-body text-ink-2">{t("correctionForm.noTargets")}</p>
+      ) : state.kind === "remove" ? (
+        <RemovalChoice
+          state={state}
+          targets={targets}
+          setState={setState}
+          manager={manager}
+        />
       ) : (
         <Section header={t("correctionForm.targetLabel")}>
           {targets.map((target) => {
@@ -534,7 +561,11 @@ function MomentStep({
                 value={target.dayLabel ? `${time} (${target.dayLabel})` : time}
                 checked={state.targetEventId === target.id}
                 onClick={() =>
-                  setState((current) => ({ ...current, targetEventId: target.id }))
+                  setState((current) => ({
+                    ...current,
+                    targetEventId: target.id,
+                    dayOffset: null,
+                  }))
                 }
               />
             );
@@ -582,34 +613,21 @@ function MomentStep({
                 after.tooEarly
                   ? "correctionForm.mustBeAfter"
                   : "correctionForm.afterHint",
-                {
-                  time: after.time,
-                },
+                { day: after.day, time: after.time },
               )}
             </p>
           ) : null}
           {/* Past midnight: a night shift's break or clock-out is on the next day. */}
-          {state.kind === "adjust" || state.eventType !== "shift_pair" ? (
+          {dayOffsets.length > 0 ? (
             <DayChoice
               header={t("correctionForm.dayOffsetLabel")}
-              value={state.dayOffset}
-              options={
-                state.kind === "adjust"
-                  ? [
-                      [-1, t("correctionForm.previousDay")],
-                      [0, t("correctionForm.sameDay")],
-                      [1, t("correctionForm.nextDay")],
-                    ]
-                  : [
-                      [0, t("correctionForm.sameDay")],
-                      [1, t("correctionForm.nextDay")],
-                    ]
-              }
-              onChange={(dayOffset) =>
-                setState((current) => ({
-                  ...current,
-                  dayOffset: dayOffset as -1 | 0 | 1,
-                }))
+              value={dayOffset}
+              options={dayOffsets.map((offset) => [
+                offset,
+                dayChoiceLabel(state.date, offset),
+              ])}
+              onChange={(offset) =>
+                setState((current) => ({ ...current, dayOffset: offset }))
               }
             />
           ) : null}
@@ -624,10 +642,10 @@ function MomentStep({
               <DayChoice
                 header={t("correctionForm.endDayLabel")}
                 value={state.endNextDay ? 1 : 0}
-                options={[
-                  [0, t("correctionForm.sameDay")],
-                  [1, t("correctionForm.nextDay")],
-                ]}
+                options={([0, 1] as const).map((offset) => [
+                  offset,
+                  dayChoiceLabel(state.date, dayOffset + offset),
+                ])}
                 onChange={(value) =>
                   setState((current) => ({ ...current, endNextDay: value === 1 }))
                 }
@@ -642,6 +660,61 @@ function MomentStep({
         </>
       ) : null}
     </>
+  );
+}
+
+/** What can go in one question: a pause, the newest press, or the whole shift. */
+function RemovalChoice({
+  state,
+  targets,
+  setState,
+  manager,
+}: StepProps & { manager: boolean }) {
+  const { choices, tooLong } = removalsOf(targets);
+  return (
+    <Section
+      header={t("correctionForm.removeLabel")}
+      footer={
+        tooLong.length > 0
+          ? tooLong.map(({ events }) => (
+              <p key={events[0]!.id}>
+                {t(
+                  manager
+                    ? "manageCorrection.removeTooLong"
+                    : "correctionForm.removeTooLong",
+                  { range: describeSpan(events, state.date) },
+                )}
+              </p>
+            ))
+          : undefined
+      }
+    >
+      {choices.map(({ kind, events }) => {
+        const first = events[0]!;
+        const title = kind === "moment" ? eventLabel(first.type) : t(REMOVE_KEYS[kind]);
+        const value =
+          kind === "moment"
+            ? describeInstant(new Date(first.occurredAtIso), state.date)
+            : describeSpan(events, state.date);
+        return (
+          <Row
+            key={first.id}
+            aria-pressed={state.targetEventId === first.id}
+            aria-label={
+              kind === "moment"
+                ? describeMoment(title, value)
+                : t("correctionForm.removeOption", { what: title, range: value })
+            }
+            title={title}
+            value={value}
+            checked={state.targetEventId === first.id}
+            onClick={() =>
+              setState((current) => ({ ...current, targetEventId: first.id }))
+            }
+          />
+        );
+      })}
+    </Section>
   );
 }
 
@@ -673,17 +746,17 @@ function TimeField({
   );
 }
 
-/** "Dezelfde dag / Volgende dag": the same big rows as every other choice. */
-function DayChoice({
+/** The real days by name and date: the same big rows as every other choice. */
+function DayChoice<T extends number>({
   header,
   value,
   options,
   onChange,
 }: {
   header: string;
-  value: number;
-  options: readonly (readonly [number, string])[];
-  onChange: (value: number) => void;
+  value: T;
+  options: readonly (readonly [T, string])[];
+  onChange: (value: T) => void;
 }) {
   return (
     <Section header={header}>

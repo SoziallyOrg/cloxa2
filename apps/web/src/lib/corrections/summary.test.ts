@@ -94,6 +94,60 @@ describe("correctionFacts", () => {
   });
 });
 
+describe("a pause or a whole shift that goes", () => {
+  const at = (id: string, type: CorrectionTargetOption["type"], time: string) => ({
+    id,
+    type,
+    occurredAtIso: brusselsLocalToInstant("2026-11-30", time).toISOString(),
+  });
+  const targets = [
+    at("in", "clock_in", "08:00"),
+    at("bs", "break_start", "12:00"),
+    at("be", "break_end", "12:30"),
+    at("out", "clock_out", "17:00"),
+  ];
+  const input = (targetEventId: string) => ({
+    state: state({ step: 3, kind: "remove", targetEventId }),
+    targets,
+    manager: false,
+    dayLabel: "maandag 30 november",
+  });
+
+  it("names it with its first and last time", () => {
+    expect(correctionChange(input("bs"))).toEqual({
+      label: "Pauze",
+      was: "12:00–12:30",
+      willBe: "verwijderd",
+    });
+    expect(correctionChange(input("in"))).toEqual({
+      label: "Hele dienst",
+      was: "08:00–17:00",
+      willBe: "verwijderd",
+    });
+    const moment = correctionFacts(input("in")).find(
+      ({ labelKey }) => t(labelKey) === "Moment",
+    );
+    expect(moment?.value).toBe("Deze dienst helemaal: 08:00–17:00");
+  });
+});
+
+describe("the site of an added registration", () => {
+  const site = (siteName?: string | null) =>
+    correctionFacts({
+      state: state({ step: 2, kind: "add", eventType: "clock_in" }),
+      targets: [],
+      manager: false,
+      dayLabel: "maandag 30 november",
+      siteName,
+    }).find(({ labelKey }) => t(labelKey) === "Locatie");
+
+  it("is a fact only when there is a choice, open until it is made", () => {
+    expect(site()).toBeUndefined();
+    expect(site(null)).toMatchObject({ value: null });
+    expect(site("Gent")).toMatchObject({ value: "Gent" });
+  });
+});
+
 describe("correctionChange", () => {
   const change = (changes: Partial<CorrectionFormState>) =>
     correctionChange({ state: state(changes), targets: [clockOut], manager: false });
@@ -102,6 +156,20 @@ describe("correctionChange", () => {
     expect(change({})).toBeNull();
     expect(change({ kind: "add", eventType: "clock_in" })).toBeNull();
     expect(change({ kind: "adjust", targetEventId: "out" })).toBeNull();
+  });
+
+  it("names the day of a stop that was only given days later", () => {
+    const late = {
+      ...clockOut,
+      occurredAtIso: brusselsLocalToInstant("2026-12-03", "08:05").toISOString(),
+    };
+    expect(
+      correctionChange({
+        state: state({ kind: "adjust", targetEventId: "out", time: "17:00" }),
+        targets: [late],
+        manager: false,
+      }),
+    ).toMatchObject({ was: "08:05 (do 3 dec)", willBe: "17:00" });
   });
 
   it("compares the old and the new time, a removal and a missing moment", () => {
