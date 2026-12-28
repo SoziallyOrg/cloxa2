@@ -4,6 +4,7 @@
  *
  *   pnpm ops requests
  *   pnpm ops activate <request-id> [--name "Naam"] [--site "Naam"] --confirm
+ *   pnpm ops resend-owner <organization-id> --confirm
  *   pnpm ops reject <request-id> --confirm
  *   pnpm ops forget-request <request-id> --confirm
  *   pnpm ops reset-mfa <email> --confirm
@@ -29,12 +30,16 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@cloxa/db";
 
+import { INVITATION_MAIL_OPTIONS } from "../src/lib/auth/invitation-mail.ts";
+import { authErrorCode } from "../src/lib/auth/supabase-errors.ts";
 import {
   closeOrgNameRefusal,
   confirmRefusal,
   hostConfirmationMatches,
   needsHostConfirmation,
+  ownerMailReport,
   parseOpsArgs,
+  resendOwnerRefusal,
   targetHost,
   USAGE,
   type OpsCommand,
@@ -79,7 +84,13 @@ function connect(): { client: Client; url: string } {
   }
   if (targetHost(url) === null) die("NEXT_PUBLIC_SUPABASE_URL is geen geldige URL.");
   const client = createClient<Database>(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      // The mailed button must work on the owner's own device.
+      flowType: "implicit",
+    },
   });
   return { client, url };
 }
@@ -138,16 +149,30 @@ async function confirmHost(url: string): Promise<void> {
   }
 }
 
-/** The auth user for the contact: a fresh invite (Dutch email), or the existing account. */
-async function inviteContact(client: Client, email: string): Promise<string> {
-  const { data, error } = await client.auth.admin.inviteUserByEmail(email);
-  if (!error && data.user) {
-    console.log("Uitnodiging per e-mail verstuurd.");
-    return data.user.id;
-  }
+interface ContactLogin {
+  id: string;
+  /** Made by this run: goes again when the organization cannot be created. */
+  created: boolean;
+  confirmed: boolean;
+}
+
+/**
+ * The login of the contact: a new one, or the existing account. No mail yet. A new
+ * login is confirmed (without a password), so the person can ask for a code on the
+ * login page whenever they want: a code from that mailbox is the only way in.
+ */
+async function contactLogin(client: Client, email: string): Promise<ContactLogin> {
+  const { data, error } = await client.auth.admin.createUser({
+    email,
+    email_confirm: true,
+  });
+  if (!error && data.user) return { id: data.user.id, created: true, confirmed: true };
   if (error && error.code !== "email_exists") {
     die(
-      describeError("Uitnodigen", { message: error.message, code: error.code ?? "" }),
+      describeError("Login aanmaken", {
+        message: error.message,
+        code: error.code ?? "",
+      }),
     );
   }
 
@@ -160,14 +185,49 @@ async function inviteContact(client: Client, email: string): Promise<string> {
     if (listError) die(describeError("Gebruikers opzoeken", listError));
     const found = list.users.find((user) => user.email?.toLowerCase() === email);
     if (found) {
-      console.log(
-        "Dit e-mailadres heeft al een login: geen nieuwe uitnodiging verstuurd (inloggen kan met een e-mailcode).",
-      );
-      return found.id;
+      console.log("Dit e-mailadres heeft al een login: die wordt gebruikt.");
+      return {
+        id: found.id,
+        created: false,
+        confirmed: Boolean(found.email_confirmed_at),
+      };
     }
     if (list.users.length < 200) break;
   }
   return die("Het e-mailadres bestaat al, maar de gebruiker werd niet gevonden.");
+}
+
+/**
+ * Mails the owner the invitation. Returns the error code, or null when it went out. A
+ * login that was invited by an earlier release and never came in is confirmed first:
+ * Supabase sends no code to an unconfirmed one.
+ */
+async function mailOwner(
+  client: Client,
+  login: { id: string; confirmed: boolean },
+  email: string,
+): Promise<string | null> {
+  if (!login.confirmed) {
+    const { error } = await client.auth.admin.updateUserById(login.id, {
+      email_confirm: true,
+    });
+    if (error) return authErrorCode(error);
+  }
+  const { error } = await client.auth.signInWithOtp({
+    email,
+    options: INVITATION_MAIL_OPTIONS,
+  });
+  return error ? authErrorCode(error) : null;
+}
+
+function printMailReport(mailError: string | null, organizationId: string): void {
+  const report = ownerMailReport(mailError, organizationId);
+  if (mailError === null) {
+    console.log(report);
+    return;
+  }
+  console.error(report);
+  process.exitCode = 1;
 }
 
 async function activate(
@@ -176,22 +236,64 @@ async function activate(
   site: string | null,
   name: string | null,
 ): Promise<void> {
-  const userId = await inviteContact(client, request.email);
+  const login = await contactLogin(client, request.email);
   const { data, error } = await client.rpc("rpc_admin_activate_pilot_request", {
     p_request_id: request.id,
-    p_owner_user_id: userId,
+    p_owner_user_id: login.id,
     ...(site === null ? {} : { p_site_name: site }),
     ...(name === null ? {} : { p_org_name: name }),
   });
-  if (error || !data[0]) {
-    die(describeError("Organisatie aanmaken", error));
+  const created = data?.[0];
+  if (error || !created) {
+    // Nobody was mailed. Refused by the database when the login did become an owner.
+    if (login.created) await client.auth.admin.deleteUser(login.id);
+    return die(describeError("Organisatie aanmaken", error));
   }
-  const created = data[0];
   console.log("Klaar. Organisatie aangemaakt en aanvraag als geactiveerd gemarkeerd.");
   console.log(`  organisatie: ${created.organization_id}`);
   console.log(`  locatie:     ${created.site_id}`);
-  console.log(
-    "De eigenaar krijgt de uitnodiging en stelt bij de eerste keer zijn beveiligingsapp in.",
+  printMailReport(
+    await mailOwner(client, login, request.email),
+    created.organization_id,
+  );
+}
+
+/**
+ * A fresh invitation for an owner who never logged in: `activate` works only once.
+ * Goes to the address the login has, never to another one, and changes nothing else.
+ */
+async function resendOwner(
+  client: Client,
+  url: string,
+  command: Extract<OpsCommand, { kind: "resend-owner" }>,
+): Promise<void> {
+  const { data, error } = await client.rpc("rpc_admin_owner_login_info", {
+    p_org: command.id,
+  });
+  if (error) die(describeError("Eigenaar opzoeken", error));
+  const owner = data[0];
+  const notAllowed = resendOwnerRefusal(owner);
+  if (!owner || notAllowed) return die(notAllowed ?? "Geen eigenaar gevonden.");
+
+  console.log("Organisatie:");
+  console.log(`  id:         ${owner.organization_id}`);
+  console.log(`  naam:       ${owner.name}`);
+  console.log(`  eigenaar:   ${owner.email} (nog nooit ingelogd)`);
+  console.log("\nDit gaat er gebeuren:");
+  console.log("  de uitnodiging opnieuw naar dit e-mailadres mailen");
+
+  const refusal = confirmRefusal(command);
+  if (refusal) die(`\n${refusal}`);
+  await confirmHost(url);
+
+  console.log("");
+  printMailReport(
+    await mailOwner(
+      client,
+      { id: owner.user_id, confirmed: owner.email_confirmed },
+      owner.email,
+    ),
+    owner.organization_id,
   );
 }
 
@@ -454,6 +556,11 @@ async function run(command: OpsCommand): Promise<void> {
     return;
   }
 
+  if (command.kind === "resend-owner") {
+    await resendOwner(client, url, command);
+    return;
+  }
+
   if (command.kind === "close-org") {
     await closeOrg(client, url, command);
     return;
@@ -467,18 +574,23 @@ async function run(command: OpsCommand): Promise<void> {
   const [request] = await fetchRequests(client, command.id);
   if (!request) die("Geen aanvraag met dit id.");
   if (request.status !== "open")
-    die(`Deze aanvraag is al ${request.status}. Niets te doen.`);
+    die(
+      `Deze aanvraag is al ${request.status}. Niets te doen.${request.status === "activated" ? " Kreeg de eigenaar geen e-mail? Gebruik resend-owner <organisatie-id>." : ""}`,
+    );
 
   console.log("Aanvraag:");
   printRequest(request);
   console.log("\nDit gaat er gebeuren:");
   if (command.kind === "activate") {
-    console.log(`  1. ${request.email} uitnodigen (of hun bestaande login gebruiken)`);
+    console.log(
+      `  1. een login maken voor ${request.email} (of hun bestaande login gebruiken)`,
+    );
     const organization = command.name ?? request.company_name;
     console.log(
       `  2. organisatie "${organization}" aanmaken met eerste locatie "${command.site ?? organization}", en de contactpersoon als eigenaar`,
     );
     console.log("  3. de aanvraag als geactiveerd markeren");
+    console.log("  4. de uitnodiging mailen naar dit e-mailadres");
   } else {
     console.log("  de aanvraag als afgewezen markeren (er wordt niets verstuurd)");
   }

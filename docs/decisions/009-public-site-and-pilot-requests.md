@@ -22,10 +22,10 @@ yet (a free pilot), everything on cloxa.app.
   size, sector, request id). Requests are deleted after 12 months by `run_retention`, or
   at once on request with `pnpm ops forget-request` (service_role RPC, no audit row).
 - **Activation is a CLI** (`pnpm ops`), not a web super-admin: a smaller attack surface.
-  It invites the contact (Supabase admin invite, Dutch template) and calls
-  `rpc_admin_activate_pilot_request`, which wraps `private.create_organization` and
-  marks the request. It refuses without `--confirm` and asks for the host when not on
-  loopback.
+  It makes the contact's login, calls `rpc_admin_activate_pilot_request`, which wraps
+  `private.create_organization` and marks the request, and mails the invitation
+  (`resend-owner` sends it again). It refuses without `--confirm` and asks for the host
+  when not on loopback.
 - **Owner:** `create_organization` makes the owner membership active, so the invite only
   creates the login; the invitation-link RPC is not needed.
 
