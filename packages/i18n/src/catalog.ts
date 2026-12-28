@@ -566,6 +566,8 @@ export const catalog = {
     pinErrorSimple: "Deze pincode is te makkelijk te raden. Kies een andere.",
     pinErrorMismatch: "De twee pincodes zijn niet gelijk.",
     pinErrorNotAllowed: "Je kunt de pincode van deze persoon niet instellen.",
+    pinErrorRateLimited:
+      "Je veranderde je pincode te vaak na elkaar. Probeer het over een uur opnieuw.",
     pinErrorGeneric: "Opslaan lukte niet. Probeer het opnieuw.",
     managerPinSubmit: "Kiosk-pincode instellen",
     managerPinSaved:
@@ -1397,6 +1399,8 @@ export const catalog = {
     errorRateLimited:
       "Je hebt veel exports gemaakt. Wacht even en probeer het later opnieuw.",
     downloadDenied: "Je hebt geen toegang tot deze export.",
+    selfRateLimited:
+      "Je hebt dit bestand te vaak na elkaar gedownload. Probeer het over een uur opnieuw.",
     downloadFailed:
       "Dit bestand kon niet gemaakt worden. De download is wel genoteerd. Probeer het later opnieuw of neem contact op met Cloxa.",
     downloadIntegrity:

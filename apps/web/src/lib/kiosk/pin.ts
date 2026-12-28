@@ -53,6 +53,8 @@ export function pinProblemKey(code: string): CatalogKey {
       return "kiosk.pinErrorSimple";
     case "pin_mismatch":
       return "kiosk.pinErrorMismatch";
+    case "pin_rate_limited":
+      return "kiosk.pinErrorRateLimited";
     case "not_authorized":
     case "employee_inactive":
       return "kiosk.pinErrorNotAllowed";
