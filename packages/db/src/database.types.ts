@@ -317,6 +317,7 @@ export type Database = {
         Row: {
           active: boolean;
           anonymised_at: string | null;
+          away_periods: unknown;
           created_at: string;
           display_name: string;
           employee_code: string | null;
@@ -331,6 +332,7 @@ export type Database = {
         Insert: {
           active?: boolean;
           anonymised_at?: string | null;
+          away_periods?: unknown;
           created_at?: string;
           display_name: string;
           employee_code?: string | null;
@@ -345,6 +347,7 @@ export type Database = {
         Update: {
           active?: boolean;
           anonymised_at?: string | null;
+          away_periods?: unknown;
           created_at?: string;
           display_name?: string;
           employee_code?: string | null;
@@ -684,6 +687,7 @@ export type Database = {
         Row: {
           created_at: string;
           created_by: string;
+          day_change: boolean;
           employee_id: string;
           id: string;
           notified_at: string | null;
@@ -695,6 +699,7 @@ export type Database = {
         Insert: {
           created_at?: string;
           created_by: string;
+          day_change?: boolean;
           employee_id: string;
           id?: string;
           notified_at?: string | null;
@@ -706,6 +711,7 @@ export type Database = {
         Update: {
           created_at?: string;
           created_by?: string;
+          day_change?: boolean;
           employee_id?: string;
           id?: string;
           notified_at?: string | null;
@@ -1442,10 +1448,16 @@ export type Database = {
         };
       };
       rpc_set_schedule: {
-        Args: { p_employee_id: string; p_pattern: Json; p_valid_from: string };
+        Args: {
+          p_day_change?: boolean;
+          p_employee_id: string;
+          p_pattern: Json;
+          p_valid_from: string;
+        };
         Returns: {
           created_at: string;
           created_by: string;
+          day_change: boolean;
           employee_id: string;
           id: string;
           notified_at: string | null;

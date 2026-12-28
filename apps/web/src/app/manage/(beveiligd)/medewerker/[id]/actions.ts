@@ -352,7 +352,9 @@ export async function setModuleFieldsAction(
       errorKey:
         error instanceof RpcError && error.message === "module_disabled"
           ? "modules.fieldsDisabled"
-          : "modules.fieldsError",
+          : error instanceof RpcError && error.message === "not_authorized"
+            ? "modules.fieldsLocked"
+            : "modules.fieldsError",
     };
   }
   revalidatePath(`/manage/medewerker/${id.data}`);

@@ -4,7 +4,7 @@
  * measures local (Europe/Brussels) clock minutes, so a day with a DST change
  * still reads like the clock on the wall.
  */
-import { brusselsDayKey, type Shift } from "@cloxa/domain";
+import { brusselsDayKey, isForgottenShift, workedMs, type Shift } from "@cloxa/domain";
 import {
   formatBrusselsDate,
   formatBrusselsShortDate,
@@ -16,7 +16,6 @@ import { addDays } from "@/lib/corrections/days";
 
 import { formatDurationMs } from "../clock/format";
 import { formatShiftRow } from "../clock/shift-row";
-import { workedMs } from "../clock/week-total";
 
 /** A stretch on the day bar, in percent of the bar's width. */
 export interface DayBarSpan {
@@ -34,7 +33,7 @@ export interface HoursDay {
   readonly hasShifts: boolean;
   /** "08:02", or "—" without shifts. */
   readonly start: string;
-  /** "16:31", "nog bezig" while open, or "—". */
+  /** "16:31", "nog bezig" while open, "stop ontbreekt" when forgotten, or "—". */
   readonly end: string;
   /** "08:02–16:31"; split shifts joined with ", ". */
   readonly range: string;
@@ -195,7 +194,11 @@ export function buildHoursWeek({
     const entry = rawByDay.get(key) ?? { work: [], breaks: [] };
     rawByDay.set(key, entry);
     const start = minutesOfDay(shift.start);
-    const end = minutesOn(key, shift.end ?? now);
+    // A forgotten stop has no known end: nothing to draw.
+    const end = minutesOn(
+      key,
+      shift.end ?? (isForgottenShift(shift, now) ? shift.start : now),
+    );
     entry.work.push({ start, end: Math.max(end, start) });
     allWork.push({ start, end: Math.max(end, start) });
     for (const brk of shift.breaks) {
@@ -253,7 +256,7 @@ export function buildHoursWeek({
       continue;
     }
 
-    const rows = dayShifts.map((shift) => formatShiftRow(shift));
+    const rows = dayShifts.map((shift) => formatShiftRow(shift, now));
     const first = dayShifts[0]!;
     const last = dayShifts[dayShifts.length - 1]!;
     const lastRow = rows[rows.length - 1]!;
@@ -265,12 +268,15 @@ export function buildHoursWeek({
       end:
         last.end !== null
           ? formatBrusselsTime(new Date(last.end))
-          : t("hours.statusOpen"),
+          : t(isForgottenShift(last, now) ? "shifts.stopMissing" : "hours.statusOpen"),
       range: rows.map((row) => row.range).join(", "),
       pause: formatDurationMs(dayShifts.reduce((sum, shift) => sum + shift.breakMs, 0)),
-      net: formatDurationMs(
-        dayShifts.reduce((sum, shift) => sum + workedMs(shift, now), 0),
-      ),
+      // Only a forgotten stop on this day: no number at all, not "0 min".
+      net: dayShifts.every((shift) => isForgottenShift(shift, now))
+        ? t("common.none")
+        : formatDurationMs(
+            dayShifts.reduce((sum, shift) => sum + workedMs(shift, now), 0),
+          ),
       open: dayShifts.some((shift) => shift.open),
       edited: rows.some((row) => row.edited),
       offline: rows.some((row) => row.offline),

@@ -5,11 +5,43 @@
  *
  * Two versions can share a `valid_from` date: the higher `version` wins and
  * the lower one is shown as "vervangen" (replaced). It never applies.
+ *
+ * One-day changes (`day_change`, see `day-override.ts`) are versions too, but no
+ * weekly schedule: `weeklyVersions` takes them out before anything here.
  */
+import type { SchedulePattern } from "@cloxa/db";
 
 export interface ScheduleVersionLike {
   readonly valid_from: string;
   readonly version: number;
+}
+
+/** The weekly schedules among a person's versions. */
+export function weeklyVersions<T extends { readonly day_change: boolean }>(
+  rows: readonly T[],
+): T[] {
+  return rows.filter((row) => !row.day_change);
+}
+
+/** The days with their own arrangement, from `versions` and the exceptions of `base`; sorted. */
+export function daysWithChange(
+  versions: readonly { readonly valid_from: string; readonly day_change: boolean }[],
+  baseExceptions: SchedulePattern["exceptions"],
+): string[] {
+  return [
+    ...new Set([
+      ...versions.filter((row) => row.day_change).map((row) => row.valid_from),
+      ...(baseExceptions ?? []).map((item) => item.date),
+    ]),
+  ].sort();
+}
+
+/** The first weekly schedule that starts after `date`: from there it counts, not the one saved now. */
+export function nextWeeklyStart(
+  weeklyStarts: readonly string[],
+  date: string,
+): string | null {
+  return weeklyStarts.filter((start) => start > date).sort()[0] ?? null;
 }
 
 export type ScheduleVersionStatus = "planned" | "current" | "previous" | "replaced";

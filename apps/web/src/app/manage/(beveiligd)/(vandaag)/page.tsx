@@ -4,6 +4,9 @@ import {
   brusselsDayKey,
   deriveShifts,
   effectiveEvents,
+  isForgottenStart,
+  shiftsOfToday,
+  workedMs,
   type ClockEvent,
   type ClockEventSource,
   type ClockEventType,
@@ -21,7 +24,7 @@ import {
 import { DEFAULT_RING_MS, formatBarTime } from "@/components/clock/clock-bar";
 import { formatDurationMs } from "@/components/clock/format";
 import { formatShiftRange } from "@/components/clock/shift-row";
-import { brusselsWeekRange, workedMs } from "@/components/clock/week-total";
+import { brusselsWeekRange } from "@/components/clock/week-total";
 import { PendingRequestCards } from "@/components/manage/PendingRequestCards";
 import {
   RequestsPanelButton,
@@ -77,6 +80,7 @@ import {
   plannedEndForOpenShift,
 } from "@/lib/schedule/open-shift";
 import { loadTargetRoles, mayCorrect } from "@/lib/manage/correct-access";
+import { mayPlan } from "@/lib/manage/plan-access";
 import {
   correctedEmployeeId,
   correctionHref,
@@ -122,6 +126,13 @@ const SOURCE_LABEL_KEY = {
 
 const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
 
+/** "Stop ontbreekt sinds ma 28 sep 08:00". */
+const stopMissingSince = (start: number) =>
+  t("manage.stopMissingSince", {
+    date: formatBrusselsShortDate(new Date(start)),
+    time: time(start),
+  });
+
 interface NoteContext {
   scheduledStart: ScheduledStart | undefined;
   offlineEvents: readonly OfflineEvent[];
@@ -133,8 +144,13 @@ interface NoteContext {
 function noteFor(item: AttentionItem, context: NoteContext): string {
   switch (item.reason) {
     case "forgotClockOut":
-      return item.plannedEnd !== undefined
-        ? t("manage.noteForgotPlanned", { time: time(item.plannedEnd) })
+      if (item.plannedEnd !== undefined) {
+        return t("manage.noteForgotPlanned", { time: time(item.plannedEnd) });
+      }
+      // Longer than a shift can be: it counts for nothing, so no number here.
+      return item.shiftStart !== undefined &&
+        isForgottenStart(item.shiftStart, context.now)
+        ? stopMissingSince(item.shiftStart)
         : t("manage.noteForgotLong", { value: formatDurationMs(item.durationMs ?? 0) });
     case "reviewShift": {
       const start = item.shiftStart ?? 0;
@@ -511,8 +527,12 @@ export default async function ManagePage({
     const open = todays.find((shift) => shift.open);
     const lastToday = todays.at(-1);
 
+    const stopMissing = open !== undefined && isForgottenStart(open.start, now);
+
     let status: string;
-    if (open?.openBreak) {
+    if (open && stopMissing) {
+      status = stopMissingSince(open.start);
+    } else if (open?.openBreak) {
       status = t("manageToday.statusBreakSince", {
         time: time(open.breaks.at(-1)?.start ?? open.start),
       });
@@ -531,7 +551,8 @@ export default async function ManagePage({
       status = t("manageToday.statusFree");
     }
 
-    const net = todays.reduce((total, shift) => total + workedMs(shift, now), 0);
+    // The track also draws last night's shift; the hours are today's only.
+    const net = sum(shiftsOfToday(todays, now).map((shift) => workedMs(shift, now)));
     const personAttention = attentionByPerson.get(employee.id);
     const noteContext: NoteContext = {
       scheduledStart: scheduledStarts.find((entry) => entry.employeeId === employee.id),
@@ -539,14 +560,17 @@ export default async function ManagePage({
       today: todayKey,
       now,
     };
-    const canCorrect = mayCorrect(
-      { role: context.membership.role, employeeId: context.employeeId },
-      {
-        employeeId: employee.id,
-        userId: employee.user_id,
-        role: employee.user_id ? targetRoles.get(employee.user_id) : undefined,
-      },
-    );
+    const viewer = {
+      role: context.membership.role,
+      employeeId: context.employeeId,
+    };
+    const target = {
+      employeeId: employee.id,
+      userId: employee.user_id,
+      role: employee.user_id ? targetRoles.get(employee.user_id) : undefined,
+    };
+    const canCorrect = mayCorrect(viewer, target);
+    const canPlan = mayPlan(viewer, target);
     const personHref = employeeHref(employee.id, here);
     // A long closed shift opens the correction on its day, while that day can
     // still be corrected; else the person's page, to look.
@@ -564,7 +588,7 @@ export default async function ManagePage({
           action:
             reviewHref(item) !== null ? t("manage.reviewAction") : actionFor(item),
           fix: item.reason === "forgotClockOut" || item.reason === "notStarted",
-          ...(item.reason === "notStarted"
+          ...(item.reason === "notStarted" && canPlan
             ? { dayOff: { employeeId: employee.id, date: todayKey } }
             : {}),
           // A forgotten clock-out is fixed right there; the rest only looks.
@@ -601,21 +625,22 @@ export default async function ManagePage({
     const block: PersonBlock = open
       ? {
           tone: open.openBreak ? "break" : "working",
-          title: open.openBreak
-            ? status
-            : t("manageToday.blockWorkingSince", {
-                time:
-                  brusselsDayKey(open.start) === todayKey
-                    ? time(open.start)
-                    : t("manage.yesterdayAt", { time: time(open.start) }),
-              }),
-          time: formatBarTime(net),
-          spoken: formatDurationMs(net),
+          title:
+            open.openBreak || stopMissing
+              ? status
+              : t("manageToday.blockWorkingSince", {
+                  time:
+                    brusselsDayKey(open.start) === todayKey
+                      ? time(open.start)
+                      : t("manage.yesterdayAt", { time: time(open.start) }),
+                }),
+          time: stopMissing ? null : formatBarTime(net),
+          spoken: stopMissing ? null : formatDurationMs(net),
           progress: Math.min(
             1,
             net / (plannedToday > 0 ? plannedToday : DEFAULT_RING_MS),
           ),
-          running: !open.openBreak,
+          running: !open.openBreak && !stopMissing,
         }
       : {
           tone: "idle",

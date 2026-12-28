@@ -292,6 +292,8 @@ export const setScheduleInput = z.strictObject({
   employeeId: uuid,
   validFrom: localDate,
   pattern: schedulePatternSchema,
+  /** Only the day `validFrom` (its exception), not a new weekly schedule. */
+  dayChange: z.boolean().optional(),
 });
 export type SetScheduleInput = z.input<typeof setScheduleInput>;
 
@@ -307,6 +309,7 @@ export async function setSchedule(
       p_employee_id: parsed.employeeId,
       p_valid_from: parsed.validFrom,
       p_pattern: parsed.pattern as Json,
+      ...(parsed.dayChange ? { p_day_change: true } : {}),
     }),
   );
 }

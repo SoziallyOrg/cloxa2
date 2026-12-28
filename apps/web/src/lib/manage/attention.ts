@@ -3,7 +3,7 @@
  * page reads real data (shifts, schedules, pending corrections) and passes
  * plain values in here.
  */
-import { brusselsDayKey } from "@cloxa/domain";
+import { brusselsDayKey, clockSpanMs } from "@cloxa/domain";
 
 import { addDays } from "@/lib/corrections/days";
 
@@ -39,7 +39,10 @@ export interface AttentionItem {
   readonly durationMs?: number;
   /** `forgotClockOut` / `reviewShift`, past the schedule: the planned end (epoch ms). */
   readonly plannedEnd?: number;
-  /** `reviewShift`: start and end of the closed shift (epoch ms). */
+  /**
+   * `reviewShift`: start and end of the closed shift (epoch ms).
+   * `forgotClockOut`, no schedule involved: only the start.
+   */
   readonly shiftStart?: number;
   readonly shiftEnd?: number;
 }
@@ -85,7 +88,10 @@ export function forgottenClockOuts(
       // The note names the more specific reason: the plan, else the length.
       ...(pastPlannedEnd && shift.plannedEnd !== null
         ? { plannedEnd: shift.plannedEnd }
-        : { durationMs: now - shift.startedAt }),
+        : {
+            durationMs: clockSpanMs(shift.startedAt, now),
+            shiftStart: shift.startedAt,
+          }),
     });
   }
   return items;

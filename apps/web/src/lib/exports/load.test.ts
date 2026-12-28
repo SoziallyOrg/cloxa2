@@ -5,6 +5,7 @@ import type { CloxaClient } from "@cloxa/db";
 vi.mock("server-only", () => ({}));
 
 const { loadSnapshotInput } = await import("./load");
+const { buildExportContent } = await import("./snapshot");
 
 const ORG = "10000000-0000-4000-8000-000000000001";
 const SITE = "20000000-0000-4000-8000-0000000000a1";
@@ -16,9 +17,9 @@ type Row = Record<string, unknown>;
 
 /**
  * Just enough of the Supabase query builder for the loader: `eq`, `in` and
- * `not(..., "is", null)` filter the rows, `range` pages them, `or` starts after
- * the last row of a page and, like PostgREST, one response never holds more
- * than 1000. Ordering is ignored, so tables here are listed in page order.
+ * `not(..., "is", null)`, `gte` and `lt` filter the rows, `range` pages them, `or` starts
+ * after the last row of a page and, like PostgREST, one response never holds more than
+ * 1000. Ordering is ignored, so tables here are listed in page order.
  * `planRows` answers rpc_schedules_for, `rpcData` every other rpc.
  */
 function fakeClient(
@@ -36,7 +37,12 @@ function fakeClient(
         [first, last] = [from, to];
         return builder;
       },
-      gte: () => builder,
+      gte(column: string, value: string) {
+        current = current.filter(
+          (row) => row[column] === undefined || String(row[column]) >= value,
+        );
+        return builder;
+      },
       or(filter: string) {
         const next = /^(\w+)\.gt\."([^"]+)",id\.gt\."([^"]+)"$/.exec(filter);
         if (next) {
@@ -53,7 +59,12 @@ function fakeClient(
         [first, last] = [0, size - 1];
         return builder;
       },
-      lt: () => builder,
+      lt(column: string, value: string) {
+        current = current.filter(
+          (row) => row[column] === undefined || String(row[column]) < value,
+        );
+        return builder;
+      },
       lte(column: string, value: string) {
         current = current.filter((row) => String(row[column]) <= value);
         return builder;
@@ -341,6 +352,46 @@ describe("loadSnapshotInput", () => {
     period: { from: "2026-09-01", to: "2026-09-30" },
     siteIds: null,
   };
+
+  it("reads on to a stop that came days after the period", async () => {
+    const event = (id: string, type: string, at: string) => ({
+      id: `e1000000-0000-4000-8000-00000000000${id}`,
+      type,
+      occurred_at: at,
+      server_at: at,
+      employee_id: ANN,
+      site_id: SITE,
+      organization_id: ORG,
+      source: "app",
+      supersedes_event_id: null,
+      correction_id: null,
+      work_location: null,
+    });
+    const client = fakeClient({
+      sites: [{ id: SITE, name: "Gent", organization_id: ORG }],
+      employees: [employee(ANN, "Ann", "student")],
+      org_modules: [
+        { organization_id: ORG, module: "student", enabled: true, config: {} },
+      ],
+      clock_events: [
+        event("1", "clock_in", "2026-09-30T06:00:00.000Z"),
+        // Past the two days read after the period.
+        event("2", "clock_out", "2026-10-04T06:00:00.000Z"),
+        event("3", "clock_in", "2026-10-04T07:00:00.000Z"),
+      ],
+    });
+    const options = {
+      ...september,
+      generatedAt: Date.parse("2026-10-10T08:00:00Z"),
+      withModules: true,
+    };
+    const input = await loadSnapshotInput(client, options);
+    expect(input.events.map((row) => row.type)).toEqual(["clock_in", "clock_out"]);
+    const [row] = buildExportContent(input).rows;
+    expect(row?.shifts[0]).toMatchObject({ open: false, net_ms: 96 * 3600_000 });
+    // The year-to-date column of the student module counts it as well.
+    expect(row?.modules?.student?.year_to_date_net_ms).toBe(96 * 3600_000);
+  });
 
   it("keeps the whole plan when it is longer than one response", async () => {
     // 16 people x 30 days x 3 blocks = 1440 rows.

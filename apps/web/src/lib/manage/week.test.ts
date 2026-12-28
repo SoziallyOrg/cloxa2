@@ -185,7 +185,12 @@ describe("weekCells", () => {
       now,
     });
     expect(cells[0]!.edited).toBe(true);
-    expect(cells[1]).toMatchObject({ open: true, workedMs: 0, deltaMs: null });
+    expect(cells[1]).toMatchObject({
+      open: true,
+      stopMissing: true,
+      workedMs: 0,
+      deltaMs: null,
+    });
     expect(cells[2]).toMatchObject({ missing: true, deltaMs: -8 * 3600_000 });
   });
 

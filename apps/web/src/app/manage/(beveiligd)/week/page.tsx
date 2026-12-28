@@ -21,7 +21,7 @@ import { requireManager } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { addDays, correctionWindowDays } from "@/lib/corrections/days";
 import { parseListParams } from "@/lib/list/filter-state";
-import { loadBoardEventRows, toEvent } from "@/lib/manage/board-events";
+import { loadBoardEventRows, loadRowsToStop, toEvent } from "@/lib/manage/board-events";
 import {
   leaverGraceEnd,
   loadTargetRoles,
@@ -68,7 +68,11 @@ const TAG =
 function Tags({ cell }: { cell: WeekCell }) {
   const tags = [
     cell.edited ? t("manageWeek.markerEdited") : null,
-    cell.open ? t("manageWeek.markerOpen") : null,
+    cell.stopMissing
+      ? t("manageWeek.markerStopMissing")
+      : cell.open
+        ? t("manageWeek.markerOpen")
+        : null,
     cell.long ? t("manageWeek.markerLong") : null,
     cell.missing ? t("manageWeek.markerMissing") : null,
   ].filter((tag): tag is string => tag !== null);
@@ -238,8 +242,8 @@ export default async function ManageWeekPage({
 
   // One events read for the whole team (all pages) and one batched plan read,
   // started together. A day more on both sides: a night shift can start before
-  // this week or end after it.
-  const [eventRows, targetRoles, plans] = await Promise.all([
+  // this week or end after it. A stop that came even later is read after this.
+  const [windowRows, targetRoles, plans] = await Promise.all([
     loadBoardEventRows(
       supabase,
       organizationId,
@@ -261,6 +265,16 @@ export default async function ManageWeekPage({
       to: days[6]!,
     }),
   ]);
+  const eventRows =
+    weekEnd + DAY_MS < now
+      ? [
+          ...windowRows,
+          ...(await loadRowsToStop(supabase, organizationId, windowRows, {
+            until: weekEnd + DAY_MS,
+            startedBefore: weekEnd,
+          })),
+        ]
+      : windowRows;
   const eventsByEmployee = new Map<string, ClockEvent[]>();
   for (const row of eventRows) {
     const list = eventsByEmployee.get(row.employee_id) ?? [];
@@ -520,6 +534,7 @@ export default async function ManageWeekPage({
           <li>{t("manageWeek.legendEditable")}</li>
           <li>{t("manageWeek.legendEdited")}</li>
           <li>{t("manageWeek.legendOpen")}</li>
+          <li>{t("manageWeek.legendStopMissing")}</li>
           <li>{t("manageWeek.legendLong")}</li>
           <li>{t("manageWeek.legendMissing")}</li>
           <li>{t("manageWeek.legendLocked")}</li>

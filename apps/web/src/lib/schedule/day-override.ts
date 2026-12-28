@@ -1,22 +1,21 @@
 /**
  * One-day change ("vrij" or other hours) without a new table: an appended
- * schedule version that starts on that day, keeps the weekly pattern of the
- * version in force and adds `{ date, blocks }` to its exceptions
- * (`private.schedule_for` already honours them). No reason is stored. A later
- * planned version still takes over from its own start date, as before.
- * Pure, so it is unit-testable without a database.
+ * schedule version marked `day_change`, with `{ date, blocks }` as its only
+ * exception. It counts for that day alone (`private.schedule_for`): the weekly
+ * versions around it keep counting from their own start dates. The weekly
+ * pattern in force is copied along so that the row reads complete on its own.
+ * No reason is stored. Pure, so it is unit-testable without a database.
  */
 import type { SchedulePattern } from "@cloxa/db";
 
 import { validateDayBlocks, type ScheduleBlockErrorCode } from "./validate";
 
-const MAX_EXCEPTIONS = 100;
-const MAX_PATTERN_BYTES = 16_384;
-
 export interface DayOverrideVersion {
   readonly valid_from: string;
   readonly version: number;
   readonly pattern: SchedulePattern;
+  /** Only the day `valid_from`, not a weekly schedule. */
+  readonly day_change: boolean;
 }
 
 export interface DayOverrideBlock {
@@ -28,14 +27,14 @@ export type DayOverrideResult =
   | { readonly ok: true; readonly validFrom: string; readonly pattern: SchedulePattern }
   | { readonly ok: false; readonly error: ScheduleBlockErrorCode };
 
-/** The version in force on `date`: latest start on or before it, highest version. */
+/** The weekly version in force on `date`: latest start on or before it, highest version. */
 export function versionInForce<T extends DayOverrideVersion>(
   versions: readonly T[],
   date: string,
 ): T | null {
   let best: T | null = null;
   for (const candidate of versions) {
-    if (candidate.valid_from > date) continue;
+    if (candidate.day_change || candidate.valid_from > date) continue;
     if (
       !best ||
       candidate.valid_from > best.valid_from ||
@@ -47,15 +46,7 @@ export function versionInForce<T extends DayOverrideVersion>(
   return best;
 }
 
-function patternBytes(pattern: unknown): number {
-  return new TextEncoder().encode(JSON.stringify(pattern)).length;
-}
-
-/**
- * `blocks` empty means the day is off. Exceptions before `date` are pruned
- * (the new version starts at `date`); when the caps would still be exceeded
- * the oldest other exceptions go first, never the new one.
- */
+/** `blocks` empty means the day is off. */
 export function buildDayOverride(
   versions: readonly DayOverrideVersion[],
   date: string,
@@ -64,27 +55,16 @@ export function buildDayOverride(
   const error = validateDayBlocks(blocks);
   if (error) return { ok: false, error };
 
-  const { exceptions: baseExceptions, ...weekly } =
-    versionInForce(versions, date)?.pattern ?? ({} as SchedulePattern);
-  const others = (baseExceptions ?? [])
-    .filter((item) => item.date >= date && item.date !== date)
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-    .map((item) => ({ date: item.date, blocks: item.blocks.map((b) => ({ ...b })) }));
-  const added = { date, blocks: blocks.map((b) => ({ start: b.start, end: b.end })) };
-
-  const build = () =>
-    [...others, added].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  while (others.length + 1 > MAX_EXCEPTIONS) others.shift();
-  while (
-    others.length > 0 &&
-    patternBytes({ ...weekly, exceptions: build() }) > MAX_PATTERN_BYTES
-  ) {
-    others.shift();
-  }
-
+  const weekly = { ...versionInForce(versions, date)?.pattern };
+  delete weekly.exceptions;
   return {
     ok: true,
     validFrom: date,
-    pattern: { ...weekly, exceptions: build() } as SchedulePattern,
+    pattern: {
+      ...weekly,
+      exceptions: [
+        { date, blocks: blocks.map((b) => ({ start: b.start, end: b.end })) },
+      ],
+    } as SchedulePattern,
   };
 }

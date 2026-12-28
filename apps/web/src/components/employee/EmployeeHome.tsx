@@ -16,6 +16,7 @@ import {
 import { type PendingClockAction, type PlannedDay } from "../clock/clock-face";
 import { formatBarTime } from "../clock/clock-bar";
 import { klokHero, type HeroRow } from "../clock/klok-hero";
+import { brusselsWeekRange } from "../clock/week-total";
 import { ForgottenClockOut } from "./ForgottenClockOut";
 import { GROUP_LABEL, WHITE_ROW } from "./home-layout";
 import { StatusHero } from "./StatusHero";
@@ -154,7 +155,11 @@ export function EmployeeHome({
     siteName,
   });
 
-  const weekWorked = week ? week.closedWorkedMs + hero.liveWorkedMs : null;
+  // A night shift from last week still running belongs to the week it started in.
+  const startedThisWeek = since !== null && since >= brusselsWeekRange(now).start;
+  const weekWorked = week
+    ? week.closedWorkedMs + (startedThisWeek ? hero.liveWorkedMs : 0)
+    : null;
 
   return (
     <div className="flex flex-1 flex-col lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:content-start lg:items-start lg:gap-8 lg:p-8 xl:grid-cols-[420px_minmax(0,1fr)]">

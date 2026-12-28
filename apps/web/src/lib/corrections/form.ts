@@ -13,7 +13,7 @@ import {
 } from "@cloxa/i18n";
 import type { RequestCorrectionInput } from "@cloxa/db";
 
-import { LONG_OPEN_SHIFT_MS } from "@/components/clock/klok-hero";
+import { LONG_OPEN_SHIFT_MS } from "@cloxa/domain";
 
 import { removalsOf, type Removal } from "./removal";
 

@@ -12,6 +12,7 @@ function cell(over: Partial<WeekCell> = {}): WeekCell {
     deltaMs: null,
     edited: false,
     open: false,
+    stopMissing: false,
     long: false,
     missing: false,
     ...over,

@@ -1,3 +1,4 @@
+import { clockSpanMs } from "@cloxa/domain";
 import { formatBrusselsLongDay, formatBrusselsTime, t } from "@cloxa/i18n";
 
 import type { KioskDay, KioskNotice } from "@/lib/kiosk/day";
@@ -50,7 +51,7 @@ export function KioskNoticeCard({
           ? t("kiosk.forgottenTitle")
           : t("kiosk.longTitle", {
               day: day(notice.start),
-              value: formatBarTime(notice.end - notice.start),
+              value: formatBarTime(clockSpanMs(notice.start, notice.end)),
             })}
       </h2>
       <p className="mt-1 text-body">

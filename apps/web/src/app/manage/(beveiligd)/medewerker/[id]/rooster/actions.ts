@@ -77,9 +77,8 @@ export async function setScheduleAction(
 }
 
 /**
- * "Vrij" or other hours for one day (today or later): appends a schedule
- * version starting that day with the same weekly pattern plus an exception
- * (`lib/schedule/day-override`), through the same audited RPC as the weekly
+ * "Vrij" or other hours for one day (today or later): appends a version that
+ * counts for that day only (`lib/schedule/day-override`), through the same audited RPC as the weekly
  * editor. Past days are not changed here: backdating goes through the weekly
  * editor, which asks for a confirmation.
  */
@@ -105,7 +104,7 @@ export async function setDayOverrideAction(
   const supabase = await createClient();
   const { data: rows, error: readError } = await supabase
     .from("schedules")
-    .select("valid_from, version, pattern")
+    .select("valid_from, version, pattern, day_change")
     .eq("employee_id", parsedEmployeeId.data)
     .lte("valid_from", date.data);
   if (readError) return { ok: false, errorKey: "schedule.errorGeneric" };
@@ -115,6 +114,7 @@ export async function setDayOverrideAction(
       valid_from: row.valid_from,
       version: row.version,
       pattern: row.pattern as SchedulePattern,
+      day_change: row.day_change,
     })),
     date.data,
     blocks.data,
@@ -128,6 +128,7 @@ export async function setDayOverrideAction(
       employeeId: parsedEmployeeId.data,
       validFrom: built.validFrom,
       pattern: pattern.data,
+      dayChange: true,
     });
   } catch (error) {
     if (error instanceof RpcError) {

@@ -233,7 +233,7 @@ select is(
     'rpc_set_manager_sites(uuid,uuid[])',
     'rpc_set_my_pin(text)',
     'rpc_set_org_module(uuid,text,boolean,jsonb)',
-    'rpc_set_schedule(uuid,date,jsonb)',
+    'rpc_set_schedule(uuid,date,jsonb,boolean)',
     'rpc_sign_out_everywhere(uuid)',
     'rpc_subject_export(uuid)',
     'rpc_update_employee(uuid,text,text,uuid[])',
