@@ -16,8 +16,9 @@ type Row = Record<string, unknown>;
 
 /**
  * Just enough of the Supabase query builder for the loader: `eq`, `in` and
- * `not(..., "is", null)` filter the rows, `range` pages them and, like
- * PostgREST, one response never holds more than 1000. Ordering is ignored.
+ * `not(..., "is", null)` filter the rows, `range` pages them, `or` starts after
+ * the last row of a page and, like PostgREST, one response never holds more
+ * than 1000. Ordering is ignored, so tables here are listed in page order.
  * `planRows` answers rpc_schedules_for, `rpcData` every other rpc.
  */
 function fakeClient(
@@ -36,6 +37,22 @@ function fakeClient(
         return builder;
       },
       gte: () => builder,
+      or(filter: string) {
+        const next = /^(\w+)\.gt\."([^"]+)",id\.gt\."([^"]+)"$/.exec(filter);
+        if (next) {
+          const [, column, value, id] = next as unknown as string[];
+          current = current.filter(
+            (row) =>
+              String(row[column!]) > value! ||
+              (String(row[column!]) === value && String(row.id) > id!),
+          );
+        }
+        return builder;
+      },
+      limit(size: number) {
+        [first, last] = [0, size - 1];
+        return builder;
+      },
       lt: () => builder,
       lte(column: string, value: string) {
         current = current.filter((row) => String(row[column]) <= value);
@@ -142,6 +159,39 @@ describe("loadSnapshotInput", () => {
     });
     expect(input.modules).toBeNull();
     expect(input.employees).toHaveLength(1);
+  });
+
+  it("reads every event of a period with more than one page", async () => {
+    // Three at every instant, so the first page ends in the middle of one.
+    const events = Array.from({ length: 2500 }, (_, at) => ({
+      id: String(at).padStart(8, "0"),
+      type: at % 2 === 0 ? "clock_in" : "clock_out",
+      occurred_at: new Date(
+        Date.parse("2026-09-01T06:00:00Z") + Math.floor(at / 3) * 60_000,
+      ).toISOString(),
+      server_at: "2026-09-02T06:00:00.000Z",
+      employee_id: ANN,
+      site_id: SITE,
+      organization_id: ORG,
+      source: "app",
+      supersedes_event_id: null,
+      correction_id: null,
+      work_location: null,
+    }));
+    const client = fakeClient({
+      sites: [{ id: SITE, name: "Gent", organization_id: ORG }],
+      site_assignments: [assignment(ANN)],
+      employees: [employee(ANN, "Ann", "bediende")],
+      clock_events: events,
+    });
+    const input = await loadSnapshotInput(client, {
+      organizationId: ORG,
+      createdBy: "00000000-0000-4000-8000-000000000001",
+      generatedAt: Date.parse("2026-10-01T08:00:00Z"),
+      period: { from: "2026-09-01", to: "2026-09-30" },
+      siteIds: null,
+    });
+    expect(input.events.map((event) => event.id)).toEqual(events.map(({ id }) => id));
   });
 
   it("cuts events and corrections at the moment the export is generated", async () => {

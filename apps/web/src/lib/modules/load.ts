@@ -17,12 +17,9 @@ import {
   type PlannedDayBlock,
 } from "@cloxa/modules";
 
-import { allPages } from "@/lib/supabase/paginate";
+import { allPagesSince, PAGE_SIZE } from "@/lib/supabase/paginate";
 import { CLOCK_EVENT_COLUMNS, clockEventFromRow, type ClockEventRow } from "./events";
 
-/** PostgREST returns at most this many rows per request (supabase/config.toml max_rows). */
-const PAGE = 1000;
-const MAX_PAGES = 20;
 /** `rpc_schedule_for` takes at most 93 days per call. */
 const SCHEDULE_CHUNK_DAYS = 90;
 const DAY_MS = 24 * 3600 * 1000;
@@ -101,39 +98,50 @@ export interface ModuleFacts {
  */
 export async function loadYearFacts(
   supabase: CloxaClient,
+  organizationId: string,
   employeeId: string,
   now: number,
 ): Promise<ModuleFacts> {
   const today = brusselsDayKey(now);
   const from = `${today.slice(0, 4)}-01-01`;
-  const windowStart = brusselsLocalToInstant(from, "00:00").getTime() - DAY_MS;
+  const windowStart = new Date(
+    brusselsLocalToInstant(from, "00:00").getTime() - DAY_MS,
+  ).toISOString();
 
-  const rows: ClockEventRow[] = [];
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const { data, error } = await supabase
-      .from("clock_events")
-      .select(CLOCK_EVENT_COLUMNS)
-      .eq("employee_id", employeeId)
-      .gte("occurred_at", new Date(windowStart).toISOString())
-      .order("occurred_at")
-      .order("id")
-      .range(page * PAGE, page * PAGE + PAGE - 1);
-    if (error) throw new Error(`clock_events_unavailable:${error.code}`);
-    rows.push(...data);
-    if (data.length < PAGE) break;
-  }
+  const rows = await allPagesSince<"occurred_at", ClockEventRow>(
+    "clock_events",
+    "occurred_at",
+    windowStart,
+    (start, after) =>
+      supabase
+        .from("clock_events")
+        .select(CLOCK_EVENT_COLUMNS)
+        .eq("organization_id", organizationId)
+        .eq("employee_id", employeeId)
+        .gte("occurred_at", start)
+        .or(after)
+        .order("occurred_at")
+        .order("id")
+        .limit(PAGE_SIZE),
+  );
   // A correction may have moved an event out of the window; its superseding
   // event is still needed so the original stops counting (as in the exports).
-  const correctionRows = await allPages<ClockEventRow>("clock_events", (from, to) =>
-    supabase
-      .from("clock_events")
-      .select(CLOCK_EVENT_COLUMNS)
-      .eq("employee_id", employeeId)
-      .eq("source", "correction")
-      .gte("server_at", new Date(windowStart).toISOString())
-      .order("server_at")
-      .order("id")
-      .range(from, to),
+  const correctionRows = await allPagesSince<"server_at", ClockEventRow>(
+    "clock_events",
+    "server_at",
+    windowStart,
+    (start, after) =>
+      supabase
+        .from("clock_events")
+        .select(CLOCK_EVENT_COLUMNS)
+        .eq("organization_id", organizationId)
+        .eq("employee_id", employeeId)
+        .eq("source", "correction")
+        .gte("server_at", start)
+        .or(after)
+        .order("server_at")
+        .order("id")
+        .limit(PAGE_SIZE),
   );
   const byId = new Map<string, ClockEventRow>();
   for (const row of [...rows, ...correctionRows]) byId.set(row.id, row);

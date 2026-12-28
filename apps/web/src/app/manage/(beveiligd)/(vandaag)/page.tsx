@@ -87,7 +87,7 @@ import { loadSitesByEmployee } from "@/lib/manage/site-assignments";
 import { parseListParams } from "@/lib/list/filter-state";
 import { previewHold } from "@/lib/preview";
 import { loadSchedules } from "@/lib/schedule/batch";
-import { allPages } from "@/lib/supabase/paginate";
+import { allPages, allPagesSince, PAGE_SIZE } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 
 import { approveCorrectionAction, rejectCorrectionAction } from "../vragen/actions";
@@ -297,22 +297,27 @@ export default async function ManagePage({
       Math.min(now - EVENTS_LOOKBACK_MS, week.start, reviewSince) - DAY_MS,
     ),
     // No filter on the people: the ids of a large team do not fit in one address.
-    allPages<{
-      employee_id: string;
-      occurred_at: string;
-      server_at: string;
-      client_captured_at: string | null;
-    }>("clock_events", (from, to) =>
+    allPagesSince<
+      "server_at",
+      {
+        id: string;
+        employee_id: string;
+        occurred_at: string;
+        server_at: string;
+        client_captured_at: string | null;
+      }
+    >("clock_events", "server_at", new Date(week.start).toISOString(), (from, after) =>
       supabase
         .from("clock_events")
-        .select("employee_id, occurred_at, server_at, client_captured_at")
+        .select("id, employee_id, occurred_at, server_at, client_captured_at")
         .eq("organization_id", organizationId)
         .eq("offline", true)
-        .gte("server_at", new Date(week.start).toISOString())
+        .gte("server_at", from)
+        .or(after)
         .gte("occurred_at", new Date(week.start - OFFLINE_BACKDATE_MS).toISOString())
         .order("server_at")
         .order("id")
-        .range(from, to),
+        .limit(PAGE_SIZE),
     ),
     loadSchedules(supabase, {
       organizationId,

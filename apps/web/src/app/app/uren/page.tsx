@@ -59,7 +59,7 @@ async function moduleViews(
   const applicable = modulesFor(enabled, employee.data?.statute ?? "other");
   if (applicable.length === 0) return [];
   const [facts, data] = await Promise.all([
-    loadYearFacts(supabase, context.employeeId, now),
+    loadYearFacts(supabase, context.membership.organizationId, context.employeeId, now),
     loadModuleData(supabase, context.employeeId),
   ]);
   return applicable.map(({ module, config }) =>
@@ -102,6 +102,7 @@ export default async function HoursPage({
       .select(
         "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline, work_location, server_at, client_captured_at",
       )
+      .eq("organization_id", context.membership.organizationId)
       .eq("employee_id", context.employeeId)
       .gte(
         "occurred_at",
@@ -143,6 +144,7 @@ export default async function HoursPage({
       : await supabase
           .from("correction_requests")
           .select("id, reason, created_at")
+          .eq("organization_id", context.membership.organizationId)
           .eq("employee_id", context.employeeId)
           .eq("origin", "manager")
           .in("id", correctionIds);

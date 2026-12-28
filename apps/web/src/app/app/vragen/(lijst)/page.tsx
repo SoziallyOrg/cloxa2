@@ -87,6 +87,7 @@ export default async function QuestionsPage({
     .select(
       "id, kind, status, origin, reason, decision_note, decided_at, created_at, proposed, target_event_ids",
     )
+    .eq("organization_id", context.membership.organizationId)
     .eq("employee_id", context.employeeId);
   if (filter === "manager") query = query.eq("origin", "manager");
   else if (filter !== null) {
@@ -105,6 +106,7 @@ export default async function QuestionsPage({
       supabase
         .from("correction_requests")
         .select("decided_at")
+        .eq("organization_id", context.membership.organizationId)
         .eq("employee_id", context.employeeId)
         .neq("origin", "manager")
         .neq("status", "pending")

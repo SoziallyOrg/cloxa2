@@ -7,7 +7,7 @@ import {
 } from "@cloxa/domain";
 
 import { idGroups, mapWithLimit } from "@/lib/supabase/groups";
-import { allPages } from "@/lib/supabase/paginate";
+import { allPagesSince, PAGE_SIZE } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -113,22 +113,28 @@ export async function loadBoardEventRows(
     idGroups([...new Set(employeeIds)]),
     PARALLEL_GROUPS,
     (ids) =>
-      allPages<BoardEventRow>("clock_events", (from, to) => {
-        const query = supabase
-          .from("clock_events")
-          .select(BOARD_EVENT_COLUMNS)
-          .eq("organization_id", organizationId)
-          .in("employee_id", ids)
-          .gte("occurred_at", sinceIso);
-        return (
-          until === undefined
-            ? query
-            : query.lt("occurred_at", new Date(until).toISOString())
-        )
-          .order("occurred_at")
-          .order("id")
-          .range(from, to);
-      }),
+      allPagesSince<"occurred_at", BoardEventRow>(
+        "clock_events",
+        "occurred_at",
+        sinceIso,
+        (from, after) => {
+          const query = supabase
+            .from("clock_events")
+            .select(BOARD_EVENT_COLUMNS)
+            .eq("organization_id", organizationId)
+            .in("employee_id", ids)
+            .gte("occurred_at", from)
+            .or(after);
+          return (
+            until === undefined
+              ? query
+              : query.lt("occurred_at", new Date(until).toISOString())
+          )
+            .order("occurred_at")
+            .order("id")
+            .limit(PAGE_SIZE);
+        },
+      ),
   );
   // Back to one order over everybody, as a single read would give it.
   const windowRows = groups

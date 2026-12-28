@@ -94,14 +94,14 @@ describe("loadBoardEventRows", () => {
   function fakeSupabase(rows: BoardEventRow[]) {
     const calls: { op: string; args: unknown[] }[] = [];
     const builder: Record<string, unknown> = {};
-    for (const op of ["select", "eq", "in", "gte", "lt", "order"]) {
+    for (const op of ["select", "eq", "in", "gte", "or", "lt", "order"]) {
       builder[op] = (...args: unknown[]) => {
         calls.push({ op, args });
         return builder;
       };
     }
-    builder.range = (from: number) => {
-      calls.push({ op: "range", args: [from] });
+    // The window is read with `limit`, the older history with `range`.
+    builder.limit = builder.range = () => {
       // The window query comes first; the older-history lookups return nothing.
       const isWindow = !calls.some(
         (c) =>
@@ -173,13 +173,14 @@ describe("loadBoardEventRows for a large team", () => {
           select: () => builder,
           eq: () => builder,
           gte: () => builder,
+          or: () => builder,
           order: () => builder,
           in: (_column: string, values: string[]) => {
             people = values;
             sizes.push(values.length);
             return builder;
           },
-          range: () =>
+          limit: () =>
             Promise.resolve({
               data: rows
                 .filter((entry) => people.includes(entry.employee_id))

@@ -72,5 +72,8 @@ describe("mapExportError", () => {
       "exports.errorGeneric",
     );
     expect(mapExportError(new Error("too_many_events"))).toBe("exports.errorTooLarge");
+    expect(mapExportError(new Error("clock_events_too_many_rows"))).toBe(
+      "exports.errorTooLarge",
+    );
   });
 });
