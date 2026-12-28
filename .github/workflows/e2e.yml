@@ -95,3 +95,91 @@ jobs:
       - name: Stop local Supabase stack
         if: always()
         run: supabase stop --no-backup
+
+  # What a deploy does to a database that is in use: the schema of the branch this goes
+  # into, filled with the demo company, then only the new migrations.
+  upgrade:
+    name: upgrade with data
+    if: >-
+      github.event_name == 'pull_request' &&
+      contains(github.event.pull_request.labels.*.name, 'browser-tests')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BEFORE: ${{ github.event.pull_request.base.sha }}
+      AFTER: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Both releases are needed.
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Install pnpm 12.25.1
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 12.25.1
+
+      - name: Install Node 24
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
+        with:
+          version: 3.5.0
+
+      # Linux may hand Supabase's ports to a download that is still going on.
+      - name: Keep the ports of Supabase free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
+      - name: Start the previous release's database
+        run: |
+          git checkout --quiet --detach "$BEFORE"
+          supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,realtime,supavisor,postgres-meta,mailpit
+
+      # Shared defaults of a local stack, no secrets.
+      - name: Fill it with the demo company
+        run: |
+          supabase status -o env > "$RUNNER_TEMP/stack.env"
+          set -a; . "$RUNNER_TEMP/stack.env"; set +a
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "SUPABASE_SECRET_KEY=$SECRET_KEY"
+            echo "SUPABASE_DB_URL=$DB_URL"
+          } > "$RUNNER_TEMP/demo.env"
+          psql "$DB_URL" -qc "comment on database postgres is 'cloxa-preview'"
+          node apps/web/scripts/demo.ts --owner owner@demo.test --employee jan@demo.test \
+            --env-file "$RUNNER_TEMP/demo.env" --confirm
+
+      - name: Apply the new migrations
+        run: |
+          set -a; . "$RUNNER_TEMP/stack.env"; set +a
+          facts="select count(*), md5(string_agg(encode(hash, 'hex'), '' order by id)) from public.clock_events"
+          before=$(psql "$DB_URL" -v ON_ERROR_STOP=1 -Atc "$facts")
+          git checkout --quiet --detach "$AFTER"
+          DATABASE_URL="$DB_URL" node apps/web/scripts/migrate.ts
+          DATABASE_URL="$DB_URL" node apps/web/scripts/migrate.ts --check
+          after=$(psql "$DB_URL" -v ON_ERROR_STOP=1 -Atc "$facts")
+          echo "registrations before: $before"
+          echo "registrations after:  $after"
+          test "$before" = "$after" && test "${before%%|*}" -gt 100
+
+      - name: Verify the chains and add to the company
+        run: |
+          set -a; . "$RUNNER_TEMP/stack.env"; set +a
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -At \
+            -c "select private.integrity_step()" -c "select private.integrity_report()"
+          node apps/web/scripts/demo.ts --owner owner@demo.test --employee jan@demo.test \
+            --env-file "$RUNNER_TEMP/demo.env" --confirm
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
