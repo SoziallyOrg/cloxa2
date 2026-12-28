@@ -12,6 +12,12 @@ describe("countsAsActivity", () => {
     expect(countsAsActivity("POST", h({ "next-action": "abc123" }))).toBe(true);
   });
 
+  it("counts the page's own report of a click, only as a POST", () => {
+    const report = { "x-cloxa-activity": "1", "sec-fetch-dest": "empty" };
+    expect(countsAsActivity("POST", h(report))).toBe(true);
+    expect(countsAsActivity("GET", h({ ...report, rsc: "1" }))).toBe(false);
+  });
+
   it("ignores every kind of prefetch", () => {
     expect(
       countsAsActivity("GET", h({ ...navigation, "next-router-prefetch": "1" })),

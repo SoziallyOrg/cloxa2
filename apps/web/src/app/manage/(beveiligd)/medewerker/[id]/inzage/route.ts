@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAuthContext, manageGate } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { downloadHeaders } from "@/lib/exports/download";
+import { LONG_CALL_TIMEOUT_MS } from "@/lib/supabase/fetch";
 import { createClient } from "@/lib/supabase/server";
 
 const idSchema = z.uuid();
@@ -41,7 +42,10 @@ export async function GET(
 
   let document;
   try {
-    document = await subjectExport(await createClient(), { employeeId: id.data });
+    document = await subjectExport(
+      await createClient({ timeoutMs: LONG_CALL_TIMEOUT_MS }),
+      { employeeId: id.data },
+    );
   } catch (error) {
     if (error instanceof RpcError && error.code === "42501") return refuse(403);
     throw error;
