@@ -18,6 +18,7 @@ import {
   exportCorrectionsInput,
   declineInvitation,
   hasLeaverRecords,
+  health,
   invitedAuthUserId,
   inviteExistingEmployee,
   inviteMember,
@@ -1036,6 +1037,12 @@ describe("offboarding and org settings", () => {
     const { client, calls } = fakeClient({ data: false, error: null });
     await expect(hasLeaverRecords(client)).resolves.toBe(false);
     expect(calls).toEqual([{ fn: "rpc_has_leaver_records", args: undefined }]);
+  });
+
+  it("reads the health of the jobs as one yes or no", async () => {
+    const { client, calls } = fakeClient({ data: false, error: null });
+    await expect(health(client)).resolves.toBe(false);
+    expect(calls).toEqual([{ fn: "rpc_health", args: undefined }]);
   });
 
   it("asks whether the caller is still privileged, and treats false as an answer", async () => {

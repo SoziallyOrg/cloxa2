@@ -251,6 +251,7 @@ select is(
     order by 1
   ),
   array[
+    'rpc_health()',
     'rpc_kiosk_board(text)',
     'rpc_kiosk_clock(text,uuid,text,text,uuid,text)',
     'rpc_kiosk_pair(text)',
@@ -258,7 +259,7 @@ select is(
     'rpc_kiosk_status(text,uuid,text)',
     'rpc_kiosk_visit(text,uuid,text)'
   ],
-  'anon executes only the kiosk RPCs (each checks the device secret)'
+  'anon executes only the kiosk RPCs (each checks the device secret) and the health yes/no'
 );
 
 select is(
