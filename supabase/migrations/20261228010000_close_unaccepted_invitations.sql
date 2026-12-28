@@ -69,12 +69,16 @@ begin
       and employee.id = p_invitation.employee_id;
   end if;
 
-  -- Only a login this invitation brought (not one from before it; a minute for clocks that
-  -- differ), never used and needed by nobody else. The row lock comes first, so a membership being added right now is
+  -- Only a login an invitation brought (this one, or an earlier one of another company; a
+  -- minute for clocks that differ), never used and needed by nobody else. The row lock comes first, so a membership being added right now is
   -- seen: its foreign key check waits for the same row.
   if p_invitation.user_id is not null then
     select auth_user.last_sign_in_at is null
-      and auth_user.created_at >= p_invitation.created_at - interval '1 minute'
+      and auth_user.created_at >= (
+        select pg_catalog.min(brought.created_at)
+        from public.invitations as brought
+        where brought.user_id = p_invitation.user_id
+      ) - interval '1 minute'
     into v_unused
     from auth.users as auth_user
     where auth_user.id = p_invitation.user_id

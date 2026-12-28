@@ -53,7 +53,7 @@ begin
 end;
 $$;
 
-select plan(31);
+select plan(33);
 
 -- Fixtures (rolled back). Org A: owner u1, site A1. Org B: owner u2, where u6 works.
 -- u3-u7 are logins of people who are invited into A.
@@ -336,6 +336,43 @@ select results_eq(
     where label in ('u8', 'u11') order by label$$,
   $$values ('u11'::text, 'L-111'::text), ('u8', null)$$,
   'someone taken out of service keeps their code, a withdrawn invitation frees it'
+);
+
+-- u12: a mistyped address two companies invited, A two days ago and B now.
+insert into auth.users (id, email, created_at) values
+  ('00000000-0000-4000-8000-000000002812', 'launch-u12@example.test', now() - interval '2 days');
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000002801', '1 minute');
+insert into inv select 'u12-a', public.rpc_invite_member(
+  '10000000-0000-4000-8000-00000000280a', 'launch-u12@example.test', 'employee', 'Persoon 12', '{}'::uuid[]);
+select pg_temp.login('00000000-0000-4000-8000-000000002802', '1 minute');
+insert into inv select 'u12-b', public.rpc_invite_member(
+  '10000000-0000-4000-8000-00000000280b', 'launch-u12@example.test', 'employee', 'Persoon 12', '{}'::uuid[]);
+reset role;
+update public.invitations set created_at = now() - interval '2 days'
+where id = (select id from inv where label = 'u12-a');
+set local role service_role;
+set local "request.jwt.claims" = '{"role":"service_role"}';
+do $$ begin
+  perform public.rpc_link_invited_user(inv.id, '00000000-0000-4000-8000-000000002812')
+  from pg_temp.inv where inv.label in ('u12-a', 'u12-b');
+end $$;
+reset role;
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000002801', '1 minute');
+do $$ begin perform public.rpc_revoke_invitation((select id from pg_temp.inv where label = 'u12-a')); end $$;
+reset role;
+select is(
+  (select count(*) from auth.users where id = '00000000-0000-4000-8000-000000002812'),
+  1::bigint, 'the login stays while another company still invites that person'
+);
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000002802', '1 minute');
+do $$ begin perform public.rpc_revoke_invitation((select id from pg_temp.inv where label = 'u12-b')); end $$;
+reset role;
+select is(
+  (select count(*) from auth.users where id = '00000000-0000-4000-8000-000000002812'),
+  0::bigint, 'and goes with the last invitation'
 );
 
 select * from finish();

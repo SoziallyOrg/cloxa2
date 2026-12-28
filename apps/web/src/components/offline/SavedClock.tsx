@@ -6,7 +6,11 @@ import { t } from "@cloxa/i18n";
 
 import { SessionActions } from "@/components/auth/SessionActions";
 import { buttonClassName } from "@/components/ui/Button";
-import { hasShellCopy, SAVED_CLOCK_PATH } from "@/lib/offline/browser";
+import {
+  hasShellCopy,
+  queuedCountForAnyone,
+  SAVED_CLOCK_PATH,
+} from "@/lib/offline/browser";
 
 /**
  * On an error page of `/app`: the way to the clock screen kept on this device. A press
@@ -16,10 +20,14 @@ import { hasShellCopy, SAVED_CLOCK_PATH } from "@/lib/offline/browser";
  */
 export function SavedClock() {
   const [kept, setKept] = useState(false);
+  const [queued, setQueued] = useState(0);
   useEffect(() => {
     let mounted = true;
     void hasShellCopy().then((found) => {
       if (mounted) setKept(found);
+    });
+    void queuedCountForAnyone().then((count) => {
+      if (mounted) setQueued(count);
     });
     return () => {
       mounted = false;
@@ -35,7 +43,7 @@ export function SavedClock() {
         {t("errors.savedClock")}
       </a>
       <p className="mt-3 text-body text-ink-2">{t("errors.savedClockNotYours")}</p>
-      <SessionActions />
+      <SessionActions pendingCount={queued} />
     </div>
   );
 }

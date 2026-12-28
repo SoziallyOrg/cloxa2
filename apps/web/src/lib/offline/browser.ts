@@ -88,6 +88,16 @@ export async function clearShellCache(): Promise<void> {
   }
 }
 
+/** Every clock action still queued on this device, for a page that does not know who it is. */
+export async function queuedCountForAnyone(): Promise<number> {
+  if (!supportsOfflineQueue()) return 0;
+  try {
+    return (await indexedDbQueueStorage()?.list())?.length ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
 /**
  * How many clock actions of this employee are still queued on this device,
  * for the sign-out warning on screens that don't run the queue themselves.
