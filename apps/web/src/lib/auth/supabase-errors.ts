@@ -4,6 +4,7 @@
  */
 
 interface AuthErrorLike {
+  readonly name?: unknown;
   readonly code?: unknown;
   readonly status?: unknown;
 }
@@ -20,6 +21,22 @@ export function isAuthRateLimited(error: AuthErrorLike | null | undefined): bool
   return (
     error.status === 429 ||
     (typeof error.code === "string" && RATE_LIMIT_CODES.includes(error.code))
+  );
+}
+
+/**
+ * Supabase gave no usable answer: its rate limit, a server error, a timeout, no
+ * connection or a proxy's page instead of JSON. Such an error says nothing about the
+ * session, the code or the person, so it is never shown as if it did.
+ */
+export function isAuthUnavailable(error: AuthErrorLike | null | undefined): boolean {
+  if (!error) return false;
+  if (isAuthRateLimited(error)) return true;
+  if (error.name === "AuthRetryableFetchError" || error.name === "AuthUnknownError") {
+    return true;
+  }
+  return (
+    typeof error.status === "number" && (error.status === 0 || error.status >= 500)
   );
 }
 
