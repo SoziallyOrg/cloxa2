@@ -15,6 +15,14 @@ secrets, nothing to HQ. `deploy.yml` runs it after `db push`, before the contain
 printing no ids (public log). `chain_vectors.test.sql` pins the bytes: only add
 suffixes. The table grows ~2 rows per organization per night; pruning comes later.
 
+**Amended 2026-12-28.** One statement for everything would hit the 2-minute limit from
+about a million rows. The night and the deploy now call `private.integrity_step()` until
+nothing is left (short transactions; `private.integrity_walks` keeps how far each chain
+is), then `private.integrity_report()`, which raises. Every chain is still walked in
+full each time: checking only new rows would hide a changed old one. Jobs:
+`cloxa-integrity-step` (03:00-04:58 UTC, every 2 minutes) and `cloxa-integrity` (05:00).
+A broken chain no longer rolls back the green ones.
+
 **Consequences.** Not detectable: a rollback or truncation by someone who can also
 rewrite `integrity_checks` and the heads, or a restore of the whole database to an older
 state (needs an external anchor). No alert: the owner reads the cron history.

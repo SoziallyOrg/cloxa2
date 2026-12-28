@@ -128,8 +128,9 @@ select jobname, schedule from cron.job;
 
 Verwacht: `cloxa-retention` (`15 1 * * *`), `cloxa-anonymise-closed` (`45 1 * * *`,
 gesloten organisaties na 30 dagen: namen weg), `cloxa-purge-closed` (`0 2 * * *`, na een
-jaar alles wissen), `cloxa-integrity` (`30 2 * * *`, controle van de hashketens,
-ADR 017) en `cloxa-purge-attempts` (`0 * * * *`). Na een dag:
+jaar alles wissen), `cloxa-integrity-step` (`*/2 3-4 * * *`, controle van de hashketens
+in stappen, ADR 017), `cloxa-integrity` (`0 5 * * *`, het resultaat daarvan) en
+`cloxa-purge-attempts` (`0 * * * *`). Na een dag:
 
 ```sql
 select status, start_time from cron.job_run_details order by start_time desc limit 5;
@@ -142,7 +143,8 @@ Extensions) en plan hem met de hand (één keer):
 select cron.schedule('cloxa-retention', '15 1 * * *', 'select private.run_retention()');
 select cron.schedule('cloxa-anonymise-closed', '45 1 * * *', 'select private.run_org_anonymisation()');
 select cron.schedule('cloxa-purge-closed', '0 2 * * *', 'select private.run_org_purge()');
-select cron.schedule('cloxa-integrity', '30 2 * * *', 'select private.run_integrity_check()');
+select cron.schedule('cloxa-integrity-step', '*/2 3-4 * * *', 'select private.integrity_step()');
+select cron.schedule('cloxa-integrity', '0 5 * * *', 'select private.integrity_report()');
 select cron.schedule('cloxa-purge-attempts', '0 * * * *', 'select private.purge_attempts()');
 ```
 
@@ -338,10 +340,10 @@ De bewaartermijn-job (`private.run_retention`, dagelijks) en de opruimjob voor p
 (`private.purge_attempts`, elk uur, `cloxa-purge-attempts`) draaien in pg_cron en melden
 zich niet bij HQ; controleer die via de Supabase-logs (`cron.job_run_details`).
 
-De ketencontrole (`private.run_integrity_check`, `cloxa-integrity`, elke nacht 02:30
-UTC, ADR 017) werkt hetzelfde: een gebroken of ingekorte keten laat de job mislukken
-(`status = 'failed'`, de ids staan in `return_message`). Kijk er minstens wekelijks
-naar:
+De ketencontrole (ADR 017) loopt elke nacht in stappen (`cloxa-integrity-step`, van 3
+tot 5 uur UTC). Om 05:00 UTC geeft `cloxa-integrity` het resultaat: een gebroken,
+ingekorte of niet gecontroleerde keten laat die job mislukken (`status = 'failed'`, de
+ids staan in `return_message`). Kijk er minstens wekelijks naar:
 `select run.status, run.start_time, run.return_message from cron.job_run_details as run join cron.job as job using (jobid) where job.jobname = 'cloxa-integrity' order by run.start_time desc limit 7;`
 De deploy draait dezelfde controle na de migraties (stap "Verify hash chains") en stopt
 vóór de containerwissel als een keten niet klopt. Het token in `SUPABASE_ACCESS_TOKEN`

@@ -75,10 +75,14 @@ select ok(
   to_regclass('cron.job') is null
   or exists (
     select 1 from cron.job
-    where jobname = 'cloxa-integrity' and schedule = '30 2 * * *'
-      and command = 'select private.run_integrity_check()'
+    where jobname = 'cloxa-integrity' and schedule = '0 5 * * *'
+      and command = 'select private.integrity_report()'
+  ) and exists (
+    select 1 from cron.job
+    where jobname = 'cloxa-integrity-step' and schedule = '*/2 3-4 * * *'
+      and command = 'select private.integrity_step()'
   ),
-  'when pg_cron is present, the integrity check runs daily at 02:30 UTC'
+  'when pg_cron is present, the integrity check runs in steps every night, with its verdict at 05:00 UTC'
 );
 
 set local role authenticated;

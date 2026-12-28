@@ -196,9 +196,13 @@ jobs:
 
       # Right after the migrations and before any container is touched: both
       # hash chains of every organization must still verify, and none may be
-      # shorter or rewritten since the last green nightly run. Same function
-      # as the nightly pg_cron job; it raises on a problem and the step fails,
-      # so the new image never goes live on top of a broken chain. The repo
+      # shorter or rewritten since the last green nightly run. The same steps
+      # as the nightly pg_cron jobs (ADR 017): short statements, each walking
+      # on where the last one stopped, so no size of history runs into the
+      # 2-minute limit. "Since" is the database's own clock after the
+      # migrations, so nothing verified before them counts. The report raises
+      # on a problem and the step fails, so the new image never goes live on
+      # top of a broken chain. The repo
       # (and so this log) is public: the raw output names organization and row
       # ids, so it is never printed. Only the ok marker is, and without it the
       # step fails too. Uses the link made above; db query --remote
@@ -209,13 +213,36 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
-          # The SQL comes first so --remote cannot take it as its value.
-          out="$(supabase db query "select private.run_integrity_check() as result" --remote --yes 2>&1)" || out=""
-          marker="$(grep -Eo 'integrity_ok: [0-9]+ chains verified' <<<"$out" | head -n 1 || true)"
-          if [[ -z "$marker" ]]; then
-            echo "::error::Integriteitscontrole mislukt: bekijk cron.job_run_details en docs/runbooks/integrity.md. Deploy gestopt." >&2
+          fail() {
+            echo "::error::Integriteitscontrole mislukt: bekijk private.integrity_walks en docs/runbooks/integrity.md. Deploy gestopt." >&2
             exit 1
-          fi
+          }
+          # First match of a pattern in the output of one query; empty when it failed.
+          # The SQL comes first so --remote cannot take it as its value.
+          ask() {
+            local out
+            out="$(supabase db query "$1" --remote --yes 2>&1)" || out=""
+            grep -Eo "$2" <<<"$out" | head -n 1 || true
+          }
+
+          since="$(ask "select 'since=' || to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') as result" \
+            'since=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z')"
+          since="${since#since=}"
+          [[ -n "$since" ]] || fail
+
+          # About 25 seconds of work per step. When a nightly step is running,
+          # ours returns at once: wait and ask again.
+          deadline=$((SECONDS + 1200))
+          while true; do
+            left="$(ask "select 'chains_left=' || private.integrity_step('$since', interval '25 seconds') as result" 'chains_left=[0-9]+')"
+            [[ -n "$left" ]] || fail
+            [[ "$left" != "chains_left=0" ]] || break
+            (( SECONDS < deadline )) || fail
+            sleep 2
+          done
+
+          marker="$(ask "select private.integrity_report('$since') as result" 'integrity_ok: [0-9]+ chains verified')"
+          [[ -n "$marker" ]] || fail
           echo "$marker"
 
       - name: Configure SSH

@@ -126,7 +126,7 @@ Per organisatie in één transactie, veilig om opnieuw te draaien.
   `organization.purge_failed` en probeert opnieuw. De werklijst is
   `select * from private.closed_organizations_past_purge();`.
 - **Fouten zien:** de nachtelijke taken zelf melden alleen een waarschuwing. De
-  ketencontrole (`private.run_integrity_check`, `cloxa-integrity`, 02:30 UTC en de
+  ketencontrole (`private.integrity_report`, `cloxa-integrity`, 05:00 UTC en de
   deploystap) mislukt als een organisatie meer dan 3 dagen na de einddatum nog niet is
   geanonimiseerd of gewist ("organization <id> is still not anonymised/purged 3 days
   after it was due", alleen een id). Los eerst de oorzaak op (de waarschuwing staat in
