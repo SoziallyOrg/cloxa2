@@ -1,9 +1,9 @@
 name: CI
 
 on:
+  # No paths-ignore: a workflow that never starts leaves its required checks
+  # waiting forever. The `changes` job below skips the work instead.
   pull_request:
-    # Not live yet: don't spend runner time on docs-only changes.
-    paths-ignore: ["docs/**", "**/*.md"]
   push:
     branches: [main]
 
@@ -15,8 +15,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Don't spend runner time on a pull request that only changes documents. A job
+  # skipped by its `if` counts as passed for a required check, so such a pull
+  # request can still be merged. The others also run when this job itself fails
+  # (`!cancelled()`): when in doubt, test. A push to main always runs everything,
+  # because a deploy only trusts checks that really ran on the tagged commit.
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      docs_only: ${{ steps.files.outputs.docs_only }}
+    steps:
+      - name: Look at the changed files
+        id: files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          docs_only=false
+          if [[ -n "$PR_NUMBER" ]]; then
+            # The old name too: code moved to docs/ is a change to code.
+            files="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" \
+              --jq '.[] | .filename, (.previous_filename // empty)')"
+            if [[ -n "$files" ]] && ! grep -qvE '^docs/|\.md$' <<<"$files"; then
+              docs_only=true
+            fi
+          fi
+          echo "docs_only=${docs_only}" >> "$GITHUB_OUTPUT"
+
   checks:
     name: checks
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -98,9 +133,11 @@ jobs:
   # Builds the production Dockerfile without pushing, so a broken image shows
   # up on the pull request instead of during a deploy. Only placeholder,
   # public-looking values: no registry login, no secrets. Deploy refuses a tag
-  # unless this job and `checks` passed on its commit.
+  # unless this job, `checks`, `database` and `secrets` passed on its commit.
   image:
     name: image
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -125,8 +162,20 @@ jobs:
             CLOXA_SITE_URL=http://localhost:3000
             CLOXA_RELEASE=ci-${{ github.sha }}
 
+      # With the very image that runs in production. A mistake in this file
+      # would otherwise only show when Caddy is recreated on the server.
+      - name: Validate the Caddyfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="$(grep -Eo 'caddy:[^ ]+@sha256:[0-9a-f]{64}' deploy/docker-compose.yml)"
+          docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" "$image" \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
   database:
     name: database
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -190,6 +239,7 @@ jobs:
         if: always()
         run: supabase stop --no-backup
 
+  # Always, also for documents: a key can leak in there just as well.
   secrets:
     name: secrets
     runs-on: ubuntu-24.04

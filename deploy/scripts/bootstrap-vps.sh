@@ -3,22 +3,28 @@
 #
 # Idempotent: safe to re-run. Run as root (or with sudo) over SSH.
 #
-#   ssh root@<vps-ip> 'bash -s' < deploy/scripts/bootstrap-vps.sh
+#   scp deploy/scripts/bootstrap-vps.sh root@VPS-IP:
+#   ssh root@VPS-IP "bash bootstrap-vps.sh"
 #
 # WARNING: this disables SSH password login and locks the firewall to
-# 22/80/443. Keep your current SSH session open until you've confirmed you
+# 22/80/443. It stops before that when no SSH key is installed yet. Keep your current SSH session open until you've confirmed you
 # can log in again in a *second* session — if something is wrong, you still
 # have the first session to fix it.
 set -euo pipefail
 
 DEPLOY_USER="${DEPLOY_USER:-cloxa}"
 
+# True when the file holds at least one usable public key.
+has_ssh_key() {
+  [ -s "$1" ] && ssh-keygen -l -f "$1" >/dev/null 2>&1
+}
+
 echo "==> Updating packages"
 apt-get update -y
 apt-get upgrade -y
 
 echo "==> Installing base tools"
-apt-get install -y ca-certificates curl gnupg ufw fail2ban unattended-upgrades
+apt-get install -y ca-certificates curl gnupg ufw fail2ban unattended-upgrades age
 
 echo "==> Installing Docker Engine + Compose plugin"
 if ! command -v docker >/dev/null 2>&1; then
@@ -83,18 +89,26 @@ echo "==> Creating deploy user (${DEPLOY_USER})"
 if ! id -u "${DEPLOY_USER}" >/dev/null 2>&1; then
   adduser --disabled-password --gecos "" "${DEPLOY_USER}"
   usermod -aG docker "${DEPLOY_USER}"
-  mkdir -p "/home/${DEPLOY_USER}/.ssh"
-  if [ -f /root/.ssh/authorized_keys ]; then
-    cp /root/.ssh/authorized_keys "/home/${DEPLOY_USER}/.ssh/authorized_keys"
-  fi
-  chown -R "${DEPLOY_USER}:${DEPLOY_USER}" "/home/${DEPLOY_USER}/.ssh"
-  chmod 700 "/home/${DEPLOY_USER}/.ssh"
-  chmod 600 "/home/${DEPLOY_USER}/.ssh/authorized_keys" 2>/dev/null || true
-  echo "Created ${DEPLOY_USER}. Add its SSH key to authorized_keys before relying on it,"
-  echo "and set VPS_USER=${DEPLOY_USER} in the deploy workflow's secrets."
+  echo "Created ${DEPLOY_USER}. Set VPS_USER=${DEPLOY_USER} in the secrets of the deploy workflow."
 else
   echo "${DEPLOY_USER} already exists, skipping"
 fi
+# Also on a second run: root's key may have been added in between.
+deploy_keys="/home/${DEPLOY_USER}/.ssh/authorized_keys"
+mkdir -p "/home/${DEPLOY_USER}/.ssh"
+if ! has_ssh_key "${deploy_keys}" && has_ssh_key /root/.ssh/authorized_keys; then
+  cat /root/.ssh/authorized_keys >> "${deploy_keys}"
+fi
+chown -R "${DEPLOY_USER}:${DEPLOY_USER}" "/home/${DEPLOY_USER}/.ssh"
+chmod 700 "/home/${DEPLOY_USER}/.ssh"
+chmod 600 "${deploy_keys}" 2>/dev/null || true
+
+echo "==> Encrypted database dumps: a private folder, cleaned after 7 days"
+# Empty until the owner turns dumps on (docs/runbooks/backup-copy.md). The daily
+# systemd-tmpfiles-clean.timer removes files older than 7 days, also when no
+# deploy ever runs again.
+echo "d /var/backups/cloxa 0700 ${DEPLOY_USER} ${DEPLOY_USER} 7d" > /etc/tmpfiles.d/cloxa-backups.conf
+systemd-tmpfiles --create /etc/tmpfiles.d/cloxa-backups.conf
 
 echo "==> Firewall (ufw): allow 22, 80, 443 only"
 ufw allow 22/tcp
@@ -111,6 +125,18 @@ cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 EOF
+
+# Without a key nobody could log in any more once passwords are off.
+if ! has_ssh_key /root/.ssh/authorized_keys \
+  && ! has_ssh_key "${deploy_keys}"; then
+  echo "STOP: no SSH key is installed for root or ${DEPLOY_USER}." >&2
+  echo "Password login stays ON, or you would lock yourself out. Everything above is done." >&2
+  echo "Add your public key (docs/deploy.md section 1) and run this script again." >&2
+  exit 1
+fi
+if ! has_ssh_key "${deploy_keys}"; then
+  echo "WARNING: ${DEPLOY_USER} has no SSH key yet, only root does. Deploys need one." >&2
+fi
 
 echo "==> Disabling SSH password login (keep this session open!)"
 sshd_config="/etc/ssh/sshd_config"
