@@ -207,7 +207,7 @@ select pg_temp.sync('future', 'break_end', '50000000-0000-4000-8000-000000000709
 select results_eq(
   $$select outcome, reason from r where label = 'future'$$,
   $$values ('rejected'::text, 'captured_in_future'::text)$$,
-  'a captured time in the future is rejected'
+  'a captured time well in the future is rejected'
 );
 
 select pg_temp.sync('ancient', 'break_end', '50000000-0000-4000-8000-000000000710', '20000000-0000-4000-8000-0000000007a1', now() - interval '61 days');
