@@ -450,9 +450,9 @@ describe("the day of a changed time", () => {
     ).toContain("Je eindtijd moet na vrijdag 08:00 liggen");
     expect(endLimit(adjust("out", { time: "17:00" }), late)?.tooEarly).toBe(false);
     expect(endLimit(adjust("out"), late)?.tooEarly).toBe(false);
-    expect(endLimit(adjust("out", { time: "00:45" }), night)).toEqual({
+    expect(endLimit(adjust("out", { time: "00:25" }), night)).toEqual({
       day: "zaterdag",
-      time: "00:50",
+      time: "00:30",
       tooEarly: true,
     });
     expect(endLimit(adjust("in", { time: "07:00" }), late)).toBeNull();

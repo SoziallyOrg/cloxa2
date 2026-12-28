@@ -74,7 +74,8 @@ select is(
 insert into outcome
 select 'one', n, attempt.*
 from generate_series(1, 10) as n
-cross join lateral pg_temp.request('one@example.test', '192.0.2.20') as attempt;
+-- With n in it: else Postgres asks once and repeats the answer.
+cross join lateral pg_temp.request(case when n > 0 then 'one@example.test' end, '192.0.2.20') as attempt;
 select results_eq(
   $$select count(*) filter (where allowed), bool_or(network) from outcome where label = 'one'$$,
   $$values (3::bigint, false)$$,

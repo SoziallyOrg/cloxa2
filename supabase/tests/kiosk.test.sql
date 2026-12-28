@@ -797,7 +797,9 @@ select ok(
   'org B''s audit trail never names org A''s employee'
 );
 
--- Re-pairing replaces the secret; revocation ends it.
+-- Re-pairing replaces the secret; revocation ends it. The code was spent above: once more.
+update private.kiosk_pairing_codes set used_at = null
+where code_hash = extensions.digest(pg_temp.v('codeValid'), 'sha256');
 select pg_temp.as_anon();
 insert into k
 select 'secretA2', device_secret from public.rpc_kiosk_pair(pg_temp.v('codeValid'));

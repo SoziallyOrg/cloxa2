@@ -223,9 +223,15 @@ export function endLimit(
 ): EndLimit | null {
   const target = state.kind === "adjust" ? targetOf(state, targets) : undefined;
   if (target?.type !== "clock_out") return null;
-  const previous = targets[targets.indexOf(target) - 1];
+  const index = targets.indexOf(target);
+  let previous = targets[index - 1];
   if (!previous || previous.type === "clock_out") return null;
-  const at = lateBreakOf(state, targets)?.start ?? new Date(previous.occurredAtIso);
+  // A stop before the end of the last break moves that end too (lateBreakOf).
+  const breakStart = targets[index - 2];
+  if (previous.type === "break_end" && breakStart?.type === "break_start") {
+    previous = breakStart;
+  }
+  const at = new Date(previous.occurredAtIso);
   const end = adjustedInstant(state, targets);
   return {
     day: formatBrusselsLongDay(at).toLowerCase().split(" ")[0]!,

@@ -341,8 +341,7 @@ export const catalog = {
     breakEndLabel: "Wanneer was je pauze gedaan?",
     breakEndHint: "Dat is na {start}, toen de pauze begon, en vóór {stop}.",
     summaryBreakEnd: "Einde pauze",
-    mustBeAfter:
-      "Je eindtijd moet na {day} {time} liggen. Dat is je vorige registratie.",
+    mustBeAfter: "Je eindtijd moet na {day} {time} liggen.",
     step3Title: "Waarom?",
     reasonLabel: "Reden",
     reasonHint: "Geen medische details. Dit is niet verplicht.",
