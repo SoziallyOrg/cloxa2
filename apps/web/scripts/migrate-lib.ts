@@ -1,4 +1,4 @@
-/** Which migrations a database still needs. Pure. */
+/** Which migrations a database still needs, and what it says about its jobs. Pure. */
 export interface MigrationFile {
   /** `20261211003300_db_hygiene.sql` */
   name: string;
@@ -38,4 +38,17 @@ export function migrationPlan(
     };
   }
   return { ok: true, missing };
+}
+
+/**
+ * What `private.check_jobs_scheduled()` complained about, in one line; null when the error
+ * is something else. A migration that cannot schedule its nightly job only gives a notice,
+ * so the job would silently never run.
+ */
+export function missingJobs(error: unknown): string | null {
+  const message = error instanceof Error ? error.message : "";
+  const names = /^jobs_missing: ([a-z, -]+)$/.exec(message)?.[1];
+  return names === undefined
+    ? null
+    : `NOT SCHEDULED: ${names}. Turn on pg_cron and schedule them (docs/deploy.md section 6).`;
 }

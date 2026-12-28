@@ -28,9 +28,16 @@ the owner.
 
     pnpm demo --owner <address> --employee <second address> --env-file <path> --confirm
 
+Once per project the owner marks the database as a preview, in its SQL editor. Without
+that mark the command refuses, so it can never fill the still empty database of
+production:
+
+    comment on database postgres is 'cloxa-preview';
+
 It asks to type the project's address over, sends no mail, and refuses a database that
-holds any other company. Run it again to add the days since the last time; nothing else
-changes.
+holds any other company. The other way round, `pnpm ops activate` refuses a database
+that holds the demo company. Run it again to add the days since the last time; nothing
+else changes.
 
 The hours are written around the append-only rules, because the app cannot clock in the
 past. The hash chain stays valid ("Controleer integriteit" confirms it). That is also

@@ -10,6 +10,7 @@ import {
   demoRefusal,
   missingEvents,
   parseDemoArgs,
+  PREVIEW_MARK,
   type DemoEvent,
   type DemoEventType,
 } from "./demo-lib.ts";
@@ -98,6 +99,7 @@ describe("demoRefusal", () => {
     databaseHost: "db.abcdef.supabase.co",
     databaseUser: "postgres",
     organizations: [DEMO_ORG],
+    mark: PREVIEW_MARK,
   };
 
   it("allows an empty database or the demo itself", () => {
@@ -116,6 +118,19 @@ describe("demoRefusal", () => {
     expect(
       demoRefusal({ ...hosted, organizations: [DEMO_ORG, "Echte Zaak"] }),
     ).toContain("1 andere");
+  });
+
+  it("refuses a hosted database that nobody marked as a preview, also an empty one", () => {
+    for (const mark of [null, "default administrative connection database"]) {
+      expect(demoRefusal({ ...hosted, organizations: [], mark })).toContain(
+        "niet gemarkeerd als preview",
+      );
+    }
+  });
+
+  it("needs no mark on the local stack", () => {
+    const local = { apiHost: "127.0.0.1", databaseHost: "127.0.0.1", mark: null };
+    expect(demoRefusal({ ...hosted, ...local })).toBeNull();
   });
 
   it("refuses an API and a database of two projects", () => {
