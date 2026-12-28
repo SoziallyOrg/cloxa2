@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { RpcError } from "@cloxa/db";
+import { t } from "@cloxa/i18n";
 
 import {
   isTransientClockError,
@@ -124,6 +125,14 @@ describe("mapCorrectionError", () => {
     );
     expect(mapCorrectionError(rpcError("too_many_pending"))).toBe(
       "correctionForm.tooManyPending",
+    );
+    // Not a dead end: what to do about it.
+    expect(t("correctionForm.tooManyPending")).toMatch(/Wacht op een antwoord.*Vragen/);
+  });
+
+  it("asks for another time when a registration is already there", () => {
+    expect(mapCorrectionError(rpcError("proposed_time_conflict", "22023"))).toBe(
+      "correctionForm.timeConflict",
     );
   });
 

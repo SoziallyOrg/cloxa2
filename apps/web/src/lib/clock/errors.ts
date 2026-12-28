@@ -77,6 +77,7 @@ export type CorrectionErrorKey =
   | "correctionForm.tooOld"
   | "correctionForm.inFuture"
   | "correctionForm.invalidSequence"
+  | "correctionForm.timeConflict"
   | "correctionForm.tooManyPending"
   | "correctionForm.rateLimited"
   | "correctionForm.validationError"
@@ -93,6 +94,8 @@ export function mapCorrectionError(error: unknown): CorrectionErrorKey {
         return "correctionForm.inFuture";
       case "invalid_sequence":
         return "correctionForm.invalidSequence";
+      case "proposed_time_conflict":
+        return "correctionForm.timeConflict";
       case "too_many_pending":
         return "correctionForm.tooManyPending";
       case "invalid_proposal":
