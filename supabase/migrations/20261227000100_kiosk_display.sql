@@ -246,6 +246,7 @@ declare
   v_timezone text;
   v_week_start timestamptz;
   v_since timestamptz;
+  v_started timestamptz;
 begin
   select verified.*
   into v_check
@@ -278,10 +279,23 @@ begin
   v_week_start := pg_catalog.date_trunc('week', pg_catalog.clock_timestamp() at time zone v_timezone)
     at time zone v_timezone;
   v_since := least(v_week_start, pg_catalog.clock_timestamp() - interval '7 days');
-  v_since := coalesce(
-    private.kiosk_last_clock_in(v_check.o_organization_id, p_employee_id, v_since),
-    v_since
-  );
+  v_started := private.kiosk_last_clock_in(v_check.o_organization_id, p_employee_id, v_since);
+  if v_started is not null and not exists (
+    select 1
+    from public.clock_events as event
+    where event.organization_id = v_check.o_organization_id
+      and event.employee_id = p_employee_id
+      and event.type = 'clock_out'
+      and event.occurred_at >= v_started
+      and event.occurred_at < v_since
+      and not exists (
+        select 1
+        from public.clock_events as superseding
+        where superseding.supersedes_event_id = event.id
+      )
+  ) then
+    v_since := v_started;
+  end if;
 
   return query select true, null::text, null::integer, null::integer, v_state, null::timestamptz,
     pg_catalog.jsonb_build_object(

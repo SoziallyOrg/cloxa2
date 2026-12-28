@@ -197,14 +197,17 @@ select is(
     'rpc_has_leaver_records()',
     'rpc_invite_existing_employee(uuid,text,text)',
     'rpc_invite_member(uuid,text,text,text,uuid[],text,text,text)',
+    'rpc_kiosk_board(text)',
     'rpc_kiosk_clock(text,uuid,text,text,uuid,text)',
     'rpc_kiosk_create(uuid,text)',
     'rpc_kiosk_new_pairing_code(uuid)',
     'rpc_kiosk_pair(text)',
     'rpc_kiosk_revoke(uuid)',
     'rpc_kiosk_roster(text)',
+    'rpc_kiosk_set_display(uuid,text,boolean)',
     'rpc_kiosk_status(text,uuid,text)',
     'rpc_kiosk_unpause(uuid)',
+    'rpc_kiosk_visit(text,uuid,text)',
     'rpc_last_clock_events(uuid,uuid[],timestamp with time zone)',
     'rpc_manager_correct(uuid,text,uuid[],jsonb,text)',
     'rpc_manager_correction_authors(uuid[])',
@@ -248,10 +251,12 @@ select is(
     order by 1
   ),
   array[
+    'rpc_kiosk_board(text)',
     'rpc_kiosk_clock(text,uuid,text,text,uuid,text)',
     'rpc_kiosk_pair(text)',
     'rpc_kiosk_roster(text)',
-    'rpc_kiosk_status(text,uuid,text)'
+    'rpc_kiosk_status(text,uuid,text)',
+    'rpc_kiosk_visit(text,uuid,text)'
   ],
   'anon executes only the kiosk RPCs (each checks the device secret)'
 );
