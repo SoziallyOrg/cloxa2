@@ -78,13 +78,13 @@ function brusselsOffsetMinutesAt(epochMs: number): number {
 
 /**
  * Convert a Europe/Brussels wall-clock date (`YYYY-MM-DD`) and time
- * (`HH:mm`) into a UTC instant, DST included. Iterates to a fixed point of
- * (instant, offset); a local time that doesn't exist (spring-forward gap)
- * has no fixed point, so it resolves using the smaller (standard-time)
- * offset, which moves the result forward by the gap. A local time that
- * exists twice (autumn fall-back overlap) converges directly to the later,
- * standard-time occurrence because the initial guess already lands on the
- * post-transition side.
+ * (`HH:mm`) into a UTC instant, DST included. An offset is right when it is
+ * the one in force at the instant it gives. A local time that doesn't exist
+ * (spring-forward gap) has no such offset, so it resolves using the smaller
+ * (standard-time) one, which moves the result forward by the gap. A local
+ * time that exists twice (02:00 to 02:59 on the autumn fall-back night)
+ * resolves to the later, standard-time occurrence, because the initial guess
+ * already lands on the post-transition side.
  */
 export function brusselsLocalToInstant(date: string, time: string): Date {
   const [year, month, day] = date.split("-").map(Number);
@@ -103,6 +103,11 @@ export function brusselsLocalToInstant(date: string, time: string): Date {
   const offset2 = brusselsOffsetMinutesAt(candidate1);
 
   if (offset2 === offset1) return new Date(candidate1);
+
+  // The hour before the autumn change (01:00 to 01:59): the first guess lies after
+  // the change, the time itself before it. The second offset is the right one.
+  const candidate2 = naiveUtc - offset2 * 60_000;
+  if (brusselsOffsetMinutesAt(candidate2) === offset2) return new Date(candidate2);
 
   // Gap: no fixed point. Use the smaller (standard-time) offset, which
   // pushes the instant past the transition, i.e. forward by the gap.

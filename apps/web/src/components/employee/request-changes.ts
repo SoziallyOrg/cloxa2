@@ -3,12 +3,17 @@
  * proposal against the registrations it points at. Pure; the page reads the
  * target events under RLS and hands them in.
  */
+import { brusselsDayKey } from "@cloxa/domain";
 import {
   formatBrusselsShortDate,
   formatBrusselsTime,
   t,
   type CatalogKey,
 } from "@cloxa/i18n";
+
+import { describeInstant, describeSpan } from "@/lib/corrections/form";
+import { REMOVED_KEYS } from "@/lib/corrections/labels";
+import { removedKind } from "@/lib/corrections/removal";
 
 export interface TargetEvent {
   readonly id: string;
@@ -18,7 +23,7 @@ export interface TargetEvent {
 }
 
 export interface RequestChange {
-  /** "Begonnen met werken". */
+  /** "Begonnen met werken", or "Pauze" and "Hele dienst" when those go at once. */
   readonly typeLabel: string;
   /** "08:30" or "geen". */
   readonly was: string;
@@ -90,20 +95,41 @@ export function requestChanges(input: {
       dayIso ??= at;
       changes.push({
         typeLabel: typeLabel(target.type),
-        was: clock(target.occurredAt),
+        // A stop given days later is on another day than the shift it belongs to.
+        was: describeInstant(
+          new Date(target.occurredAt),
+          brusselsDayKey(Date.parse(at)),
+        ),
         willBe: clock(at),
       });
     }
   } else if (input.kind === "remove") {
-    for (const id of input.targetEventIds) {
-      const target = byId.get(id);
-      if (!target) continue;
-      dayIso ??= target.occurredAt;
+    const removed = input.targetEventIds
+      .flatMap((id) => byId.get(id) ?? [])
+      .sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt));
+    dayIso = removed[0]?.occurredAt ?? null;
+    // Only when every target is known: half of it would name the wrong times.
+    const kind =
+      removed.length === input.targetEventIds.length
+        ? removedKind(removed.map((target) => target.type))
+        : null;
+    if (dayIso !== null && (kind === "break" || kind === "shift")) {
       changes.push({
-        typeLabel: typeLabel(target.type),
-        was: clock(target.occurredAt),
+        typeLabel: t(REMOVED_KEYS[kind]),
+        was: describeSpan(
+          removed.map(({ type, occurredAt }) => ({ type, occurredAtIso: occurredAt })),
+          brusselsDayKey(Date.parse(dayIso)),
+        ),
         willBe: t("questions.willBeRemoved"),
       });
+    } else {
+      for (const target of removed) {
+        changes.push({
+          typeLabel: typeLabel(target.type),
+          was: clock(target.occurredAt),
+          willBe: t("questions.willBeRemoved"),
+        });
+      }
     }
   }
 

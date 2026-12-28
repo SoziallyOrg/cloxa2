@@ -146,12 +146,13 @@ test("employee clocks a shift with a break, sees it in Mijn uren and asks for a 
   await button(page, "Volgende").click();
 
   await expect(page.getByText("Stap 2 van 3")).toBeVisible();
-  // Started from the shift: its day is chosen and only its four events show.
+  // Started from the shift: its day is chosen, and what can go is its pause, the
+  // stop just pressed, or all of it.
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Welke registratie?",
   );
   const targets = page.getByRole("main").getByRole("list").getByRole("button");
-  await expect(targets).toHaveCount(4);
+  await expect(targets).toHaveCount(3);
   await button(page, `Gestopt met werken om ${stoppedAt}`).click();
   await button(page, "Volgende").click();
 

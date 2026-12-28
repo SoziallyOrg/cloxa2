@@ -30,7 +30,7 @@ type Row = {
 async function toChanges(
   supabase: CloxaClient,
   rows: readonly Row[],
-  targetsOut?: Map<string, TargetEvent>,
+  targetsOut?: Map<string, TargetEvent & { siteId: string }>,
 ): Promise<ManagerChange[]> {
   if (rows.length === 0) return [];
   const targetIds = [...new Set(rows.flatMap((row) => row.target_event_ids))];
@@ -40,14 +40,15 @@ async function toChanges(
       ? Promise.resolve({ data: [], error: null })
       : supabase
           .from("clock_events")
-          .select("id, type, occurred_at")
+          .select("id, type, occurred_at, site_id")
           .in("id", targetIds),
   ]);
   if (targetsResult.error) throw new Error(targetsResult.error.code);
-  const targetEvents: TargetEvent[] = targetsResult.data.map((row) => ({
+  const targetEvents = targetsResult.data.map((row) => ({
     id: row.id,
     type: row.type,
     occurredAt: row.occurred_at,
+    siteId: row.site_id,
   }));
   for (const target of targetEvents) targetsOut?.set(target.id, target);
   const authorById = new Map(authors.map((author) => [author.correctionId, author]));
@@ -120,6 +121,8 @@ export interface ManagerChangeDetail {
   readonly kind: string;
   /** The change's targets in request order; null when one could not be read. */
   readonly oldEvents: ReverseInput["oldEvents"] | null;
+  /** Where the change's targets were; null when there are none or they differ. */
+  readonly oldSiteId: string | null;
   /** Events the change wrote (no voids). */
   readonly newEvents: readonly ReverseNewEvent[];
 }
@@ -148,7 +151,7 @@ export async function loadManagerChange(
     if (error) throw new Error(error.code);
     const row = rows[0];
     if (!row) return null;
-    const targets = new Map<string, TargetEvent>();
+    const targets = new Map<string, TargetEvent & { siteId: string }>();
     const change = (await toChanges(supabase, rows, targets))[0];
     if (!change) return null;
 
@@ -160,6 +163,7 @@ export async function loadManagerChange(
       .eq("employee_id", employeeId)
       .eq("correction_id", id);
     if (writtenError) throw new Error(writtenError.code);
+    const oldSites = [...new Set([...targets.values()].map((event) => event.siteId))];
     return {
       change,
       kind: row.kind,
@@ -170,6 +174,7 @@ export async function loadManagerChange(
             occurredAt: event.occurredAt,
           }))
         : null,
+      oldSiteId: oldSites.length === 1 ? oldSites[0]! : null,
       newEvents: written
         // A registration changed again since is not selectable: the form's day list
         // (effective events only) catches that in `reverseOfManagerChange`.

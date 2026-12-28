@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
 import { addDays, correctionDays } from "@/lib/corrections/days";
+import { siteOf } from "@/lib/corrections/form";
 import { loadManagerChange } from "@/lib/employee/manager-changes-load";
 import { reverseOfManagerChange } from "@/lib/employee/manager-change-reverse";
 import {
@@ -25,7 +26,6 @@ import {
 import { loadCorrectionWindowDays } from "@/lib/corrections/window";
 import { requireEmployeeArea } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
-import { readChosenSiteId } from "@/lib/clock/site-cookie";
 import { previewHold } from "@/lib/preview";
 import { hoursWeekHref } from "@/lib/schedule/week-range";
 import { createClient } from "@/lib/supabase/server";
@@ -99,16 +99,15 @@ export default async function NewCorrectionPage({
   const { data: sites, error: sitesError } =
     siteIds.length === 0
       ? { data: [], error: null }
-      : await supabase.from("sites").select("id").in("id", siteIds).eq("active", true);
+      : await supabase
+          .from("sites")
+          .select("id, name")
+          .in("id", siteIds)
+          .eq("active", true)
+          .order("name");
   if (sitesError) throw new Error(`sites_unavailable:${sitesError.code}`);
 
-  const chosen = sites.length > 1 ? await readChosenSiteId() : null;
-  const siteId =
-    sites.length === 1
-      ? sites[0]!.id
-      : (sites.find((site) => site.id === chosen)?.id ?? sites[0]?.id ?? null);
-
-  if (siteId === null) {
+  if (sites.length === 0) {
     return (
       <PageContent className="flex flex-1 flex-col">
         <NavBar title={t("correctionForm.step1Title")} back={back} />
@@ -166,8 +165,8 @@ export default async function NewCorrectionPage({
     windowDays,
   });
 
-  // Forgotten clock-out: start at "adjust" on that event, and only accept a time
-  // after the shift's other registrations (when it is really one of this shift's).
+  // Forgotten clock-out: start at "adjust" on that event (when it is really one of
+  // this shift's).
   const forgottenDay =
     forgottenTarget !== null && preselected !== null && shiftStart !== null
       ? days.find((day) => day.key === preselected)
@@ -175,13 +174,6 @@ export default async function NewCorrectionPage({
   const forgotten = forgottenDay?.targets.find(
     (target) => target.id === forgottenTarget && target.type === "clock_out",
   );
-  const lastOther = forgotten
-    ? Math.max(
-        ...forgottenDay!.targets
-          .filter((target) => target.id !== forgotten.id)
-          .map((target) => Date.parse(target.occurredAtIso)),
-      )
-    : null;
 
   // "Klopt niet" is one tap: the question that undoes the manager's change, on the
   // summary step with the reason started. When it cannot be built from this
@@ -195,6 +187,12 @@ export default async function NewCorrectionPage({
           days,
         })
       : null;
+  // Hours that are put back go to the site they were at, or it is asked.
+  const siteId = siteOf(objectionDetail?.oldSiteId ?? null, null, sites);
+  const askSite =
+    reverse?.kind === "add" &&
+    siteId === null &&
+    !days.some((day) => day.key === reverse.date && siteOf(null, day.siteId, sites));
 
   // The forgotten clock-out starts at "adjust"; a "Klopt niet" starts the reason.
   const initial = {
@@ -207,21 +205,15 @@ export default async function NewCorrectionPage({
         }
       : {}),
     ...(reverse ?? {}),
+    ...(askSite ? { step: 2 as const } : {}),
     ...(objection ? { reason: objectionReason(objection) } : {}),
   };
 
   return (
     <CorrectionForm
+      sites={sites}
       siteId={siteId}
       {...(Object.keys(initial).length > 0 ? { initial } : {})}
-      {...(forgotten && lastOther !== null && Number.isFinite(lastOther)
-        ? {
-            notBefore: {
-              targetEventId: forgotten.id,
-              iso: new Date(lastOther).toISOString(),
-            },
-          }
-        : {})}
       {...(objection
         ? {
             notice: (

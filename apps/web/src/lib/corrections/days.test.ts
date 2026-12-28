@@ -9,14 +9,14 @@ const at = (day: number, hour: number, minute: number) =>
   Date.UTC(2026, 8, day, hour - 2, minute);
 
 let counter = 0;
-function event(type: ClockEventType, occurredAt: number): ClockEvent {
+function event(type: ClockEventType, occurredAt: number, siteId = "site"): ClockEvent {
   counter += 1;
   return {
     id: `e${counter}`,
     type,
     occurredAt,
     employeeId: "emp",
-    siteId: "site",
+    siteId,
     source: "app",
   };
 }
@@ -168,6 +168,30 @@ describe("correctionDays", () => {
     ]);
     expect(saturday.targets[1]!.dayLabel).toBe("zo 25 okt");
     expect(days.find((day) => day.key === "2026-10-25")!.targets).toEqual([]);
+  });
+
+  it("marks only the newest registration of all as the last one", () => {
+    const days = correctionDays({ events: EVENTS, now: NOW });
+    expect(days[0]!.targets.map((target) => target.last)).toEqual([true]);
+    expect(days[3]!.targets.some((target) => target.last)).toBe(false);
+  });
+
+  it("knows the site of a day only when it is one and the same", () => {
+    const days = correctionDays({
+      events: [
+        event("clock_in", at(24, 8, 0), "a"),
+        event("clock_out", at(24, 12, 0), "a"),
+        event("clock_in", at(25, 8, 0), "a"),
+        event("clock_out", at(25, 12, 0), "a"),
+        event("clock_in", at(25, 13, 0), "b"),
+        event("clock_out", at(25, 17, 0), "b"),
+      ],
+      now: NOW,
+    });
+    const siteOn = (key: string) => days.find((day) => day.key === key)!.siteId;
+    expect(siteOn("2026-09-24")).toBe("a");
+    expect(siteOn("2026-09-25")).toBeNull();
+    expect(siteOn("2026-09-26")).toBeNull();
   });
 
   it("adds a preselected day older than the window", () => {

@@ -4,6 +4,7 @@ import {
   DAY_MS,
   earliestTargetMs,
   eventsInWindow,
+  requestAnchorMs,
   rowsBeforeCorrection,
   windowSpans,
 } from "./request-batch";
@@ -24,6 +25,32 @@ describe("earliestTargetMs", () => {
   it("is null when no target is known", () => {
     expect(earliestTargetMs(["zzz"], known)).toBeNull();
     expect(earliestTargetMs([], known)).toBeNull();
+  });
+});
+
+describe("requestAnchorMs", () => {
+  const known = new Map([["out", iso(BASE)]]);
+  const anchor = (kind: string, proposedMs: number | null, targets = ["out"]) =>
+    requestAnchorMs(
+      {
+        kind,
+        target_event_ids: targets,
+        proposed:
+          proposedMs === null ? {} : { events: [{ occurred_at: iso(proposedMs) }] },
+      },
+      known,
+    );
+
+  it("takes the shift's day for a stop moved back over days", () => {
+    expect(anchor("adjust", BASE - 3 * DAY_MS)).toBe(BASE - 3 * DAY_MS);
+    expect(anchor("adjust", BASE + 5000)).toBe(BASE);
+  });
+
+  it("takes the added or the removed moment, and null when it is not known", () => {
+    expect(anchor("add", BASE + 5000, [])).toBe(BASE + 5000);
+    expect(anchor("remove", null)).toBe(BASE);
+    expect(anchor("add", null, [])).toBeNull();
+    expect(anchor("adjust", BASE, ["zzz"])).toBeNull();
   });
 });
 

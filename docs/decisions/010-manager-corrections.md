@@ -34,7 +34,7 @@ rely on visibility, reason and audit. Notice and contest (P47, owner decision
 changed) with "Klopt niet" (secondary to the clock), which opens the question that
 undoes the change on its summary step, reason started ("Klopt niet: de aanpassing van
 <dag>."), so the employee only taps "Versturen" and the manager sees it in the normal
-requests list. Not one request can undo it (a pair added by the manager, a change
+requests list. Not one request can undo it (a removed shift with pauses, a change
 changed again): the normal form opens on that day. The reason never carries the
 manager's name: it is stored with the request and outlives the manager's anonymisation.
 No e-mail, no new table. "Unseen" is the per-device marker of the new-answer dot. The

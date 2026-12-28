@@ -69,6 +69,35 @@ describe("brusselsLocalToInstant", () => {
   });
 });
 
+describe("brusselsLocalToInstant around the clock changes", () => {
+  // The change is at 01:00Z in both directions, so the hour before it, the hour
+  // itself and the hour after it each convert in their own way.
+  it.each([
+    // Autumn: 01:xx is still summer time, 02:xx exists twice (the later one), 03:xx once.
+    ["2026-10-25", "00:30", "2026-10-24T22:30:00.000Z"],
+    ["2026-10-25", "01:00", "2026-10-24T23:00:00.000Z"],
+    ["2026-10-25", "01:30", "2026-10-24T23:30:00.000Z"],
+    ["2026-10-25", "01:59", "2026-10-24T23:59:00.000Z"],
+    ["2026-10-25", "02:00", "2026-10-25T01:00:00.000Z"],
+    ["2026-10-25", "02:59", "2026-10-25T01:59:00.000Z"],
+    ["2026-10-25", "03:00", "2026-10-25T02:00:00.000Z"],
+    ["2027-10-31", "01:00", "2027-10-30T23:00:00.000Z"],
+    ["2027-10-31", "01:30", "2027-10-30T23:30:00.000Z"],
+    ["2027-10-31", "01:59", "2027-10-30T23:59:00.000Z"],
+    ["2027-10-31", "02:30", "2027-10-31T01:30:00.000Z"],
+    ["2027-10-31", "03:00", "2027-10-31T02:00:00.000Z"],
+    // Spring: 02:xx does not exist and moves forward by the hour.
+    ["2026-03-29", "01:59", "2026-03-29T00:59:00.000Z"],
+    ["2026-03-29", "02:00", "2026-03-29T01:00:00.000Z"],
+    ["2026-03-29", "03:00", "2026-03-29T01:00:00.000Z"],
+    ["2027-03-28", "01:30", "2027-03-28T00:30:00.000Z"],
+    ["2027-03-28", "02:30", "2027-03-28T01:30:00.000Z"],
+    ["2027-03-28", "03:30", "2027-03-28T01:30:00.000Z"],
+  ])("converts %s %s", (date, time, instant) => {
+    expect(brusselsLocalToInstant(date, time).toISOString()).toBe(instant);
+  });
+});
+
 describe("formatBrusselsLongDay", () => {
   it("names the Brussels weekday, capitalised, without the year", () => {
     // 23:30 UTC on Sunday is already Monday in Brussels (CEST).

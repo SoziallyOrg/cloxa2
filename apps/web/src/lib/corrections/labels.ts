@@ -2,6 +2,7 @@
 import { t, type CatalogKey } from "@cloxa/i18n";
 
 import type { CorrectionAddChoice, CorrectionKind } from "./form";
+import type { RemovedKind } from "./removal";
 
 export const CORRECTION_KINDS: readonly CorrectionKind[] = ["add", "adjust", "remove"];
 
@@ -32,6 +33,18 @@ const EVENT_TYPE_KEYS: Record<CorrectionAddChoice, CatalogKey> = {
 };
 
 export const ADD_CHOICES = Object.keys(EVENT_TYPE_KEYS) as CorrectionAddChoice[];
+
+/** "Deze pauze" and "Deze dienst helemaal"; a single press keeps its own name. */
+export const REMOVE_KEYS: Record<Exclude<RemovedKind, "moment">, CatalogKey> = {
+  break: "correctionForm.removeBreak",
+  shift: "correctionForm.removeShift",
+};
+
+/** The same two once they are asked or done: "Pauze", "Hele dienst". */
+export const REMOVED_KEYS: Record<Exclude<RemovedKind, "moment">, CatalogKey> = {
+  break: "correctionForm.removedBreak",
+  shift: "correctionForm.removedShift",
+};
 
 export const eventLabel = (type: CorrectionAddChoice): string =>
   t(EVENT_TYPE_KEYS[type]);

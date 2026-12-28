@@ -21,6 +21,7 @@ export interface DecisionState {
 export function isOutdatedDecision(errorKey: CatalogKey | undefined): boolean {
   return (
     errorKey === "manageVragen.errorStale" ||
+    errorKey === "manageVragen.errorConflict" ||
     errorKey === "manageVragen.errorInvalidSequence"
   );
 }

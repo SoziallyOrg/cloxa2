@@ -222,7 +222,7 @@ export function RequestsList({
                   )}
                 </span>
                 {row.changes.map((change, index) => (
-                  <ChangeTiles key={index} {...change} />
+                  <ChangeTiles key={index} label={change.typeLabel} {...change} />
                 ))}
                 {row.reason ? (
                   <span className="line-clamp-2 text-body text-ink-2">
@@ -252,7 +252,7 @@ export function RequestsList({
               </p>
             </div>
             {selected.changes.map((change, index) => (
-              <ChangeTiles key={index} {...change} />
+              <ChangeTiles key={index} label={change.typeLabel} {...change} />
             ))}
             {selected.reason ? (
               <section className="flex flex-col gap-1 rounded-card bg-card p-4 shadow-card">

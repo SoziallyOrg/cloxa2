@@ -14,6 +14,8 @@ export type DecideCorrectionErrorKey =
   | "manageVragen.errorInvalidSequence"
   | "manageVragen.errorSelfDecision"
   | "manageVragen.errorStale"
+  | "manageVragen.errorConflict"
+  | "manageVragen.errorSiteInactive"
   | "manageVragen.errorEmployeeInactive"
   | "manageVragen.errorAfterLeft"
   | "manageVragen.errorOpenShift"
@@ -28,6 +30,7 @@ export function mapDecideCorrectionError(error: unknown): DecideCorrectionErrorK
       case "self_decision_not_allowed":
         return "manageVragen.errorSelfDecision";
       case "employee_inactive":
+      case "employee_anonymised":
         return "manageVragen.errorEmployeeInactive";
       case "event_after_left_at":
         return "manageVragen.errorAfterLeft";
@@ -39,6 +42,11 @@ export function mapDecideCorrectionError(error: unknown): DecideCorrectionErrorK
       case "target_not_effective":
       case "stale_target":
         return "manageVragen.errorStale";
+      // The same moment was registered since: mostly the manager's own repair.
+      case "proposed_time_conflict":
+        return "manageVragen.errorConflict";
+      case "site_inactive":
+        return "manageVragen.errorSiteInactive";
       default:
         return "manageVragen.errorGeneric";
     }
