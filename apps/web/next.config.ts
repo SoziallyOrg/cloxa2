@@ -19,6 +19,9 @@ function siteHost(): string[] {
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Nothing uses next/image (its inline styles break the CSP), so its public resize
+  // endpoint `/_next/image` stays closed.
+  images: { unoptimized: true },
   // Next's own badge sits on top of the account menu and the clock bar in dev.
   devIndicators: false,
   typedRoutes: true,

@@ -3,9 +3,18 @@ name: Deploy
 # Deliberately not on every push: the owner decides when to go live by pushing
 # a `v*` tag. A manual run is only accepted when started from such a tag
 # (Actions > Deploy > Run workflow > "Use workflow from" > Tags), e.g. to
-# redeploy a release. Every job below is gated on the ref.
+# redeploy the newest release. Every job below is gated on the ref. Going back
+# to an older release is rollback.yml: this workflow would stop at the
+# migrations, because the database already has newer ones.
 on:
   workflow_dispatch:
+    inputs:
+      closed_preview:
+        description:
+          "Closed preview only: allow legal texts that are still a concept (never works
+          for cloxa.app)"
+        type: boolean
+        default: false
   push:
     tags:
       - "v*"
@@ -27,7 +36,7 @@ jobs:
     name: check tag and CI
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 50
     permissions:
       contents: read
       checks: read
@@ -57,6 +66,24 @@ jobs:
           fi
           echo "value=${REF_NAME}" >> "$GITHUB_OUTPUT"
 
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node 24
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+
+      # Concept texts or "[in te vullen]" must never reach customers. Plain
+      # Node, no install: the script only reads packages/i18n/src/legal.ts.
+      - name: Require final legal texts and company details
+        env:
+          CLOSED_PREVIEW: ${{ inputs.closed_preview }}
+          CLOXA_SITE_URL: ${{ vars.CLOXA_SITE_URL }}
+        run: node apps/web/scripts/legal-check.ts
+
       # CI runs on the push to main; a tag is usually pushed right after, so
       # wait for CI to finish instead of failing straight away.
       - name: Require passing CI on the tagged commit
@@ -66,12 +93,16 @@ jobs:
         run: |
           set -euo pipefail
           # Job names in ci.yml: format, lint, types, tests and app build
-          # (checks), and the production Docker build (image).
-          for check in checks image; do
-            result=""
-            for _ in $(seq 1 60); do
+          # (checks), the production Docker build (image), the migrations and
+          # pgTAP tests (database) and the leak scan (secrets). A skipped job
+          # says nothing (a pull request with only documents), so it never
+          # counts. One clock for all four, inside the job's own timeout.
+          deadline=$((SECONDS + 45 * 60))
+          must_exist_by=$((SECONDS + 10 * 60))
+          for check in checks image database secrets; do
+            while true; do
               result="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?check_name=${check}&filter=latest" \
-                --jq '[.check_runs[] | select(.app.slug == "github-actions")]
+                --jq '[.check_runs[] | select(.app.slug == "github-actions" and .conclusion != "skipped")]
                   | if length == 0 then "missing"
                     elif any(.[]; .conclusion == "success") then "success"
                     elif any(.[]; .status != "completed") then "pending"
@@ -82,13 +113,18 @@ jobs:
                   echo "::error::CI '$check' did not pass on $GITHUB_SHA. Fix main and tag again." >&2
                   exit 1
                   ;;
-                *) echo "CI '$check' is $result on $GITHUB_SHA; waiting."; sleep 30 ;;
               esac
+              if [[ "$result" == missing ]] && (( SECONDS >= must_exist_by )); then
+                echo "::error::CI never ran '$check' on $GITHUB_SHA. Only the last commit of a push to main gets CI: tag that one." >&2
+                exit 1
+              fi
+              if (( SECONDS >= deadline )); then
+                echo "::error::CI '$check' is still not finished on $GITHUB_SHA. Run this again when it is." >&2
+                exit 1
+              fi
+              echo "CI '$check' is $result on $GITHUB_SHA; waiting."
+              sleep 30
             done
-            if [[ "$result" != "success" ]]; then
-              echo "::error::CI '$check' never passed on $GITHUB_SHA (last state: $result)." >&2
-              exit 1
-            fi
           done
 
   build-and-push:
@@ -96,6 +132,9 @@ jobs:
     needs: gate
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Only for its secret (the Server Actions key) and its own v* tag rule. No
+    # reviewer here: the approval comes later, before anything is changed.
+    environment: production-build
     permissions:
       contents: read
       packages: write
@@ -118,6 +157,28 @@ jobs:
             16 | 24 | 32) echo "Server Actions key present." ;;
             *)
               echo "::error::Secret NEXT_SERVER_ACTIONS_ENCRYPTION_KEY is missing or not base64 of 16/24/32 bytes (openssl rand -base64 32)." >&2
+              exit 1
+              ;;
+          esac
+
+      # The image contains the Server Actions key (see Dockerfile), so nobody
+      # may be able to pull it without a login. GHCR gives an anonymous token
+      # for a public package only.
+      - name: Require a private image package
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="${IMAGE#ghcr.io/}"
+          token="$(curl -s "https://ghcr.io/token?scope=repository:${name}:pull" | jq -r '.token // empty' || true)"
+          status="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer ${token}" "https://ghcr.io/v2/${name}/tags/list" || true)"
+          case "$status" in
+            401 | 403 | 404) echo "The image package is not public." ;;
+            200)
+              echo "::error::The package $IMAGE is public. Make it private (docs/deploy.md section 5), then replace NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: it is inside every image." >&2
+              exit 1
+              ;;
+            *)
+              echo "::error::Could not check whether $IMAGE is private (answer: ${status:-none}). Try again." >&2
               exit 1
               ;;
           esac
@@ -183,6 +244,42 @@ jobs:
         with:
           version: 3.5.0
 
+      # Before the migrations: a server that cannot be reached must not leave a
+      # new schema behind without its release.
+      - name: Configure SSH
+        id: ssh
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          bash .github/scripts/vps-ssh.sh
+          ssh vps true
+
+      # Off until the owner decides on a second copy of the data
+      # (docs/runbooks/backup-copy.md). The dump is made, encrypted and kept on
+      # the VPS: no data passes through this runner. Over stdin, so that the
+      # password is never in argv or a log.
+      - name: Encrypted dump before the migrations
+        shell: bash
+        env:
+          AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          POOLER_HOST: ${{ vars.SUPABASE_POOLER_HOST }}
+          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$AGE_RECIPIENT" ]]; then
+            echo "::warning::No dump before the migrations: BACKUP_AGE_RECIPIENT is not set. The only copy is the daily backup of Supabase."
+            exit 0
+          fi
+          {
+            printf 'export PGHOST=%q PGUSER=%q PGPASSWORD=%q AGE_RECIPIENT=%q DUMP_NAME=%q\n' \
+              "$POOLER_HOST" "postgres.$PROJECT_REF" "$DB_PASSWORD" "$AGE_RECIPIENT" "before-$NEW_TAG"
+            cat deploy/scripts/dump-database.sh
+          } | ssh vps bash -s
+
       - name: Push migrations
         shell: bash
         env:
@@ -218,31 +315,22 @@ jobs:
           fi
           echo "$marker"
 
-      - name: Configure SSH
-        id: ssh
+      # A migration that cannot schedule its nightly job only gives a notice. Job
+      # names are public (this repository), so they may be printed.
+      - name: Verify scheduled jobs
         shell: bash
         env:
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
-          umask 077
-          mkdir -p ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
-          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          {
-            echo "Host vps"
-            echo "  HostName ${VPS_HOST}"
-            echo "  User ${VPS_USER}"
-            echo "  IdentityFile ~/.ssh/id_ed25519"
-            echo "  IdentitiesOnly yes"
-            echo "  UserKnownHostsFile ~/.ssh/known_hosts"
-            echo "  StrictHostKeyChecking yes"
-            echo "  BatchMode yes"
-            echo "  ServerAliveInterval 15"
-          } > ~/.ssh/config
+          out="$(supabase db query "select private.check_jobs_scheduled() as result" --remote --yes 2>&1)" || true
+          marker="$(grep -Eo 'jobs_ok: [0-9]+ jobs scheduled' <<<"$out" | head -n 1 || true)"
+          if [[ -z "$marker" ]]; then
+            missing="$(grep -Eo 'jobs_missing: [a-z]+[a-z, -]*' <<<"$out" | head -n 1 || true)"
+            echo "::error::Nachtelijke taken staan niet ingepland (${missing:-geen antwoord}): zie docs/deploy.md sectie 6. Deploy gestopt." >&2
+            exit 1
+          fi
+          echo "$marker"
 
       # Before any pull, bring the server's compose file and Caddyfile in line
       # with this tag, so changes to them actually reach production.
@@ -281,122 +369,23 @@ jobs:
           )"
           echo "caddy_changed=${caddy_changed}" >> "$GITHUB_OUTPUT"
 
-      # The VPS pulls with this job's own GITHUB_TOKEN (packages: read). It
-      # expires when the job ends, so no long-lived registry token ever lives
-      # on the server. It travels over stdin, never in argv or logs.
       - name: Log in to GHCR on the VPS
-        shell: bash
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_USER: ${{ github.actor }}
           GHCR_FALLBACK_USER: ${{ github.repository_owner }}
-        run: |
-          set -euo pipefail
-          # The name is re-parsed by the remote shell: plain logins only.
-          user="$GHCR_USER"
-          if [[ ! "$user" =~ ^[A-Za-z0-9-]+$ ]]; then
-            user="$GHCR_FALLBACK_USER"
-          fi
-          printf '%s' "$GHCR_TOKEN" \
-            | ssh vps docker login ghcr.io --username "$user" --password-stdin >/dev/null
-          echo "Logged in to ghcr.io on the VPS."
+        run: bash .github/scripts/vps-registry-login.sh
 
       - name: Deploy new tag, verify health, roll back on failure
-        shell: bash
         env:
           CADDY_CHANGED: ${{ steps.sync.outputs.caddy_changed }}
           SITE_URL: ${{ vars.CLOXA_SITE_URL }}
-        run: |
-          set -euo pipefail
-          health_url="${SITE_URL:-https://cloxa.app}"
-          health_url="${health_url%/}/healthz"
-
-          echo "== recording currently deployed tag for possible rollback"
-          prev_tag="$(ssh vps 'cat ~/cloxa/CURRENT_TAG 2>/dev/null || true')"
-          # It is passed to a remote shell below: accept only a release name.
-          if [[ ! "$prev_tag" =~ ^v[0-9A-Za-z._-]+$ ]]; then
-            prev_tag=""
-          fi
-          echo "previous tag: ${prev_tag:-none}"
-
-          deploy() {
-            ssh vps bash -s -- "$1" "$2" <<'EOF'
-          set -euo pipefail
-          cd ~/cloxa
-          # An explicit TAG wins over deploy/.env, which keeps naming the last
-          # healthy tag until the health check below passes.
-          export TAG="$1"
-          docker compose -f deploy/docker-compose.yml pull
-          docker compose -f deploy/docker-compose.yml up -d --remove-orphans
-          if [[ "$2" == 1 ]]; then
-            # The Caddyfile changed: recreate Caddy so it loads the new one.
-            docker compose -f deploy/docker-compose.yml up -d --no-deps --force-recreate caddy
-          fi
-          EOF
-          }
-
-          # CURRENT_TAG feeds the next rollback; TAG in deploy/.env (read by
-          # compose itself) makes a manual `docker compose up -d` on the
-          # server use the same image.
-          record_tag() {
-            ssh vps bash -s -- "$1" <<'EOF'
-          set -euo pipefail
-          cd ~/cloxa
-          printf '%s\n' "$1" > CURRENT_TAG
-          tmp="$(mktemp deploy/.env.XXXXXX)"
-          if [[ -f deploy/.env ]]; then
-            grep -v '^TAG=' deploy/.env > "$tmp" || true
-          fi
-          printf 'TAG=%s\n' "$1" >> "$tmp"
-          mv "$tmp" deploy/.env
-          EOF
-          }
-
-          healthy() {
-            for _ in $(seq 1 12); do
-              if curl -fsS --max-time 5 "$health_url" | grep -q '"status":"ok"'; then
-                return 0
-              fi
-              sleep 5
-            done
-            return 1
-          }
-
-          echo "== deploying $NEW_TAG, then health check"
-          ok=""
-          if deploy "$NEW_TAG" "${CADDY_CHANGED:-0}" && healthy; then
-            ok=1
-          fi
-
-          if [[ -z "$ok" ]]; then
-            echo "Deploy or health check failed for $NEW_TAG." >&2
-            if [[ -n "$prev_tag" ]]; then
-              echo "Rolling back to $prev_tag" >&2
-              deploy "$prev_tag" 0
-              record_tag "$prev_tag"
-              if healthy; then
-                echo "Rolled back to $prev_tag, healthy." >&2
-              else
-                echo "::error::Rollback to $prev_tag is not healthy either. Check the server now." >&2
-              fi
-            else
-              echo "No previous tag on record; not rolling back automatically." >&2
-            fi
-            exit 1
-          fi
-
-          # Recorded only once healthy, so a failed deploy never becomes the
-          # "previous" tag of the next run.
-          record_tag "$NEW_TAG"
-          echo "Deployed $NEW_TAG, healthy."
+        run: bash .github/scripts/vps-swap-image.sh
 
       - name: Log out of GHCR on the VPS
         if: always() && steps.ssh.outcome == 'success'
         shell: bash
         run: ssh vps 'docker logout ghcr.io' || true
 
-      # Keep a week of images for manual rollbacks; anything older and unused
-      # goes, so the disk does not fill up one release at a time.
-      - name: Prune old images on the VPS
-        shell: bash
-        run: ssh vps 'docker image prune -af --filter until=168h || true'
+      - name: Remove old images from the VPS
+        run: bash .github/scripts/vps-prune-images.sh

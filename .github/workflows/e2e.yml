@@ -1,0 +1,85 @@
+name: Browser tests
+
+# The journeys that must work before a release: log in, clock in and out, the
+# kiosk, a correction that gets approved, and a press without internet. Not on
+# every pull request (about 15 minutes). Start it by hand on main before
+# tagging; a tag runs it again. Deploy does not wait for it.
+#
+# Everything runs on this runner with made-up data: no secrets, no hosted
+# services.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm 12.25.1
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 12.25.1
+
+      - name: Install Node 24
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
+        with:
+          version: 3.5.0
+
+      # As in ci.yml, but with mailpit: the login codes are read from there.
+      - name: Start local Supabase stack
+        run: >-
+          supabase start -x
+          studio,imgproxy,storage-api,edge-runtime,logflare,vector,realtime,supavisor,postgres-meta
+
+      # Address and keys come from `supabase status`; playwright.config.ts
+      # does the same, builds the app and starts it.
+      - name: Add the made-up company
+        run: pnpm --filter @cloxa/web dev:seed
+
+      - name: Run the journeys
+        run: >-
+          pnpm e2e apps/web/e2e/auth.spec.ts apps/web/e2e/employee.spec.ts
+          apps/web/e2e/kiosk.spec.ts apps/web/e2e/manager-journey.spec.ts
+          apps/web/e2e/offline.spec.ts
+
+      # Only made-up data, so it may be public like everything here.
+      - name: Keep the traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup

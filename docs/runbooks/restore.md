@@ -53,10 +53,24 @@ Database → Backups.
    `cd ~/cloxa && docker compose -f deploy/docker-compose.yml stop app`. Zet een korte
    melding naar de klanten (mail/telefoon).
 3. **Restore**: Supabase-dashboard → Database → Backups → kies de backup → Restore.
-   Noteer welke backup (datum, uur) en wanneer je begon en klaar was.
+   Noteer welke backup (datum, uur) en wanneer je begon en klaar was. De app blijft uit
+   tot stap 6. Start tot dan ook **geen** deploy of rollback in GitHub: die zetten de
+   app aan, en dan werken ingetrokken tablets en sessies weer.
 4. **Migraties**: vergelijk de laatste migratie met stap 1 en met `supabase/migrations`.
-   Ontbreken er, laat dan de deploy-workflow ze opnieuw toepassen met de huidige release
-   (geen handmatige `supabase db push`).
+   Ontbreken er, pas ze dan toe **zonder de app te starten**, vanaf je eigen computer.
+   Zet de repository op de release die in `~/cloxa/CURRENT_TAG` staat
+   (`git checkout v…`) en gebruik het adres van de _session pooler_ (Supabase →
+   Connect). In PowerShell:
+
+   ```powershell
+   $env:DATABASE_URL = Read-Host "Adres van de database"
+   pnpm --filter @cloxa/web db:migrate
+   pnpm --filter @cloxa/web db:migrate --check
+   Remove-Item Env:DATABASE_URL
+   ```
+
+   Het laatste `--check` moet `0 to do` zeggen en dat de vijf taken ingepland zijn.
+
 5. **Intrekkingen opnieuw doen, vóór de app start**. Werk de lijst van stap 1 af:
    - `employee.offboarded` met `sessions_revoked` groter dan 0: de login had geen andere
      werkgever en is afgemeld; doe dat opnieuw voor `employees.user_id` van `entity_id`,
@@ -76,6 +90,33 @@ Database → Backups.
    - Elke wisverzoek van een pilotaanvrager uit het register van de laatste 7 dagen
      (`docs/runbooks/operator.md`): `pnpm ops forget-request <aanvraag-id> --confirm`
      opnieuw draaien voor elk id, want de aanvraag komt met de restore terug.
+   - Elke `kiosk.revoked`: trek de tablet opnieuw in, als `postgres` in de SQL-editor
+     (het `entity_id` uit de lijst). Sla de tablets en uitnodigingen over van een
+     organisatie die je net opnieuw sloot: die zijn dan al ingetrokken.
+
+     ```sql
+     with revoked as (
+       update public.kiosk_devices
+       set status = 'revoked', secret_hash = null, paused_until = null
+       where id = '<entity_id>' and status = 'active'
+       returning id, organization_id, site_id
+     ), codes as (
+       delete from private.kiosk_pairing_codes where device_id = '<entity_id>'
+     )
+     select private.write_audit(organization_id, 'kiosk.revoked', 'kiosk_device', id,
+                                jsonb_build_object('site_id', site_id))
+     from revoked;
+     ```
+
+   - Elke `member.invitation_revoked`: trek de uitnodiging opnieuw in. Dit zet zelf een
+     regel in het activiteitenlog:
+
+     ```sql
+     select private.close_invitation(invitation, 'revoked')
+     from public.invitations as invitation
+     where invitation.id = '<entity_id>' and invitation.status in ('pending', 'linked');
+     ```
+
    - Volgt de restore op een beveiligingsincident, meld dan iedereen af:
      `delete from auth.sessions;`.
 6. **App starten**:
@@ -83,9 +124,9 @@ Database → Backups.
 7. **Meteen daarna, vóór je meldt dat Cloxa terug werkt**: de rest van de lijst kan
    alleen in `/manage`, door de eigenaar of beheerder van die organisatie. Bel hen en
    laat het samen meteen opnieuw doen:
-   - `kiosk.revoked` en `kiosk.device_paused`: de tablet opnieuw intrekken of pauzeren
-     via `/manage/meer/kiosks`.
-   - `member.invitation_revoked`: de uitnodiging opnieuw intrekken.
+   - `kiosk.device_paused` (een pauze van 15 minuten na te veel foute pincodes):
+     nakijken of de tablet nog vertrouwd is, en hem anders intrekken via
+     `/manage/meer/kiosks`.
    - `employee.offboarded`: de medewerker opnieuw uit dienst zetten.
    - `employee.updated`: nakijken of de wijziging (bv. rol of status) er nog is.
 
@@ -100,8 +141,8 @@ Database → Backups.
     wat verloren ging; `clock_last_at` (na) tot het moment van de restore is het venster
     zonder gegevens.
 - [ ] **Cron-jobs** staan er en zijn actief:
-      `select jobname, schedule, active from cron.job;` (minstens `cloxa-retention`). Na
-      de eerstvolgende nacht:
+      `select jobname, schedule, active from cron.job;` (alle vijf, zie
+      [deploy.md](../deploy.md) §6). Na de eerstvolgende nacht:
       `select job.jobname, run.status, run.start_time from cron.job_run_details as run join cron.job as job using (jobid) order by run.start_time desc limit 5;`
 - [ ] **Inloggen met MFA**: log in op `https://cloxa.app/manage` met een account waarvan
       jij de beveiligingsapp hebt. Lukt de tweede stap, dan werken logins en MFA.

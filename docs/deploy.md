@@ -6,14 +6,55 @@ stappen in volgorde. Details staan in commentaar in `deploy/*` en `Dockerfile`.
 ## 1. VPS bij Hostinger
 
 - Kies een datacenter **in de EU** (bv. Frankfurt/Amsterdam), Ubuntu 24.04 LTS.
-- Log in via SSH als root en draai het bootstrap-script:
-  `ssh root@<ip> 'bash -s' < deploy/scripts/bootstrap-vps.sh`
-- Dit installeert Docker, maakt een `cloxa`-gebruiker, zet de firewall (ufw) op alleen
-  22/80/443, zet fail2ban en automatische beveiligingsupdates aan, en zet
-  wachtwoord-login voor SSH uit.
-- **Belangrijk:** het script sluit aan het eind je wachtwoord-toegang af. Houd de
-  huidige SSH-sessie open en open een **tweede** sessie om te checken dat je nog kunt
-  inloggen (met SSH-key, als `cloxa`-gebruiker) voordat je de eerste sluit.
+- De commando's hieronder zijn voor **Windows PowerShell**, vanuit de hoofdmap van deze
+  repository. Vervang `VPS-IP` telkens door het IP-adres van de server.
+
+**Stap 1: jouw eigen sleutel.** Kies een wachtzin als het commando erom vraagt.
+
+```powershell
+ssh-keygen -t ed25519 -f "$HOME\.ssh\cloxa_admin"
+Get-Content "$HOME\.ssh\cloxa_admin.pub" | ssh root@VPS-IP "mkdir -p .ssh; chmod 700 .ssh; cat >> .ssh/authorized_keys; chmod 600 .ssh/authorized_keys"
+```
+
+Hier typ je nog het root-wachtwoord van Hostinger. Controleer daarna dat het zonder dat
+wachtwoord lukt: `ssh -i "$HOME\.ssh\cloxa_admin" root@VPS-IP`.
+
+**Stap 2: het bootstrap-script.**
+
+```powershell
+scp -i "$HOME\.ssh\cloxa_admin" deploy/scripts/bootstrap-vps.sh root@VPS-IP:
+ssh -i "$HOME\.ssh\cloxa_admin" root@VPS-IP "bash bootstrap-vps.sh"
+```
+
+- Dit installeert Docker, maakt een `cloxa`-gebruiker (met jouw sleutel), zet de
+  firewall (ufw) op alleen 22/80/443, zet fail2ban en automatische beveiligingsupdates
+  aan, en zet wachtwoord-login voor SSH uit.
+- Staat er nog geen SSH-sleutel op de server, dan stopt het script vóór die laatste
+  stap: anders kon niemand nog inloggen. Doe dan stap 1 en draai het opnieuw.
+- **Belangrijk:** houd de sessie waarin je werkt open en controleer in een **tweede**
+  venster dat `ssh -i "$HOME\.ssh\cloxa_admin" cloxa@VPS-IP` werkt.
+
+**Stap 3: een aparte sleutel voor de deploys.** Druk twee keer op Enter bij de vraag
+naar een wachtzin: GitHub kan er geen intypen.
+
+```powershell
+ssh-keygen -t ed25519 -C "cloxa-deploy" -f "$HOME\.ssh\cloxa_deploy"
+Get-Content "$HOME\.ssh\cloxa_deploy.pub" | ssh -i "$HOME\.ssh\cloxa_admin" cloxa@VPS-IP "cat >> .ssh/authorized_keys"
+Get-Content -Raw "$HOME\.ssh\cloxa_deploy" | Set-Clipboard
+```
+
+Het laatste commando zet de privésleutel op het klembord: plak hem in `VPS_SSH_KEY` (zie
+§5) en verwijder daarna het bestand `cloxa_deploy` van je computer.
+
+**Stap 4: de vingerafdruk van de server**, voor `VPS_KNOWN_HOSTS`:
+
+```powershell
+ssh-keyscan -t ed25519 VPS-IP
+ssh -i "$HOME\.ssh\cloxa_admin" cloxa@VPS-IP "cat /etc/ssh/ssh_host_ed25519_key.pub"
+```
+
+De lange code moet in beide antwoorden dezelfde zijn. De regel van het eerste commando
+(die met het IP-adres begint) is de waarde voor `VPS_KNOWN_HOSTS`.
 
 ## 2. DNS bij Hostinger
 
@@ -57,9 +98,10 @@ DNS-wijzigingen kunnen uren duren om overal door te komen.
 | Settings → Data API → Max rows                            | **1000** (de standaard), nooit lager. De app leest lange lijsten in stukken van 1000; staat dit lager, dan vallen er regels weg zonder foutmelding                                                                                                                                     |
 
 Waarom de limieten ruim moeten: de app praat met Supabase vanaf de server, dus alle
-gebruikers delen het IP-adres van de VPS en delen de limieten per IP. Wij sturen bewust
-geen gebruikers-IP's door; we verhogen dus de limieten. De app heeft zelf per
-e-mailadres en per IP een eigen begrenzing (ADR 003).
+gebruikers delen het IP-adres van de VPS en delen de limieten per IP. De app stuurt het
+IP-adres van de gebruiker wel mee (`X-Forwarded-For`), maar gehoste Supabase kan dat
+negeren: reken er niet op en verhoog dus de limieten. De app heeft zelf per e-mailadres
+en per IP een eigen begrenzing (ADR 003).
 
 - **Hostinger-limiet:** kijk in het Hostinger-mailpaneel hoeveel mails per uur en per
   dag een mailbox mag versturen. De Supabase-limiet hierboven moet daarbinnen blijven.
@@ -86,32 +128,50 @@ e-mailadres en per IP een eigen begrenzing (ADR 003).
 
 ## 5. GitHub secrets en environment
 
-Onder repository Settings:
+Deze repository is publiek. Zet geheimen daarom in een **environment**, nooit bij de
+gewone repository secrets: daar kan elke workflow op elke branch erbij. Staan ze er al,
+verwijder ze dan na het overzetten.
 
-- **Secrets** (Settings → Secrets and variables → Actions → Secrets):
-  `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`, `VPS_HOST`,
-  `VPS_USER`, `VPS_SSH_KEY` (privésleutel, alleen voor deploys), `VPS_KNOWN_HOSTS`
-  (uitvoer van `ssh-keyscan <vps-ip>` vooraf gecontroleerd).
-- **Variables** (zelfde scherm, tab Variables — geen geheimen, publieke waarden):
-  `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
-  `CLOXA_SITE_URL=https://cloxa.app`.
-- **Secret** `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`: `openssl rand -base64 32`. Eén keer
-  aanmaken en daarna nooit wijzigen: bij een andere sleutel kunnen pagina's die vóór een
-  deploy geopend waren niet meer klokken. De workflow stopt als hij ontbreekt.
-- **Environment** `production` (Settings → Environments): voeg minstens één verplichte
-  reviewer toe. Zonder goedkeuring draait `supabase db push` niet.
-- **Image-registry (GHCR):** de deploy-job logt op de VPS in met zijn eigen korte
-  `GITHUB_TOKEN` (alleen lezen, vervalt als de job eindigt) en logt daarna weer uit. Er
-  staat dus geen blijvend token op de server. Het pakket hoeft niet publiek te zijn; dat
-  mag wel, maar is niet nodig.
+- **Environment `production`** (Settings → Environments → New environment):
+  - _Required reviewers_: jijzelf (minstens één persoon). Zonder goedkeuring raakt geen
+    workflow de database of de server aan.
+  - _Deployment branches and tags_: "Selected branches and tags", met één regel van het
+    type **tag**: `v*`.
+  - _Environment secrets_: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`,
+    `SUPABASE_PROJECT_REF`, `VPS_HOST` (het IP-adres), `VPS_USER` (`cloxa`),
+    `VPS_SSH_KEY` en `VPS_KNOWN_HOSTS` (allebei uit §1).
+- **Environment `production-build`**: dezelfde tagregel `v*`, **zonder** reviewer. Eén
+  secret: `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` (32 willekeurige bytes in base64,
+  `openssl rand -base64 32`). Eén keer aanmaken en daarna nooit wijzigen: bij een andere
+  sleutel kunnen pagina's die vóór een deploy geopend waren niet meer klokken. De
+  workflow stopt als hij ontbreekt.
+- **Variables** (Settings → Secrets and variables → Actions → Variables; geen geheimen,
+  publieke waarden): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
+  `CLOXA_SITE_URL=https://cloxa.app`. Optioneel, voor een extra kopie vóór elke
+  migratie: `BACKUP_AGE_RECIPIENT` en `SUPABASE_POOLER_HOST` (zie
+  `docs/runbooks/backup-copy.md`).
+- **Image-registry (GHCR):** het pakket `cloxa-web` **moet privé zijn**: de sleutel
+  `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` zit in de image. Kijk het na de eerste deploy na
+  (organisatie → Packages → cloxa-web → Package settings → Change visibility). De
+  workflow stopt als het pakket publiek is. De deploy-job logt op de VPS in met zijn
+  eigen korte `GITHUB_TOKEN` (alleen lezen, vervalt als de job eindigt) en logt daarna
+  weer uit. Er staat dus geen blijvend token op de server.
+- **Branch protection** voor `main`: maak `checks`, `image`, `database` en `secrets`
+  verplicht. Bij een pull request met alleen documenten slaat CI de eerste drie over;
+  dat telt als geslaagd.
 
 ## 6. Eerste deploy
 
-- Tag een release: `git tag v0.1.0 && git push origin v0.1.0` — of start de workflow
-  handmatig (Actions → Deploy → Run workflow).
-- De workflow controleert dat de tag op `main` staat en dat CI geslaagd is, bouwt en
-  pusht de image naar GHCR, wacht op goedkeuring, past de migraties toe en deployt
-  daarna over SSH.
+- Start eerst met de hand de browsertests op `main` (Actions → Browser tests → Run
+  workflow): inloggen, klokken, kiosk, een correctie en klokken zonder internet. De
+  deploy wacht hier niet op.
+- Tag de **laatste** commit van `main` (alleen die krijgt CI) en push de tag:
+  `git tag v0.1.0`, daarna `git push origin v0.1.0`. Of start de workflow met de hand
+  vanaf een tag (Actions → Deploy → Run workflow).
+- De workflow controleert dat de tag op `main` staat, dat de juridische teksten klaar
+  zijn (§9) en dat CI geslaagd is (`checks`, `image`, `database` en `secrets`), bouwt en
+  pusht de image naar GHCR, wacht op goedkeuring, past de migraties toe, controleert de
+  hashketens en de geplande taken, en deployt daarna over SSH.
 - Volg de run in de Actions-tab. Na afloop: check `https://cloxa.app/healthz`.
 - De app controleert zijn `.env.production` bij het opstarten. Staat er iets fout in,
   dan stopt de container met een regel "Invalid runtime config, check: <namen>" (nooit
@@ -119,8 +179,11 @@ Onder repository Settings:
 
 ### Na de eerste `db push`: controleer de bewaartermijn-job
 
-De migratie zet de dagelijkse job alleen aan als `pg_cron` beschikbaar is; anders staat
-er alleen een melding in de uitvoer. Controleer dat in de SQL-editor van Supabase:
+De migraties zetten de taken alleen aan als `pg_cron` beschikbaar is; anders staat er
+alleen een melding in de uitvoer. De deploy controleert daarom na de migraties dat alle
+vijf de taken ingepland zijn (stap "Verify scheduled jobs") en stopt anders vóór de
+containerwissel. Bij `pnpm --filter @cloxa/web db:migrate --check` faalt het commando
+dan ook. Zelf kijken, in de SQL-editor van Supabase:
 
 ```sql
 select jobname, schedule from cron.job;
@@ -135,8 +198,8 @@ ADR 017) en `cloxa-purge-attempts` (`0 * * * *`). Na een dag:
 select status, start_time from cron.job_run_details order by start_time desc limit 5;
 ```
 
-Verwacht: `succeeded`. Ontbreekt `cloxa-retention`, zet dan `pg_cron` aan (Database →
-Extensions) en plan hem met de hand (één keer):
+Verwacht: `succeeded`. Ontbreekt er een, zet dan `pg_cron` aan (Database → Extensions)
+en plan de taken met de hand in (één keer; een taak die er al is, blijft gewoon staan):
 
 ```sql
 select cron.schedule('cloxa-retention', '15 1 * * *', 'select private.run_retention()');
@@ -172,8 +235,17 @@ de grootte van de pilot geen probleem is.
   017, `docs/runbooks/integrity.md`).
 - Automatisch: als de healthcheck na een deploy faalt, zet de workflow zelf de vorige
   tag terug (alleen de image; de migraties zijn dan al toegepast).
-- Handmatig: op de VPS,
-  `cd ~/cloxa && TAG=<vorige-tag> docker compose -f deploy/docker-compose.yml up -d`.
+- Met de hand: **Actions → Rollback → Run workflow**. Kies bij "Use workflow from" de
+  **nieuwste** tag en vul bij "tag" de release in waar je naar terug wilt. Laat je dat
+  leeg, dan wordt het de release die vóór de huidige draaide (`~/cloxa/PREVIOUS_TAG`).
+  Na goedkeuring wisselt de workflow de image, controleert hij `/healthz` en zet hij de
+  huidige release terug als dat mislukt. De database blijft ongemoeid.
+- Start voor een rollback **niet** de deploy-workflow vanaf een oude tag: die stopt bij
+  `supabase db push`, omdat de database al nieuwere migraties heeft.
+- De image van de huidige en van de vorige release blijven altijd op de server staan.
+  Een oudere haalt de workflow uit GHCR.
+- Is GitHub zelf niet bereikbaar? Dan op de VPS, met een image die er nog staat:
+  `cd ~/cloxa && TAG=$(cat PREVIOUS_TAG) docker compose -f deploy/docker-compose.yml up -d`.
 - Controleer na elke deploy en rollback met de hand: `/healthz`, inloggen op `/login`,
   en klokken in `/app` en op de kiosk.
 - Wijzig je `~/cloxa/.env.production`? Die wordt pas gelezen bij het opnieuw aanmaken
@@ -183,21 +255,38 @@ de grootte van de pilot geen probleem is.
 ## 8. Logs
 
 - App: `docker compose -f ~/cloxa/deploy/docker-compose.yml logs app`
+- Caddy zelf (fouten zoals een 502, met dezelfde filter: geen IP's of query strings):
+  `docker compose -f ~/cloxa/deploy/docker-compose.yml logs caddy`
 - Caddy (toegang, zonder IP's/query strings/cookies): het logbestand zit in het
   `caddy_data`-volume, niet direct in `~/cloxa`. Lees het zo:
   `docker compose -f ~/cloxa/deploy/docker-compose.yml exec caddy tail -n 50 /data/access.log`
-  (bestanden worden bij 10 MB gedraaid, 5 bewaard, hoogstens 30 dagen). Of
-  `docker compose logs caddy`.
+  (bestanden worden bij 10 MB gedraaid, 5 bewaard, hoogstens 30 dagen).
 
 ## 9. Go-live checklist
 
+- [ ] **Juridische teksten klaar:** `LEGAL_STATUS` staat op `"final"` (na controle door
+      een jurist), `COMPANY` is ingevuld en er staat nergens nog "[in te vullen]"
+      (`packages/i18n/src/legal.ts`). De deploy weigert anders. Alleen voor een besloten
+      preview op een ander adres dan `cloxa.app` bestaat er een schakelaar
+      (`closed_preview`, bij het starten met de hand)
+- [ ] De database is leeg begonnen: geen demobedrijf (`pnpm ops activate` weigert dan)
 - [ ] Supabase-project geüpgraded naar **Pro** vóór er echte personeelsdata in komt
 - [ ] Een backup-restore geoefend (Supabase → Database → Backups; zie
       `docs/runbooks/restore.md`)
 - [ ] Alle waarden uit de tabel in §3 gecontroleerd, ook de Auth-limieten en de
       sessielimiet
-- [ ] `cloxa-retention`, `cloxa-anonymise-closed` en `cloxa-purge-closed` staan in
-      `cron.job` (zie §6)
+- [ ] Alle vijf de taken staan in `cron.job` (de deploy controleert dit) en zijn de
+      nacht erna gelukt: `cloxa-retention`, `cloxa-anonymise-closed`,
+      `cloxa-purge-closed`, `cloxa-integrity` en `cloxa-purge-attempts` (zie §6)
+- [ ] `https://cloxa.app/healthz/diep` geeft `{"status":"ok"}` (pas na de eerste nacht)
+- [ ] Een externe pinger bewaakt `/healthz` én `/healthz/diep` en mailt de eigenaar; de
+      mail is één keer getest (zie "Alarmen" hieronder)
+- [ ] De environments `production` (reviewer, `v*`) en `production-build` (`v*`) staan
+      goed en er zijn geen gewone repository secrets meer (zie §5)
+- [ ] Het pakket `cloxa-web` in GHCR is privé
+- [ ] De browsertests (Actions → Browser tests) zijn groen op de commit van de release
+- [ ] De workflow Rollback één keer geoefend, zodra er twee releases zijn
+- [ ] Beslist over een tweede back-up (`docs/runbooks/backup-copy.md`)
 - [ ] De uitgebreide HQ-check hieronder gedaan
 - [ ] `securityheaders.com` en SSL Labs (`ssllabs.com/ssltest`) beide op A/A+
 - [ ] `https://cloxa.app/.well-known/cloxa-export-keys.json` geeft de juiste publieke
@@ -330,18 +419,47 @@ methode, de foutnaam, een opgeschoonde korte melding en een foutcode.
    - `/ops/turnstile`: Cloudflare Turnstile op het aanvraagformulier gaf geen antwoord.
    - `/ops/chain_integrity`: een eigenaar controleerde de ketens en `chain_clock` of
      `chain_audit` was gebroken. Neem contact op met de klant.
-4. **Externe controle**: de HQ-check draait op dezelfde VPS en ziet dus niet dat de hele
-   VPS uitvalt. Zet daarom ook een gratis externe uptime-check (bijvoorbeeld een pinger
-   met e-mailmelding) op `https://cloxa.app/healthz`.
 
-De bewaartermijn-job (`private.run_retention`, dagelijks) en de opruimjob voor pogingen
-(`private.purge_attempts`, elk uur, `cloxa-purge-attempts`) draaien in pg_cron en melden
-zich niet bij HQ; controleer die via de Supabase-logs (`cron.job_run_details`).
+## Alarmen: een pinger van buitenaf
 
-De ketencontrole (`private.run_integrity_check`, `cloxa-integrity`, elke nacht 02:30
-UTC, ADR 017) werkt hetzelfde: een gebroken of ingekorte keten laat de job mislukken
-(`status = 'failed'`, de ids staan in `return_message`). Kijk er minstens wekelijks
-naar:
+Een controle op de server zelf ziet niet dat de hele server uitvalt, en `/healthz` kijkt
+bewust niet naar de database. Zet daarom een externe uptime-check met e-mailmelding op
+**twee** adressen (elke 5 minuten, verwacht status 200):
+
+- `https://cloxa.app/healthz`: draait de app?
+- `https://cloxa.app/healthz/diep`: antwoordt de database, en zijn alle vijf de geplande
+  taken op tijd gelukt, ook voor elke organisatie apart? Het antwoord is alleen
+  `{"status":"ok"}` (200) of `{"status":"fout"}` (503) en wordt een minuut onthouden. De
+  dagelijkse taken mogen hoogstens 26 uur oud zijn, die van elk uur hoogstens 3 uur.
+
+In de eerste nacht na de eerste deploy (en na een restore) is `/healthz/diep` rood tot
+elke taak één keer gelukt is, uiterlijk rond 02:30 UTC. Blijft of wordt hij rood, kijk
+dan in de SQL-editor van Supabase:
+
+```sql
+select job.jobname, job.active, run.status, run.start_time, run.return_message
+from cron.job as job
+left join lateral (
+  select * from cron.job_run_details as detail
+  where detail.jobid = job.jobid order by detail.runid desc limit 1
+) as run on true
+order by job.jobname;
+
+select organization_id, action, created_at from public.audit_log
+where action in ('organization.retention_failed', 'organization.anonymise_failed',
+                 'organization.purge_failed')
+order by created_at desc limit 20;
+```
+
+- Antwoordt de SQL-editor zelf niet, dan staat het project stil of is er een storing bij
+  Supabase.
+- Een rij van na de laatste run in de tweede lijst betekent: de taak liep, maar mislukte
+  voor die organisatie. De reden (SQLSTATE) staat in de Postgres-logs van Supabase.
+- Het alarm gaat vanzelf uit na de volgende geslaagde run.
+
+Is het de ketencontrole (`private.run_integrity_check`, `cloxa-integrity`, elke nacht
+02:30 UTC, ADR 017), dan is een keten gebroken of ingekort (`status = 'failed'`, de ids
+staan in `return_message`): volg `docs/runbooks/integrity.md`. De laatste week:
 `select run.status, run.start_time, run.return_message from cron.job_run_details as run join cron.job as job using (jobid) where job.jobname = 'cloxa-integrity' order by run.start_time desc limit 7;`
 De deploy draait dezelfde controle na de migraties (stap "Verify hash chains") en stopt
 vóór de containerwissel als een keten niet klopt. Het token in `SUPABASE_ACCESS_TOKEN`
@@ -349,9 +467,9 @@ moet SQL op het project mogen uitvoeren (`database_write`).
 
 ## Wat nog ontbreekt
 
-- Controle of de bewaartermijn-job echt draait (zie §6); tot dan niet aannemen dat hij
-  draait.
-- Monitoring: serverfouten naar HQ is gebouwd (zie "Monitoring via Sozially HQ"); nog te
-  doen: de HQ-site aanmaken, de variabelen op de VPS zetten, de externe uptime-check
-  opzetten, en een melding bij een mislukte pg_cron-job.
+- Monitoring: serverfouten naar HQ is gebouwd (zie "Monitoring via Sozially HQ") en
+  `/healthz/diep` ook; nog te doen: de HQ-site aanmaken, de variabelen op de VPS zetten
+  en de externe pinger opzetten (zie "Alarmen").
+- Een tweede back-up buiten Supabase: beslissing van de eigenaar, zie
+  `docs/runbooks/backup-copy.md`.
 - Een externe pentest, voordat er echte klantdata op staat.

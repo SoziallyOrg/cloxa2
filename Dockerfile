@@ -7,10 +7,10 @@
 # the runtime image only ever contains the standalone server output — no
 # monorepo source, no dev dependencies, no build-time secrets.
 #
-# Update the pinned digest with:
+# The pinned digest is Node 24.24.0; Dependabot proposes newer ones. By hand:
 #   docker pull node:24-alpine
 #   docker inspect --format='{{index .RepoDigests 0}}' node:24-alpine
-FROM node:24-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1 AS base
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
 # glibc compat shims some native addons (e.g. sharp) expect on Alpine.
 RUN apk add --no-cache libc6-compat
 RUN corepack enable
@@ -91,7 +91,7 @@ RUN --mount=type=secret,id=next_actions_key,env=NEXT_SERVER_ACTIONS_ENCRYPTION_K
     pnpm turbo run build --filter=@cloxa/web
 
 # --- runner -----------------------------------------------------------------
-FROM node:24-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1 AS runner
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

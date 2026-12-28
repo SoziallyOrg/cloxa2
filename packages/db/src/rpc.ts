@@ -1378,6 +1378,14 @@ export async function hasLeaverRecords(client: CloxaClient): Promise<boolean> {
   return unwrap("rpc_has_leaver_records", await client.rpc("rpc_has_leaver_records"));
 }
 
+/**
+ * Whether the scheduled jobs ran well lately (publishable key, no login). One yes or
+ * no: which job it is, is in `cron.job_run_details` (docs/deploy.md section 9).
+ */
+export async function health(client: CloxaClient): Promise<boolean> {
+  return unwrap("rpc_health", await client.rpc("rpc_health"));
+}
+
 export const amPrivilegedInput = z.strictObject({ organizationId: uuid });
 export type AmPrivilegedInput = z.input<typeof amPrivilegedInput>;
 

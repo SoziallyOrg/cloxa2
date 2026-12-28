@@ -5,7 +5,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 /**
  * E2E against the local Supabase stack. Needs `pnpm db:start` and
- * `pnpm --filter @cloxa/web dev:seed`; see apps/web/e2e. Not in CI yet.
+ * `pnpm --filter @cloxa/web dev:seed`; see apps/web/e2e. In CI only by hand and on a
+ * release tag (.github/workflows/e2e.yml).
  */
 const PORT = 3100;
 // localhost, not 127.0.0.1: browsers accept `Secure` cookies over http only there.

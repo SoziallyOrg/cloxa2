@@ -29,6 +29,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@cloxa/db";
 
+import { DEMO_ORG } from "./demo-lib.ts";
 import {
   closeOrgNameRefusal,
   confirmRefusal,
@@ -170,12 +171,30 @@ async function inviteContact(client: Client, email: string): Promise<string> {
   return die("Het e-mailadres bestaat al, maar de gebruiker werd niet gevonden.");
 }
 
+/**
+ * Why no real company may start in this database, or null. The demo writes made-up hours
+ * around the append-only rules (scripts/demo.ts), so it never shares one with a customer.
+ */
+export async function demoCompanyRefusal(client: Client): Promise<string | null> {
+  const { data, error } = await client
+    .from("organizations")
+    .select("id")
+    .eq("name", DEMO_ORG)
+    .limit(1);
+  if (error) return describeError("Controleren op het demobedrijf", error);
+  return data.length === 0
+    ? null
+    : `Hier staat het demobedrijf "${DEMO_ORG}": dit is een preview. Activeer een echte klant alleen in een eigen, lege database.`;
+}
+
 async function activate(
   client: Client,
   request: PilotRequest,
   site: string | null,
   name: string | null,
 ): Promise<void> {
+  const refusal = await demoCompanyRefusal(client);
+  if (refusal) die(refusal);
   const userId = await inviteContact(client, request.email);
   const { data, error } = await client.rpc("rpc_admin_activate_pilot_request", {
     p_request_id: request.id,
