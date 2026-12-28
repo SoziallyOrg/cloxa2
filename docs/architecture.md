@@ -35,7 +35,12 @@ timezones must be names from `pg_timezone_names` (enforced by a trigger).
 
 - **Employee:** sees own `employees` row and own events.
 - **Manager:** sees employees and events of assigned sites.
-- **Admin and owner:** see the whole org.
+- **Admin and owner:** see the whole org, and only they read `audit_log`.
+
+The policies compare ids with `private.visible_employee_ids()` and
+`private.admin_organization_ids()`, computed once per query. The first gives the same
+people as `private.can_see_employee(id)`, which functions use: change both together
+(`supabase/tests/visible_sets.test.sql` compares them).
 
 **Privileged roles** (`owner`, `admin`, `manager`) require fresh MFA for every
 privileged read and write: `aal2` in the JWT **and** a `totp`/`webauthn` entry in `amr`
@@ -117,12 +122,12 @@ fresh MFA a privileged member sees only their own rows, like an employee.
   purges of old attempts skip locked rows. The closed-organization jobs (ADR 018) take
   the organization row first and no chain locks; 1012 (per organization) serializes the
   purge with the integrity check, which only tries it and skips an organization being
-  purged. `close_organization` locks memberships before employees, the reverse of
-  `change_member_role` and offboarding (employee row, then membership). Accepted: the
-  row sets are disjoint (closing takes the organization's non-suspended memberships and
-  kiosk rows; the other two paths take one person's rows, and the
-  `a_refuse_when_org_closed` triggers stop them once the organization is closed). A new
-  path must not mix the two orders.
+  purged. The integrity check takes 1013 first and only tries it. `close_organization`
+  locks memberships before employees, the reverse of `change_member_role` and
+  offboarding (employee row, then membership). Accepted: the row sets are disjoint
+  (closing takes the organization's non-suspended memberships and kiosk rows; the other
+  two paths take one person's rows, and the `a_refuse_when_org_closed` triggers stop
+  them once the organization is closed). A new path must not mix the two orders.
 - **Advisory lock keys** (`pg_advisory_xact_lock(key, hashtext(id))`; the migration
   headers are the source):
 
@@ -133,7 +138,8 @@ fresh MFA a privileged member sees only their own rows, like an employee.
   | 1003 | per employee                                    | 1010 | pilot-request limiter, email hash (then 1011) |
   | 1004 | auth limiter, email hash (then 1006, then 1005) | 1011 | pilot-request limiter, IP hash                |
   | 1005 | auth limiter, IP hash                           | 1012 | sites and purge, per org                      |
-  | 1006 | auth limiter, subject hash                      | 1009 | unused                                        |
+  | 1006 | auth limiter, subject hash                      | 1013 | integrity check, one step at a time           |
+  | 1009 | unused                                          |      |                                               |
 
   A new key needs a line here and in the header of the migration that introduces it.
 
@@ -403,9 +409,10 @@ everything from the earliest affected event to the latest one, under the same lo
   (audited `kiosk.device_unpaused`; clears the device's recent failures; `not_paused`
   otherwise).
 - Pairing: brute force is infeasible (40-bit codes, 10 minutes, serialized by 1008). A
-  global safety valve pauses pairing at 5000 failures in 15 minutes (anon has no org).
-  Operators watch the count with `rpc_kiosk_pairing_failures()` (service_role); the
-  server log gets a line every 100 failures from 500 on.
+  global safety valve refuses further wrong codes after 5000 failures in 15 minutes
+  (anon has no org); a valid code still pairs. Operators watch the count with
+  `rpc_kiosk_pairing_failures()` (service_role); the server log gets a line every 100
+  failures from 500 on.
 - Web: `/kiosk` uses only the anon client plus the `cx_kiosk` cookie (httpOnly, Strict,
   path `/kiosk`, 1 year). Kiosk clocking shares `private.append_live_event` with
   `rpc_clock`.
@@ -445,9 +452,11 @@ everything from the earliest affected event to the latest one, under the same lo
   leavers whose `left_at` and facts are older than `greatest(retention_years, 5)` years
   and purges exports. Facts and chains stay; names, codes, free text, PINs, invitation
   emails and logins go.
-- `private.run_integrity_check()` (pg_cron `cloxa-integrity`, daily 02:30 UTC; granted
-  to no role; ADR 017) verifies both chains of every organization, compares row counts
-  with the previous green run and raises on a break; it writes no `audit_log` rows.
+- `private.integrity_step()` (pg_cron `cloxa-integrity-step`, every 2 minutes from 03:00
+  to 04:58 UTC) verifies both chains of every organization in short transactions and
+  compares row counts with the previous green run; `private.integrity_report()`
+  (`cloxa-integrity`, 05:00 UTC) raises on a break or an unchecked chain. Granted to no
+  role, no `audit_log` rows (ADR 017).
 - `rpc_subject_export(employee)` (owner/admin, fresh MFA) and `rpc_my_data_export()`
   (self): one audited JSON document per person and org.
 - `rpc_update_org_settings(org, retention_years 5–10, offline_clocking, offline_max_skew_minutes 1–4320, correction_max_age_days 1–365)`:

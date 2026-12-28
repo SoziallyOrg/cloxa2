@@ -177,10 +177,12 @@ select is(
     order by 1
   ),
   array[
+    'private.admin_organization_ids()',
     'private.can_see_employee(uuid)',
     'private.current_membership(uuid)',
     'private.export_scope_ok(uuid,uuid[])',
     'private.is_privileged(uuid)',
+    'private.visible_employee_ids()',
     'rpc_accept_invitation(uuid)',
     'rpc_accept_membership()',
     'rpc_am_privileged(uuid)',
@@ -279,6 +281,8 @@ select is(
       'private.is_privileged(uuid)'::regprocedure,
       'private.require_privileged(uuid)'::regprocedure,
       'private.can_see_employee(uuid)'::regprocedure,
+      'private.visible_employee_ids()'::regprocedure,
+      'private.admin_organization_ids()'::regprocedure,
       'private.has_fresh_mfa()'::regprocedure
     ) and p.provolatile <> 's'
   ),
