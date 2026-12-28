@@ -98,7 +98,7 @@ grant execute on function pg_temp.batch_starts(uuid, integer, integer) to authen
 grant execute on function pg_temp.weekly(text, text) to authenticated;
 grant execute on function pg_temp.day_pattern(integer, jsonb) to authenticated;
 
-select plan(30);
+select plan(32);
 
 -- Fixtures (rolled back). One organization, everybody on site A1: owner u1, manager u2
 -- (manages A1), employee u3, admin u4, a second manager u5, kiosk-only e6 and e7.
@@ -318,6 +318,23 @@ select is(
   )),
   'only the first absence is kept'
 );
+
+-- The person's own data file holds both.
+set local role authenticated;
+select pg_temp.login('00000000-0000-4000-8000-000000004001', '1 minute');
+select ok(
+  (public.rpc_subject_export('40000000-0000-4000-8000-000000004006') #>> '{employee,away_periods}') ~ '^\{\[\d{4}-',
+  'the data file says when the person was away'
+);
+select is(
+  (
+    select count(*)
+    from jsonb_array_elements(public.rpc_subject_export('40000000-0000-4000-8000-000000004006') -> 'schedules') as version
+    where jsonb_typeof(version -> 'day_change') is distinct from 'boolean'
+  ),
+  0::bigint, 'and which schedule versions are for one day only'
+);
+reset role;
 
 select * from finish();
 rollback;
