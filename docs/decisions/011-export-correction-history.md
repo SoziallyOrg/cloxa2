@@ -36,3 +36,6 @@ both or neither, only with `site_ids`), so every stored v2 export parses, render
 verifies byte-for-byte as before, and org-wide output is unchanged. `create_export`
 checks row keys, not value types, so no migration. v1 (self exports, org-wide) is
 unchanged. Night shifts still count on their start day only.
+
+**Amendment (2026-12-28).** Durations in whole minutes and an open shift without
+durations: ADR 020. Again only the row schema widens; no new version, no migration.
