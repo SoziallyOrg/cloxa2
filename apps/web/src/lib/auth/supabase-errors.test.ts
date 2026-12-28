@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  authErrorCode,
-  isAuthRateLimited,
-  isEmailSendRateLimited,
-} from "./supabase-errors";
+import { authErrorCode, isAuthRateLimited } from "./supabase-errors";
 
 describe("Supabase Auth errors", () => {
   it("recognises the rate limits by status or code", () => {
@@ -15,13 +11,6 @@ describe("Supabase Auth errors", () => {
     );
     expect(isAuthRateLimited({ code: "otp_expired", status: 403 })).toBe(false);
     expect(isAuthRateLimited(null)).toBe(false);
-  });
-
-  it("singles out the mail limit", () => {
-    expect(isEmailSendRateLimited({ code: "over_email_send_rate_limit" })).toBe(true);
-    expect(
-      isEmailSendRateLimited({ code: "over_request_rate_limit", status: 429 }),
-    ).toBe(false);
   });
 
   it("logs the code, else the status, never the message", () => {

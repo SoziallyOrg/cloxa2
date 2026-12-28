@@ -364,7 +364,7 @@ export const catalog = {
       intro: "Tik op de knop om in te loggen.",
       submit: "Inloggen",
       paused:
-        "Inloggen met deze knop lukt nu even niet. Gebruik de code uit de e-mail. Vul die in op het scherm waar je je e-mailadres gaf.",
+        "Inloggen met deze knop lukt nu even niet. Ga naar de inlogpagina en vraag daar een code.",
     },
     turnstile: {
       failed: "We konden niet nagaan of je echt een persoon bent. Probeer het opnieuw.",
@@ -379,7 +379,8 @@ export const catalog = {
     emailHint: "Het adres dat je werkgever van je heeft. We sturen je een code.",
     emailInvalid: "Dit e-mailadres klopt niet. Kijk het even na.",
     submit: "Stuur mij een code",
-    linkInvalid: "Deze link werkt niet meer. Vraag hieronder een nieuwe code aan.",
+    linkInvalid:
+      "Deze link werkt niet meer. Vul hieronder het e-mailadres in waarop je de e-mail kreeg. Dan sturen we je een code. Dat kan ook als je nog nooit inlogde.",
     // After a privileged session was ended elsewhere (sign out everywhere, MFA reset).
     signedOut: "Je bent afgemeld. Log opnieuw in.",
     unavailable:

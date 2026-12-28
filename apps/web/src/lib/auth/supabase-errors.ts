@@ -3,7 +3,7 @@
  * the message (it can carry the address).
  */
 
-interface AuthErrorLike {
+export interface AuthErrorLike {
   readonly code?: unknown;
   readonly status?: unknown;
 }
@@ -28,11 +28,4 @@ export function authErrorCode(error: AuthErrorLike | null | undefined): string {
   if (typeof error?.code === "string" && error.code !== "") return error.code;
   if (typeof error?.status === "number") return String(error.status);
   return "unknown";
-}
-
-/** Supabase stopped sending mail for now (its hourly mail limit). */
-export function isEmailSendRateLimited(
-  error: AuthErrorLike | null | undefined,
-): boolean {
-  return error?.code === "over_email_send_rate_limit";
 }

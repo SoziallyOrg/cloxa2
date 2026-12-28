@@ -177,6 +177,7 @@ export type InviteErrorKey =
   | "manageTeam.errorEmailLeft"
   | "manageTeam.errorEmailLeftManager"
   | "manageTeam.errorSiteNotManaged"
+  | "manageTeam.errorCodeInUse"
   | "manageTeam.errorRoleNotAllowed"
   | "manageTeam.errorEmailDelivery"
   | "manageTeam.errorMailLimit"
@@ -209,6 +210,8 @@ export function mapInviteError(error: unknown, callerRole?: string): InviteError
         return "manageTeam.errorEmailInUse";
       case "site_not_managed":
         return "manageTeam.errorSiteNotManaged";
+      case "employee_code_in_use":
+        return "manageTeam.errorCodeInUse";
       case "role_not_allowed":
         return "manageTeam.errorRoleNotAllowed";
       // "Uitnodigen voor de app" for an existing person.

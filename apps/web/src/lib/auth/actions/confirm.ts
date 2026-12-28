@@ -17,8 +17,8 @@ import { authErrorCode, isAuthRateLimited } from "../supabase-errors";
  * session cookies. Only a deliberate button press (a same-origin server
  * action) spends the token, so mail scanners that prefetch links and
  * cross-site "login CSRF" pages cannot. Only failures count: 30 per client
- * IP, and past 300 overall link sign-in pauses for everyone (people then use
- * the code from the same email, which has its own limits).
+ * IP, and past 300 overall link sign-in pauses for everyone (people then ask
+ * for a code on the login page, which has its own limits).
  */
 export async function confirmEmailLink(
   _previous: FormState,

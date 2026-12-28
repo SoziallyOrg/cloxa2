@@ -195,7 +195,7 @@ describe("/auth/confirm", () => {
     );
     expect(state.verifyOtp).not.toHaveBeenCalled();
     expect(result).toEqual({
-      error: expect.stringContaining("Gebruik de code uit de e-mail"),
+      error: expect.stringContaining("vraag daar een code"),
     });
   });
 });
