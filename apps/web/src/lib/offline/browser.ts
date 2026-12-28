@@ -9,6 +9,11 @@ import { indexedDbQueueStorage, pendingFor } from "./queue";
 export const SHELL_CACHE = "cloxa-shell-v1";
 /** The clock screen, and the worker's scope. */
 const SHELL_PATH = "/app";
+/**
+ * Opens the kept clock screen, also when the server does answer but with an error.
+ * Must match `SAVED_PARAM` and `SAVED_VALUE` in `public/sw.js`.
+ */
+export const SAVED_CLOCK_PATH = "/app?klok=bewaard";
 /** The message `public/sw.js` answers with a new copy of that screen. */
 const RENEW_SHELL = "renew-shell";
 
@@ -55,6 +60,19 @@ export async function renewShellCopy(): Promise<boolean> {
       };
       worker.postMessage(RENEW_SHELL, [port2]);
     });
+  } catch {
+    return false;
+  }
+}
+
+/** Is there a kept clock screen to go to? Only then is `SAVED_CLOCK_PATH` offered. */
+export async function hasShellCopy(): Promise<boolean> {
+  if (!supportsOfflineQueue() || !navigator.serviceWorker.controller) return false;
+  try {
+    // `has` first: `open` would make the cache.
+    if (!(await caches.has(SHELL_CACHE))) return false;
+    const cache = await caches.open(SHELL_CACHE);
+    return (await cache.match(SHELL_PATH)) !== undefined;
   } catch {
     return false;
   }

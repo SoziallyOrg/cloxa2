@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   displayedState,
+  indexedDbQueueStorage,
   memoryQueueStorage,
   pendingFor,
   STALE_AFTER_MS,
@@ -44,6 +45,66 @@ describe("memoryQueueStorage", () => {
     await storage.update({ ...IN, attempts: 2 });
     await storage.remove("k2");
     expect(await storage.list()).toEqual([{ ...IN, attempts: 2 }]);
+  });
+});
+
+/** A browser database that opens as `opens` says, one answer per try. */
+function fakeIndexedDb(opens: readonly ("fails" | "opens")[]) {
+  let tries = 0;
+  const later = (run: () => void) => void Promise.resolve().then(run);
+  const answer = <T>(result: T) => {
+    const request = { result, onsuccess: null as (() => void) | null };
+    later(() => request.onsuccess?.());
+    return request;
+  };
+  const connection = {
+    onclose: null as (() => void) | null,
+    transaction: () => {
+      const tx = {
+        oncomplete: null as (() => void) | null,
+        objectStore: () => ({ getAll: () => answer([IN]) }),
+      };
+      setTimeout(() => tx.oncomplete?.(), 0);
+      return tx;
+    },
+  };
+  const factory = {
+    open: () => {
+      const outcome = opens[tries] ?? "opens";
+      tries += 1;
+      if (outcome === "opens") return answer(connection);
+      const request = {
+        error: new Error("busy"),
+        onerror: null as (() => void) | null,
+      };
+      later(() => request.onerror?.());
+      return request;
+    },
+  };
+  return {
+    factory: factory as unknown as IDBFactory,
+    connection,
+    tries: () => tries,
+  };
+}
+
+describe("indexedDbQueueStorage", () => {
+  it("opens again after it failed to open once", async () => {
+    const browser = fakeIndexedDb(["fails", "opens"]);
+    const storage = indexedDbQueueStorage(browser.factory)!;
+    await expect(storage.list()).rejects.toThrow("busy");
+    await expect(storage.list()).resolves.toEqual([IN]);
+    await storage.list();
+    expect(browser.tries()).toBe(2);
+  });
+
+  it("opens again after the browser closed it", async () => {
+    const browser = fakeIndexedDb([]);
+    const storage = indexedDbQueueStorage(browser.factory)!;
+    await storage.list();
+    browser.connection.onclose?.();
+    await expect(storage.list()).resolves.toEqual([IN]);
+    expect(browser.tries()).toBe(2);
   });
 });
 

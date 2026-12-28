@@ -235,6 +235,7 @@ export function EmployeeHomeContainer({
               {disconnected ? (
                 <OfflineBanner
                   queueing={queue.supported}
+                  silent={online}
                   updatedAt={initialNow}
                   now={shownNow}
                 />

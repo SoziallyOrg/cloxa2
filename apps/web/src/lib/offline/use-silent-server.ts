@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { serverReachable } from "@/lib/net/refresh";
-
+import { SAVED_CLOCK_PATH } from "./browser";
+import { clockLoads } from "./clock-loads";
 import { isPressInFlight } from "./transport";
 
 /** The server made this screen longer ago than that: it may be the worker's copy. */
@@ -12,10 +12,11 @@ const OLD_MS = 60_000;
 const RETRY_MS = 30_000;
 
 /**
- * Wi-Fi without internet: the browser says "online" and yet nothing comes in, so no
- * "offline" event ever tells that the clock screen is an old copy. True while the
- * server does not answer and this screen, made at `renderedAt`, is not from just now.
- * It keeps trying, and refreshes the screen once there is an answer.
+ * Wi-Fi without internet, or a server without its database: the browser says "online"
+ * and yet nothing comes in, so no "offline" event ever tells that the clock screen is
+ * an old copy. True while no clock screen can be loaded and this one, made at
+ * `renderedAt`, is not from just now. It keeps trying, and refreshes the screen once
+ * there is an answer.
  */
 export function useSilentServer(renderedAt: number): boolean {
   const router = useRouter();
@@ -35,7 +36,7 @@ export function useSilentServer(renderedAt: number): boolean {
         return;
       }
       if (document.visibilityState !== "visible") return;
-      const answers = await serverReachable();
+      const answers = await clockLoads();
       if (!mounted) return;
       setSilentFor(answers ? null : renderedAt);
       if (!answers) {
@@ -43,7 +44,10 @@ export function useSilentServer(renderedAt: number): boolean {
         retry = window.setTimeout(() => void check(), RETRY_MS);
       } else if (!caughtUp.current && !isPressInFlight()) {
         caughtUp.current = true;
-        router.refresh();
+        // Opened from an error page (SAVED_CLOCK_PATH): that address keeps giving the copy.
+        const { pathname, search } = window.location;
+        if (pathname + search === SAVED_CLOCK_PATH) router.replace("/app");
+        else router.refresh();
       }
     };
     const onVisible = () => void check();
