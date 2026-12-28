@@ -4,6 +4,7 @@
  * acceptable.
  */
 
+import { recordedMs } from "./counting";
 import type { Shift } from "./shifts";
 
 export interface PlannedBlock {
@@ -13,6 +14,7 @@ export interface PlannedBlock {
 
 export interface DeviationFromSchedule {
   readonly plannedMs: number;
+  /** Finished shifts only: an open one has no net time yet. */
   readonly workedNetMs: number;
   /** workedNetMs - plannedMs. */
   readonly deltaMs: number;
@@ -30,7 +32,7 @@ export function deviationFromSchedule(
     (sum, block) => sum + (block.end - block.start),
     0,
   );
-  const workedNetMs = shifts.reduce((sum, shift) => sum + shift.netMs, 0);
+  const workedNetMs = shifts.reduce((sum, shift) => sum + recordedMs(shift), 0);
 
   const plannedStart = earliest(plannedBlocks.map((block) => block.start));
   const plannedEnd = latest(plannedBlocks.map((block) => block.end));

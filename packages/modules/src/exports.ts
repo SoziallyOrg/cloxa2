@@ -3,7 +3,7 @@
  * employee-day, keyed by module id, holding that module's export columns.
  * Only enabled modules that apply to the employee's statute are present.
  */
-import type { Shift } from "@cloxa/domain";
+import { recordedMs, type Shift } from "@cloxa/domain";
 
 import { shiftDay, yearOf } from "./calendar";
 import { appliesTo, type EnabledModule } from "./registry";
@@ -13,14 +13,14 @@ export type ExportModules = Partial<Record<ModuleId, Record<string, ExportValue>
 
 /**
  * Net time of shifts that started from 1 January of `day`'s year up to and
- * including `day`. `shifts` must hold that whole range.
+ * including `day`, finished ones only. `shifts` must hold that whole range.
  */
 export function yearToDateNetMs(shifts: readonly Shift[], day: string): number {
   const first = `${yearOf(day)}-01-01`;
   let total = 0;
   for (const shift of shifts) {
     const start = shiftDay(shift);
-    if (start >= first && start <= day) total += shift.netMs;
+    if (start >= first && start <= day) total += recordedMs(shift);
   }
   return total;
 }

@@ -2,6 +2,7 @@ import {
   brusselsDayKey,
   deriveShifts,
   effectiveEvents,
+  isForgottenStart,
   type ClockEvent,
   type ClockEventSource,
   type ClockEventType,
@@ -19,7 +20,6 @@ import { MapPin } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import type { PlannedDay } from "@/components/clock/clock-face";
-import { LONG_OPEN_SHIFT_MS } from "@/components/clock/klok-hero";
 import { brusselsWeekRange } from "@/components/clock/week-total";
 import { ManagerChangeNotices } from "@/components/employee/ManagerChangeNotices";
 import { EmployeeHomeContainer } from "@/components/employee/EmployeeHomeContainer";
@@ -201,7 +201,7 @@ export default async function EmployeeAppPage({
   }
   const earlierOpenShiftSince =
     // Not for a night shift that simply started yesterday evening.
-    initialSince !== null && now - initialSince > LONG_OPEN_SHIFT_MS
+    initialSince !== null && isForgottenStart(initialSince, now)
       ? `${formatBrusselsShortDate(new Date(initialSince))} ${formatBrusselsTime(new Date(initialSince))}`
       : null;
 
@@ -219,11 +219,10 @@ export default async function EmployeeAppPage({
   const shifts = deriveShifts(effectiveEvents(events));
   const todayKey = brusselsDayKey(now);
   const effective = effectiveEvents(events);
+  // The open one whatever its age (its breaks), and what started today: a night
+  // shift that ended this morning belongs to yesterday, like on the kiosk.
   const todayShifts = shifts.filter(
-    (shift) =>
-      shift.open ||
-      brusselsDayKey(shift.start) === todayKey ||
-      (shift.end !== null && brusselsDayKey(shift.end) === todayKey),
+    (shift) => shift.open || brusselsDayKey(shift.start) === todayKey,
   );
 
   // From yesterday on: a night shift started 21:30 belongs to yesterday's

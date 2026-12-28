@@ -3,8 +3,8 @@
  * the words and time inside the ring, and the "Vandaag" rows. Display only:
  * the state comes from the server (plus queued offline actions).
  */
-import { formatBrusselsTime, t } from "@cloxa/i18n";
-import type { Shift, ShiftState } from "@cloxa/domain";
+import { formatBrusselsShortDate, formatBrusselsTime, t } from "@cloxa/i18n";
+import { isForgottenStart, type Shift, type ShiftState } from "@cloxa/domain";
 
 import { DEFAULT_RING_MS, formatBarTime } from "./clock-bar";
 import {
@@ -18,16 +18,13 @@ import { formatDurationMs } from "./format";
 /** The block colour follows the status: forest working, amber pause, white otherwise. */
 export type HeroSurface = "forest" | "amber" | "light";
 
-/** An open shift older than this is probably a forgotten clock-out (not a night shift). */
-export const LONG_OPEN_SHIFT_MS = 16 * 3600 * 1000;
-
 /** Working (not on a break: stopping is refused then) for longer than a shift can be. */
 export function isLongOpenShift(
   state: ShiftState,
   since: number | null,
   now: number,
 ): boolean {
-  return state === "working" && since !== null && now - since > LONG_OPEN_SHIFT_MS;
+  return state === "working" && since !== null && isForgottenStart(since, now);
 }
 
 export interface HeroRow {
@@ -74,7 +71,7 @@ export interface KlokHero {
 
 const time = (ms: number) => formatBrusselsTime(new Date(ms));
 
-/** Closed shifts that ended today, oldest first. */
+/** Today's closed shifts, oldest first. */
 function finishedShifts(todayShifts: readonly Shift[]): Shift[] {
   return todayShifts
     .filter((shift) => !shift.open && shift.end !== null)
@@ -103,9 +100,12 @@ export function klokHero(input: KlokHeroInput): KlokHero {
     const face = clockFace({ state, since, now, todayShifts, pending, planned });
     const { breakMs, breakSince } = openShiftBreaks(since, todayShifts, pending);
     const onBreak = state === "on_break";
-    const timerMs = face.timerMs ?? 0;
+    // Days ago: the clock time alone would read as today's.
+    const startedAt = face.stopMissing
+      ? `${formatBrusselsShortDate(new Date(since))} ${time(since)}`
+      : time(since);
 
-    rows.push({ key: "started", label: t("clock.rowStarted"), value: time(since) });
+    rows.push({ key: "started", label: t("clock.rowStarted"), value: startedAt });
     rows.push({
       key: "pause",
       label: t("clock.rowPause"),
@@ -121,14 +121,16 @@ export function klokHero(input: KlokHeroInput): KlokHero {
     return {
       surface: onBreak ? "amber" : "forest",
       status: onBreak ? t("clock.heroBreak") : t("clock.heroWorking"),
-      main: formatBarTime(timerMs),
-      mainKind: "time",
-      spoken: face.timerSpoken,
+      main: face.stopMissing
+        ? t("clock.stopMissing")
+        : formatBarTime(face.timerMs ?? 0),
+      mainKind: face.stopMissing ? "text" : "time",
+      spoken: face.stopMissing ? null : face.timerSpoken,
       sub: t("clock.heroSince", {
-        time: time(onBreak ? (breakSince ?? now) : since),
+        time: onBreak && !face.stopMissing ? time(breakSince ?? now) : startedAt,
       }),
       progress: Math.min(1, (face.workedMs ?? 0) / target),
-      running: !onBreak,
+      running: !onBreak && !face.stopMissing,
       liveWorkedMs: face.workedMs ?? 0,
       rows,
       forgotten: isLongOpenShift(state, since, now)

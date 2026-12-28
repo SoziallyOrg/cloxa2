@@ -6,7 +6,6 @@ import { t } from "@cloxa/i18n";
 import type { Shift, ShiftState } from "@cloxa/domain";
 
 import { clockFace, type PendingClockAction } from "./clock-face";
-import { formatDurationMs } from "./format";
 
 /** Without a plan the ring measures against a standard 8-hour day (docs/design.md). */
 export const DEFAULT_RING_MS = 8 * 3_600_000;
@@ -28,7 +27,7 @@ export interface ClockBarModel {
   kind: ClockBarKind;
   /** "Jij werkt" or "Je bent op pauze". */
   title: string;
-  /** "4u 12": worked time, or the break so far while on break. */
+  /** "4u 12": worked time, or the break so far while on break; words for a forgotten stop. */
   time: string;
   spoken: string;
   /** Worked time against the plan (or 8 hours), 0-1. */
@@ -39,7 +38,7 @@ export interface ClockBarModel {
   stopLabel: string;
 }
 
-/** "4u 12", "0u 05": hours and zero-padded minutes, floored, never negative. */
+/** "4u 12", "0u 05": hours and zero-padded minutes, never negative. */
 export function formatBarTime(ms: number): string {
   const totalMinutes = Math.max(0, Math.floor(ms / 60_000));
   return t("shell.clockBarTime", {
@@ -62,10 +61,8 @@ export function clockBarModel(input: ClockBarInput): ClockBarModel | null {
   return {
     kind: onBreak ? "on_break" : "working",
     title: onBreak ? t("shell.clockBarOnBreak") : t("shell.clockBarWorking"),
-    time: formatBarTime(face.timerMs),
-    spoken: t(onBreak ? "clock.breakSpoken" : "clock.workedSpoken", {
-      value: formatDurationMs(face.timerMs),
-    }),
+    time: face.stopMissing ? t("clock.stopMissing") : formatBarTime(face.timerMs),
+    spoken: face.timerSpoken ?? "",
     progress: Math.min(1, face.workedMs / target),
     secondaryAction: onBreak ? "stopBreak" : "startBreak",
     secondaryLabel: onBreak ? t("shell.clockBarResume") : t("shell.clockBarPause"),

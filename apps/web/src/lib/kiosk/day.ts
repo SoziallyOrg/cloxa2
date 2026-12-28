@@ -7,11 +7,13 @@ import type { KioskEventRow, KioskShiftState } from "@cloxa/db";
 import {
   brusselsDayKey,
   deriveShifts,
+  isForgottenShift,
+  LONG_OPEN_SHIFT_MS,
+  shiftsOfToday,
+  workedMs,
   type ClockEvent,
   type Shift,
 } from "@cloxa/domain";
-
-import { LONG_OPEN_SHIFT_MS } from "@/components/clock/klok-hero";
 
 /** The database already left out what was replaced: ids only keep the order here. */
 function shiftsOf(events: readonly KioskEventRow[]): Shift[] {
@@ -27,27 +29,7 @@ function shiftsOf(events: readonly KioskEventRow[]): Shift[] {
   );
 }
 
-/** Worked so far, without breaks; an open break stops the count where it began. */
-export function workedSoFarMs(shift: Shift, now: number): number {
-  if (!shift.open) return shift.netMs;
-  const pausedAt = shift.breaks.find((pause) => pause.end === null)?.start;
-  return Math.max(0, (pausedAt ?? now) - shift.start - shift.breakMs);
-}
-
 const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
-
-/** Longer than a shift can be: a stop was forgotten. */
-const isForgotten = (shift: Shift, now: number) =>
-  shift.open && now - shift.start > LONG_OPEN_SHIFT_MS;
-
-/** The shifts that count as today: started today, or a night shift still going on. */
-function todayShifts(shifts: readonly Shift[], now: number): Shift[] {
-  const today = brusselsDayKey(now);
-  return shifts.filter(
-    (shift) =>
-      !isForgotten(shift, now) && (shift.open || brusselsDayKey(shift.start) === today),
-  );
-}
 
 export interface KioskTileTime {
   readonly workedMs: number;
@@ -65,11 +47,11 @@ export function tileTime(
   now: number,
 ): KioskTileTime | null {
   if (events === null) return null;
-  const shifts = todayShifts(shiftsOf(events), now);
+  const shifts = shiftsOfToday(shiftsOf(events), now);
   const last = shifts.at(-1);
   if (!last) return null;
   return {
-    workedMs: sum(shifts.map((shift) => workedSoFarMs(shift, now))),
+    workedMs: sum(shifts.map((shift) => workedMs(shift, now))),
     stoppedAt: last.end,
   };
 }
@@ -103,12 +85,12 @@ export function ownDay(
   now: number,
 ): KioskDay {
   const shifts = shiftsOf(record.events);
-  const today = todayShifts(shifts, now);
+  const today = shiftsOfToday(shifts, now);
   const open = shifts.find((shift) => shift.open) ?? null;
   const pause = open?.breaks.find((entry) => entry.end === null) ?? null;
   const weekStart = Date.parse(record.weekStart);
   const week = shifts.filter(
-    (shift) => shift.start >= weekStart && !isForgotten(shift, now),
+    (shift) => shift.start >= weekStart && !isForgottenShift(shift, now),
   );
   const tooLong = shifts.findLast(
     (shift) =>
@@ -124,11 +106,11 @@ export function ownDay(
     stoppedAt: state === "off" ? (today.at(-1)?.end ?? null) : null,
     breakMs: sum(today.map((shift) => shift.breakMs)),
     onBreak: state === "on_break",
-    workedMs: sum(today.map((shift) => workedSoFarMs(shift, now))),
-    weekMs: sum(week.map((shift) => workedSoFarMs(shift, now))),
+    workedMs: sum(today.map((shift) => workedMs(shift, now))),
+    weekMs: sum(week.map((shift) => workedMs(shift, now))),
     weekDays: new Set(week.map((shift) => brusselsDayKey(shift.start))).size,
     notice:
-      open !== null && isForgotten(open, now)
+      open !== null && isForgottenShift(open, now)
         ? { kind: "forgotten", since: open.start }
         : tooLong && tooLong.end !== null
           ? { kind: "long", start: tooLong.start, end: tooLong.end }

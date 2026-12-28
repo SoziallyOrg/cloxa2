@@ -5,12 +5,15 @@
  *
  * No wall-clock reads: an open shift or open break has no end, so its
  * gross/break/net durations are computed up to the last event actually in
- * the log, never against "now". A caller that wants "worked so far" adds
- * `Date.now() - lastEventAt` itself.
+ * the log, never against "now". "Worked so far" is `workedMs` (`counting.ts`).
+ *
+ * Times stay exact; durations are the difference of the minutes that are shown
+ * (`clockSpanMs`, ADR 020).
  */
 
 import { brusselsDayKey } from "./brussels-day-key";
 import type { ClockEvent, WorkLocation } from "./clock-event";
+import { clockSpanMs } from "./counting";
 
 export interface ShiftBreak {
   readonly start: number;
@@ -21,7 +24,7 @@ export interface Shift {
   readonly start: number;
   readonly end: number | null;
   readonly breaks: readonly ShiftBreak[];
-  /** end (or the last known event) minus start. */
+  /** end (or the last known event) minus start, in the minutes shown. */
   readonly grossMs: number;
   /** Sum of closed break durations. */
   readonly breakMs: number;
@@ -133,10 +136,10 @@ function maxSkew(current: number | null, next: number | null): number | null {
 function finalizeShift(open: OpenShift, end: number | null): Shift {
   const referenceEnd = end ?? open.cursor;
   const breakMs = open.breaks.reduce(
-    (sum, brk) => sum + ((brk.end ?? brk.start) - brk.start),
+    (sum, brk) => sum + clockSpanMs(brk.start, brk.end ?? brk.start),
     0,
   );
-  const grossMs = referenceEnd - open.start;
+  const grossMs = clockSpanMs(open.start, referenceEnd);
 
   return {
     start: open.start,

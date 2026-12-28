@@ -9,10 +9,11 @@ import {
   deriveShifts,
   deviationFromSchedule,
   effectiveEvents,
+  isForgottenShift,
+  workedMs,
   type ClockEvent,
 } from "@cloxa/domain";
 
-import { workedMs } from "@/components/clock/week-total";
 import { addDays } from "@/lib/corrections/days";
 import { plannedEndForClosedShift } from "@/lib/schedule/open-shift";
 
@@ -199,7 +200,7 @@ export function isCorrectableDay(
 export interface WeekCell {
   /** `YYYY-MM-DD`, Brussels. */
   readonly key: string;
-  /** Net worked time of the day's finished shifts (plus today's running one). */
+  /** Net worked time of the shifts that started this day, a running one up to now. */
   readonly workedMs: number;
   /** Planned time of the blocks that start on this day. */
   readonly plannedMs: number;
@@ -209,6 +210,8 @@ export interface WeekCell {
   readonly edited: boolean;
   /** A shift that started this day has no clock-out yet. */
   readonly open: boolean;
+  /** That shift is open for longer than a shift can be: it counts for nothing. */
+  readonly stopMissing: boolean;
   /** A finished shift looks long (more than 12 h, or well past the planned end) and was not corrected. */
   readonly long: boolean;
   /** Planned on a past day, nothing registered. */
@@ -238,12 +241,7 @@ export function weekCells({ days, events, blocks, now }: WeekCellsInput): WeekCe
       (sum, block) => sum + (block.end - block.start),
       0,
     );
-    // An open shift only counts as running time today; left open on an
-    // earlier day it has no honest total.
-    const runningMs = dayShifts
-      .filter((shift) => shift.open && key === today)
-      .reduce((sum, shift) => sum + workedMs(shift, now), 0);
-    const worked = closed.reduce((sum, shift) => sum + shift.netMs, 0) + runningMs;
+    const worked = dayShifts.reduce((sum, shift) => sum + workedMs(shift, now), 0);
     const past = key < today;
     const showDelta = past && !open && (plannedMs > 0 || worked > 0);
     return {
@@ -253,6 +251,7 @@ export function weekCells({ days, events, blocks, now }: WeekCellsInput): WeekCe
       deltaMs: showDelta ? deviationFromSchedule(closed, dayBlocks).deltaMs : null,
       edited: dayShifts.some((shift) => shift.edited),
       open,
+      stopMissing: dayShifts.some((shift) => isForgottenShift(shift, now)),
       long: closed.some(
         (shift) =>
           !shift.edited &&

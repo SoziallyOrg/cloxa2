@@ -9,10 +9,10 @@ describe("formatElapsed", () => {
     expect(formatElapsed(since, now)).toBe("3 u 12 min");
   });
 
-  it("floors partial minutes", () => {
-    const since = Date.UTC(2026, 8, 28, 6, 0, 0);
-    const now = Date.UTC(2026, 8, 28, 6, 1, 59);
-    expect(formatElapsed(since, now)).toBe("1 min");
+  it("is the difference of the minutes shown, whatever the seconds", () => {
+    const since = Date.UTC(2026, 8, 28, 6, 0, 40);
+    const now = Date.UTC(2026, 8, 28, 6, 2, 10);
+    expect(formatElapsed(since, now)).toBe("2 min");
   });
 
   it("never goes negative when now is before since", () => {

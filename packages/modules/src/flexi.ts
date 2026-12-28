@@ -6,14 +6,13 @@
  */
 import { z } from "zod";
 
+import { brusselsHourMinute, MINUTE_MS, plannedByDay, shiftDay } from "./calendar";
 import {
-  brusselsHourMinute,
-  MINUTE_MS,
-  plannedByDay,
-  shiftDay,
-  workedNetMs,
-} from "./calendar";
-import type { PlannedBlock, Shift } from "@cloxa/domain";
+  isForgottenShift,
+  workedMs,
+  type PlannedBlock,
+  type Shift,
+} from "@cloxa/domain";
 import type {
   Counter,
   ExportDayInput,
@@ -79,7 +78,7 @@ function counters(input: ModuleInput): readonly Counter[] {
       const first = shifts[0]!;
       const last = shifts.at(-1)!;
       const net = shifts.reduce(
-        (sum, shift) => sum + workedNetMs(shift, input.period.now),
+        (sum, shift) => sum + workedMs(shift, input.period.now),
         0,
       );
       return {
@@ -89,7 +88,9 @@ function counters(input: ModuleInput): readonly Counter[] {
         value:
           last.end === null
             ? {
-                key: "modules.flexi.dayValueOpen",
+                key: isForgottenShift(last, input.period.now)
+                  ? "modules.flexi.dayValueStopMissing"
+                  : "modules.flexi.dayValueOpen",
                 values: { start: { time: first.start } },
               }
             : {

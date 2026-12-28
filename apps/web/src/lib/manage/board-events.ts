@@ -6,6 +6,7 @@ import {
   type ClockEventType,
 } from "@cloxa/domain";
 
+import { openAtEnd, readToStop } from "@/lib/clock/read-to-stop";
 import { idGroups, mapWithLimit } from "@/lib/supabase/groups";
 import { allPages } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
@@ -87,6 +88,45 @@ export async function findOpenShiftRows(
   }
   // Start not found within the bound: keep what was read.
   return startsMidShift(rows) ? rows : openShiftRows(rows);
+}
+
+/**
+ * For a period that is over: per person whose shift from before `startedBefore`
+ * is still open in `rows` (their events up to `until`), the events after it up
+ * to the stop.
+ */
+export async function loadRowsToStop(
+  supabase: Supabase,
+  organizationId: string,
+  rows: readonly BoardEventRow[],
+  { until, startedBefore }: { until: number; startedBefore: number },
+): Promise<BoardEventRow[]> {
+  const byEmployee = new Map<string, ClockEvent[]>();
+  for (const row of rows) {
+    const list = byEmployee.get(row.employee_id) ?? [];
+    list.push(toEvent(row));
+    byEmployee.set(row.employee_id, list);
+  }
+  const open = [...byEmployee].flatMap(([employeeId, events]) => {
+    const since = openAtEnd(events, startedBefore);
+    return since === null ? [] : [{ employeeId, events, since }];
+  });
+  const later = await mapWithLimit(open, PARALLEL, ({ employeeId, events, since }) =>
+    readToStop(events, since, toEvent, async (offset, size) => {
+      const { data, error } = await supabase
+        .from("clock_events")
+        .select(BOARD_EVENT_COLUMNS)
+        .eq("organization_id", organizationId)
+        .eq("employee_id", employeeId)
+        .gte("occurred_at", new Date(until).toISOString())
+        .order("occurred_at")
+        .order("id")
+        .range(offset, offset + size - 1);
+      if (error) throw new Error(`clock_events_unavailable:${error.code}`);
+      return data;
+    }),
+  );
+  return later.flat();
 }
 
 /**
