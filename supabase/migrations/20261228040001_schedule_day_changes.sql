@@ -28,9 +28,12 @@ comment on column public.schedules.day_change is
 -- Label the day changes made so far: an exception on the start day itself and the weekly
 -- pattern that was in force when it was saved. No fact changes, only the new column is filled;
 -- the append-only trigger is off for this one statement (the table lock keeps others out).
+-- schedules is not hash-chained. Closed organizations stay as they are: nothing is planned
+-- there any more, and the trigger that refuses writes for them stays on.
 do $$
 begin
-  alter table public.schedules disable trigger user;
+  -- chain-guard: allow schedules has no hash chain; fills the new column day_change, once
+  alter table public.schedules disable trigger schedules_reject_update_delete;
 
   update public.schedules as schedule
   set day_change = true
@@ -49,9 +52,15 @@ begin
         limit 1
       ),
       '{}'::jsonb
+    )
+    and not exists (
+      select 1
+      from public.organizations as organization
+      where organization.id = schedule.organization_id
+        and organization.closed_at is not null
     );
 
-  alter table public.schedules enable trigger user;
+  alter table public.schedules enable trigger schedules_reject_update_delete;
 end;
 $$;
 
