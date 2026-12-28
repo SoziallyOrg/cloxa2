@@ -620,20 +620,6 @@ function MomentStep({
               )}
             </p>
           ) : null}
-          {/* Past midnight: a night shift's break or clock-out is on the next day. */}
-          {dayOffsets.length > 0 ? (
-            <DayChoice
-              header={t("correctionForm.dayOffsetLabel")}
-              value={dayOffset}
-              options={dayOffsets.map((offset) => [
-                offset,
-                dayChoiceLabel(state.date, offset),
-              ])}
-              onChange={(offset) =>
-                setState((current) => ({ ...current, dayOffset: offset }))
-              }
-            />
-          ) : null}
           {lateBreak ? (
             <>
               <TimeField
@@ -667,6 +653,20 @@ function MomentStep({
                 })}
               </p>
             </>
+          ) : null}
+          {/* Past midnight: a night shift's break or clock-out is on the next day. */}
+          {dayOffsets.length > 0 ? (
+            <DayChoice
+              header={t("correctionForm.dayOffsetLabel")}
+              value={dayOffset}
+              options={dayOffsets.map((offset) => [
+                offset,
+                dayChoiceLabel(state.date, offset),
+              ])}
+              onChange={(offset) =>
+                setState((current) => ({ ...current, dayOffset: offset }))
+              }
+            />
           ) : null}
           {pair ? (
             <>
