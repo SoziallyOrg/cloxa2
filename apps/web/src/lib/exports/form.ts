@@ -77,7 +77,11 @@ export function mapExportError(error: unknown): ExportErrorKey {
         return "exports.errorGeneric";
     }
   }
-  if (error instanceof Error && error.message === "too_many_events") {
+  if (
+    error instanceof Error &&
+    (error.message === "too_many_events" ||
+      error.message === "clock_events_too_many_rows")
+  ) {
     return "exports.errorTooLarge";
   }
   return "exports.errorGeneric";

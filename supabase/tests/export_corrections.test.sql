@@ -753,12 +753,14 @@ select lives_ok(
   $$select * from public.rpc_record_export_download('10000000-0000-4000-8000-000000000eca', (select id from r where label = 'x_manager'), 'manifest')$$,
   'so can the manifest'
 );
+reset role;
 select results_eq(
   $$select metadata ->> 'format' from public.audit_log
     where action = 'export.downloaded' and entity_id = (select id from r where label = 'x_manager') order by created_at$$,
   $$values ('corrections_csv'::text), ('manifest'::text)$$,
   'each download of the new files writes an audit row with its format'
 );
+set local role authenticated;
 
 -- A manager cannot reach the two new files of an export wider than their sites.
 select pg_temp.login('00000000-0000-4000-8000-000000000ec2', '1 minute');

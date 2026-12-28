@@ -161,7 +161,7 @@ select pg_temp.login('00000000-0000-4000-8000-000000000101', '1 minute');
 select is((select count(*) from public.audit_log), 4::bigint, 'owner with aal2 reads exactly the audit rows of own org');
 
 select pg_temp.login('00000000-0000-4000-8000-000000000102', '1 minute');
-select is((select count(*) from public.audit_log), 4::bigint, 'manager with aal2 reads the audit rows of own org');
+select is((select count(*) from public.audit_log), 0::bigint, 'manager with aal2 reads no audit rows: they name people of every site');
 
 select pg_temp.login('00000000-0000-4000-8000-000000000101');
 select is((select count(*) from public.audit_log), 0::bigint, 'owner without aal2 reads no audit rows');

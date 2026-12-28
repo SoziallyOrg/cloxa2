@@ -1883,7 +1883,7 @@ export type KioskPairInput = z.input<typeof kioskPairInput>;
 export type KioskPairResult =
   { ok: true; deviceSecret: string; deviceName: string } | { ok: false; error: string };
 
-/** Unknown, used and expired codes all answer `code_invalid`; `pairing_paused` after 50 failures. */
+/** Unknown, used and expired codes all answer `code_invalid`; `pairing_paused` after 5000 failures. */
 export async function kioskPair(
   client: CloxaClient,
   input: KioskPairInput,

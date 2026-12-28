@@ -181,7 +181,7 @@ verwijder ze dan na het overzetten.
 
 De migraties zetten de taken alleen aan als `pg_cron` beschikbaar is; anders staat er
 alleen een melding in de uitvoer. De deploy controleert daarom na de migraties dat alle
-vijf de taken ingepland zijn (stap "Verify scheduled jobs") en stopt anders vóór de
+zes de taken ingepland zijn (stap "Verify scheduled jobs") en stopt anders vóór de
 containerwissel. Bij `pnpm --filter @cloxa/web db:migrate --check` faalt het commando
 dan ook. Zelf kijken, in de SQL-editor van Supabase:
 
@@ -191,8 +191,9 @@ select jobname, schedule from cron.job;
 
 Verwacht: `cloxa-retention` (`15 1 * * *`), `cloxa-anonymise-closed` (`45 1 * * *`,
 gesloten organisaties na 30 dagen: namen weg), `cloxa-purge-closed` (`0 2 * * *`, na een
-jaar alles wissen), `cloxa-integrity` (`30 2 * * *`, controle van de hashketens,
-ADR 017) en `cloxa-purge-attempts` (`0 * * * *`). Na een dag:
+jaar alles wissen), `cloxa-integrity-step` (`*/2 3-4 * * *`, controle van de hashketens
+in stappen, ADR 017), `cloxa-integrity` (`0 5 * * *`, het resultaat daarvan) en
+`cloxa-purge-attempts` (`0 * * * *`). Na een dag:
 
 ```sql
 select status, start_time from cron.job_run_details order by start_time desc limit 5;
@@ -205,7 +206,8 @@ en plan de taken met de hand in (één keer; een taak die er al is, blijft gewoo
 select cron.schedule('cloxa-retention', '15 1 * * *', 'select private.run_retention()');
 select cron.schedule('cloxa-anonymise-closed', '45 1 * * *', 'select private.run_org_anonymisation()');
 select cron.schedule('cloxa-purge-closed', '0 2 * * *', 'select private.run_org_purge()');
-select cron.schedule('cloxa-integrity', '30 2 * * *', 'select private.run_integrity_check()');
+select cron.schedule('cloxa-integrity-step', '*/2 3-4 * * *', 'select private.integrity_step()');
+select cron.schedule('cloxa-integrity', '0 5 * * *', 'select private.integrity_report()');
 select cron.schedule('cloxa-purge-attempts', '0 * * * *', 'select private.purge_attempts()');
 ```
 
@@ -275,9 +277,9 @@ de grootte van de pilot geen probleem is.
       `docs/runbooks/restore.md`)
 - [ ] Alle waarden uit de tabel in §3 gecontroleerd, ook de Auth-limieten en de
       sessielimiet
-- [ ] Alle vijf de taken staan in `cron.job` (de deploy controleert dit) en zijn de
-      nacht erna gelukt: `cloxa-retention`, `cloxa-anonymise-closed`,
-      `cloxa-purge-closed`, `cloxa-integrity` en `cloxa-purge-attempts` (zie §6)
+- [ ] Alle zes de taken staan in `cron.job` (de deploy controleert dit) en zijn de nacht
+      erna gelukt: `cloxa-retention`, `cloxa-anonymise-closed`, `cloxa-purge-closed`,
+      `cloxa-integrity-step`, `cloxa-integrity` en `cloxa-purge-attempts` (zie §6)
 - [ ] `https://cloxa.app/healthz/diep` geeft `{"status":"ok"}` (pas na de eerste nacht)
 - [ ] Een externe pinger bewaakt `/healthz` én `/healthz/diep` en mailt de eigenaar; de
       mail is één keer getest (zie "Alarmen" hieronder)
@@ -428,13 +430,13 @@ bewust niet naar de database. Zet daarom een externe uptime-check met e-mailmeld
 **twee** adressen (elke 5 minuten, verwacht status 200):
 
 - `https://cloxa.app/healthz`: draait de app?
-- `https://cloxa.app/healthz/diep`: antwoordt de database, en zijn alle vijf de geplande
+- `https://cloxa.app/healthz/diep`: antwoordt de database, en zijn alle zes de geplande
   taken op tijd gelukt, ook voor elke organisatie apart? Het antwoord is alleen
   `{"status":"ok"}` (200) of `{"status":"fout"}` (503) en wordt een minuut onthouden. De
   dagelijkse taken mogen hoogstens 26 uur oud zijn, die van elk uur hoogstens 3 uur.
 
 In de eerste nacht na de eerste deploy (en na een restore) is `/healthz/diep` rood tot
-elke taak één keer gelukt is, uiterlijk rond 02:30 UTC. Blijft of wordt hij rood, kijk
+elke taak één keer gelukt is, uiterlijk rond 05:00 UTC. Blijft of wordt hij rood, kijk
 dan in de SQL-editor van Supabase:
 
 ```sql
@@ -458,9 +460,10 @@ order by created_at desc limit 20;
   voor die organisatie. De reden (SQLSTATE) staat in de Postgres-logs van Supabase.
 - Het alarm gaat vanzelf uit na de volgende geslaagde run.
 
-Is het de ketencontrole (`private.run_integrity_check`, `cloxa-integrity`, elke nacht
-02:30 UTC, ADR 017), dan is een keten gebroken of ingekort (`status = 'failed'`, de ids
-staan in `return_message`): volg `docs/runbooks/integrity.md`. De laatste week:
+De ketencontrole (ADR 017) loopt elke nacht in stappen (`cloxa-integrity-step`, van 3
+tot 5 uur UTC). Om 05:00 UTC geeft `cloxa-integrity` het resultaat: een gebroken,
+ingekorte of niet gecontroleerde keten laat die job mislukken (`status = 'failed'`, de
+ids staan in `return_message`). Kijk er minstens wekelijks naar:
 `select run.status, run.start_time, run.return_message from cron.job_run_details as run join cron.job as job using (jobid) where job.jobname = 'cloxa-integrity' order by run.start_time desc limit 7;`
 De deploy draait dezelfde controle na de migraties (stap "Verify hash chains") en stopt
 vóór de containerwissel als een keten niet klopt. Het token in `SUPABASE_ACCESS_TOKEN`

@@ -139,6 +139,7 @@ export default async function NewCorrectionPage({
     .select(
       "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline",
     )
+    .eq("organization_id", context.membership.organizationId)
     .eq("employee_id", context.employeeId)
     .gte("occurred_at", new Date(dayStart).toISOString())
     .lt("occurred_at", new Date(dayEnd).toISOString())

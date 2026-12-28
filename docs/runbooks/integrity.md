@@ -18,11 +18,16 @@ eigenaarsrechten op de database, of een restore naar een oudere stand, wordt nie
   faalt. In `cron.job_run_details.return_message` (het deploylog toont uit privacy geen
   ids) staat per keten `breaks at <id>` (gebroken rij), `shrank from N to M rows` (keten
   korter dan bij de vorige groene run) of `was rewritten` (de vorige kop van de keten
-  bestaat niet meer). Dezelfde controle met de hand, als `postgres`:
-  `select private.run_integrity_check();` (schrijft bij succes een basisregel in
-  `private.integrity_checks`, nooit in `audit_log`). Een keten die echt korter is (bv.
-  na een afgesproken restore) blijft elke nacht falen tot de oorzaak bekend is; pas
-  daarna haal je de oude basisregels van die organisatie weg
+  bestaat niet meer). `N chains were not checked` betekent dat de stappen
+  (`cloxa-integrity-step`, 03:00 tot 05:00 UTC) niet liepen of niet klaar raakten: dat
+  is geen breuk, maar zoek wel uit waarom. Na een mislukte deploy staat hetzelfde in
+  `select organization_id, chain, problem from private.integrity_walks where problem is not null;`.
+  Dezelfde controle met de hand, als `postgres`: eerst `set statement_timeout = 0;` (één
+  opdracht mag anders maar 2 minuten duren), dan `select private.run_integrity_check();`
+  (schrijft bij succes een basisregel in `private.integrity_checks`, nooit in
+  `audit_log`). Een keten die echt korter is (bv. na een afgesproken restore) blijft
+  elke nacht falen tot de oorzaak bekend is; pas daarna haal je de oude basisregels van
+  die organisatie weg
   (`delete from private.integrity_checks where organization_id = '<id>';`).
 - [`supabase/snippets/verify_all_chains.sql`](../../supabase/snippets/verify_all_chains.sql)
   (als `postgres`, alleen lezen) geeft een `clock_broken_id` of `audit_broken_id`, of

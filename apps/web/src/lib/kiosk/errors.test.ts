@@ -88,6 +88,9 @@ describe("form error keys", () => {
     );
     expect(pinErrorKey("pin_mismatch")).toBe("kiosk.pinErrorMismatch");
     expect(pinErrorKey(rpcError("not_authorized"))).toBe("kiosk.pinErrorNotAllowed");
+    expect(pinErrorKey(rpcError("pin_rate_limited", "54000"))).toBe(
+      "kiosk.pinErrorRateLimited",
+    );
     expect(pinErrorKey(new Error("x"))).toBe("kiosk.pinErrorGeneric");
   });
 

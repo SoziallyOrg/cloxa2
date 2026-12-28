@@ -54,11 +54,7 @@ export default async function NoAccessPage() {
           {closed.length > 0 ? null : (
             <p className="text-body text-ink-2">{t("access.leaverExportBody")}</p>
           )}
-          <a
-            href="/mijn-gegevens"
-            download
-            className={buttonClassName("secondary", "lg", true)}
-          >
+          <a href="/mijn-gegevens" className={buttonClassName("secondary", "lg", true)}>
             {closed.length > 0
               ? t("closedOrg.downloadLink")
               : t("access.leaverExportLink")}

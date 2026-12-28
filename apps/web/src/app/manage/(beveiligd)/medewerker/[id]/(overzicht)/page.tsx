@@ -581,7 +581,7 @@ export default async function ManageEmployeeDetailPage({
     applicable.length === 0
       ? [null, new Map<ModuleId, unknown>()]
       : await Promise.all([
-          loadYearFacts(supabase, employee.id, now),
+          loadYearFacts(supabase, context.membership.organizationId, employee.id, now),
           loadModuleData(supabase, employee.id),
         ]);
   const moduleSections = facts

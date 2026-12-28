@@ -259,6 +259,50 @@ describe("correction approval vs live clocking", () => {
     }
   });
 
+  it("lets a manager correct hours while somebody in the organization clocks", async () => {
+    const [, employee] = employees;
+    if (!employee) throw new Error("no employee fixture");
+    const day = new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+    const proposed = {
+      events: [
+        { type: "clock_in", occurred_at: `${day}T08:00:00Z`, site_id: siteId },
+        { type: "clock_out", occurred_at: `${day}T16:00:00Z`, site_id: siteId },
+      ],
+    };
+
+    // Stands in for a colleague's press half way: it holds the clock chain (1002)
+    // and still needs the audit chain (1001), the documented order.
+    let correction: Promise<Outcome> | undefined;
+    await sql.begin(async (tx) => {
+      await tx`set local lock_timeout = '10s'`;
+      await tx`select pg_advisory_xact_lock(1002, hashtext(${organizationId}))`;
+
+      correction = attempt(
+        ownerClaims(),
+        (own) => own`
+          select id from public.rpc_manager_correct(
+            ${employee.employeeId}, 'add', '{}'::uuid[], ${own.json(proposed)}, 'Vergeten te klokken')`,
+      );
+
+      let waiting = 0;
+      for (let i = 0; i < 100 && waiting === 0; i += 1) {
+        const [row] = await sql<{ waiting: number }[]>`
+          select count(*)::int as waiting from pg_locks
+          where locktype = 'advisory' and classid = 1002 and not granted`;
+        waiting = row?.waiting ?? 0;
+        if (waiting === 0) await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      expect(waiting).toBeGreaterThan(0);
+
+      // If the correction already held 1001 while waiting for 1002, this is a
+      // deadlock and PostgreSQL cancels one of the two.
+      await tx`select pg_advisory_xact_lock(1001, hashtext(${organizationId}))`;
+    });
+
+    expect(await correction).toMatchObject({ ok: true });
+    expect(await effectiveSequenceProblems(employee)).toEqual([]);
+  });
+
   it("keeps both chains linear and verifiable", async () => {
     const [stats] = await sql<
       {

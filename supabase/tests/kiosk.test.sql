@@ -53,7 +53,7 @@ begin
 end;
 $$;
 
-select plan(122);
+select plan(123);
 
 -- Fixtures (rolled back). Org A: owner u1 (A1), admin u2, manager u3 (manages
 -- A1), employee u4 (A1), employee u5 (A2), suspended u7 (A1), kiosk-only e8
@@ -155,6 +155,7 @@ select is(
     order by 1
   ),
   array[
+    'rpc_health()',
     'rpc_kiosk_board(text)',
     'rpc_kiosk_clock(text,uuid,text,text,uuid,text)',
     'rpc_kiosk_pair(text)',
@@ -162,7 +163,7 @@ select is(
     'rpc_kiosk_status(text,uuid,text)',
     'rpc_kiosk_visit(text,uuid,text)'
   ],
-  'anon executes exactly the six kiosk RPCs'
+  'anon executes exactly the six kiosk RPCs and the health check'
 );
 select throws_ok(
   $$insert into public.clock_events (organization_id, site_id, employee_id, type, occurred_at, source, idempotency_key, prev_hash, hash)
@@ -456,9 +457,9 @@ select results_eq(
   'the 5000th failure is still an ordinary refusal'
 );
 select results_eq(
-  $$select ok, error_code, device_secret from public.rpc_kiosk_pair(pg_temp.v('codeValid'))$$,
+  $$select ok, error_code, device_secret from public.rpc_kiosk_pair('WRNGWRNG')$$,
   $$values (false, 'pairing_paused'::text, null::text)$$,
-  'after 5000 failures even a valid code is paused'
+  'after 5000 failures a wrong code is paused'
 );
 select throws_ok(
   $$select * from public.rpc_kiosk_pairing_failures()$$,
@@ -476,12 +477,23 @@ select is(
   (select count(*) from private.kiosk_attempts where kind = 'pair_failure'),
   5000::bigint, 'blocked pairing calls are not recorded'
 );
-delete from private.kiosk_attempts where kind = 'pair_failure';
+select pg_temp.as_anon();
+update k set value = (select device_secret from public.rpc_kiosk_pair(pg_temp.v('codeValid')))
+where label = 'secretA';
+reset role;
 select ok(
-  (select used_at is null from private.kiosk_pairing_codes
+  (select used_at is not null from private.kiosk_pairing_codes
    where code_hash = extensions.digest(pg_temp.v('codeValid'), 'sha256')),
-  'a paused pairing does not spend the code'
+  'a valid code still pairs its tablet during the pause'
 );
+select pg_temp.as_anon();
+select results_eq(
+  $$select ok, error_code from public.rpc_kiosk_pair(pg_temp.v('codeValid'))$$,
+  $$values (false, 'pairing_paused'::text)$$,
+  'but only once: a used code is a wrong one'
+);
+reset role;
+delete from private.kiosk_attempts where kind = 'pair_failure';
 
 -- Roster (anon) ------------------------------------------------------------------------------
 

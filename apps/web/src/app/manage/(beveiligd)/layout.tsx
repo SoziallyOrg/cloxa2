@@ -47,7 +47,9 @@ export default async function SecuredManageLayout({
     // Shared with Vandaag through cache(): one count per request.
     loadPendingCount(organizationId),
     // A manager who also clocks sees the clock bar while clocked in.
-    context.employeeId ? loadClockBar(context.employeeId) : Promise.resolve(null),
+    context.employeeId
+      ? loadClockBar(context.membership.organizationId, context.employeeId)
+      : Promise.resolve(null),
     // A new employer's invitation never blocks this organization: it is a notice.
     loadPendingInvitations(supabase),
     // Set once the operator closed the organization (ADR 018).

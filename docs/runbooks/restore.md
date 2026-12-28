@@ -69,7 +69,7 @@ Database → Backups.
    Remove-Item Env:DATABASE_URL
    ```
 
-   Het laatste `--check` moet `0 to do` zeggen en dat de vijf taken ingepland zijn.
+   Het laatste `--check` moet `0 to do` zeggen en dat de zes taken ingepland zijn.
 
 5. **Intrekkingen opnieuw doen, vóór de app start**. Werk de lijst van stap 1 af:
    - `employee.offboarded` met `sessions_revoked` groter dan 0: de login had geen andere
@@ -141,7 +141,7 @@ Database → Backups.
     wat verloren ging; `clock_last_at` (na) tot het moment van de restore is het venster
     zonder gegevens.
 - [ ] **Cron-jobs** staan er en zijn actief:
-      `select jobname, schedule, active from cron.job;` (alle vijf, zie
+      `select jobname, schedule, active from cron.job;` (alle zes, zie
       [deploy.md](../deploy.md) §6). Na de eerstvolgende nacht:
       `select job.jobname, run.status, run.start_time from cron.job_run_details as run join cron.job as job using (jobid) order by run.start_time desc limit 5;`
 - [ ] **Inloggen met MFA**: log in op `https://cloxa.app/manage` met een account waarvan

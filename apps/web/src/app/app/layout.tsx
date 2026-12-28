@@ -26,6 +26,7 @@ export default async function EmployeeAppLayout({ children }: { children: ReactN
       supabase
         .from("correction_requests")
         .select("id", { count: "exact", head: true })
+        .eq("organization_id", context.membership.organizationId)
         .eq("employee_id", context.employeeId)
         .eq("status", "pending"),
       // The newest answer to a question: the "new answer" marker. A change a
@@ -33,6 +34,7 @@ export default async function EmployeeAppLayout({ children }: { children: ReactN
       supabase
         .from("correction_requests")
         .select("decided_at")
+        .eq("organization_id", context.membership.organizationId)
         .eq("employee_id", context.employeeId)
         .neq("origin", "manager")
         .neq("status", "pending")
@@ -40,7 +42,7 @@ export default async function EmployeeAppLayout({ children }: { children: ReactN
         .order("decided_at", { ascending: false })
         .limit(1),
       // Shown off the Klok screen while clocked in; a failed read just hides it.
-      loadClockBar(context.employeeId),
+      loadClockBar(context.membership.organizationId, context.employeeId),
       // A new employer's invitation never blocks this organization: it is a notice.
       loadPendingInvitations(supabase),
     ]);

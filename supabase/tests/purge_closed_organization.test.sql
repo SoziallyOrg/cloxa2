@@ -68,6 +68,7 @@ create function pg_temp.rows_of(p_org uuid) returns bigint language sql as $$
     + (select count(*) from public.org_modules where organization_id = p_org)
     + (select count(*) from private.hash_chain_heads where organization_id = p_org)
     + (select count(*) from private.integrity_checks where organization_id = p_org)
+    + (select count(*) from private.integrity_walks where organization_id = p_org)
     + (select count(*) from private.pilot_requests where organization_id = p_org)
     + (select count(*) from private.kiosk_pairing_codes where organization_id = p_org);
 $$;
@@ -184,6 +185,9 @@ insert into private.pilot_requests (company_name, vat_number, contact_name, emai
 insert into private.integrity_checks (organization_id, chain, length) values
   ('10000000-0000-4000-8000-00000000380a', 'clock_events', 3),
   ('10000000-0000-4000-8000-00000000380b', 'clock_events', 1);
+insert into private.integrity_walks (organization_id, chain, started_at, last_hash, visited) values
+  ('10000000-0000-4000-8000-00000000380a', 'clock_events', now(), private.chain_genesis(), 0),
+  ('10000000-0000-4000-8000-00000000380b', 'clock_events', now(), private.chain_genesis(), 0);
 
 -- Close A, C, D; anonymise A and D (the earlier steps have their own tests).
 do $$

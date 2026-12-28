@@ -131,7 +131,7 @@ describe("document content", () => {
     expect(dpaDocument.version).toBe(DPA_VERSION);
     expect(DPA_VERSION).toMatch(/^\d{4}-\d{2}-v\d+$/);
     for (const doc of documents) {
-      expect(doc.updatedIso).toBe("2026-12-11");
+      expect(doc.updatedIso).toBe("2026-12-28");
     }
   });
 

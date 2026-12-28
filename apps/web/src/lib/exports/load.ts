@@ -9,6 +9,7 @@ import type { ActiveMembership } from "@/lib/auth/routing";
 import { clockEventFromRow, type ClockEventRow } from "@/lib/modules/events";
 import { loadEnabledModules } from "@/lib/modules/load";
 import { loadSchedules } from "@/lib/schedule/batch";
+import { allPagesSince, PAGE_SIZE } from "@/lib/supabase/paginate";
 
 import { addDays, brusselsDayStart, type ExportPeriod } from "./brussels";
 import { rawCorrectionsSchema, type RawCorrection } from "./corrections";
@@ -28,7 +29,7 @@ const LOOKAHEAD_MS = 48 * 3600_000;
 const IN_CHUNK = 100;
 
 const EVENT_COLUMNS =
-  "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, work_location";
+  "id, type, occurred_at, server_at, employee_id, site_id, source, supersedes_event_id, correction_id, work_location";
 
 type EventRow = ClockEventRow;
 
@@ -136,31 +137,43 @@ export async function loadSnapshotInput(
     brusselsDayStart(addDays(period.to, 1)) + LOOKAHEAD_MS,
   ).toISOString();
 
-  const eventRows = await allPages<EventRow>("clock_events", (from, to) => {
-    let query = supabase
-      .from("clock_events")
-      .select(EVENT_COLUMNS)
-      .eq("organization_id", organizationId)
-      .gte("occurred_at", windowStart)
-      .lt("occurred_at", windowEnd)
-      .lte("server_at", cutoff);
-    if (employeeIds) query = query.in("employee_id", [...employeeIds]);
-    return query.order("occurred_at").order("id").range(from, to);
-  });
+  const eventRows = await allPagesSince<"occurred_at", EventRow>(
+    "clock_events",
+    "occurred_at",
+    windowStart,
+    (from, after) => {
+      let query = supabase
+        .from("clock_events")
+        .select(EVENT_COLUMNS)
+        .eq("organization_id", organizationId)
+        .gte("occurred_at", from)
+        .or(after)
+        .lt("occurred_at", windowEnd)
+        .lte("server_at", cutoff);
+      if (employeeIds) query = query.in("employee_id", [...employeeIds]);
+      return query.order("occurred_at").order("id").limit(PAGE_SIZE);
+    },
+  );
 
   // A correction may have moved an event out of the window; its superseding
   // event is still needed so the original stops counting.
-  const correctionRows = await allPages<EventRow>("clock_events", (from, to) => {
-    let query = supabase
-      .from("clock_events")
-      .select(EVENT_COLUMNS)
-      .eq("organization_id", organizationId)
-      .eq("source", "correction")
-      .gte("server_at", windowStart)
-      .lte("server_at", cutoff);
-    if (employeeIds) query = query.in("employee_id", [...employeeIds]);
-    return query.order("server_at").order("id").range(from, to);
-  });
+  const correctionRows = await allPagesSince<"server_at", EventRow>(
+    "clock_events",
+    "server_at",
+    windowStart,
+    (from, after) => {
+      let query = supabase
+        .from("clock_events")
+        .select(EVENT_COLUMNS)
+        .eq("organization_id", organizationId)
+        .eq("source", "correction")
+        .gte("server_at", from)
+        .or(after)
+        .lte("server_at", cutoff);
+      if (employeeIds) query = query.in("employee_id", [...employeeIds]);
+      return query.order("server_at").order("id").limit(PAGE_SIZE);
+    },
+  );
 
   const byId = new Map<string, ClockEvent>();
   for (const row of [...eventRows, ...correctionRows])
@@ -386,31 +399,41 @@ async function loadYearEvents(
 
   const byId = new Map<string, ClockEvent>();
   for (const ids of chunks(query.employeeIds, IN_CHUNK)) {
-    const rows = await allPages<EventRow>("clock_events", (from, to) =>
-      supabase
-        .from("clock_events")
-        .select(EVENT_COLUMNS)
-        .eq("organization_id", query.organizationId)
-        .in("employee_id", ids)
-        .gte("occurred_at", yearStart)
-        .lt("occurred_at", query.windowEnd)
-        .lte("server_at", query.cutoff)
-        .order("occurred_at")
-        .order("id")
-        .range(from, to),
+    const rows = await allPagesSince<"occurred_at", EventRow>(
+      "clock_events",
+      "occurred_at",
+      yearStart,
+      (from, after) =>
+        supabase
+          .from("clock_events")
+          .select(EVENT_COLUMNS)
+          .eq("organization_id", query.organizationId)
+          .in("employee_id", ids)
+          .gte("occurred_at", from)
+          .or(after)
+          .lt("occurred_at", query.windowEnd)
+          .lte("server_at", query.cutoff)
+          .order("occurred_at")
+          .order("id")
+          .limit(PAGE_SIZE),
     );
-    const corrections = await allPages<EventRow>("clock_events", (from, to) =>
-      supabase
-        .from("clock_events")
-        .select(EVENT_COLUMNS)
-        .eq("organization_id", query.organizationId)
-        .in("employee_id", ids)
-        .eq("source", "correction")
-        .gte("server_at", yearStart)
-        .lte("server_at", query.cutoff)
-        .order("server_at")
-        .order("id")
-        .range(from, to),
+    const corrections = await allPagesSince<"server_at", EventRow>(
+      "clock_events",
+      "server_at",
+      yearStart,
+      (from, after) =>
+        supabase
+          .from("clock_events")
+          .select(EVENT_COLUMNS)
+          .eq("organization_id", query.organizationId)
+          .in("employee_id", ids)
+          .eq("source", "correction")
+          .gte("server_at", from)
+          .or(after)
+          .lte("server_at", query.cutoff)
+          .order("server_at")
+          .order("id")
+          .limit(PAGE_SIZE),
     );
     for (const row of [...rows, ...corrections]) byId.set(row.id, toClockEvent(row));
   }

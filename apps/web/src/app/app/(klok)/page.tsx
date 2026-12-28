@@ -148,6 +148,7 @@ export default async function EmployeeAppPage({
     supabase
       .from("clock_events")
       .select(EVENT_COLUMNS)
+      .eq("organization_id", context.membership.organizationId)
       .eq("employee_id", context.employeeId)
       // Three days back, or the start of this week (a day earlier for a night
       // shift) when that is further: the week totals need the whole week.
@@ -195,6 +196,7 @@ export default async function EmployeeAppPage({
     const { data: olderRows, error: olderError } = await supabase
       .from("clock_events")
       .select(EVENT_COLUMNS)
+      .eq("organization_id", context.membership.organizationId)
       .eq("employee_id", context.employeeId)
       .gte("occurred_at", new Date(initialSince).toISOString())
       .lt("occurred_at", new Date(windowStart).toISOString())

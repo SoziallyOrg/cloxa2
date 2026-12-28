@@ -47,7 +47,7 @@ select is(
 
 -- Scheduled ------------------------------------------------------------------------------------
 
-select is(private.check_jobs_scheduled(), 'jobs_ok: 5 jobs scheduled', 'the migrations scheduled all five jobs');
+select is(private.check_jobs_scheduled(), 'jobs_ok: 6 jobs scheduled', 'the migrations scheduled all six jobs');
 
 -- Succeeded ------------------------------------------------------------------------------------
 
@@ -59,7 +59,7 @@ begin
 end;
 $$;
 
-select is(private.jobs_succeeded(), true, 'five recent good runs are ok');
+select is(private.jobs_succeeded(), true, 'six recent good runs are ok');
 
 set local role anon;
 select is(public.rpc_health(), true, 'anon reads the same answer');

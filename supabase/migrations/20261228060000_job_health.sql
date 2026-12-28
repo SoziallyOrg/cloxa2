@@ -26,6 +26,7 @@ as $$
   values
     ('cloxa-anonymise-closed', interval '26 hours', 'organization.anonymise_failed'),
     ('cloxa-integrity', interval '26 hours', null),
+    ('cloxa-integrity-step', interval '26 hours', null),
     ('cloxa-purge-attempts', interval '3 hours', null),
     ('cloxa-purge-closed', interval '26 hours', 'organization.purge_failed'),
     ('cloxa-retention', interval '26 hours', 'organization.retention_failed');
