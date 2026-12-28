@@ -40,6 +40,9 @@ records at that employer (invariant: employees can always see their own records)
   download still writes `employee.self_data_exported` in the former employer's log
   (accepted, for accountability).
 
+**Never accepted (2026-12-28).** Offboarding someone with an open invitation closes it:
+no membership stays behind that blocks the address or opens the self-export.
+
 **Done (P48).** For 30 days after `left_at` managers may still correct the leaver's
 hours up to `left_at` (see ADR 010). The confirm sheet now says deciding stays possible
 "tot 30 dagen na de laatste werkdag". Clocking stays refused.

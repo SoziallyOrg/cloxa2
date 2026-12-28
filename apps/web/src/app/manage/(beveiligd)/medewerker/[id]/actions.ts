@@ -58,6 +58,7 @@ import { mapOffboardError, type OffboardErrorKey } from "@/lib/manage/offboardin
 import { createClient } from "@/lib/supabase/server";
 
 const employeeIdSchema = z.uuid();
+const lastDaySchema = z.iso.date();
 
 /**
  * A manager sets (or resets) an employee's kiosk PIN: the only way for staff
@@ -276,17 +277,26 @@ function revalidateEmployee(id: string): void {
 }
 
 /**
- * "Uit dienst": last day today, membership suspended, signed out everywhere,
- * deactivated. The database decides who may (scope, roles, fresh MFA).
+ * "Uit dienst": the last day (today or earlier), membership suspended, signed out
+ * everywhere, deactivated. The database decides who may (scope, roles, fresh MFA)
+ * and which last day is possible.
  */
 export async function offboardEmployeeAction(
   employeeId: string,
+  lastDay: string,
 ): Promise<EmploymentActionResult> {
   await requireManager();
   const id = employeeIdSchema.safeParse(employeeId);
   if (!id.success) return { ok: false, errorKey: "manageEmployee.errorGeneric" };
+  const leftAt = lastDaySchema.safeParse(lastDay);
+  if (!leftAt.success) {
+    return { ok: false, errorKey: "manageEmployee.errorLeftAtInvalid" };
+  }
   try {
-    await offboardEmployee(await createClient(), { employeeId: id.data });
+    await offboardEmployee(await createClient(), {
+      employeeId: id.data,
+      leftAt: leftAt.data,
+    });
   } catch (error) {
     return { ok: false, errorKey: mapOffboardError(error) };
   }

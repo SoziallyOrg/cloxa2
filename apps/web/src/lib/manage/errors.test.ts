@@ -201,6 +201,9 @@ describe("mapInviteError", () => {
     expect(mapInviteError(rpcError("invitation_not_open"))).toBe(
       "manageTeam.errorInviteClosed",
     );
+    expect(mapInviteError(rpcError("employee_code_in_use"))).toBe(
+      "manageTeam.errorCodeInUse",
+    );
     expect(mapInviteError(rpcError("invite_rate_limited"))).toBe(
       "manageTeam.errorRateLimited",
     );

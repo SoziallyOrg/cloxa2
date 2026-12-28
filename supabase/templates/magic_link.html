@@ -1,6 +1,42 @@
 <!doctype html>
 <html lang="nl-BE">
   <body style="font-family: Arial, sans-serif; font-size: 18px; color: #15212a">
+    {{ if eq .RedirectTo "cloxa://uitnodiging" }}
+    <h1 style="font-size: 24px">Je bent uitgenodigd voor Cloxa</h1>
+    <p>
+      Je bent uitgenodigd om Cloxa te gebruiken, de app om werkuren eenvoudig te
+      registreren. Klik op de knop om te starten. Je hebt geen wachtwoord nodig.
+    </p>
+    <p>
+      <a
+        href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email"
+        style="
+          display: inline-block;
+          background: #0e4a33;
+          color: #ffffff;
+          padding: 16px 28px;
+          border-radius: 10px;
+          text-decoration: none;
+          font-size: 20px;
+        "
+        >Start met Cloxa</a
+      >
+    </p>
+    <p>
+      De knop werkt 10 minuten. Lees je deze e-mail later? Ga dan naar
+      <a href="{{ .SiteURL }}/login">de inlogpagina van Cloxa</a> en vul het e-mailadres
+      in waarop je deze e-mail kreeg. Je krijgt dan een code om in te loggen.
+    </p>
+    <p>
+      Een uitnodiging van je werkgever blijft 7 dagen geldig. Daarna vraag je je
+      werkgever om een nieuwe.
+    </p>
+    <p>Verwacht je geen uitnodiging? Dan mag je deze e-mail negeren.</p>
+    <p style="font-size: 16px">
+      Wil je weten wat Cloxa met je gegevens doet? Lees de
+      <a href="{{ .SiteURL }}/privacy">privacyverklaring</a>.
+    </p>
+    {{ else }}
     <h1 style="font-size: 24px">Je inlogcode voor Cloxa</h1>
     <p>Typ deze code in Cloxa:</p>
     <p
@@ -19,7 +55,7 @@
         href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email"
         style="
           display: inline-block;
-          background: #0e4a67;
+          background: #0e4a33;
           color: #ffffff;
           padding: 16px 28px;
           border-radius: 10px;
@@ -33,8 +69,9 @@
       Deel deze code met niemand. Cloxa zal je er nooit om vragen, ook niet telefonisch.
     </p>
     <p>
-      De code is 10 minuten geldig. Heb je niets aangevraagd? Dan mag je deze e-mail
+      De code is 10 minuten geldig. Verwacht je deze e-mail niet? Dan mag je hem
       negeren.
     </p>
+    {{ end }}
   </body>
 </html>

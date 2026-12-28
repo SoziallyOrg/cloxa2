@@ -22,6 +22,8 @@ export interface OffboardCopyInput {
   readonly pendingRequests: number;
   /** False for kiosk-only workers: there is no login to end. */
   readonly hasLogin: boolean;
+  /** An invitation nobody accepted yet: offboarding withdraws it. */
+  readonly hasOpenInvitation: boolean;
   /** Offboarding deletes the kiosk PIN; say so only when there is one. */
   readonly hasPin: boolean;
   readonly retentionYears: number;
@@ -57,6 +59,9 @@ export function offboardConfirmLines(input: OffboardCopyInput): CopyLine[] {
           { key: "manageEmployee.offboardConsequenceExport" as const, values: name },
         ]
       : []),
+    ...(input.hasOpenInvitation
+      ? [{ key: "manageEmployee.offboardConsequenceInvitation" as const }]
+      : []),
     { key: "manageEmployee.offboardConsequenceClock", values: name },
     ...(input.hasPin
       ? [{ key: "manageEmployee.offboardConsequencePin" as const, values: name }]
@@ -79,6 +84,7 @@ export type OffboardErrorKey =
   | "manageEmployee.errorAnonymised"
   | "manageEmployee.errorMembershipSuspended"
   | "manageEmployee.errorLeftAtBeforeLastEvent"
+  | "manageEmployee.errorLeftAtInvalid"
   | "manageEmployee.errorOpenShift"
   | "manageEmployee.errorGeneric";
 
@@ -99,6 +105,8 @@ export function mapOffboardError(error: unknown): OffboardErrorKey {
       return "manageEmployee.errorMembershipSuspended";
     case "left_at_before_last_event":
       return "manageEmployee.errorLeftAtBeforeLastEvent";
+    case "invalid_left_at":
+      return "manageEmployee.errorLeftAtInvalid";
     case "open_shift":
       return "manageEmployee.errorOpenShift";
     case "employee_anonymised":

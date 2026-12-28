@@ -71,6 +71,10 @@ test("owner offboards and reinstates an employee, and downloads the AVG export",
   const confirm = page.getByRole("dialog", {
     name: `${EMPLOYEE_NAME} uit dienst zetten?`,
   });
+  await expect(confirm.getByLabel("Laatste werkdag")).toHaveValue(
+    new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Brussels" }),
+  );
+  await expect(confirm).toContainText("De toegang stopt altijd meteen");
   await expect(confirm).toContainText("kan niet meer inloggen");
   await expect(confirm).toContainText("Alle geregistreerde uren blijven bewaard.");
   await button(page, "Ja, zet uit dienst").click();

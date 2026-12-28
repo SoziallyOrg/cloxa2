@@ -291,25 +291,33 @@ everything from the earliest affected event to the latest one, under the same lo
   site ids, status (`pending` → `linked` → `accepted`, or `revoked`), `expires_at`
   (created + 7 days). One open invitation per email and org; an expired one is closed
   (as `revoked`, cause `expired` in the audit row) when the email is invited again. No
-  token: Supabase owns the invite link.
+  token: Supabase owns the code and link in the mail.
 - `rpc_revoke_invitation(id)`: privileged with fresh MFA; owners and admins revoke any
   open invitation, a manager only their own. Closing removes the never-activated
-  membership and login link, and deactivates the invitation's employee row. Revoked or
-  expired invitations can be neither linked nor accepted.
+  membership and login link, deactivates the invitation's employee row and releases its
+  employee code (unless hours were registered). Offboarding someone who never accepted
+  closes the invitation too (cause `offboarded`). Revoked or expired invitations can be
+  neither linked nor accepted.
 - `rpc_invite_member`: privileged with fresh MFA. Managers invite only employees, only
   onto sites they manage; owners and admins may invite managers and admins. Creates the
   employee row (no login yet) and its site assignments; returns the invitation id.
-- The server action then calls `auth.admin.inviteUserByEmail` and
-  `rpc_link_invited_user(invitation, user)` (service_role). Linking requires the auth
-  user's email to match, creates the membership with status `invited`, attaches the
-  login to the employee row and, for managers, the managed sites.
+- The server action then makes the login with `auth.admin.createUser` (confirmed, no
+  password: Supabase sends no code to an unconfirmed login while sign-ups are off),
+  mails the invitation and calls `rpc_link_invited_user(invitation, user)`
+  (service_role). A code or button from that mailbox is the only way in, on `/login` for
+  as long as the invitation is open. If the mail fails, the new login is deleted again.
+  Linking requires the auth user's email to match, creates the membership with status
+  `invited`, attaches the login to the employee row and, for managers, the managed
+  sites.
 - `rpc_resend_invitation(id)`: same scope as revoking; renews an open invitation for 7
   days (once a minute) and returns the e-mail. The server repeats the mail steps and
   then calls `rpc_confirm_invitation_resent`, which writes the audit row (a failed mail
-  is not audited). When `inviteUserByEmail` answers `email_exists`, the login is found
-  with `rpc_invited_auth_user_id(invitation)` (service_role, no e-mail input), linked,
-  and told by Supabase's login mail to sign in. The UI shows one neutral success text
-  either way. At most 60 invitations per actor per hour (ADR 012).
+  is not audited). When `createUser` answers `email_exists`, the login is found with
+  `rpc_invited_auth_user_id(invitation)` (service_role, no e-mail input), linked, and
+  sent the same mail; it is not changed (only one that was never confirmed gets
+  confirmed). The mail is the magic-link template, which shows the invitation text when
+  the app passes the redirect `cloxa://uitnodiging`. The UI shows one neutral success
+  text either way. At most 60 invitations per actor per hour (ADR 012).
 - A login that already has an active membership is never auto-accepted into another
   organization. `/start` sends it to `/kies-organisatie`, where
   `rpc_my_pending_invitations`, `rpc_accept_invitation` and `rpc_decline_invitation`
@@ -444,7 +452,7 @@ everything from the earliest affected event to the latest one, under the same lo
 - `private.run_retention()` (pg_cron, daily 01:15 UTC; granted to no role) anonymises
   leavers whose `left_at` and facts are older than `greatest(retention_years, 5)` years
   and purges exports. Facts and chains stay; names, codes, free text, PINs, invitation
-  emails and logins go.
+  emails and logins go, also the login of someone who was invited but never joined.
 - `private.run_integrity_check()` (pg_cron `cloxa-integrity`, daily 02:30 UTC; granted
   to no role; ADR 017) verifies both chains of every organization, compares row counts
   with the previous green run and raises on a break; it writes no `audit_log` rows.

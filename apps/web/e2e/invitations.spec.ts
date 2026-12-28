@@ -12,7 +12,7 @@ import {
   runTag,
   teamRow,
 } from "./onboarding-support";
-import { acceptInviteLink, collectConsoleErrors } from "./support";
+import { acceptInviteLink, collectConsoleErrors, loginWithEmailCode } from "./support";
 
 /**
  * Invitations (ADR 012, P18), in two organizations: the demo bakery and the
@@ -136,12 +136,14 @@ test("invitations: site picker, resend, same answer for every address, accept an
   await resendRow.getByRole("button", { name: "Opnieuw versturen" }).click();
   await expect(resendRow.getByText(RESENT)).toBeVisible({ timeout: 15_000 });
 
-  // 2. Both invitees log in: a first login joins the bakery without asking.
+  // 2. Both invitees log in, one with the button in the invitation and one with a code
+  // from the login page (what is left once the button has expired): a first login joins
+  // the bakery without asking.
   const decliner = await newActorPage(browser);
   const accepter = await newActorPage(browser);
   await acceptInviteLink(decliner, emailDecline);
   await expect(decliner).toHaveURL(/\/app$/, { timeout: 20_000 });
-  await acceptInviteLink(accepter, emailAccept);
+  await loginWithEmailCode(accepter, emailAccept);
   await expect(accepter).toHaveURL(/\/app$/, { timeout: 20_000 });
 
   // 3. The other organization invites both. With one site the box is ticked already.

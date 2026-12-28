@@ -75,8 +75,7 @@ export async function loginWithEmailCode(page: Page, address: string): Promise<v
 
 /**
  * Opens the newest invitation mail to `address` and signs in with its button.
- * A person who was only invited has no confirmed login yet, so Supabase sends
- * no sign-in code to them (signup is off): the invitation link is their way in.
+ * The other way in is `loginWithEmailCode`: an invited person can ask for a code.
  */
 export async function acceptInviteLink(page: Page, address: string): Promise<void> {
   let path: string | null = null;

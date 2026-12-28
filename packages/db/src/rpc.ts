@@ -936,7 +936,7 @@ export const linkInvitedUserInput = z.strictObject({
 export type LinkInvitedUserInput = z.input<typeof linkInvitedUserInput>;
 
 /**
- * service_role only, after auth.admin.inviteUserByEmail. Returns the membership
+ * service_role only, once the login exists (auth.admin.createUser). Returns the membership
  * id. Refused for revoked or expired (7 days) invitations.
  */
 export async function linkInvitedUser(
@@ -1174,7 +1174,7 @@ export type InvitedAuthUserIdInput = z.input<typeof invitedAuthUserIdInput>;
 
 /**
  * service_role only: the existing auth user behind an open, unexpired
- * invitation's e-mail, or null. For `email_exists` from inviteUserByEmail.
+ * invitation's e-mail, or null. For `email_exists` from createUser.
  */
 export async function invitedAuthUserId(
   client: CloxaClient,

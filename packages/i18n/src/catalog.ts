@@ -377,7 +377,7 @@ export const catalog = {
       intro: "Tik op de knop om in te loggen.",
       submit: "Inloggen",
       paused:
-        "Inloggen met deze knop lukt nu even niet. Gebruik de code uit de e-mail. Vul die in op het scherm waar je je e-mailadres gaf.",
+        "Inloggen met deze knop lukt nu even niet. Ga naar de inlogpagina en vraag daar een code.",
     },
     turnstile: {
       failed: "We konden niet nagaan of je echt een persoon bent. Probeer het opnieuw.",
@@ -392,7 +392,8 @@ export const catalog = {
     emailHint: "Het adres dat je werkgever van je heeft. We sturen je een code.",
     emailInvalid: "Dit e-mailadres klopt niet. Kijk het even na.",
     submit: "Stuur mij een code",
-    linkInvalid: "Deze link werkt niet meer. Vraag hieronder een nieuwe code aan.",
+    linkInvalid:
+      "Deze link werkt niet meer. Vul hieronder het e-mailadres in waarop je de e-mail kreeg. Dan sturen we je een code. Dat kan ook als je nog nooit inlogde.",
     // After a privileged session was ended elsewhere (sign out everywhere, MFA reset).
     signedOut: "Je bent afgemeld. Log opnieuw in.",
     unavailable:
@@ -1540,12 +1541,16 @@ export const catalog = {
       "Deze persoon is al lang uit dienst. Naam en persoonlijke gegevens zijn verwijderd. De uren blijven bewaard, zonder naam.",
     offboardButton: "Uit dienst",
     offboardConfirmTitle: "{name} uit dienst zetten?",
+    offboardLastDayLabel: "Laatste werkdag",
+    offboardLastDayHint:
+      "Vandaag of een eerdere dag. De toegang stopt altijd meteen als je bevestigt.",
     offboardConfirmIntro: "Dit gebeurt er:",
     offboardPendingRequests:
       "Beslis eerst over {count, plural, one {# openstaande vraag} other {# openstaande vragen}}: tot 30 dagen na de laatste werkdag kan dat nog, daarna niet meer.",
     offboardConsequenceLogin: "{name} kan niet meer inloggen bij {organization}.",
     offboardConsequenceExport:
       "{name} kan nog wel een bestand met de eigen gegevens downloaden.",
+    offboardConsequenceInvitation: "De open uitnodiging wordt ingetrokken.",
     offboardConsequenceClock: "{name} kan niet meer klokken, ook niet op de kiosk.",
     offboardConsequenceRecords: "Alle geregistreerde uren blijven bewaard.",
     offboardConsequencePin: "De kiosk-pincode van {name} wordt gewist.",
@@ -1566,6 +1571,7 @@ export const catalog = {
       "Dit account is al geschorst. Vraag de eigenaar om dit na te kijken.",
     errorLeftAtBeforeLastEvent:
       "De laatste werkdag kan niet voor de laatste registratie liggen.",
+    errorLeftAtInvalid: "Kies vandaag of een eerdere dag, tot een jaar geleden.",
     errorAnonymised:
       "De naam van deze persoon is verwijderd. Terug in dienst nemen kan niet meer.",
     errorOpenShift:

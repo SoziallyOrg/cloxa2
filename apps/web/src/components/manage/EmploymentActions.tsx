@@ -6,9 +6,12 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { KeyRound, MonitorSmartphone, UserCheck, UserX } from "lucide-react";
 
+import { MAX_LAST_DAY_AGE_DAYS } from "@cloxa/db/limits";
+import { brusselsDayKey } from "@cloxa/domain";
 import { t, type CatalogKey } from "@cloxa/i18n";
 
 import { callAction } from "@/lib/actions/call";
+import { addDays } from "@/lib/corrections/days";
 import type { PinActionResult } from "@/lib/kiosk/pin";
 import type { ManageActionResult } from "@/lib/manage/errors";
 import type { CopyLine } from "@/lib/manage/offboarding";
@@ -17,9 +20,11 @@ import { PinForm } from "../kiosk/PinForm";
 import { ErrorNotice } from "../ui/ActionError";
 import { Alert } from "../ui/Alert";
 import { Button, buttonClassName } from "../ui/Button";
+import { Field } from "../ui/Field";
 import { Row, Section } from "../ui/List";
 import { Modal } from "../ui/Modal";
 import { Notice } from "../ui/Notice";
+import { TextInput } from "../ui/TextInput";
 
 type ActionResult = { readonly ok: boolean; readonly errorKey?: CatalogKey };
 
@@ -167,7 +172,8 @@ export interface OffboardSectionProps {
    * manager may not correct.
    */
   openShiftHref: string | null;
-  action: () => Promise<ActionResult>;
+  /** `lastDay`: the last day in service, "YYYY-MM-DD". */
+  action: (lastDay: string) => Promise<ActionResult>;
 }
 
 /**
@@ -184,13 +190,19 @@ export function OffboardSection({
 }: OffboardSectionProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  // Read when the dialog opens: a page left open overnight must not offer yesterday.
+  const [today, setToday] = useState("");
+  const [lastDay, setLastDay] = useState("");
   const [pending, startTransition] = useTransition();
   const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
 
   function confirm() {
     setErrorKey(null);
     startTransition(async () => {
-      const call = await callAction(action, "manageEmployee.errorGeneric");
+      const call = await callAction(
+        () => action(lastDay),
+        "manageEmployee.errorGeneric",
+      );
       const result = call.ok ? call.value : call;
       if (!result.ok) {
         setErrorKey(result.errorKey ?? "manageEmployee.errorGeneric");
@@ -214,6 +226,9 @@ export function OffboardSection({
           title={t("manageEmployee.offboardButton")}
           aria-haspopup="dialog"
           onClick={() => {
+            const now = brusselsDayKey(Date.now());
+            setToday(now);
+            setLastDay(now);
             setErrorKey(null);
             setOpen(true);
           }}
@@ -225,6 +240,20 @@ export function OffboardSection({
         title={t("manageEmployee.offboardConfirmTitle", { name: employeeName })}
         closeLabel={t("ui.cancel")}
       >
+        <Field
+          id="offboard-last-day"
+          label={t("manageEmployee.offboardLastDayLabel")}
+          hint={t("manageEmployee.offboardLastDayHint")}
+        >
+          <TextInput
+            type="date"
+            required
+            value={lastDay}
+            max={today}
+            {...(today ? { min: addDays(today, -MAX_LAST_DAY_AGE_DAYS) } : {})}
+            onChange={(event) => setLastDay(event.target.value)}
+          />
+        </Field>
         <div className="flex flex-col gap-3">
           <p className="text-body text-ink-2">
             {t("manageEmployee.offboardConfirmIntro")}

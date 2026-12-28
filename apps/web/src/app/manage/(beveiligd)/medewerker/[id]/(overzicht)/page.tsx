@@ -1050,7 +1050,11 @@ export default async function ManageEmployeeDetailPage({
                 name: employee.display_name,
                 organizationName: context.membership.organizationName,
                 pendingRequests: pendingCount ?? 0,
-                hasLogin: employee.user_id !== null,
+                // Only invited so far: no login of theirs ends, the invitation does.
+                hasLogin:
+                  employee.user_id !== null && targetMembership?.status !== "invited",
+                hasOpenInvitation:
+                  openInvitation !== null || targetMembership?.status === "invited",
                 hasPin: pinRow !== null,
                 retentionYears: effectiveRetentionYears(organization?.settings),
               })}
