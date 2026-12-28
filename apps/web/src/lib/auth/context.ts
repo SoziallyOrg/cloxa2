@@ -21,6 +21,7 @@ import {
 } from "./routing";
 import { readActivity, readOrgChoice } from "./session-cookies";
 import { decideSessionCheck, SIGNED_OUT_PATH } from "./session-check";
+import { authErrorCode, isAuthUnavailable } from "./supabase-errors";
 
 export interface VerifiedClaims {
   userId: string;
@@ -104,11 +105,20 @@ function toActiveMemberships(
  * Who is signed in and in which organization, from a verified JWT
  * (`getClaims`) plus RLS-scoped reads. Never from a decoded cookie alone.
  * Cached per request, so layouts and pages share one lookup.
+ *
+ * Throws when Supabase could not say who this is (busy, down): the page then shows
+ * "probeer opnieuw". Never "anonymous": that leads to /login, which also clears the
+ * clock screen kept for a moment without internet.
  */
 export const getAuthContext = cache(async (): Promise<AuthContext> => {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) return { kind: "anonymous" };
+  const { data, error } = await supabase.auth.getClaims();
+  if (!data?.claims) {
+    if (isAuthUnavailable(error)) {
+      throw new Error(`session_unavailable:${authErrorCode(error)}`);
+    }
+    return { kind: "anonymous" };
+  }
 
   const claims: VerifiedClaims = {
     userId: data.claims.sub,
@@ -222,7 +232,13 @@ export async function requirePrivilegedRole(): Promise<MemberContext> {
 export async function hasVerifiedTotp(): Promise<boolean> {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.mfa.listFactors();
-  if (error) return false;
+  if (error) {
+    // Not "no factor yet": that would offer somebody to set up what they have.
+    if (isAuthUnavailable(error)) {
+      throw new Error(`factors_unavailable:${authErrorCode(error)}`);
+    }
+    return false;
+  }
   return data.totp.some((factor) => factor.status === "verified");
 }
 

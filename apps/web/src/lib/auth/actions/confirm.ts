@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "../form-state";
 import { checkLinkVerify, recordLinkFailure, retryMinutes } from "../limiter";
 import { parseConfirmType, parseTokenHash, safeNextPath } from "../redirects";
-import { authErrorCode, isAuthRateLimited } from "../supabase-errors";
+import { authErrorCode, isAuthUnavailable } from "../supabase-errors";
 
 /**
  * POST half of `/auth/confirm`: exchanges an email link's `token_hash` for
@@ -44,9 +44,9 @@ export async function confirmEmailLink(
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
   if (error) {
-    // Supabase's own limit says nothing about the link: no failure recorded.
-    if (isAuthRateLimited(error)) {
-      console.error("link_verify_rate_limited", authErrorCode(error));
+    // Supabase's own limit or an outage says nothing about the link: no failure recorded.
+    if (isAuthUnavailable(error)) {
+      console.error("link_verify_unavailable", authErrorCode(error));
       return { error: t("login.unavailable") };
     }
     await recordLinkFailure();

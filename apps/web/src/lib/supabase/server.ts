@@ -10,6 +10,9 @@ import { cookieSecurity, isSecureContext } from "@/lib/auth/cookies";
 import { resolveClientIp } from "@/lib/auth/hash";
 import { env } from "@/lib/env.server";
 
+import { fetchWithTimeout, SUPABASE_TIMEOUT_MS } from "./fetch";
+import { sessionKeeper } from "./session-refresh";
+
 /** Whether cookies set for this request must carry `Secure`. */
 export async function requestIsSecure(): Promise<boolean> {
   const requestHeaders = await headers();
@@ -34,18 +37,29 @@ async function forwardedIpHeaders(): Promise<Record<string, string>> {
 }
 
 /**
+ * The proxy has refreshed the session before any of this code runs. A session that is
+ * still expired here is one Supabase gave no answer about a moment ago: asking again
+ * would only cost one more of the refreshes that everybody shares.
+ */
+const alreadyTried = () => Promise.reject(new Error("refresh_belongs_to_proxy"));
+
+/**
  * The user's own session client, for Server Components, Server Actions and
  * Route Handlers. Create one per request. Reads go through RLS as the user.
+ * `timeoutMs`: only for exports and other long calls (`LONG_CALL_TIMEOUT_MS`).
  */
-export async function createClient(): Promise<CloxaClient> {
+export async function createClient({
+  timeoutMs = SUPABASE_TIMEOUT_MS,
+}: { timeoutMs?: number } = {}): Promise<CloxaClient> {
   const cookieStore = await cookies();
   const security = cookieSecurity(await requestIsSecure());
+  const keeper = sessionKeeper(fetchWithTimeout(timeoutMs), alreadyTried);
 
   return createServerClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
-      global: { headers: await forwardedIpHeaders() },
+      global: { headers: await forwardedIpHeaders(), fetch: keeper.fetch },
       cookieOptions: security,
       cookies: {
         getAll: () => cookieStore.getAll(),
@@ -55,7 +69,7 @@ export async function createClient(): Promise<CloxaClient> {
         // authenticated path instead (`applyNoStore`).
         setAll(cookiesToSet) {
           try {
-            for (const { name, value, options } of cookiesToSet) {
+            for (const { name, value, options } of keeper.keep(cookiesToSet)) {
               // Our flags win over the library defaults (which leave httpOnly off).
               cookieStore.set(name, value, { ...options, ...security });
             }
@@ -79,6 +93,7 @@ export function createServiceClient(): CloxaClient {
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.SUPABASE_SECRET_KEY,
     {
+      global: { fetch: fetchWithTimeout() },
       auth: {
         persistSession: false,
         autoRefreshToken: false,
@@ -98,6 +113,7 @@ export function createAnonClient(): CloxaClient {
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      global: { fetch: fetchWithTimeout() },
       auth: {
         persistSession: false,
         autoRefreshToken: false,
@@ -118,7 +134,7 @@ export function createOtpSender(clientIp: string | null): CloxaClient {
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
-      global: { headers: clientIpHeaders(clientIp) },
+      global: { headers: clientIpHeaders(clientIp), fetch: fetchWithTimeout() },
       auth: {
         persistSession: false,
         autoRefreshToken: false,

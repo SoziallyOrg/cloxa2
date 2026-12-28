@@ -8,6 +8,7 @@ import { downloadHeaders, selfExportFilename } from "@/lib/exports/download";
 import { loadSnapshotInput } from "@/lib/exports/load";
 import { selfExportRequest } from "@/lib/exports/route-decisions";
 import { buildExportContent } from "@/lib/exports/snapshot";
+import { LONG_CALL_TIMEOUT_MS } from "@/lib/supabase/fetch";
 import { createClient } from "@/lib/supabase/server";
 
 function refuse(
@@ -41,7 +42,7 @@ export async function GET(request: Request): Promise<Response> {
   if (!selfRequest.ok) return refuse(selfRequest.status);
 
   const { month, period } = selfRequest;
-  const supabase = await createClient();
+  const supabase = await createClient({ timeoutMs: LONG_CALL_TIMEOUT_MS });
   try {
     await recordSelfExport(supabase, {
       employeeId: context.employeeId,

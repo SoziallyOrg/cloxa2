@@ -705,6 +705,8 @@ export interface AuthAttemptResult {
   retryAfterSeconds: number;
   /** Link sign-in is paused for everyone (the global link-failure ceiling). */
   paused: boolean;
+  /** The limit of the IP was reached: depends on the IP only, never on the address. */
+  network: boolean;
 }
 
 /**
@@ -742,6 +744,8 @@ export async function authAttempt(
     allowed: row.allowed,
     retryAfterSeconds: row.retry_after,
     paused: row.paused,
+    // Missing on the schema of the previous release.
+    network: Boolean(row.network),
   };
 }
 
@@ -763,6 +767,22 @@ export async function authLinkFailure(
 /** The email hash after a code or link, the user hash after TOTP. */
 export const authAttemptResetInput = z.strictObject({ emailHash: sha256Hex });
 export type AuthAttemptResetInput = z.input<typeof authAttemptResetInput>;
+
+/** The user hash of a TOTP check. */
+export const authAttemptUndoInput = z.strictObject({ userHash: sha256Hex });
+export type AuthAttemptUndoInput = z.input<typeof authAttemptUndoInput>;
+
+/** service_role only. Takes back the newest TOTP attempt, when it was never checked. */
+export async function authAttemptUndo(
+  client: CloxaClient,
+  input: AuthAttemptUndoInput,
+): Promise<void> {
+  const parsed = authAttemptUndoInput.parse(input);
+  const { error } = await client.rpc("rpc_auth_attempt_undo", {
+    p_subject_hash: bytea(parsed.userHash),
+  });
+  if (error) throw new RpcError("rpc_auth_attempt_undo", error);
+}
 
 /** service_role only. Call after a successful verification. */
 export async function authAttemptReset(

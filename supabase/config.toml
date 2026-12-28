@@ -236,8 +236,8 @@ secure_password_change = true
 max_frequency = "1s"
 # Number of characters used in the email OTP.
 otp_length = 6
-# Number of seconds before the email OTP expires: 10 minutes. The 6-digit length stays (seniors
-# type it); brute force is to be capped by a server-side attempt counter (follow-up task).
+# Number of seconds before the email OTP expires: 10 minutes. The app accepts 6 to 8 digits;
+# hosted is set to 8 by hand (docs/deploy.md section 3): a direct call to Auth skips our attempt limiter.
 otp_expiry = 600
 
 # Use a production-ready SMTP server

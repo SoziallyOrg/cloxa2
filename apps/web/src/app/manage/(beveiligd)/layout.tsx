@@ -5,6 +5,7 @@ import { t } from "@cloxa/i18n";
 import { shortDisplayName } from "@/components/employee/account-name";
 import { ClosedOrganizationBanner } from "@/components/manage/ClosedOrganizationBanner";
 import { ManageFrame } from "@/components/manage/ManageFrame";
+import { ReportActivity } from "@/components/manage/ReportActivity";
 import { PendingInvitationNotice } from "@/components/shell/PendingInvitationNotice";
 import {
   enforceLivePrivilegedSession,
@@ -84,6 +85,7 @@ export default async function SecuredManageLayout({
       organizationName={organizationToShow(context.memberships, context.membership)}
       clockBar={clockBar}
     >
+      <ReportActivity />
       {closedNotice ? <ClosedOrganizationBanner notice={closedNotice} /> : null}
       <PendingInvitationNotice invitations={invitations} />
       {children}

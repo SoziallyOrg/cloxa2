@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import {
   authAttempt,
   authAttemptReset,
+  authAttemptUndo,
   authLinkFailure,
   type AuthAttemptInput,
   type AuthAttemptResult,
@@ -18,11 +19,14 @@ import { ipLimiterKey, limiterHash, resolveClientIp } from "./hash";
 export type AttemptResult =
   | { kind: "allowed" }
   | { kind: "blocked"; retryAfterSeconds: number }
+  /** The limit of the IP address: says nothing about the e-mail address. */
+  | { kind: "network"; retryAfterSeconds: number }
   /** The limiter could not be reached: callers fail closed. */
   | { kind: "unavailable" };
 
 /** Email links can also be paused for everyone (too many failures overall). */
-export type LinkAttemptResult = AttemptResult | { kind: "paused" };
+export type LinkAttemptResult =
+  Exclude<AttemptResult, { kind: "network" }> | { kind: "paused" };
 
 function errorCode(error: unknown): string {
   return (error as { code?: string }).code ?? "unknown";
@@ -64,9 +68,11 @@ async function check(input: AuthAttemptInput): Promise<AuthAttemptResult | null>
 async function record(input: AuthAttemptInput): Promise<AttemptResult> {
   const result = await check(input);
   if (!result) return { kind: "unavailable" };
-  return result.allowed
-    ? { kind: "allowed" }
-    : { kind: "blocked", retryAfterSeconds: result.retryAfterSeconds };
+  if (result.allowed) return { kind: "allowed" };
+  return {
+    kind: result.network ? "network" : "blocked",
+    retryAfterSeconds: result.retryAfterSeconds,
+  };
 }
 
 /** Before sending a code. The same DB work whether or not the address has an account. */
@@ -121,6 +127,15 @@ export async function recordLinkFailure(): Promise<void> {
 /** Before checking a TOTP code; keyed on the user, never the email. */
 export async function recordTotpVerify(userId: string): Promise<AttemptResult> {
   return record({ kind: "totp_verify", userHash: userHash(userId) });
+}
+
+/** The check never reached Supabase: that attempt is given back, the earlier ones stay. */
+export async function undoTotpVerify(userId: string): Promise<void> {
+  try {
+    await authAttemptUndo(createServiceClient(), { userHash: userHash(userId) });
+  } catch (error) {
+    console.error("auth_attempt_undo_failed", errorCode(error));
+  }
 }
 
 async function reset(keyHash: string): Promise<void> {

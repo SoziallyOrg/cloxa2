@@ -16,10 +16,16 @@ import {
   type EnrolState,
   type FormState,
 } from "../form-state";
-import { recordTotpVerify, resetUserAttempts, retryMinutes } from "../limiter";
+import {
+  recordTotpVerify,
+  resetUserAttempts,
+  retryMinutes,
+  undoTotpVerify,
+} from "../limiter";
 import { IDLE_TIMEOUT_SECONDS, mustUndoNewTotpFactor } from "../mfa";
 import { setCloxaCookie } from "../server-cookies";
 import { mintActivity } from "../session-cookies";
+import { authErrorCode, isAuthUnavailable } from "../supabase-errors";
 
 /**
  * TOTP codes are only 6 digits and Supabase sees our server's IP, so every
@@ -29,7 +35,7 @@ import { mintActivity } from "../session-cookies";
 async function limited(context: MemberContext): Promise<FormState | null> {
   const attempt = await recordTotpVerify(context.claims.userId);
   if (attempt.kind === "unavailable") return { error: t("login.unavailable") };
-  if (attempt.kind === "blocked") {
+  if (attempt.kind !== "allowed") {
     return {
       error: t("loginCode.blocked", {
         minutes: retryMinutes(attempt.retryAfterSeconds),
@@ -37,6 +43,20 @@ async function limited(context: MemberContext): Promise<FormState | null> {
     };
   }
   return null;
+}
+
+/**
+ * What a refused code means. Supabase being busy or away says nothing about the code:
+ * no "wrong code" then, and it does not cost the person one of the five attempts.
+ */
+async function refusedCode(
+  context: MemberContext,
+  error: Parameters<typeof isAuthUnavailable>[0],
+): Promise<FormState> {
+  if (!isAuthUnavailable(error)) return { error: t("mfa.invalid") };
+  console.error("totp_verify_unavailable", authErrorCode(error));
+  await undoTotpVerify(context.claims.userId);
+  return { error: t("mfa.unavailable") };
 }
 
 /**
@@ -103,7 +123,7 @@ export async function confirmEnrolment(
   const id = factorId.safeParse(formData.get("factorId"));
   const code = parseSixDigitCode(formData.get("code"));
   if (!id.success) return { error: t("mfa.setupFailed") };
-  if (!code) return { error: t("loginCode.format") };
+  if (!code) return { error: t("mfa.codeFormat") };
 
   const supabase = await createClient();
   // Only a first factor may be added here. A second one needs aal2 and the
@@ -121,7 +141,7 @@ export async function confirmEnrolment(
     factorId: id.data,
     code,
   });
-  if (error) return { error: t("mfa.invalid") };
+  if (error) return refusedCode(context, error);
 
   // The check above and this verify are not atomic: two enrolments can both
   // pass it. Look again and undo ours if another factor won (fail closed if we
@@ -146,11 +166,11 @@ export async function verifyTotp(
 ): Promise<FormState> {
   const context = await requirePrivilegedRole();
   const code = parseSixDigitCode(formData.get("code"));
-  if (!code) return { error: t("loginCode.format") };
+  if (!code) return { error: t("mfa.codeFormat") };
 
   const supabase = await createClient();
   const { data: factors, error: listError } = await supabase.auth.mfa.listFactors();
-  if (listError) return { error: t("login.unavailable") };
+  if (listError) return { error: t("mfa.unavailable") };
   const factor = factors.totp.find((candidate) => candidate.status === "verified");
   if (!factor) redirect("/manage/beveiliging/instellen", RedirectType.replace);
 
@@ -161,7 +181,7 @@ export async function verifyTotp(
     factorId: factor.id,
     code,
   });
-  if (error) return { error: t("mfa.invalid") };
+  if (error) return refusedCode(context, error);
 
   return finishVerification(context);
 }

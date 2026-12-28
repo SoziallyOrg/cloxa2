@@ -19,6 +19,7 @@ import { serveExport } from "@/lib/exports/serve";
 import { checkExportSignature, signExportContent } from "@/lib/exports/sign";
 import { KEY_ID_PATTERN, sha256Hex } from "@/lib/exports/signing";
 import { reportOpsFailure } from "@/lib/monitoring/report";
+import { LONG_CALL_TIMEOUT_MS } from "@/lib/supabase/fetch";
 import { createClient } from "@/lib/supabase/server";
 
 /** URL segment -> format. `correcties` and `controle` exist for v2 exports only. */
@@ -68,7 +69,7 @@ export async function GET(
   const organizationId = member.membership.organizationId;
 
   const format = FORMATS[parsed.data.format];
-  const supabase = await createClient();
+  const supabase = await createClient({ timeoutMs: LONG_CALL_TIMEOUT_MS });
   let stored;
   try {
     stored = await recordExportDownload(supabase, {

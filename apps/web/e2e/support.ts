@@ -35,7 +35,7 @@ export async function latestCode(
         if (!newest) return null;
         const message = await request.get(`${MAILPIT}/message/${newest.ID}`);
         const { Text } = (await message.json()) as { Text: string };
-        code = /\b(\d{6})\b/.exec(Text)?.[1] ?? null;
+        code = /\b(\d{6,8})\b/.exec(Text)?.[1] ?? null;
         return code;
       },
       { timeout: 20_000, message: "no code email arrived in Mailpit" },

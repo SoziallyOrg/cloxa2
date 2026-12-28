@@ -17,6 +17,7 @@ import { loadExportableSites, loadSnapshotInput } from "@/lib/exports/load";
 import { signExportContent } from "@/lib/exports/sign";
 import { buildExportContent } from "@/lib/exports/snapshot";
 import { nowMs } from "@/lib/clock/now";
+import { LONG_CALL_TIMEOUT_MS } from "@/lib/supabase/fetch";
 import { createClient } from "@/lib/supabase/server";
 
 export interface CreateExportResult {
@@ -42,7 +43,7 @@ export async function createExportAction(
     };
   }
 
-  const supabase = await createClient();
+  const supabase = await createClient({ timeoutMs: LONG_CALL_TIMEOUT_MS });
   try {
     const sites = await loadExportableSites(supabase, context.membership);
     const scope = resolveExportScope(

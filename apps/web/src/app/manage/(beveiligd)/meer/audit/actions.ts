@@ -11,6 +11,7 @@ import {
   type VerifyChainsResult,
 } from "@/lib/audit/verify";
 import { reportOpsFailure } from "@/lib/monitoring/report";
+import { LONG_CALL_TIMEOUT_MS } from "@/lib/supabase/fetch";
 import { createClient } from "@/lib/supabase/server";
 
 export interface VerifyChainsActionResult {
@@ -31,7 +32,7 @@ export async function verifyChainsAction(): Promise<VerifyChainsActionResult> {
     return { ok: false, errorKey: "audit.verifyOwnerOnly" };
   }
 
-  const supabase = await createClient();
+  const supabase = await createClient({ timeoutMs: LONG_CALL_TIMEOUT_MS });
   let result: VerifyChainsResult;
   try {
     const row = await verifyChains(supabase, {

@@ -41,9 +41,25 @@ export function otpauthUri(raw: unknown): string | null {
   return /[\s<>"']/.test(raw) ? null : raw;
 }
 
-/** Six digits, ignoring spaces people type or paste between groups. */
-export function parseSixDigitCode(raw: unknown): string | null {
+/** Digits only, ignoring spaces people type or paste between groups. */
+function parseDigits(raw: unknown, wanted: RegExp): string | null {
   if (typeof raw !== "string") return null;
   const code = raw.replace(/\s+/g, "");
-  return /^\d{6}$/.test(code) ? code : null;
+  return wanted.test(code) ? code : null;
+}
+
+/** The code from an authenticator app: always six digits. */
+export function parseSixDigitCode(raw: unknown): string | null {
+  return parseDigits(raw, /^\d{6}$/);
+}
+
+/** The longest code Supabase is set to e-mail (`docs/deploy.md` section 3). */
+export const EMAIL_CODE_MAX = 8;
+
+/**
+ * The code from the e-mail: 6 to 8 digits, whatever Supabase is set to send. Only
+ * Supabase knows the length, so it can change there without a release here.
+ */
+export function parseEmailCode(raw: unknown): string | null {
+  return parseDigits(raw, /^\d{6,8}$/);
 }

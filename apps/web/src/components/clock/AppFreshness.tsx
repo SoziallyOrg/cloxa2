@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-import { serverReachable } from "@/lib/net/refresh";
+import { clockLoads } from "@/lib/offline/clock-loads";
 import { isPressInFlight } from "@/lib/offline/transport";
 
 import { createHoldUp, isBusyWithForm } from "../manage/visible-refresh";
@@ -16,7 +16,8 @@ const HOLD_UP_LIMIT_MS = 30 * 60_000;
  * Keeps an open /app tab current: a tab that sat in the background (or
  * offline) refreshes when it becomes visible or the connection returns, so
  * it picks up the newest build and state. Never while a clock press is on the
- * wire, and never without a connection: that would lose the page. While it is on
+ * wire, and never while the clock screen would not load (no connection, or a server
+ * whose database is away): that would lose the page. While it is on
  * screen it also looks every minute, so a manager's answer arrives by itself; that
  * one waits for an open panel or a field that is being filled in. /manage has no such
  * component on purpose: only Vandaag refreshes itself.
@@ -25,8 +26,13 @@ export function AppFreshness() {
   const router = useRouter();
   useEffect(() => {
     let mounted = true;
+    // One question at a time: during an outage each can take half a minute.
+    let asking = false;
     const refresh = async () => {
-      if (isPressInFlight() || !(await serverReachable())) return;
+      if (asking || isPressInFlight()) return;
+      asking = true;
+      const loads = await clockLoads().finally(() => (asking = false));
+      if (!loads) return;
       // A press may have started, or the page may be gone, while we asked.
       if (mounted && !isPressInFlight()) router.refresh();
     };

@@ -6,6 +6,7 @@ import {
   adminMfaResetInfo,
   adminResetMfa,
   authAttempt,
+  authAttemptUndo,
   authLinkFailure,
   clock,
   clockOffline,
@@ -474,7 +475,7 @@ describe("schedulePatternSchema", () => {
 describe("service and member RPCs", () => {
   it("sends hashes as bytea hex and returns the first row", async () => {
     const { client, calls } = fakeClient({
-      data: [{ allowed: false, retry_after: 812, paused: false }],
+      data: [{ allowed: false, retry_after: 812, paused: false, network: true }],
       error: null,
     });
     const PAIR = "c".repeat(64);
@@ -486,7 +487,12 @@ describe("service and member RPCs", () => {
         ipHash: HASH,
         pairHash: PAIR,
       }),
-    ).resolves.toEqual({ allowed: false, retryAfterSeconds: 812, paused: false });
+    ).resolves.toEqual({
+      allowed: false,
+      retryAfterSeconds: 812,
+      paused: false,
+      network: true,
+    });
     expect(calls[0]?.args).toEqual({
       p_kind: "otp_request",
       p_email_hash: `\\x${HASH}`,
@@ -547,7 +553,12 @@ describe("service and member RPCs", () => {
     });
     await expect(
       authAttempt(client, { kind: "link_verify", ipHash: null }),
-    ).resolves.toEqual({ allowed: false, retryAfterSeconds: 300, paused: true });
+    ).resolves.toEqual({
+      allowed: false,
+      retryAfterSeconds: 300,
+      paused: true,
+      network: false,
+    });
 
     expect(calls.map((call) => call.args)).toEqual([
       {
@@ -563,6 +574,15 @@ describe("service and member RPCs", () => {
         p_subject_hash: null,
       },
     ]);
+  });
+
+  it("takes one TOTP attempt back, by the user hash", async () => {
+    const { client, calls } = fakeClient({ data: null, error: null });
+    await authAttemptUndo(client, { userHash: HASH });
+    expect(calls[0]).toEqual({
+      fn: "rpc_auth_attempt_undo",
+      args: { p_subject_hash: `\\x${HASH}` },
+    });
   });
 
   it("never lets a TOTP check carry an email", async () => {

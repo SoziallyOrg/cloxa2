@@ -398,6 +398,8 @@ export const catalog = {
     signedOut: "Je bent afgemeld. Log opnieuw in.",
     unavailable:
       "Inloggen lukt nu even niet. Probeer het over een paar minuten opnieuw.",
+    networkLimit:
+      "Er wordt nu veel ingelogd vanaf dit netwerk (wifi). Wacht {minutes, plural, one {# minuut} other {# minuten}} en probeer het dan opnieuw. Of gebruik je mobiele internet.",
     brandHeading: "Werktijd registreren, rustig en duidelijk.",
     brandBody: "Start, pauze, stop: in een paar tikken. Je uren zie je altijd zelf.",
     privacyLink: "Privacy",
@@ -406,9 +408,9 @@ export const catalog = {
     title: "Vul je code in",
     sent: "Als dit adres bij ons bekend is, kreeg je een e-mail met een code.",
     label: "Code uit de e-mail",
-    hint: "De code heeft 6 cijfers. Je kunt ook op de knop in de e-mail tikken.",
+    hint: "Neem alle cijfers over. Je kunt ook op de knop in de e-mail tikken.",
     submit: "Inloggen",
-    format: "De code heeft 6 cijfers. Kijk de code na.",
+    format: "Deze code is niet volledig. Kijk na of je alle cijfers hebt ingevuld.",
     invalid:
       "Deze code klopt niet of is verlopen. Kijk de code na of vraag een nieuwe code aan.",
     blocked:
@@ -423,6 +425,8 @@ export const catalog = {
       "Meld je af op al je toestellen. Doe dit als je je telefoon kwijt bent.",
     logoutFailedTitle: "Afmelden lukte niet",
     logoutError: "Er ging iets mis. Probeer het opnieuw.",
+    logoutEverywhereError:
+      "Overal afmelden is niet gelukt. Je andere toestellen zijn misschien nog ingelogd. Probeer het opnieuw. Lukt het weer niet? Meld je dan hier af, log opnieuw in en probeer het nog eens.",
     logoutEverywhereMessage:
       "Je wordt overal afgemeld: op al je toestellen en bij alle organisaties waar je werkt. Daarna log je opnieuw in met een code.",
   },
@@ -490,6 +494,9 @@ export const catalog = {
       "Open je app en vul de code in. Dit vragen we opnieuw na 30 minuten zonder activiteit en na 12 uur.",
     verifySubmit: "Bevestig",
     invalid: "Deze code klopt niet. Vul de nieuwste code uit je app in.",
+    codeFormat: "De code uit je app heeft 6 cijfers. Kijk de code na.",
+    unavailable:
+      "We kunnen je code nu even niet controleren. Probeer het over een paar minuten opnieuw.",
     help: {
       title: "Telefoon kwijt of nieuwe telefoon?",
       newPhone:
@@ -1904,6 +1911,9 @@ export const catalog = {
   offline: {
     banner:
       "Geen internet. Je kunt gewoon klokken: we bewaren het op je toestel en versturen het zodra je weer verbinding hebt.",
+    // The device has a network, but Cloxa does not answer: no internet behind the Wi-Fi, or an outage.
+    bannerSilent:
+      "Cloxa is nu even niet bereikbaar. Je kunt gewoon klokken: we bewaren het op je toestel en versturen het zodra het weer lukt.",
     bannerUnsupported:
       "Geen internet. Klokken lukt nu niet. Probeer opnieuw zodra je weer verbinding hebt.",
     updatedAt: "Laatst bijgewerkt om {time}.",
@@ -1957,6 +1967,10 @@ export const catalog = {
     genericBodyManage:
       "Probeer het opnieuw. Blijft dit gebeuren? Neem dan contact op met Cloxa-ondersteuning.",
     retry: "Opnieuw proberen",
+    // On an error page of the employee app, when the clock screen is kept on the device.
+    savedClockBody:
+      "Wil je klokken? Dat kan nu ook. We bewaren het op je toestel en versturen het later.",
+    savedClock: "Naar de klok",
     appUpdated:
       "Cloxa is net bijgewerkt. Je wijziging is nog niet bewaard. Herlaad de pagina en probeer opnieuw.",
     noConnection: "Geen verbinding. Controleer je internet en probeer opnieuw.",

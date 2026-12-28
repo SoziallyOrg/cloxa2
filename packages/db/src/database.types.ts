@@ -982,11 +982,13 @@ export type Database = {
         };
         Returns: {
           allowed: boolean;
+          network: boolean;
           paused: boolean;
           retry_after: number;
         }[];
       };
       rpc_auth_attempt_reset: { Args: { p_email_hash: string }; Returns: undefined };
+      rpc_auth_attempt_undo: { Args: { p_subject_hash: string }; Returns: undefined };
       rpc_auth_link_failure: { Args: { p_ip_hash: string }; Returns: undefined };
       rpc_change_member_role: {
         Args: { p_employee_id: string; p_role: string };

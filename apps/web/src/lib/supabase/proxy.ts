@@ -4,10 +4,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@cloxa/db";
 
 import { COOKIE, cookieSecurity, isSecureContext } from "@/lib/auth/cookies";
+import { resolveClientIp } from "@/lib/auth/hash";
 import { decideManageAccess, IDLE_TIMEOUT_SECONDS } from "@/lib/auth/mfa";
 import { mintActivity, readActivity } from "@/lib/auth/session-cookies";
 import { countsAsActivity } from "@/lib/security/request-kind";
 import { env } from "@/lib/env.server";
+
+import { fetchWithTimeout } from "./fetch";
+import { proxyRefresh } from "./proxy-refresh";
+import { sessionKeeper } from "./session-refresh";
 
 export const MFA_VERIFY_PATH = "/manage/beveiliging/controle";
 
@@ -23,9 +28,10 @@ type ProxySupabase = ReturnType<typeof createServerClient<Database>>;
 
 /**
  * Verified claims, or null. Fails soft: an Auth hiccup must not take down
- * every page, the public ones included. Without claims the request goes on as
- * signed out; the server layouts and pages make the authoritative decision and
- * show the normal login or error page.
+ * every page, the public ones included. Without claims the request goes on; the
+ * server layouts and pages make the authoritative decision. They show the login page
+ * when there is no session, and the error page ("probeer opnieuw") when Supabase
+ * could not say: the cookies are still there then (`session-refresh.ts`).
  */
 export async function readClaims(supabase: ProxySupabase) {
   try {
@@ -63,16 +69,27 @@ export async function updateSession(
   );
   const pendingCookies: PendingCookie[] = [];
   const pendingHeaders: Record<string, string> = {};
+  const keeper = sessionKeeper(
+    fetchWithTimeout(),
+    proxyRefresh({
+      supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
+      publishableKey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+      clientIp: resolveClientIp(request.headers, env.CLOXA_PROXY_MODE),
+      cookie: (name) => request.cookies.get(name)?.value,
+      auth: () => supabase.auth,
+    }),
+  );
 
-  const supabase = createServerClient<Database>(
+  const supabase: ProxySupabase = createServerClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      global: { fetch: keeper.fetch },
       cookieOptions: security,
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll(cookiesToSet, headers) {
-          for (const cookie of cookiesToSet) {
+          for (const cookie of keeper.keep(cookiesToSet)) {
             // Forward refreshed tokens to this request too, so Server
             // Components don't try to spend the same refresh token again.
             request.cookies.set(cookie.name, cookie.value);

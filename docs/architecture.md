@@ -217,9 +217,9 @@ everything from the earliest affected event to the latest one, under the same lo
   `offline_reason` (`outside_window`, `offline_skew`, `later_event_exists`,
   `invalid_transition`, `site_not_assigned`), when the time is not in the future and
   within `correction_max_age_days`.
-- `rejected` (not stored): `offline_disabled`, `captured_in_future`, `captured_too_old`,
-  `site_inactive`, `time_conflict` (the instant of an effective event),
-  `too_many_pending`.
+- `rejected` (not stored): `offline_disabled`, `captured_in_future` (more than 5 minutes
+  ahead; less gets the server time), `captured_too_old`, `site_inactive`,
+  `time_conflict` (the instant of an effective event), `too_many_pending`.
 
 **`correction_requests`**
 
@@ -513,8 +513,9 @@ granted to an API role.
   - Recovery codes are hashed and single-use. **TODO:** not built yet; until then a lost
     TOTP factor is reset by an operator with the Auth admin API.
   - The idle clock is the signed httpOnly cookie `cx_act`, refreshed by `proxy.ts` on
-    `/manage` requests; the `/manage` layouts and pages decide with the same pure
-    function (`apps/web/src/lib/auth/mfa.ts`).
+    `/manage` navigations, server actions and the page's report of a click or key press
+    (`POST /manage/actief`), never on automatic refreshes; the `/manage` layouts and
+    pages decide with the same pure function (`apps/web/src/lib/auth/mfa.ts`).
 - Auth calls (OTP request and verification) go through server actions that check the
   attempt limiter below first. Supabase's own rate limits then see the server, so the
   per-IP limits here use the client IP from the trusted proxy header.
@@ -525,10 +526,11 @@ granted to an API role.
   `script-src` and `frame-src`. Employees and managers sign in without it (`/login`,
   `/auth/confirm`): no Cloudflare processing of staff data; the attempt limiter below
   protects those forms. Off locally and in e2e; setting only one key fails at startup.
-- **Supabase Auth limits**: a 429 (or `over_*_rate_limit`) on code or link verification
-  shows "Inloggen lukt nu even niet" instead of "wrong code", and a link press refused
-  that way is not counted as a failed link. A failed login mail changes nothing on
-  screen (no enumeration); its code is logged and reported to HQ (`/ops/otp_request`).
+- **Supabase Auth limits and outages**: a 429, 5xx or timeout never ends a login (ADR
+  002). On code or link verification it shows "Inloggen lukt nu even niet" instead of
+  "wrong code", and a link press refused that way is not counted as a failed link. A
+  failed login mail changes nothing on screen (no enumeration); its code is logged and
+  reported to HQ (`/ops/otp_request`).
 - **Attempt limiting** (`private.auth_attempts`, keyed HMAC-SHA256 hashes only, pepper
   `AUTH_HASH_PEPPER`; ADR 003). The server calls
   `rpc_auth_attempt(kind, email_hash, ip_hash, subject_hash)` (service_role) before
@@ -541,11 +543,12 @@ granted to an API role.
   pairing codes). No organization, so no audit row. When the client IP is unknown,
   `ip_hash` is null and every IP-keyed rule is skipped (there is no shared "unknown"
   bucket).
-  - `otp_request`: 3 per email + IP and 20 per IP per 15 minutes; 10 per email per hour.
-    A blocked request gets the same screen but no flow cookie, and the email is sent in
+  - `otp_request`: 3 per email + IP and 150 per IP per 15 minutes; 10 per email per
+    hour. A blocked request gets the same screen but no flow cookie (only the limit of
+    the IP is said out loud, it depends on nothing else), and the email is sent in
     `after()` so known and unknown addresses answer equally fast.
   - `otp_verify`: 5 failures per login flow (email plus a random nonce in the signed
-    `cx_flow` cookie), then blocked 15 minutes; 30 per IP per 15 minutes. No per-email
+    `cx_flow` cookie), then blocked 15 minutes; 200 per IP per 15 minutes. No per-email
     ceiling: typing wrong codes cannot lock out the real user's own flow.
   - `link_verify`: a check only; failures are recorded afterwards
     (`rpc_auth_link_failure`). 30 failures per IP per 15 minutes; 300 failures overall
@@ -554,6 +557,7 @@ granted to an API role.
     GET; the token is spent on the POST (server action), so mail scanners and cross-site
     pages cannot sign anyone in.
   - `totp_verify`: 5 failures per user id, then blocked 15 minutes; never the email key.
+    A check Supabase did not answer is given back (`rpc_auth_attempt_undo`).
 - **Client IP** (`CLOXA_PROXY_MODE`, required in production, `none` by default
   elsewhere): `vercel` trusts only `x-real-ip` (never `x-forwarded-for`); `append:<n>`
   takes the n-th `x-forwarded-for` hop from the right (for proxies that append); `none`

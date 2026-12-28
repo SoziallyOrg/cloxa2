@@ -7,7 +7,9 @@
  * Never cached: API calls, auth, server actions, RSC payloads, other pages.
  * Another /app page opened without a connection leads back to the clock screen.
  * Everything is network-first, so a connected device always gets fresh
- * pages and code; the cache is only the fallback.
+ * pages and code; the cache is only the fallback: without a connection, when the
+ * server answers with an error (its database is away), or when an error page asks
+ * for it by name (`/app?klok=bewaard`).
  *
  * The kept clock screen follows the clock: after a press, a change by a manager
  * or another site the page asks for a new copy ("renew-shell"). Otherwise
@@ -25,6 +27,12 @@
 // clears it after sign-out).
 const CACHE = "cloxa-shell-v1";
 const SHELL_PATH = "/app";
+// `/app?klok=bewaard`: the kept clock screen on request, from an error page. Keep in
+// sync with SAVED_CLOCK_PATH in src/lib/offline/browser.ts.
+const SAVED_PARAM = "klok";
+const SAVED_VALUE = "bewaard";
+// A server that is up but gets no answer itself takes a while to say so.
+const RENEW_TIMEOUT_MS = 30_000;
 // On every clock screen (src/app/app/(klok)/page.tsx), never on its loading screen.
 const CLOCK_MARK = "data-clock-screen";
 
@@ -99,11 +107,25 @@ async function settleShell(cache, response, turn) {
   return true;
 }
 
+// The server itself, or the proxy in front of it while it restarts, failed.
+function isServerError(response) {
+  return response.status >= 500;
+}
+
 async function clockScreen(event, url) {
   const cache = await caches.open(CACHE);
+  if (url.searchParams.get(SAVED_PARAM) === SAVED_VALUE) {
+    const kept = await cache.match(SHELL_PATH);
+    if (kept) return kept;
+  }
   const turn = ++turns;
   try {
     const response = await fetch(event.request);
+    if (isServerError(response)) {
+      // Presses on the kept screen wait on the device until the server is back.
+      const kept = await cache.match(SHELL_PATH);
+      if (kept) return kept;
+    }
     // With a question in the address (`?locatie=kiezen`) it is another screen.
     // Kept in the background: the page shows while it comes in.
     if (url.search === "" || isSentAway(response)) {
@@ -146,7 +168,11 @@ async function renewShell() {
   const cache = await caches.open(CACHE);
   if (!(await cache.match(SHELL_PATH))) return;
   const turn = ++turns;
-  const response = await fetch(SHELL_PATH, { cache: "no-store", redirect: "manual" });
+  const response = await fetch(SHELL_PATH, {
+    cache: "no-store",
+    redirect: "manual",
+    signal: AbortSignal.timeout(RENEW_TIMEOUT_MS),
+  });
   if (isReal(response)) {
     // After an update of Cloxa the new screen needs files this device may not
     // have yet: those first, or the copy would open without its buttons.

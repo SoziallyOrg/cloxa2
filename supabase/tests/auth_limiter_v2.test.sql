@@ -80,20 +80,20 @@ select results_eq(
 
 -- (The v2 per-email ceiling was removed in v3; see auth_limiter_v3.test.sql.)
 
--- IP cap: 30 verifications per 15 minutes, whatever the email.
+-- IP cap: 200 verifications per 15 minutes, whatever the email.
 insert into outcome
-select 'ip' || lpad(n::text, 2, '0'), attempt.allowed, attempt.retry_after
-from generate_series(1, 31) as n
+select 'ip' || lpad(n::text, 3, '0'), attempt.allowed, attempt.retry_after
+from generate_series(1, 201) as n
 cross join lateral public.rpc_auth_attempt(
   'otp_verify', pg_temp.h('ip' || n || '@example.test'), pg_temp.h('192.0.2.50'), pg_temp.h('flow-' || n)
 ) as attempt;
 select is(
   (select count(*) from outcome where label ~ '^ip' and allowed),
-  30::bigint, 'an IP gets 30 verifications per 15 minutes'
+  200::bigint, 'an IP gets 200 verifications per 15 minutes'
 );
 select ok(
-  (select not allowed and retry_after > 0 from outcome where label = 'ip31'),
-  'the 31st verification from one IP is blocked'
+  (select not allowed and retry_after > 0 from outcome where label = 'ip201'),
+  'the 201st verification from one IP is blocked'
 );
 
 -- (link_verify counts failures only since v3; see auth_limiter_v3.test.sql.)

@@ -104,7 +104,22 @@ export function indexedDbQueueStorage(
 ): QueueStorage | null {
   if (!factory) return null;
   let database: Promise<IDBDatabase> | null = null;
-  const db = () => (database ??= openDatabase(factory));
+  // Only an open database is kept: one that failed to open, or that the browser
+  // closed, is opened again at the next call instead of failing until a reload.
+  const forget = () => {
+    database = null;
+  };
+  const db = () =>
+    (database ??= openDatabase(factory).then(
+      (opened) => {
+        opened.onclose = forget;
+        return opened;
+      },
+      (error: unknown) => {
+        forget();
+        throw error;
+      },
+    ));
 
   async function withStore<T>(
     mode: IDBTransactionMode,
