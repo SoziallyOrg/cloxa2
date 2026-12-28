@@ -233,6 +233,17 @@ describe("requestCode", () => {
     expect(state.cookies.has("cx_flow")).toBe(false);
   });
 
+  it("says it when the network has had enough, and sends nothing", async () => {
+    state.limiter.otpRequest = { kind: "network", retryAfterSeconds: 300 };
+    const result = await outcome(() =>
+      requestCode(INITIAL, form({ email: "a@example.be" })),
+    );
+    expect(result).toEqual({ error: expect.stringContaining("dit netwerk") });
+    expect(result).toEqual({ error: expect.stringContaining("5 minuten") });
+    expect(state.afterCallbacks).toHaveLength(0);
+    expect(state.cookies.has("cx_flow")).toBe(false);
+  });
+
   it("a code typed without a flow is simply wrong", async () => {
     const result = await outcome(() => verifyCode(INITIAL, form({ code: "123456" })));
     expect(result).toEqual({ error: expect.stringContaining("klopt niet") });
@@ -248,6 +259,16 @@ describe("requestCode", () => {
       type: "email",
     });
     expect(result).toBe("REDIRECT /start replace");
+  });
+});
+
+describe("a code of eight digits", () => {
+  it("reaches Supabase as it is", async () => {
+    await outcome(() => requestCode(INITIAL, form({ email: "jan@example.be" })));
+    await outcome(() => verifyCode(INITIAL, form({ code: "1234 5678" })));
+    expect(state.verifyOtp).toHaveBeenCalledWith(
+      expect.objectContaining({ token: "12345678" }),
+    );
   });
 });
 
@@ -359,6 +380,22 @@ describe("Supabase Auth limits", () => {
     const result = await outcome(() => verifyCode(INITIAL, form({ code: "123456" })));
     error.mockRestore();
     expect(result).toEqual({ error: expect.stringContaining("lukt nu even niet") });
+  });
+
+  it("says 'try later' when Supabase does not answer at all", async () => {
+    await outcome(() => requestCode(INITIAL, form({ email: "jan@example.be" })));
+    state.verifyOtp.mockResolvedValue({
+      error: { name: "AuthRetryableFetchError", status: 0 },
+    });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const code = await outcome(() => verifyCode(INITIAL, form({ code: "123456" })));
+    const link = await outcome(() =>
+      confirmEmailLink(INITIAL, form({ token_hash: TOKEN, type: "email" })),
+    );
+    error.mockRestore();
+    expect(code).toEqual({ error: expect.stringContaining("lukt nu even niet") });
+    expect(link).toEqual({ error: expect.stringContaining("lukt nu even niet") });
+    expect(state.linkFailures).toBe(0);
   });
 
   it("does not count a rate-limited link press as a failed link", async () => {

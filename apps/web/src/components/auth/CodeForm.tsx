@@ -15,17 +15,20 @@ export interface CodeFormProps {
   hint: string;
   submitLabel: string;
   action: (previous: FormState, formData: FormData) => Promise<FormState>;
+  /** The most digits the code can have: an app's code has six, one by e-mail up to eight. */
+  maxLength?: number;
   /** Extra hidden fields, e.g. the factor being confirmed. */
   hidden?: Readonly<Record<string, string>>;
 }
 
-/** One 6-digit code field and one button: shared by email-code and TOTP steps. */
+/** One code field and one button: shared by email-code and TOTP steps. */
 export function CodeForm({
   id,
   label,
   hint,
   submitLabel,
   action,
+  maxLength = 6,
   hidden,
 }: CodeFormProps) {
   const [state, formAction, pending] = useActionState(action, INITIAL_FORM_STATE);
@@ -42,7 +45,7 @@ export function CodeForm({
           hint={hint}
           {...(state.error ? { error: state.error } : {})}
         >
-          <OtpInput name="code" maxLength={6} required autoFocus />
+          <OtpInput name="code" maxLength={maxLength} required autoFocus />
         </Field>
         <Button type="submit" wide loading={pending}>
           {submitLabel}
