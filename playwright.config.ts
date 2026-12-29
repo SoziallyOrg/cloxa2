@@ -10,7 +10,14 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const PORT = 3100;
 // localhost, not 127.0.0.1: browsers accept `Secure` cookies over http only there.
-const BASE_URL = `http://localhost:${PORT}`;
+// Safari's engine does not even there: E2E_CERTS names a folder with a certificate and
+// the tests then go through apps/web/e2e/https-proxy.mjs.
+const CERTS = process.env["E2E_CERTS"];
+const HTTPS_PORT = 3143;
+const BASE_URL = CERTS ? `https://localhost:${HTTPS_PORT}` : `http://localhost:${PORT}`;
+
+/** What every visitor and employee does; the rest is tested in Chromium. */
+const EVERY_BROWSER = /(auth|csp|employee|public)\.spec\.ts$/;
 
 function localSupabase(): Record<string, string> {
   const status = JSON.parse(
@@ -47,11 +54,19 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL: BASE_URL,
+    ignoreHTTPSErrors: CERTS !== undefined,
     trace: "retain-on-failure",
     extraHTTPHeaders: { "x-real-ip": clientIp },
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    // `playwright test --project=iphone --project=firefox`, with E2E_CERTS.
+    { name: "iphone", testMatch: EVERY_BROWSER, use: { ...devices["iPhone 15"] } },
+    {
+      name: "firefox",
+      testMatch: EVERY_BROWSER,
+      use: { ...devices["Desktop Firefox"] },
+    },
     // Design-review screenshots (`pnpm screens`), never part of `pnpm e2e`.
     {
       name: "screens",
@@ -65,27 +80,38 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    // A production build (`next build && next start`): exercises the real CSP
-    // and Secure cookies, and does not clash with a `next dev` that may already
-    // run for this app. Docker builds the standalone server instead (see
-    // next.config.ts), which pnpm symlinks make unusable on Windows.
-    command: `pnpm --filter @cloxa/web build && pnpm --filter @cloxa/web exec next start --port ${PORT}`,
-    url: `${BASE_URL}/login`,
-    reuseExistingServer: false,
-    timeout: 300_000,
-    env: {
-      ...localSupabase(),
-      CLOXA_SITE_URL: BASE_URL,
-      CLOXA_PROXY_MODE: "vercel",
-      AUTH_HASH_PEPPER: secret(),
-      FLOW_COOKIE_SECRET: secret(),
-      EXPORT_SIGNING_KEY: exportSigningKey(),
-      EXPORT_SIGNING_KEY_ID: "e2e",
-      // The dev-only /preview route, for `pnpm screens` (404 in real production).
-      CLOXA_PREVIEW: "1",
-      PORT: String(PORT),
-      HOSTNAME: "127.0.0.1",
+  webServer: [
+    {
+      // A production build (`next build && next start`): exercises the real CSP
+      // and Secure cookies, and does not clash with a `next dev` that may already
+      // run for this app. Docker builds the standalone server instead (see
+      // next.config.ts), which pnpm symlinks make unusable on Windows.
+      command: `pnpm --filter @cloxa/web build && pnpm --filter @cloxa/web exec next start --port ${PORT}`,
+      url: `http://localhost:${PORT}/login`,
+      reuseExistingServer: false,
+      timeout: 300_000,
+      env: {
+        ...localSupabase(),
+        CLOXA_SITE_URL: BASE_URL,
+        CLOXA_PROXY_MODE: "vercel",
+        AUTH_HASH_PEPPER: secret(),
+        FLOW_COOKIE_SECRET: secret(),
+        EXPORT_SIGNING_KEY: exportSigningKey(),
+        EXPORT_SIGNING_KEY_ID: "e2e",
+        // The dev-only /preview route, for `pnpm screens` (404 in real production).
+        CLOXA_PREVIEW: "1",
+        PORT: String(PORT),
+        HOSTNAME: "127.0.0.1",
+      },
     },
-  },
+    ...(CERTS
+      ? [
+          {
+            command: `node apps/web/e2e/https-proxy.mjs ${HTTPS_PORT} ${PORT} "${CERTS}"`,
+            port: HTTPS_PORT,
+            reuseExistingServer: false,
+          },
+        ]
+      : []),
+  ],
 });

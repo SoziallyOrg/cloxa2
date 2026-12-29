@@ -190,6 +190,13 @@ const LOCAL_HTTP_UPGRADE_NOISE = [
 ];
 
 /**
+ * Safari's engine reports a page that Next was fetching ahead as this error when the
+ * test goes to another address meanwhile. Only the app's own `_rsc` fetches.
+ */
+const LEFT_WHILE_FETCHING =
+  /^\/localhost:\d+\/\S*[?&]_rsc=\S+ due to access control checks\.$/;
+
+/**
  * Collects console errors and uncaught page errors for the whole test. Call
  * first, assert `toEqual([])` last: a CSP violation or hydration crash on any
  * visited page fails the spec.
@@ -203,7 +210,10 @@ export function collectConsoleErrors(page: Page): string[] {
     if (localHttp && LOCAL_HTTP_UPGRADE_NOISE.some((noise) => noise.test(text))) return;
     errors.push(`${page.url()}: ${text}`);
   });
-  page.on("pageerror", (error) => errors.push(`${page.url()}: ${error.message}`));
+  page.on("pageerror", (error) => {
+    if (LEFT_WHILE_FETCHING.test(error.message)) return;
+    errors.push(`${page.url()}: ${error.message}`);
+  });
   return errors;
 }
 

@@ -96,6 +96,84 @@ jobs:
         if: always()
         run: supabase stop --no-backup
 
+  # What every employee does, on an iPhone (Safari's engine) and in Firefox.
+  browsers:
+    name: e2e ${{ matrix.browser }}
+    if: >-
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'browser-tests')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [iphone, firefox]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm 12.25.1
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 12.25.1
+
+      - name: Install Node 24
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Safari's engine and Firefox
+        run: pnpm exec playwright install --with-deps webkit firefox
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
+        with:
+          version: 3.5.0
+
+      # Linux may hand Supabase's ports to a download that is still going on.
+      - name: Keep the ports of Supabase free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
+      # As in ci.yml, but with mailpit: the login codes are read from there.
+      - name: Start local Supabase stack
+        run: >-
+          supabase start -x
+          studio,imgproxy,storage-api,edge-runtime,logflare,vector,realtime,supavisor,postgres-meta
+
+      # Address and keys come from `supabase status`; playwright.config.ts
+      # does the same, builds the app and starts it.
+      - name: Add the made-up company
+        run: pnpm --filter @cloxa/web dev:seed
+
+      - name: Run the journeys
+        run: |
+          export E2E_CERTS="$RUNNER_TEMP/certs"
+          mkdir "$E2E_CERTS"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
+            -addext subjectAltName=DNS:localhost \
+            -keyout "$E2E_CERTS/key.pem" -out "$E2E_CERTS/cert.pem"
+          pnpm exec playwright test --project=${{ matrix.browser }}
+
+      # Only made-up data, so it may be public like everything here.
+      - name: Keep the traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces-${{ matrix.browser }}
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
+
   # What a deploy does to a database that is in use: the schema of the branch this goes
   # into, filled with the demo company, then only the new migrations.
   upgrade:
