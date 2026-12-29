@@ -1,6 +1,8 @@
 # Cloxa: Belgian working-time registration, legal notes for product design
 
-Last verified: 2026-12-03 (web research; sources listed at the end)
+Last verified: 2026-12-29 (web research; sources listed at the end). The general
+obligation and the 2027 changes were checked again that day; the rest dates from
+2026-12-03.
 
 > **Disclaimer.** This is not legal advice. It is a product-research summary built from
 > public sources (FOD WASO, RSZ, the DPA, CJEU, and publications by social secretariats
@@ -22,6 +24,10 @@ Last verified: 2026-12-03 (web research; sources listed at the end)
   secondary). As of 3 Dec 2026 no Council of Ministers approval, Council of State
   advice, Chamber bill or Staatsblad publication was found (absence via search, not
   verified at each source).
+- **Update 2026-12-29:** the federal government fell; it has been a caretaker government
+  since 12 Dec 2026 (Securex 14 Dec, UNIZO 21 Dec 2026, secondary). UNIZO: for now there
+  is no general registration obligation coming. No bill, no new date. Not verified in an
+  official source.
 - **Registration is already mandatory today** for several groups:
   - sliding/flexible schedules ("glijdende uurroosters")
   - part-time workers who work outside their published schedule, or who have variable
@@ -60,7 +66,8 @@ Last verified: 2026-12-03 (web research; sources listed at the end)
   arrangements.
 - **Sanctions:** the Law of 15 May 2024 (Sociaal Strafwetboek, in force 1 Jul 2024)
   makes a missing or non-compliant system a **level 2** offence:
-  - criminal fine EUR 400-4,000, or administrative fine EUR 200-2,000
+  - criminal fine EUR 500-5,000, or administrative fine EUR 250-2,500 (Securex, 17 Jun
+    2026, secondary; earlier EUR 400-4,000 and EUR 200-2,000)
   - multiplied by the number of workers affected (max 100)
 
   Missing work-regulation content is a **level 1** offence (admin EUR 80-800).
@@ -194,6 +201,9 @@ Last verified: 2026-12-03 (web research; sources listed at the end)
 
 ### 1.12 Related, not registration
 
+- Flexi-jobs from 1 Jan 2027 (UNIZO, 21 Dec 2026, secondary): sectors can opt in or out
+  only once a year, and cleaning (PC 121) may only employ pensioners as flexi-jobbers.
+  Neither changes how hours are registered.
 - An avant-projet on annualisation of working time and involuntary overtime was
   reportedly approved by the Council of Ministers in July 2026 (unverified search
   snippet; date unclear). It is separate from the registration obligation.
@@ -295,6 +305,25 @@ Last verified: 2026-12-03 (web research; sources listed at the end)
   categories to per-tenant wage codes. Start with a configurable CSV export and add
   secretariat-specific connectors later, via their partner programmes.
 
+### Checked against the app on 2026-12-29
+
+- **Transfers:** Supabase Pte. Ltd. (Singapore) is the processor; support is worldwide
+  and Supabase, Inc. (US) helps. Database and logins stay in Frankfurt; standard
+  contractual clauses apply (Supabase FAQ, 6 Oct 2026). The legal texts say so since
+  that day.
+- **Part-time notice:** an employee sees four weeks of plan and when it last changed; a
+  manager prints the plan and every saved version with its planned hours and saving time
+  ("Rooster afdrukken"). Cloxa sends no message about a new schedule, and does not know
+  public holidays or sector terms.
+- **Late cancellation:** a notified shift that the employer cancels late must be paid as
+  if worked (FOD WASO); a one-day change within 7 working days now says so.
+- **Sliding schedules:** Cloxa does not keep the balance against the average. The
+  website says so.
+- **Language:** staff documents are in Dutch in the Dutch region, French in the French
+  region, German in the German-speaking region, and Dutch or French per employee in
+  Brussels (FOD WASO). Cloxa is Dutch only; the website says so.
+- **For the lawyer:** `docs/lawyer-questions.md`.
+
 ---
 
 ## 5. Product implications
@@ -391,6 +420,8 @@ Official / primary
   https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A62018CJ0055
 - CJEU C-531/23 Loredas:
   https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A62023CJ0531
+- FOD WASO, languages of staff documents:
+  https://emploi.belgique.be/fr/themes/contrats-de-travail/conclusion-du-contrat-de-travail/comment-conclure-valablement-un-3
 - GBA, biometrics at work:
   https://www.gegevensbeschermingsautoriteit.be/burger/thema-s/privacy-op-de-werkplek/gevoelige-gegevens/biometrie-op-de-werkplek
 - GBA, decision 114/2024:
@@ -400,6 +431,16 @@ Official / primary
 
 Social secretariats / law firms / press
 
+- Supabase, data residency and transfers FAQ (6 Oct 2026):
+  https://supabase.com/legal/privacy-resources/data-residency-and-transfers-faq
+- Securex, time tracking for sliding schedules (17 Jun 2026):
+  https://www.securex.be/nl/lex4you/werkgever/themas/arbeidsduur/regimes-particuliers/moet-de-werkgever-een-systeem-van-tijdsopvolging-invoeren
+- UNIZO, working in 2027 (21 Dec 2026):
+  https://www.unizo.be/berichten/nieuws/flexibel-werken-en-arbeidsovereenkomsten-2027
+- Securex, what 2027 brings (14 Dec 2026):
+  https://www.securex.be/nl/lex4you/werkgever/nieuws/wat-brengt-het-jaar-2027-op-hr-vlak
+- Attentia, no registration from 2027 (30 Nov 2026):
+  https://www.attentia.be/nl/nieuws/volgens-clarinval-geen-arbeidstijdregistratie-vanaf-2027
 - SD Worx update, 27 Nov 2026:
   https://www.sdworx.be/nl-be/nieuws-inspiratie/time-workforce-management/arbeidstijdsregistratie
 - Partena, 26 Nov 2026 (not fetched, search summary):

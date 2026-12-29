@@ -33,7 +33,15 @@ const BENEFITS: readonly { key: "simple" | "safe" | "admin"; icon: LucideIcon }[
   { key: "safe", icon: Lock },
   { key: "admin", icon: FileDown },
 ];
-const QUESTIONS = ["dimona", "phone", "data", "secretariat", "price"] as const;
+const QUESTIONS = [
+  "dimona",
+  "phone",
+  "flexible",
+  "language",
+  "data",
+  "secretariat",
+  "price",
+] as const;
 
 const SECTION = "mt-16 md:mt-24";
 const H2 = "text-title-1 md:text-[34px] md:leading-[1.15]";

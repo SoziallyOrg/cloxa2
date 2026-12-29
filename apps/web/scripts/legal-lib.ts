@@ -26,7 +26,9 @@ export function legalGaps(input: {
     );
   }
   if (filledCompany(input.company) === null) {
-    gaps.push("COMPANY: name, KBO number, address or e-mail address is missing");
+    gaps.push(
+      "COMPANY: name, KBO number, legal form, address or e-mail address is missing",
+    );
   }
   for (const document of input.documents) {
     const open = JSON.stringify(document).split(TO_FILL).length - 1;

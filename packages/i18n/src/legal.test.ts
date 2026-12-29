@@ -110,11 +110,12 @@ describe("filledCompany", () => {
   const full = {
     name: "Voorbeeld bv",
     kbo: "BE 0123.456.789",
+    legalForm: "BV, RPR Brussel",
     address: "Straat 1, 1000 Brussel",
     email: "privacy@voorbeeld.test",
   };
 
-  it("returns the details once all four are filled in", () => {
+  it("returns the details once all of them are filled in", () => {
     expect(filledCompany(full)).toEqual(full);
   });
 
@@ -131,7 +132,7 @@ describe("document content", () => {
     expect(dpaDocument.version).toBe(DPA_VERSION);
     expect(DPA_VERSION).toMatch(/^\d{4}-\d{2}-v\d+$/);
     for (const doc of documents) {
-      expect(doc.updatedIso).toBe("2026-12-28");
+      expect(doc.updatedIso).toBe("2026-12-29");
     }
   });
 

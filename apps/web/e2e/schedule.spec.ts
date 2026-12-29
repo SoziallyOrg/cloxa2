@@ -117,6 +117,16 @@ test("manager sets today's schedule block, employee sees it", async ({ browser }
     await setTodayHours(managerPage, "08:00", "16:00");
   }
 
+  // On paper, for who has no login: the coming weeks and every saved version.
+  await managerPage.goto(
+    managerPage.url().replace(/(\/medewerker\/[^/?]+).*$/, "$1/rooster/bericht"),
+  );
+  await expect(managerPage.getByRole("heading", { level: 1 })).toHaveText("Rooster");
+  await expect(managerPage.getByText("08:00–16:00").first()).toBeVisible();
+  await expect(
+    managerPage.getByRole("table", { name: "Alle versies van dit rooster" }),
+  ).toContainText("08:00–16:00");
+
   // The employee sees today's block on the clock screen and in "Mijn uren".
   const employeePage = await newActorPage(browser);
   const employeeErrors = collectConsoleErrors(employeePage);

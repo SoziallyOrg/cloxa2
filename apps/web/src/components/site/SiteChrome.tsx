@@ -70,6 +70,7 @@ function CompanyIdentity() {
       <p>{company.name}</p>
       <p>{company.address}</p>
       <p>{t("landing.footer.kbo", { kbo: company.kbo })}</p>
+      <p>{company.legalForm}</p>
       <a href={`mailto:${company.email}`} className={`${LINK} underline`}>
         {company.email}
       </a>
