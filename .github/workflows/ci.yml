@@ -179,6 +179,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      # Linux may hand Supabase's ports to any download, so before the first one.
+      - name: Keep the ports of Supabase free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -212,10 +216,6 @@ jobs:
         uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
         with:
           version: 3.5.0
-
-      # Linux may hand Supabase's ports to a download that is still going on.
-      - name: Keep the ports of Supabase free
-        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
 
       # Only what pgTAP and the integration tests need: fewer image pulls (Docker
       # Hub rate limits) and fewer host ports.
