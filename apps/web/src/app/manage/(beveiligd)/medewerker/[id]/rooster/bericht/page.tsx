@@ -25,6 +25,18 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata = pageTitle("scheduleNotice.heading");
 
+/** "08:00–12:00, 13:00–16:00": a line may end between two blocks, never inside one. */
+function Hours({ value }: { value: string }) {
+  return value.split(", ").map((part, index, all) => (
+    <span key={index}>
+      <span className="whitespace-nowrap">
+        {part}
+        {index < all.length - 1 ? "," : ""}
+      </span>{" "}
+    </span>
+  ));
+}
+
 const noon = (key: string) => new Date(`${key}T12:00:00Z`);
 
 /**
@@ -70,6 +82,18 @@ export default async function ScheduleNoticePage({
   ]);
   if (versionsError) throw new Error(`schedules_unavailable:${versionsError.code}`);
 
+  const history = versions.map((version) => {
+    const saved = new Date(version.created_at);
+    return {
+      id: version.id,
+      saved: `${formatBrusselsDate(saved)} ${formatBrusselsTime(saved)}`,
+      applies: t(version.day_change ? "scheduleNotice.onlyOn" : "scheduleNotice.from", {
+        date: formatBrusselsDate(noon(version.valid_from)),
+      }),
+      lines: versionLines({ ...version, pattern: version.pattern as SchedulePattern }),
+    };
+  });
+
   return (
     <PageContent>
       <NavBar
@@ -107,7 +131,9 @@ export default async function ScheduleNoticePage({
                       <dt className="text-subhead text-ink-2">
                         {formatBrusselsShortDate(noon(day.key))}
                       </dt>
-                      <dd className="text-callout tabular-nums">{day.hours}</dd>
+                      <dd className="text-callout tabular-nums">
+                        <Hours value={day.hours} />
+                      </dd>
                     </div>
                   ))}
                 </dl>
@@ -121,46 +147,51 @@ export default async function ScheduleNoticePage({
           <p className="max-w-readable text-subhead text-ink-2">
             {t("scheduleNotice.historyIntro")}
           </p>
-          {versions.length === 0 ? (
+          {history.length === 0 ? (
             <p className="text-body">{t("scheduleNotice.empty")}</p>
           ) : (
-            <DataTable label={t("scheduleNotice.historyHeading")}>
-              <DataHead>
-                <Th>{t("scheduleNotice.savedColumn")}</Th>
-                <Th>{t("scheduleNotice.appliesColumn")}</Th>
-                <Th>{t("scheduleNotice.hoursColumn")}</Th>
-              </DataHead>
-              <tbody>
-                {versions.map((version) => {
-                  const saved = new Date(version.created_at);
-                  return (
-                    <Tr key={version.id}>
-                      <Td className="tabular-nums">
-                        {formatBrusselsDate(saved)} {formatBrusselsTime(saved)}
-                      </Td>
-                      <Td>
-                        {t(
-                          version.day_change
-                            ? "scheduleNotice.onlyOn"
-                            : "scheduleNotice.from",
-                          { date: formatBrusselsDate(noon(version.valid_from)) },
-                        )}
-                      </Td>
-                      <Td className="tabular-nums">
-                        {versionLines({
-                          ...version,
-                          pattern: version.pattern as SchedulePattern,
-                        }).map((line) => (
-                          <span key={line} className="block">
-                            {line}
-                          </span>
-                        ))}
-                      </Td>
-                    </Tr>
-                  );
-                })}
-              </tbody>
-            </DataTable>
+            <>
+              {/* A phone has no room for three columns; paper has. */}
+              <ul className={cx(CARD, "flex flex-col gap-4 md:hidden print:hidden")}>
+                {history.map((version) => (
+                  <li key={version.id}>
+                    <p className="text-callout font-semibold">{version.applies}</p>
+                    {version.lines.map((line) => (
+                      <p key={line} className="text-callout tabular-nums">
+                        <Hours value={line} />
+                      </p>
+                    ))}
+                    <p className="text-subhead text-ink-2">
+                      {t("scheduleNotice.savedOn", { date: version.saved })}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden md:block print:block">
+                <DataTable label={t("scheduleNotice.historyHeading")}>
+                  <DataHead>
+                    <Th>{t("scheduleNotice.savedColumn")}</Th>
+                    <Th>{t("scheduleNotice.appliesColumn")}</Th>
+                    <Th>{t("scheduleNotice.hoursColumn")}</Th>
+                  </DataHead>
+                  <tbody>
+                    {history.map((version) => (
+                      <Tr key={version.id}>
+                        <Td className="tabular-nums">{version.saved}</Td>
+                        <Td>{version.applies}</Td>
+                        <Td className="tabular-nums">
+                          {version.lines.map((line) => (
+                            <span key={line} className="block">
+                              <Hours value={line} />
+                            </span>
+                          ))}
+                        </Td>
+                      </Tr>
+                    ))}
+                  </tbody>
+                </DataTable>
+              </div>
+            </>
           )}
         </section>
       </div>

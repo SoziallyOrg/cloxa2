@@ -1760,6 +1760,7 @@ export const catalog = {
     hoursColumn: "Geplande uren",
     from: "Vanaf {date}",
     onlyOn: "Alleen op {date}",
+    savedOn: "Opgeslagen op {date}",
     noHours: "Geen werk gepland",
     empty: "Er is nog geen rooster.",
   },

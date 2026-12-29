@@ -106,9 +106,9 @@ Updated 2026-12-29. Older decisions and rounds: `docs/history.md`.
 3. Owner: `main` requires a check named `verification` that no workflow provides; change
    that setting before PR 15 can be merged.
 4. Lawyer review of privacy, voorwaarden, verwerkersovereenkomst with
-   `docs/lawyer-questions.md`; company details (now also the legal form).
-   To build after the answers: keeping records per record instead of per person, one
-   export with everything when a customer stops, corrections older than a year.
+   `docs/lawyer-questions.md`; company details (now also the legal form). To build after
+   the answers: keeping records per record instead of per person, one export with
+   everything when a customer stops, corrections older than a year.
 5. Infra per `docs/deploy.md` (owner): VPS, DNS, Supabase Pro, SMTP, secrets, deploy.
 6. External pentest before real customer data.
 7. Pilot with 1–2 real companies, incl. a senior user test. Phone work after that.
