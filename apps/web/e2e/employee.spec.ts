@@ -235,12 +235,14 @@ test("employee forgot to clock out: stops now, then sends the real end time", as
   await page.getByLabel(/^Reden/).fill(reason);
   await button(page, "Versturen").click();
   await expect(page.getByRole("status")).toHaveText("Je vraag is verstuurd.");
-  // The page still refreshes: in Firefox, Next loads it again when that is broken off.
+  // The page still refreshes: in Firefox and Safari's engine, Next loads it again when
+  // that is broken off, in the middle of the next step.
   await page.waitForLoadState("networkidle");
 
   // The stop is live: the state is off, and the request waits in Vragen.
   await page.goto("/app");
   await expect(button(page, "Start werk")).toBeVisible(SETTLED);
+  await page.waitForLoadState("networkidle");
   await page.goto("/app/vragen");
   const request = page
     .getByRole("main")
