@@ -71,16 +71,16 @@ test("admin pairs a kiosk; an employee without login clocks in with a PIN", asyn
     timeout: 10_000,
   });
 
-  // The start screen says who is working, without times.
+  // A new tablet shows only the names.
   const tile = button(tablet, KIOSK_EMPLOYEE_NAME);
-  await expect(tile).toHaveAccessibleDescription("Aan het werk", { timeout: 15_000 });
-  await expect(tile).not.toContainText(/\du \d\d/);
-
-  // The admin turns everything off for this tablet: only the names are left.
-  await setKioskDisplay(admin, kioskName, "Alleen de namen");
-  await tablet.reload();
   await expect(tile).toBeVisible();
   await expect(tile).not.toContainText("Aan het werk");
+
+  // The admin lets it say who is working, and turns the own hours off.
+  await setKioskDisplay(admin, kioskName, "Namen en wie werkt of pauze heeft");
+  await tablet.reload();
+  await expect(tile).toHaveAccessibleDescription("Aan het werk", { timeout: 15_000 });
+  await expect(tile).not.toContainText(/\du \d\d/);
   await enterPin(tablet, PIN);
   await expect(button(tablet, "Stop werk")).toBeVisible();
   await expect(tablet.getByRole("heading", { name: "Deze week" })).toHaveCount(0);
