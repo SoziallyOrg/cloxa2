@@ -6,6 +6,7 @@ import {
   adminMfaResetInfo,
   adminResetMfa,
   authAttempt,
+  authAttemptUndo,
   authLinkFailure,
   clock,
   clockOffline,
@@ -18,12 +19,15 @@ import {
   exportCorrectionsInput,
   declineInvitation,
   hasLeaverRecords,
+  health,
   invitedAuthUserId,
   inviteExistingEmployee,
   inviteMember,
   kioskClock,
   kioskPair,
+  kioskBoard,
   kioskStatus,
+  kioskVisit,
   managerCorrect,
   managerCorrectInput,
   lastClockEvents,
@@ -471,7 +475,7 @@ describe("schedulePatternSchema", () => {
 describe("service and member RPCs", () => {
   it("sends hashes as bytea hex and returns the first row", async () => {
     const { client, calls } = fakeClient({
-      data: [{ allowed: false, retry_after: 812, paused: false }],
+      data: [{ allowed: false, retry_after: 812, paused: false, network: true }],
       error: null,
     });
     const PAIR = "c".repeat(64);
@@ -483,7 +487,12 @@ describe("service and member RPCs", () => {
         ipHash: HASH,
         pairHash: PAIR,
       }),
-    ).resolves.toEqual({ allowed: false, retryAfterSeconds: 812, paused: false });
+    ).resolves.toEqual({
+      allowed: false,
+      retryAfterSeconds: 812,
+      paused: false,
+      network: true,
+    });
     expect(calls[0]?.args).toEqual({
       p_kind: "otp_request",
       p_email_hash: `\\x${HASH}`,
@@ -544,7 +553,12 @@ describe("service and member RPCs", () => {
     });
     await expect(
       authAttempt(client, { kind: "link_verify", ipHash: null }),
-    ).resolves.toEqual({ allowed: false, retryAfterSeconds: 300, paused: true });
+    ).resolves.toEqual({
+      allowed: false,
+      retryAfterSeconds: 300,
+      paused: true,
+      network: false,
+    });
 
     expect(calls.map((call) => call.args)).toEqual([
       {
@@ -560,6 +574,15 @@ describe("service and member RPCs", () => {
         p_subject_hash: null,
       },
     ]);
+  });
+
+  it("takes one TOTP attempt back, by the user hash", async () => {
+    const { client, calls } = fakeClient({ data: null, error: null });
+    await authAttemptUndo(client, { userHash: HASH });
+    expect(calls[0]).toEqual({
+      fn: "rpc_auth_attempt_undo",
+      args: { p_subject_hash: `\\x${HASH}` },
+    });
   });
 
   it("never lets a TOTP check carry an email", async () => {
@@ -768,6 +791,80 @@ describe("kiosk RPCs", () => {
     ]);
   });
 
+  const board = {
+    organization_name: "Bakkerij",
+    site_name: "Centrum",
+    roster_view: "status",
+    people: [
+      {
+        employee_id: ID_A,
+        display_name: "Jan Demo",
+        initials: "JD",
+        has_pin: true,
+        state: "working",
+        events: null,
+      },
+    ],
+  };
+
+  it("maps a tablet's start screen", async () => {
+    const { client } = fakeClient({ data: board, error: null });
+    await expect(kioskBoard(client, { deviceSecret: SECRET })).resolves.toEqual({
+      organizationName: "Bakkerij",
+      siteName: "Centrum",
+      rosterView: "status",
+      people: [
+        {
+          employeeId: ID_A,
+          displayName: "Jan Demo",
+          initials: "JD",
+          hasPin: true,
+          state: "working",
+          events: null,
+        },
+      ],
+    });
+  });
+
+  it("refuses a start screen it does not understand", async () => {
+    const { client } = fakeClient({
+      data: { ...board, roster_view: "everything" },
+      error: null,
+    });
+    await expect(kioskBoard(client, { deviceSecret: SECRET })).rejects.toThrow();
+  });
+
+  const visit = (record: unknown) => [
+    {
+      ok: true,
+      error_code: null,
+      tries_left: null,
+      retry_after: null,
+      state: "off",
+      occurred_at: null,
+      record,
+    },
+  ];
+
+  it("gives the own record after the PIN only when the database sent it", async () => {
+    const input = { deviceSecret: SECRET, employeeId: ID_A, pin: "2580" };
+    const without = fakeClient({ data: visit(null), error: null });
+    await expect(kioskVisit(without.client, input)).resolves.toEqual({
+      result: { ok: true, state: "off", occurredAt: null },
+      record: null,
+    });
+    const events = [
+      { type: "clock_in", at: "2026-12-27T07:02:00+00:00", corrected: false },
+    ];
+    const withRecord = fakeClient({
+      data: visit({ week_start: "2026-12-20T23:00:00+00:00", events }),
+      error: null,
+    });
+    await expect(kioskVisit(withRecord.client, input)).resolves.toMatchObject({
+      record: { weekStart: "2026-12-20T23:00:00+00:00", events },
+    });
+  });
+
   it("maps a recorded kiosk event to the new state and server time", async () => {
     const { client } = fakeClient({
       data: [
@@ -960,6 +1057,12 @@ describe("offboarding and org settings", () => {
     const { client, calls } = fakeClient({ data: false, error: null });
     await expect(hasLeaverRecords(client)).resolves.toBe(false);
     expect(calls).toEqual([{ fn: "rpc_has_leaver_records", args: undefined }]);
+  });
+
+  it("reads the health of the jobs as one yes or no", async () => {
+    const { client, calls } = fakeClient({ data: false, error: null });
+    await expect(health(client)).resolves.toBe(false);
+    expect(calls).toEqual([{ fn: "rpc_health", args: undefined }]);
   });
 
   it("asks whether the caller is still privileged, and treats false as an answer", async () => {

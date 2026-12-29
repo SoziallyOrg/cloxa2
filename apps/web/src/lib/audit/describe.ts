@@ -32,6 +32,7 @@ export const ACTION_DESCRIPTIONS: Readonly<Record<string, CatalogKey>> = {
   "kiosk.created": "audit.action.kioskCreated",
   "kiosk.device_paused": "audit.action.kioskDevicePaused",
   "kiosk.device_unpaused": "audit.action.kioskDeviceUnpaused",
+  "kiosk.display_changed": "audit.action.kioskDisplayChanged",
   "kiosk.paired": "audit.action.kioskPaired",
   "kiosk.pairing_code_created": "audit.action.kioskPairingCodeCreated",
   "kiosk.pin_failed": "audit.action.kioskPinFailed",

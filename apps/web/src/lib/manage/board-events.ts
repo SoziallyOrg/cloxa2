@@ -6,8 +6,9 @@ import {
   type ClockEventType,
 } from "@cloxa/domain";
 
+import { openAtEnd, readToStop } from "@/lib/clock/read-to-stop";
 import { idGroups, mapWithLimit } from "@/lib/supabase/groups";
-import { allPages } from "@/lib/supabase/paginate";
+import { allPagesSince, PAGE_SIZE } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -90,6 +91,45 @@ export async function findOpenShiftRows(
 }
 
 /**
+ * For a period that is over: per person whose shift from before `startedBefore`
+ * is still open in `rows` (their events up to `until`), the events after it up
+ * to the stop.
+ */
+export async function loadRowsToStop(
+  supabase: Supabase,
+  organizationId: string,
+  rows: readonly BoardEventRow[],
+  { until, startedBefore }: { until: number; startedBefore: number },
+): Promise<BoardEventRow[]> {
+  const byEmployee = new Map<string, ClockEvent[]>();
+  for (const row of rows) {
+    const list = byEmployee.get(row.employee_id) ?? [];
+    list.push(toEvent(row));
+    byEmployee.set(row.employee_id, list);
+  }
+  const open = [...byEmployee].flatMap(([employeeId, events]) => {
+    const since = openAtEnd(events, startedBefore);
+    return since === null ? [] : [{ employeeId, events, since }];
+  });
+  const later = await mapWithLimit(open, PARALLEL, ({ employeeId, events, since }) =>
+    readToStop(events, since, toEvent, async (offset, size) => {
+      const { data, error } = await supabase
+        .from("clock_events")
+        .select(BOARD_EVENT_COLUMNS)
+        .eq("organization_id", organizationId)
+        .eq("employee_id", employeeId)
+        .gte("occurred_at", new Date(until).toISOString())
+        .order("occurred_at")
+        .order("id")
+        .range(offset, offset + size - 1);
+      if (error) throw new Error(`clock_events_unavailable:${error.code}`);
+      return data;
+    }),
+  );
+  return later.flat();
+}
+
+/**
  * Events for the Vandaag board: everything since `since` (all pages), plus,
  * for anyone who may have been clocked in before that, the events of the shift
  * that is still open. A shift left open on Friday is still "clocked in" on
@@ -113,22 +153,28 @@ export async function loadBoardEventRows(
     idGroups([...new Set(employeeIds)]),
     PARALLEL_GROUPS,
     (ids) =>
-      allPages<BoardEventRow>("clock_events", (from, to) => {
-        const query = supabase
-          .from("clock_events")
-          .select(BOARD_EVENT_COLUMNS)
-          .eq("organization_id", organizationId)
-          .in("employee_id", ids)
-          .gte("occurred_at", sinceIso);
-        return (
-          until === undefined
-            ? query
-            : query.lt("occurred_at", new Date(until).toISOString())
-        )
-          .order("occurred_at")
-          .order("id")
-          .range(from, to);
-      }),
+      allPagesSince<"occurred_at", BoardEventRow>(
+        "clock_events",
+        "occurred_at",
+        sinceIso,
+        (from, after) => {
+          const query = supabase
+            .from("clock_events")
+            .select(BOARD_EVENT_COLUMNS)
+            .eq("organization_id", organizationId)
+            .in("employee_id", ids)
+            .gte("occurred_at", from)
+            .or(after);
+          return (
+            until === undefined
+              ? query
+              : query.lt("occurred_at", new Date(until).toISOString())
+          )
+            .order("occurred_at")
+            .order("id")
+            .limit(PAGE_SIZE);
+        },
+      ),
   );
   // Back to one order over everybody, as a single read would give it.
   const windowRows = groups

@@ -35,7 +35,7 @@ export async function latestCode(
         if (!newest) return null;
         const message = await request.get(`${MAILPIT}/message/${newest.ID}`);
         const { Text } = (await message.json()) as { Text: string };
-        code = /\b(\d{6})\b/.exec(Text)?.[1] ?? null;
+        code = /\b(\d{6,8})\b/.exec(Text)?.[1] ?? null;
         return code;
       },
       { timeout: 20_000, message: "no code email arrived in Mailpit" },
@@ -75,8 +75,7 @@ export async function loginWithEmailCode(page: Page, address: string): Promise<v
 
 /**
  * Opens the newest invitation mail to `address` and signs in with its button.
- * A person who was only invited has no confirmed login yet, so Supabase sends
- * no sign-in code to them (signup is off): the invitation link is their way in.
+ * The other way in is `loginWithEmailCode`: an invited person can ask for a code.
  */
 export async function acceptInviteLink(page: Page, address: string): Promise<void> {
   let path: string | null = null;

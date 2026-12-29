@@ -163,9 +163,10 @@ test("manager fixes a forgotten clock-out and the employee sees it", async ({
     csvLinks.evaluateAll((links) =>
       links.map((link) => (link.getAttribute("href") ?? "").replace(/\/csv$/, "")),
     );
-  // The history streams in after the form: wait for its rows (or its empty state).
+  // The history streams in after the form: wait for its rows (or its empty state,
+  // which is there twice for a moment while it moves into place).
   await expect(
-    csvLinks.first().or(manager.getByText("Er zijn nog geen exports.")),
+    csvLinks.or(manager.getByText("Er zijn nog geen exports.")).first(),
   ).toBeAttached();
   const earlier = new Set(await exportBases());
   await manager.getByRole("radio", { name: "Deze maand" }).click();

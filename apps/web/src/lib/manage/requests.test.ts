@@ -259,6 +259,116 @@ describe("loadRequests, was and wordt of a decided request", () => {
   });
 });
 
+describe("loadRequests, an open question", () => {
+  // Brussels is UTC+1 in December 2026; the 7th is a Monday.
+  const pending = (overrides: Row) =>
+    request({ status: "pending", decided_at: null, decided_by: null, ...overrides });
+  const shift = [
+    event("in", "clock_in", "07:00"),
+    event("bs", "break_start", "11:00"),
+    event("be", "break_end", "11:30"),
+    event("out", "clock_out", "16:00"),
+  ];
+  async function open(row: Row, events: Row[], tables: Record<string, Row[]> = {}) {
+    const { client } = fakeSupabase({
+      correction_requests: [pending(row)],
+      clock_events: events,
+      ...tables,
+    });
+    return (await loadRequests(client, "org", "pending"))[0];
+  }
+
+  it("says that a whole shift goes, with its day and every time", async () => {
+    await expect(
+      open(
+        { kind: "remove", proposed: {}, target_event_ids: ["in", "bs", "be", "out"] },
+        shift,
+      ),
+    ).resolves.toMatchObject({
+      kindLabel: "Hele dienst verwijderen",
+      was: "08:00–17:00",
+      wordt: null,
+      removes:
+        "Dit verdwijnt op maandag 7 december: de hele dienst 08:00–17:00, met pauze 12:00–12:30.",
+      resultingShiftLabel: null,
+    });
+  });
+
+  it("says that a pause goes, and what is left of the shift", async () => {
+    await expect(
+      open({ kind: "remove", proposed: {}, target_event_ids: ["bs", "be"] }, shift),
+    ).resolves.toMatchObject({
+      kindLabel: "Pauze verwijderen",
+      was: "12:00–12:30",
+      removes: "Dit verdwijnt op maandag 7 december: de pauze 12:00–12:30.",
+      resultingShiftLabel: "08:00–17:00",
+    });
+  });
+
+  it("names a single press that goes", async () => {
+    await expect(
+      open({ kind: "remove", proposed: {}, target_event_ids: ["out"] }, shift),
+    ).resolves.toMatchObject({
+      was: "17:00",
+      removes: "Dit verdwijnt op maandag 7 december: Gestopt met werken om 17:00.",
+    });
+  });
+
+  it("shows a stop given three days late on the day of its shift", async () => {
+    const late = { ...event("out", "clock_out", "07:05") };
+    late["occurred_at"] = "2026-12-10T07:05:00+00:00";
+    await expect(
+      open(
+        {
+          proposed: {
+            events: [
+              { target_event_id: "out", occurred_at: "2026-12-07T16:00:00+00:00" },
+            ],
+          },
+        },
+        [event("in", "clock_in", "07:00"), late],
+      ),
+    ).resolves.toMatchObject({
+      dayKey: "2026-12-07",
+      was: "08:05 (do 10 dec)",
+      wordt: "17:00",
+      removes: null,
+      resultingShiftLabel: "08:00–17:00",
+    });
+  });
+
+  it("names the site only for a person with more than one", async () => {
+    const sites = [
+      { id: "gent", organization_id: "org", name: "Gent" },
+      { id: "aalst", organization_id: "org", name: "Aalst" },
+    ];
+    const works = (site_id: string) => ({
+      organization_id: "org",
+      employee_id: "anna",
+      site_id,
+    });
+    const row = {
+      kind: "add",
+      target_event_ids: [],
+      proposed: {
+        events: [
+          {
+            type: "clock_in",
+            occurred_at: "2026-12-07T07:00:00+00:00",
+            site_id: "gent",
+          },
+        ],
+      },
+    };
+    await expect(
+      open(row, [], { sites, site_assignments: [works("gent"), works("aalst")] }),
+    ).resolves.toMatchObject({ siteName: "Gent" });
+    await expect(
+      open(row, [], { sites, site_assignments: [works("gent")] }),
+    ).resolves.toMatchObject({ siteName: null });
+  });
+});
+
 describe("loadRequests for the people of a large site", () => {
   it("asks in groups and keeps one order and one limit", async () => {
     const people = Array.from({ length: 150 }, (_, at) => `p${at}`);

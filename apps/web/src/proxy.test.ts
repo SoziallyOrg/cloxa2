@@ -13,6 +13,7 @@ vi.mock("server-only", () => ({}));
 
 type Proxy = typeof import("./proxy").proxy;
 let proxy: Proxy;
+let matcher: readonly string[];
 
 beforeAll(async () => {
   vi.stubEnv("NODE_ENV", "production");
@@ -34,7 +35,9 @@ beforeAll(async () => {
     ).toString("base64"),
   );
   vi.stubEnv("EXPORT_SIGNING_KEY_ID", "test");
-  ({ proxy } = await import("./proxy"));
+  const loaded = await import("./proxy");
+  ({ proxy } = loaded);
+  ({ matcher } = loaded.config);
 });
 
 function nonceFrom(csp: string): string {
@@ -122,6 +125,18 @@ describe("isNoStorePath / applyNoStore", () => {
     const outside = applyNoStore({ headers: new Headers() }, "/privacy");
     expect(inside.headers.get("Cache-Control")).toBe("private, no-store");
     expect(outside.headers.get("Cache-Control")).toBeNull();
+  });
+});
+
+describe("matcher", () => {
+  it("leaves only the two health probes out, not what looks like them", () => {
+    const runs = (path: string) =>
+      matcher.some((pattern) => new RegExp(`^${pattern}$`).test(path));
+    expect(runs("/healthz")).toBe(false);
+    expect(runs("/healthz/diep")).toBe(false);
+    for (const path of ["/app", "/healthz/iets", "/healthz/diep/x", "/healthzdiep"]) {
+      expect(runs(path), path).toBe(true);
+    }
   });
 });
 

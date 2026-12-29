@@ -2,14 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import { kioskErrorView } from "./errors";
 import { ACTION_TIMEOUT_MS } from "./action-error";
+import type { KioskDay } from "./day";
 import {
   BUSY_RETURN_MS,
+  DONE_FORGOTTEN_RETURN_MS,
   DONE_RETURN_MS,
   firstName,
   IDLE_PHASE,
   INACTIVITY_RETURN_MS,
   kioskReducer,
   returnDelayMs,
+  type KioskClockType,
   type KioskEvent,
   type KioskPhase,
 } from "./machine";
@@ -34,12 +37,14 @@ describe("kiosk state machine", () => {
       employeeId: JAN.id,
       pin: "2580",
       state: "off",
+      day: null,
     });
     expect(action).toEqual({
       kind: "action",
       person: JAN,
       pin: "2580",
       state: "off",
+      day: null,
       busy: false,
       error: null,
     });
@@ -57,6 +62,7 @@ describe("kiosk state machine", () => {
       person: JAN,
       clockType: "clock_in",
       time: "08:02",
+      forgotten: false,
     });
     expect(returnDelayMs(done)).toBe(DONE_RETURN_MS);
 
@@ -65,11 +71,42 @@ describe("kiosk state machine", () => {
     expect(returnDelayMs(back)).toBeNull();
   });
 
+  it("gives time to read what to do after a forgotten stop, and only then", () => {
+    const day: KioskDay = {
+      since: 1,
+      startedAt: null,
+      stoppedAt: null,
+      breakMs: 0,
+      onBreak: false,
+      workedMs: 0,
+      weekMs: 0,
+      weekDays: 0,
+      notice: { kind: "forgotten", since: 1 },
+    };
+    const after = (clockType: KioskClockType) =>
+      run([
+        { type: "select", person: JAN },
+        { type: "submitPin" },
+        { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "working", day },
+        { type: "submitAction" },
+        { type: "clockOk", employeeId: JAN.id, clockType, time: "08:02" },
+      ]);
+    expect(after("clock_out")).toMatchObject({ kind: "done", forgotten: true });
+    expect(returnDelayMs(after("clock_out"))).toBe(DONE_FORGOTTEN_RETURN_MS);
+    expect(returnDelayMs(after("break_start"))).toBe(DONE_RETURN_MS);
+  });
+
   it("forgets the PIN when the action screen times out", () => {
     const action = run([
       { type: "select", person: JAN },
       { type: "submitPin" },
-      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "working" },
+      {
+        type: "statusOk",
+        employeeId: JAN.id,
+        pin: "2580",
+        state: "working",
+        day: null,
+      },
       { type: "timeout" },
     ]);
     expect(action).toEqual(IDLE_PHASE);
@@ -91,7 +128,7 @@ describe("kiosk state machine", () => {
     const phase = run([
       { type: "select", person: JAN },
       { type: "submitPin" },
-      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off" },
+      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off", day: null },
       { type: "submitAction" },
       { type: "failed", employeeId: JAN.id, error: locked },
     ]);
@@ -103,7 +140,7 @@ describe("kiosk state machine", () => {
     const phase = run([
       { type: "select", person: JAN },
       { type: "submitPin" },
-      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off" },
+      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off", day: null },
       { type: "submitAction" },
       { type: "failed", employeeId: JAN.id, error },
     ]);
@@ -143,7 +180,7 @@ describe("kiosk state machine", () => {
 
     const clocking = run(
       [
-        { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off" },
+        { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off", day: null },
         { type: "submitAction" },
       ],
       checking,
@@ -158,7 +195,7 @@ describe("kiosk state machine", () => {
     const phase = run([
       { type: "select", person: JAN },
       { type: "submitPin" },
-      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off" },
+      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off", day: null },
       { type: "submitAction" },
       { type: "failed", employeeId: JAN.id, error: network },
     ]);
@@ -172,7 +209,7 @@ describe("kiosk state machine", () => {
     const timedOut = run([
       { type: "select", person: JAN },
       { type: "submitPin" },
-      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off" },
+      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off", day: null },
       { type: "submitAction" },
       { type: "timeout" },
     ]);
@@ -201,6 +238,7 @@ describe("kiosk state machine", () => {
         employeeId: JAN.id,
         pin: "2580",
         state: "working",
+        day: null,
       }),
     ).toBe(elsChecking);
     expect(
@@ -216,7 +254,7 @@ describe("kiosk state machine", () => {
     const action = run([
       { type: "select", person: JAN },
       { type: "submitPin" },
-      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off" },
+      { type: "statusOk", employeeId: JAN.id, pin: "2580", state: "off", day: null },
     ]);
     expect(
       kioskReducer(action, {

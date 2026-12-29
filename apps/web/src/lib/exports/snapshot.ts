@@ -115,7 +115,9 @@ function toExportShift(
   legacyTouched: readonly number[] | null,
   linked: readonly string[],
 ): ExportShiftV2 {
-  const referenceEnd = shift.start + shift.grossMs;
+  const lastBreak = shift.breaks.at(-1);
+  // The stop, else the last event of the open shift.
+  const referenceEnd = shift.end ?? lastBreak?.end ?? lastBreak?.start ?? shift.start;
   const edited =
     shift.edited ||
     (legacyTouched === null
@@ -130,9 +132,10 @@ function toExportShift(
     end_utc: shift.end === null ? null : new Date(shift.end).toISOString(),
     start_local: brusselsIsoLocal(shift.start),
     end_local: shift.end === null ? null : brusselsIsoLocal(shift.end),
-    break_ms: shift.breakMs,
-    gross_ms: shift.grossMs,
-    net_ms: shift.netMs,
+    // Nothing to count before the stop (ADR 020).
+    break_ms: shift.open ? null : shift.breakMs,
+    gross_ms: shift.open ? null : shift.grossMs,
+    net_ms: shift.open ? null : shift.netMs,
     edited,
     open: shift.open,
     overnight: shift.overnight,
@@ -331,10 +334,12 @@ export function buildExportContent(input: SnapshotInput): ExportContent {
     for (const day of [...days.keys()].sort(compare)) {
       const entry = days.get(day);
       if (entry === undefined) continue;
-      // v1 (self exports, never site-filtered) keeps its int-only shape.
+      // v1 (self exports, never site-filtered) always has the plan.
       const comparable = !withCorrections || !workedElsewhere.has(day);
       const planned = comparable ? entry.planned : [];
       const deviation = deviationFromSchedule(entry.shifts, planned);
+      // A shift still open: the day would show a shortfall that is not there.
+      const complete = !entry.shifts.some((shift) => shift.open);
       if (entry.shifts.length === 0 && deviation.plannedMs === 0) continue;
       const rowModules =
         modules === null
@@ -355,7 +360,7 @@ export function buildExportContent(input: SnapshotInput): ExportContent {
         shifts: entry.exportShifts,
         planned_ms: comparable ? deviation.plannedMs : null,
         worked_net_ms: deviation.workedNetMs,
-        deviation_ms: comparable ? deviation.deltaMs : null,
+        deviation_ms: comparable && complete ? deviation.deltaMs : null,
         edited: entry.exportShifts.some((shift) => shift.edited),
         ...(rowModules === null ? {} : { modules: rowModules }),
       });
@@ -383,12 +388,10 @@ export function buildExportContent(input: SnapshotInput): ExportContent {
       format_version: EXPORT_FORMAT_V1,
       ...header,
       rows: rows.map((row): ExportRow => {
-        const { planned_ms, deviation_ms } = row;
+        const { planned_ms } = row;
         // Unreachable: `comparable` is always true without corrections.
-        if (planned_ms === null || deviation_ms === null) {
-          throw new Error("a v1 row always carries the plan");
-        }
-        return { ...row, planned_ms, deviation_ms, shifts: row.shifts.map(toV1Shift) };
+        if (planned_ms === null) throw new Error("a v1 row always carries the plan");
+        return { ...row, planned_ms, shifts: row.shifts.map(toV1Shift) };
       }),
     };
   }

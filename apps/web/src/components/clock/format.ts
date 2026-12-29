@@ -4,15 +4,16 @@
  */
 import { t } from "@cloxa/i18n";
 
-import type { ShiftState } from "@cloxa/domain";
+import { clockSpanMs, type ShiftState } from "@cloxa/domain";
 import type { StatusTone } from "../ui/StatusLine";
 
 /**
- * "3 u 12 min", "8 u" (no zero minutes) or "30 min" (no zero hours), floored
- * to the minute, never negative. A zero duration reads as "0 min", not "".
+ * "3 u 12 min", "8 u" (no zero minutes) or "30 min" (no zero hours), never
+ * negative. A zero duration reads as "0 min", not "". Worked time is already in
+ * whole minutes (`@cloxa/domain`); only other durations (a delay) lose seconds here.
  */
-export function formatElapsed(sinceMs: number, nowMs: number): string {
-  const totalMinutes = Math.max(0, Math.floor((nowMs - sinceMs) / 60_000));
+export function formatDurationMs(durationMs: number): string {
+  const totalMinutes = Math.max(0, Math.floor(durationMs / 60_000));
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
 
@@ -27,9 +28,9 @@ export function formatElapsed(sinceMs: number, nowMs: number): string {
   return `${minutes} ${t("status.elapsedMinutes")}`;
 }
 
-/** Same style as `formatElapsed`, for a closed duration. */
-export function formatDurationMs(durationMs: number): string {
-  return formatElapsed(0, durationMs);
+/** The time between two clock times as they are shown, in the same style. */
+export function formatElapsed(sinceMs: number, nowMs: number): string {
+  return formatDurationMs(clockSpanMs(sinceMs, nowMs));
 }
 
 /** Colour tone for the big status indicator. */

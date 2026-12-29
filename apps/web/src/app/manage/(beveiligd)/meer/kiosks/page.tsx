@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 import { Tablet } from "lucide-react";
 
+import { KIOSK_ROSTER_VIEWS } from "@cloxa/db";
 import { formatBrusselsDate, formatBrusselsTime, t } from "@cloxa/i18n";
 
+import type { KioskDisplay } from "@/components/manage/KioskDisplayPanel";
 import { KioskRow, KioskTableRow, NewKiosk } from "@/components/manage/KioskSheets";
 import { DataHead, DataTable, Th } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -27,9 +29,13 @@ import {
   createKioskAction,
   newPairingCodeAction,
   revokeKioskAction,
+  setKioskDisplayAction,
   unpauseKioskAction,
 } from "./actions";
 import { shownDevices } from "./filter";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("manageKiosks.heading");
 
 /** Location (an id) and status. "In gebruik" is the default: no value in the URL. */
 const KIOSKS_SPEC = {
@@ -44,6 +50,17 @@ interface DeviceRow {
   status: string;
   last_seen_at: string | null;
   paused_until: string | null;
+  roster_view: string;
+  show_own_hours: boolean;
+}
+
+function displayOf(device: DeviceRow): KioskDisplay {
+  return {
+    // A CHECK in the database allows no other value; an unknown one shows the least.
+    rosterView:
+      KIOSK_ROSTER_VIEWS.find((view) => view === device.roster_view) ?? "names",
+    showOwnHours: device.show_own_hours,
+  };
 }
 
 function isPaused(device: DeviceRow, now: number): boolean {
@@ -96,7 +113,9 @@ export default async function ManageKiosksPage({
     // Never `*`: secret_hash is not granted, and must never be asked for.
     supabase
       .from("kiosk_devices")
-      .select("id, site_id, name, status, last_seen_at, paused_until")
+      .select(
+        "id, site_id, name, status, last_seen_at, paused_until, roster_view, show_own_hours",
+      )
       .eq("organization_id", organizationId)
       .order("created_at"),
   ]);
@@ -227,6 +246,8 @@ export default async function ManageKiosksPage({
                               active={device.status === "active"}
                               siteActive={site.active}
                               paused={isPaused(device, now)}
+                              display={displayOf(device)}
+                              displayAction={setKioskDisplayAction}
                               pairUrl={pairUrl}
                               newCodeAction={newPairingCodeAction}
                               unpauseAction={unpauseKioskAction}
@@ -250,6 +271,8 @@ export default async function ManageKiosksPage({
                             active={device.status === "active"}
                             siteActive={site.active}
                             paused={isPaused(device, now)}
+                            display={displayOf(device)}
+                            displayAction={setKioskDisplayAction}
                             pairUrl={pairUrl}
                             newCodeAction={newPairingCodeAction}
                             unpauseAction={unpauseKioskAction}

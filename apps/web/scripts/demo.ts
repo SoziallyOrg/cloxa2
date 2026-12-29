@@ -10,7 +10,8 @@
  *
  * Needs NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY and SUPABASE_DB_URL (the
  * database itself, because the past cannot be clocked through the app). It refuses a
- * database that holds any other organization. Keys and addresses are never printed.
+ * database that holds any other organization or is not marked as a preview
+ * (docs/preview.md). Keys and addresses are never printed.
  *
  * Runs on Node's built-in TypeScript support: erasable syntax only.
  */
@@ -236,7 +237,11 @@ async function ensureQuestion(place: Place, employeeId: string, userId: string) 
 
 async function main(): Promise<void> {
   const names = await sql<{ name: string }[]>`select name from public.organizations`;
+  const [database] = await sql<{ mark: string | null }[]>`
+    select shobj_description(oid, 'pg_database') as mark
+    from pg_database where datname = current_database()`;
   const refusal = demoRefusal({
+    mark: database?.mark ?? null,
     apiHost: new URL(url).hostname,
     databaseHost: databaseUrl.hostname,
     databaseUser: decodeURIComponent(databaseUrl.username),

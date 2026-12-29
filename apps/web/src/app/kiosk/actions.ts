@@ -4,8 +4,10 @@ import type { Route } from "next";
 import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 
-import { kioskClock, kioskStatus, type KioskResult } from "@cloxa/db";
+import { kioskClock, kioskVisit, type KioskResult } from "@cloxa/db";
 
+import { nowMs } from "@/lib/clock/now";
+import { ownDay, type KioskDay } from "@/lib/kiosk/day";
 import { kioskFailureCode } from "@/lib/kiosk/errors";
 import { clearKioskSecret, readKioskSecret } from "@/lib/kiosk/device-cookie";
 import { createAnonClient } from "@/lib/supabase/server";
@@ -18,7 +20,10 @@ import { createAnonClient } from "@/lib/supabase/server";
  */
 export type KioskActionResult = KioskResult;
 
-const refused = (error: string): KioskActionResult => ({
+/** The PIN check's answer, with the person's own day when this tablet shows it. */
+export type KioskVisitResult = KioskActionResult & { readonly day?: KioskDay | null };
+
+const refused = (error: string): Extract<KioskActionResult, { ok: false }> => ({
   ok: false,
   error,
   triesLeft: null,
@@ -35,13 +40,13 @@ const clockInput = statusInput.extend({
   idempotencyKey: z.uuid(),
 });
 
-async function withDevice(
-  call: (deviceSecret: string) => Promise<KioskActionResult>,
-): Promise<KioskActionResult> {
+async function withDevice<R extends KioskActionResult>(
+  call: (deviceSecret: string) => Promise<R>,
+): Promise<R | Extract<KioskActionResult, { ok: false }>> {
   const deviceSecret = await readKioskSecret();
   if (deviceSecret === null) return refused("device_unknown");
 
-  let result: KioskActionResult;
+  let result: R;
   try {
     result = await call(deviceSecret);
   } catch (error) {
@@ -52,15 +57,20 @@ async function withDevice(
   return result;
 }
 
-export async function kioskStatusAction(input: {
+export async function kioskVisitAction(input: {
   employeeId: string;
   pin: string;
-}): Promise<KioskActionResult> {
+}): Promise<KioskVisitResult> {
   const parsed = statusInput.safeParse(input);
   if (!parsed.success) return refused("pin_invalid");
-  return withDevice((deviceSecret) =>
-    kioskStatus(createAnonClient(), { deviceSecret, ...parsed.data }),
-  );
+  return withDevice<KioskVisitResult>(async (deviceSecret) => {
+    const { result, record } = await kioskVisit(createAnonClient(), {
+      deviceSecret,
+      ...parsed.data,
+    });
+    if (!result.ok || record === null) return result;
+    return { ...result, day: ownDay(record, result.state, nowMs()) };
+  });
 }
 
 export async function kioskClockAction(input: {

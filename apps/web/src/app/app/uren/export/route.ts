@@ -1,4 +1,4 @@
-import { recordSelfExport } from "@cloxa/db";
+import { recordSelfExport, RpcError } from "@cloxa/db";
 import { t } from "@cloxa/i18n";
 
 import { getAuthContext } from "@/lib/auth/context";
@@ -8,10 +8,14 @@ import { downloadHeaders, selfExportFilename } from "@/lib/exports/download";
 import { loadSnapshotInput } from "@/lib/exports/load";
 import { selfExportRequest } from "@/lib/exports/route-decisions";
 import { buildExportContent } from "@/lib/exports/snapshot";
+import { LONG_CALL_TIMEOUT_MS } from "@/lib/supabase/fetch";
 import { createClient } from "@/lib/supabase/server";
 
-function refuse(status: number): Response {
-  return new Response(t("exports.downloadDenied"), {
+function refuse(
+  status: number,
+  message: string = t("exports.downloadDenied"),
+): Response {
+  return new Response(message, {
     status,
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
@@ -38,12 +42,19 @@ export async function GET(request: Request): Promise<Response> {
   if (!selfRequest.ok) return refuse(selfRequest.status);
 
   const { month, period } = selfRequest;
-  const supabase = await createClient();
-  await recordSelfExport(supabase, {
-    employeeId: context.employeeId,
-    periodFrom: period.from,
-    periodTo: period.to,
-  });
+  const supabase = await createClient({ timeoutMs: LONG_CALL_TIMEOUT_MS });
+  try {
+    await recordSelfExport(supabase, {
+      employeeId: context.employeeId,
+      periodFrom: period.from,
+      periodTo: period.to,
+    });
+  } catch (error) {
+    if (error instanceof RpcError && error.message === "export_rate_limited") {
+      return refuse(429, t("exports.selfRateLimited"));
+    }
+    throw error;
+  }
 
   const source = await loadSnapshotInput(supabase, {
     organizationId: context.membership.organizationId,

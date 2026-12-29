@@ -6,7 +6,9 @@ import {
   hostConfirmationMatches,
   isLoopbackHost,
   needsHostConfirmation,
+  ownerMailReport,
   parseOpsArgs,
+  resendOwnerRefusal,
   targetHost,
 } from "./ops-lib.ts";
 
@@ -88,6 +90,17 @@ describe("parseOpsArgs", () => {
       ok: true,
       command: { kind: "forget-request", id: ID, confirm: true, envFile: "prod.env" },
     });
+  });
+
+  it("reads resend-owner, which needs an organization id and --confirm", () => {
+    const parsed = parseOpsArgs(["resend-owner", ID.toUpperCase()]);
+    expect(parsed).toEqual({
+      ok: true,
+      command: { kind: "resend-owner", id: ID, confirm: false, envFile: null },
+    });
+    expect(parsed.ok && confirmRefusal(parsed.command)).toContain("--confirm");
+    expect(parseOpsArgs(["resend-owner", "eigenaar@example.test"]).ok).toBe(false);
+    expect(parseOpsArgs(["resend-owner", ID, "--name", "Zon"]).ok).toBe(false);
   });
 
   it("reads reject and --env-file", () => {
@@ -323,5 +336,29 @@ describe("confirmation guards", () => {
     expect(hostConfirmationMatches("", url)).toBe(false);
     expect(hostConfirmationMatches("abcd1234.supabase.com", url)).toBe(false);
     expect(hostConfirmationMatches("anything", "niet een url")).toBe(false);
+  });
+});
+
+describe("resendOwnerRefusal", () => {
+  const owner = { closed_at: null, last_sign_in_at: null };
+
+  it("allows only an owner who never logged in, of an open organization", () => {
+    expect(resendOwnerRefusal(owner)).toBeNull();
+    expect(resendOwnerRefusal(undefined)).toContain("Geen organisatie");
+    expect(
+      resendOwnerRefusal({ ...owner, last_sign_in_at: "2026-12-01T08:00:00Z" }),
+    ).toContain("al eens ingelogd");
+    expect(
+      resendOwnerRefusal({ ...owner, closed_at: "2026-12-01T08:00:00Z" }),
+    ).toContain("gesloten");
+  });
+});
+
+describe("ownerMailReport", () => {
+  it("never says a mail went out when it did not", () => {
+    expect(ownerMailReport(null, ID)).toContain("verstuurd");
+    const failed = ownerMailReport("over_email_send_rate_limit", ID);
+    expect(failed).toContain("NIET verstuurd (over_email_send_rate_limit)");
+    expect(failed).toContain(`resend-owner ${ID} --confirm`);
   });
 });

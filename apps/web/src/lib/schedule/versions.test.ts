@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { classifyScheduleVersions, pickEditorBase } from "./versions";
+import {
+  classifyScheduleVersions,
+  daysWithChange,
+  nextWeeklyStart,
+  pickEditorBase,
+  weeklyVersions,
+} from "./versions";
 
 const TODAY = "2026-12-11";
 const v = (valid_from: string, version: number) => ({ valid_from, version });
@@ -72,5 +78,41 @@ describe("classifyScheduleVersions", () => {
       TODAY,
     );
     expect(result.map((row) => row.status)).toEqual(["planned", "replaced"]);
+  });
+});
+
+describe("one-day changes", () => {
+  const rows = [
+    { ...v("2026-01-01", 1), day_change: false },
+    // A day off next week.
+    { ...v("2026-12-16", 2), day_change: true },
+  ];
+
+  it("does not announce a future day off as a new schedule", () => {
+    const result = pickEditorBase(weeklyVersions(rows), TODAY, "2026-12-14");
+    expect(result.plannedFrom).toBeNull();
+    expect(result.base).toMatchObject(v("2026-01-01", 1));
+  });
+
+  it("names the days that keep their own arrangement once, in order", () => {
+    expect(
+      daysWithChange(rows, [
+        { date: "2026-12-24", blocks: [] },
+        { date: "2026-12-16", blocks: [] },
+      ]),
+    ).toEqual(["2026-12-16", "2026-12-24"]);
+  });
+});
+
+describe("nextWeeklyStart", () => {
+  const starts = ["2027-01-04", "2026-06-01", "2026-12-01"];
+
+  it("finds the schedule that takes over, planned or already in force", () => {
+    expect(nextWeeklyStart(starts, "2026-12-14")).toBe("2027-01-04");
+    expect(nextWeeklyStart(starts, "2026-11-01")).toBe("2026-12-01");
+  });
+
+  it("is null when nothing later exists, or only one from the same day", () => {
+    expect(nextWeeklyStart(starts, "2027-01-04")).toBeNull();
   });
 });

@@ -14,8 +14,13 @@ import {
   type InviteMemberInput,
 } from "@cloxa/db";
 
+import { INVITATION_MAIL_OPTIONS } from "@/lib/auth/invitation-mail";
 import { requestClientIp } from "@/lib/auth/limiter";
-import { authErrorCode, isEmailSendRateLimited } from "@/lib/auth/supabase-errors";
+import {
+  authErrorCode,
+  isAuthRateLimited,
+  type AuthErrorLike,
+} from "@/lib/auth/supabase-errors";
 import { reportOpsFailure } from "@/lib/monitoring/report";
 import { createOtpSender, createServiceClient } from "@/lib/supabase/server";
 
@@ -25,25 +30,27 @@ export interface SendInviteResult {
   readonly invitationId: string;
 }
 
+type ServiceClient = ReturnType<typeof createServiceClient>;
+
 /**
- * The login mail (code and button) for an e-mail that already has a login. Sent
- * with the publishable key like the login page does, so it works on any device
- * and needs no extra mail setup. The invitation waits for them after signing in.
+ * The invitation mail: a login mail (button) that says it is an invitation. Sent
+ * with the publishable key like the login page does, so it works on any device.
+ * The same mail for a new person and for someone who already has a login; the
+ * invitation waits for them after signing in.
  */
-async function sendSignInMail(email: string): Promise<void> {
+async function sendInvitationMail(email: string): Promise<void> {
   const { error } = await createOtpSender(await requestClientIp()).auth.signInWithOtp({
     email,
-    options: { shouldCreateUser: false },
+    options: INVITATION_MAIL_OPTIONS,
   });
   if (error) throw error;
 }
 
 /** A failed mail step as an InviteDeliveryError that keeps the error code (never the message). */
 function toDeliveryError(error: unknown): InviteDeliveryError {
-  const authError = (typeof error === "object" && error !== null ? error : {}) as {
-    code?: unknown;
-    status?: unknown;
-  };
+  const authError = (
+    typeof error === "object" && error !== null ? error : {}
+  ) as AuthErrorLike;
   const code =
     authError.code !== undefined || authError.status !== undefined
       ? authErrorCode(authError)
@@ -51,9 +58,71 @@ function toDeliveryError(error: unknown): InviteDeliveryError {
         ? error.message
         : "unknown";
   return new InviteDeliveryError(
-    isEmailSendRateLimited(authError) ? "mail_rate_limited" : "failed",
+    isAuthRateLimited(authError) ? "mail_rate_limited" : "failed",
     code,
   );
+}
+
+/**
+ * Mails and links a login this call just made. When nothing went out, or the
+ * database refuses the link, the login goes again: a mistyped address leaves
+ * nothing behind. (The database refuses to delete a login that did get linked.)
+ * At Supabase's mail limit the login stays and is linked: the invitation stays
+ * open, and the person can already ask for a code on the login page.
+ */
+async function deliverToNewLogin(
+  service: ServiceClient,
+  invitationId: string,
+  email: string,
+  userId: string,
+): Promise<void> {
+  let limited: unknown = null;
+  try {
+    try {
+      await sendInvitationMail(email);
+    } catch (error) {
+      if (!isAuthRateLimited(error as AuthErrorLike)) throw error;
+      limited = error;
+    }
+    await linkInvitedUser(service, { invitationId, userId });
+  } catch (error) {
+    await removeNewLogin(service, userId);
+    throw error;
+  }
+  if (limited !== null) throw limited;
+}
+
+/** Reported when it fails: no invitation points at that login, so nothing else finds it. */
+async function removeNewLogin(service: ServiceClient, userId: string): Promise<void> {
+  let failure: AuthErrorLike | null;
+  try {
+    failure = (await service.auth.admin.deleteUser(userId)).error;
+  } catch (error) {
+    failure = error as AuthErrorLike;
+  }
+  if (!failure) return;
+  const code = failure.code ?? "delete_login_failed";
+  console.error("invite_login_left_behind", code);
+  void reportOpsFailure("invite_delivery", code);
+}
+
+/**
+ * Supabase sends no login code to an unconfirmed login while sign-ups are off. Only
+ * someone who was invited by an earlier release and never came in has one: confirm it.
+ * This gives nobody access, a code from that mailbox is still the only way in.
+ * A login that was confirmed before is not changed.
+ */
+async function ensureCanAskForCode(
+  service: ServiceClient,
+  userId: string,
+): Promise<void> {
+  const { data, error } = await service.auth.admin.getUserById(userId);
+  if (error) throw error;
+  if (data.user.email_confirmed_at) return;
+  const { error: confirmError } = await service.auth.admin.updateUserById(userId, {
+    email_confirm: true,
+  });
+  if (confirmError) throw confirmError;
 }
 
 /**
@@ -63,25 +132,35 @@ function toDeliveryError(error: unknown): InviteDeliveryError {
  * through the invitation (`rpc_invited_auth_user_id`), never by listing users.
  * Linking is idempotent, so a resend repeats the same steps.
  *
+ * A new login is made as confirmed, without a password, so that the person can ask
+ * for a fresh code on the login page for as long as the invitation is open. (The link
+ * of Supabase's own invite dies after 10 minutes, and an unconfirmed login never gets
+ * a code.) The address is proven by using a code or button sent to it: until then
+ * there is no session, and nothing can be read or accepted.
+ *
  * Failures of the mail steps become an `InviteDeliveryError`; a refusal of the
  * database stays an `RpcError`.
  */
 async function deliverInvite(invitationId: string, email: string): Promise<void> {
   const service = createServiceClient();
   try {
-    const { data, error } = await service.auth.admin.inviteUserByEmail(email);
+    const { data, error } = await service.auth.admin.createUser({
+      email,
+      email_confirm: true,
+    });
     if (!error && data.user) {
-      await linkInvitedUser(service, { invitationId, userId: data.user.id });
+      await deliverToNewLogin(service, invitationId, email, data.user.id);
       return;
     }
     if (error?.code !== "email_exists") {
-      throw error ?? new Error("invite_user_by_email_failed");
+      throw error ?? new Error("create_user_failed");
     }
 
     const userId = await invitedAuthUserId(service, { invitationId });
     if (userId === null) throw new Error("invited_user_not_found");
     await linkInvitedUser(service, { invitationId, userId });
-    await sendSignInMail(email);
+    await ensureCanAskForCode(service, userId);
+    await sendInvitationMail(email);
   } catch (error) {
     if (error instanceof RpcError) throw error;
     const failure = toDeliveryError(error);
@@ -96,7 +175,7 @@ async function deliverInvite(invitationId: string, email: string): Promise<void>
  * behalf, and only after `rpc_invite_member` (the caller's own, RLS-scoped
  * session) already succeeded. On email failure the invitation is revoked,
  * so a caller never sees a dangling "uitgenodigd" row with no email sent.
- * Except when Supabase's hourly mail limit is reached: the invitation stays
+ * Except when one of Supabase's mail limits is reached: the invitation stays
  * open and the message says to use "Opnieuw versturen" later, so nothing has
  * to be typed again.
  */

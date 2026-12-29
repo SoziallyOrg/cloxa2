@@ -23,7 +23,8 @@ import { PageContent } from "@/components/ui/PageContent";
 import { WeekPager } from "@/components/ui/WeekPager";
 import { requireEmployeeArea } from "@/lib/auth/context";
 import { previewHold } from "@/lib/preview";
-import { clockEventFromRow } from "@/lib/modules/events";
+import { openAtEnd, readToStop } from "@/lib/clock/read-to-stop";
+import { CLOCK_EVENT_COLUMNS, clockEventFromRow } from "@/lib/modules/events";
 import { loadEnabledModules, loadModuleData, loadYearFacts } from "@/lib/modules/load";
 import { viewModule } from "@/lib/modules/message";
 import { nowMs } from "@/lib/clock/now";
@@ -36,6 +37,9 @@ import {
   weekRangeLabel,
 } from "@/lib/schedule/week-range";
 import { createClient } from "@/lib/supabase/server";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("hours.heading");
 
 type EmployeeArea = Awaited<ReturnType<typeof requireEmployeeArea>>;
 
@@ -59,7 +63,7 @@ async function moduleViews(
   const applicable = modulesFor(enabled, employee.data?.statute ?? "other");
   if (applicable.length === 0) return [];
   const [facts, data] = await Promise.all([
-    loadYearFacts(supabase, context.employeeId, now),
+    loadYearFacts(supabase, context.membership.organizationId, context.employeeId, now),
     loadModuleData(supabase, context.employeeId),
   ]);
   return applicable.map(({ module, config }) =>
@@ -89,28 +93,26 @@ export default async function HoursPage({
   const isCurrent = mondayKey === currentMonday;
 
   const supabase = await createClient();
+  const windowEnd = brusselsLocalToInstant(addDays(mondayKey, 8), "00:00").getTime();
   const thisWeek = thisWeekRange(todayKey);
   const nextWeek = nextWeekRange(todayKey);
   // Events, the plan and the module counters (ADR 008, current week only) are
   // independent: one round of reads. The counters are awaited too: they stand
   // above the days and would push them down if they arrived later.
-  const [{ data: eventRows, error }, planRows, views] = await Promise.all([
+  const [{ data: windowRows, error }, planRows, views] = await Promise.all([
     // A day's buffer on both sides: a night shift from the Sunday before still
-    // derives right, and a Sunday-night shift keeps its Monday clock-out.
+    // derives right, and a Sunday-night shift keeps its Monday clock-out. A stop
+    // that came even later is read after this (`readToStop`).
     supabase
       .from("clock_events")
-      .select(
-        "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline, work_location, server_at, client_captured_at",
-      )
+      .select(CLOCK_EVENT_COLUMNS)
+      .eq("organization_id", context.membership.organizationId)
       .eq("employee_id", context.employeeId)
       .gte(
         "occurred_at",
         brusselsLocalToInstant(addDays(mondayKey, -1), "00:00").toISOString(),
       )
-      .lt(
-        "occurred_at",
-        brusselsLocalToInstant(addDays(mondayKey, 8), "00:00").toISOString(),
-      )
+      .lt("occurred_at", new Date(windowEnd).toISOString())
       .order("occurred_at"),
     Promise.all(
       planRanges(mondayKey, todayKey).map((range) =>
@@ -121,6 +123,39 @@ export default async function HoursPage({
   ]);
   if (error) throw new Error(`clock_events_unavailable:${error.code}`);
   const scheduleRows = planRows.flat();
+  const windowEvents = windowRows.map(clockEventFromRow);
+  const openSince =
+    windowEnd < now
+      ? openAtEnd(
+          windowEvents,
+          brusselsLocalToInstant(addDays(mondayKey, 7), "00:00").getTime(),
+        )
+      : null;
+  const eventRows =
+    openSince === null
+      ? windowRows
+      : [
+          ...windowRows,
+          ...(await readToStop(
+            windowEvents,
+            openSince,
+            clockEventFromRow,
+            async (offset, size) => {
+              const later = await supabase
+                .from("clock_events")
+                .select(CLOCK_EVENT_COLUMNS)
+                .eq("employee_id", context.employeeId)
+                .gte("occurred_at", new Date(windowEnd).toISOString())
+                .order("occurred_at")
+                .order("id")
+                .range(offset, offset + size - 1);
+              if (later.error) {
+                throw new Error(`clock_events_unavailable:${later.error.code}`);
+              }
+              return later.data;
+            },
+          )),
+        ];
 
   const shifts = deriveShifts(effectiveEvents(eventRows.map(clockEventFromRow)));
   const thisWeekRows = scheduleRows.filter(
@@ -143,6 +178,7 @@ export default async function HoursPage({
       : await supabase
           .from("correction_requests")
           .select("id, reason, created_at")
+          .eq("organization_id", context.membership.organizationId)
           .eq("employee_id", context.employeeId)
           .eq("origin", "manager")
           .in("id", correctionIds);

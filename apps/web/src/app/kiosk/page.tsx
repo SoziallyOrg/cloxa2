@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import type { ReactNode } from "react";
 
-import { kioskRoster, type KioskRosterEntry } from "@cloxa/db";
+import { kioskBoard, type KioskBoard } from "@cloxa/db";
 import { t } from "@cloxa/i18n";
 
 import { KioskShell } from "@/components/kiosk/KioskShell";
@@ -10,6 +10,8 @@ import { KioskScreen } from "@/components/kiosk/KioskScreen";
 import { AutoRefresh } from "@/components/manage/AutoRefresh";
 import { Button, buttonClassName } from "@/components/ui/Button";
 import { Heading } from "@/components/ui/Heading";
+import { nowMs } from "@/lib/clock/now";
+import { tileTime } from "@/lib/kiosk/day";
 import { readKioskSecret } from "@/lib/kiosk/device-cookie";
 import { kioskFailureCode } from "@/lib/kiosk/errors";
 import { createAnonClient } from "@/lib/supabase/server";
@@ -60,9 +62,9 @@ export default async function KioskPage() {
     );
   }
 
-  let roster: KioskRosterEntry[];
+  let board: KioskBoard;
   try {
-    roster = await kioskRoster(createAnonClient(), { deviceSecret });
+    board = await kioskBoard(createAnonClient(), { deviceSecret });
   } catch (error) {
     const code = kioskFailureCode(error);
     if (code === "device_unknown") {
@@ -95,14 +97,21 @@ export default async function KioskPage() {
     throw error;
   }
 
+  const now = nowMs();
   return (
     <main className="min-h-screen">
       <KioskScreen
-        employees={roster.map((entry) => ({
-          id: entry.employeeId,
-          name: entry.displayName,
-          initials: entry.initials,
-          hasPin: entry.hasPin,
+        place={{
+          organizationName: board.organizationName,
+          siteName: board.siteName,
+        }}
+        serverNow={now}
+        employees={board.people.map((person) => ({
+          id: person.employeeId,
+          name: person.displayName,
+          hasPin: person.hasPin,
+          state: person.state,
+          time: tileTime(person.events, now),
         }))}
       />
     </main>

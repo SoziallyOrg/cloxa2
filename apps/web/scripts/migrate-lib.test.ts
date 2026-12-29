@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { migrationPlan } from "./migrate-lib.ts";
+import { migrationPlan, missingJobs } from "./migrate-lib.ts";
 
 const FILES = [
   ".gitkeep",
@@ -43,5 +43,15 @@ describe("migrationPlan", () => {
     expect(migrationPlan(["20260101000000_a.sql", "20260101000000_z.sql"], []).ok).toBe(
       false,
     );
+  });
+});
+
+describe("missingJobs", () => {
+  it("names the jobs the database misses, and nothing about another error", () => {
+    expect(
+      missingJobs(new Error("jobs_missing: cloxa-integrity, cloxa-retention")),
+    ).toContain("cloxa-integrity, cloxa-retention");
+    expect(missingJobs(new Error("password authentication failed"))).toBeNull();
+    expect(missingJobs("jobs_missing: x")).toBeNull();
   });
 });

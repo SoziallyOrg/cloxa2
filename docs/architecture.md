@@ -35,7 +35,12 @@ timezones must be names from `pg_timezone_names` (enforced by a trigger).
 
 - **Employee:** sees own `employees` row and own events.
 - **Manager:** sees employees and events of assigned sites.
-- **Admin and owner:** see the whole org.
+- **Admin and owner:** see the whole org, and only they read `audit_log`.
+
+The policies compare ids with `private.visible_employee_ids()` and
+`private.admin_organization_ids()`, computed once per query. The first gives the same
+people as `private.can_see_employee(id)`, which functions use: change both together
+(`supabase/tests/visible_sets.test.sql` compares them).
 
 **Privileged roles** (`owner`, `admin`, `manager`) require fresh MFA for every
 privileged read and write: `aal2` in the JWT **and** a `totp`/`webauthn` entry in `amr`
@@ -117,12 +122,12 @@ fresh MFA a privileged member sees only their own rows, like an employee.
   purges of old attempts skip locked rows. The closed-organization jobs (ADR 018) take
   the organization row first and no chain locks; 1012 (per organization) serializes the
   purge with the integrity check, which only tries it and skips an organization being
-  purged. `close_organization` locks memberships before employees, the reverse of
-  `change_member_role` and offboarding (employee row, then membership). Accepted: the
-  row sets are disjoint (closing takes the organization's non-suspended memberships and
-  kiosk rows; the other two paths take one person's rows, and the
-  `a_refuse_when_org_closed` triggers stop them once the organization is closed). A new
-  path must not mix the two orders.
+  purged. The integrity check takes 1013 first and only tries it. `close_organization`
+  locks memberships before employees, the reverse of `change_member_role` and
+  offboarding (employee row, then membership). Accepted: the row sets are disjoint
+  (closing takes the organization's non-suspended memberships and kiosk rows; the other
+  two paths take one person's rows, and the `a_refuse_when_org_closed` triggers stop
+  them once the organization is closed). A new path must not mix the two orders.
 - **Advisory lock keys** (`pg_advisory_xact_lock(key, hashtext(id))`; the migration
   headers are the source):
 
@@ -133,7 +138,8 @@ fresh MFA a privileged member sees only their own rows, like an employee.
   | 1003 | per employee                                    | 1010 | pilot-request limiter, email hash (then 1011) |
   | 1004 | auth limiter, email hash (then 1006, then 1005) | 1011 | pilot-request limiter, IP hash                |
   | 1005 | auth limiter, IP hash                           | 1012 | sites and purge, per org                      |
-  | 1006 | auth limiter, subject hash                      | 1009 | unused                                        |
+  | 1006 | auth limiter, subject hash                      | 1013 | integrity check, one step at a time           |
+  | 1009 | unused                                          |      |                                               |
 
   A new key needs a line here and in the header of the migration that introduces it.
 
@@ -163,17 +169,23 @@ everything from the earliest affected event to the latest one, under the same lo
 **`schedules`** (versioned, never overwritten)
 
 - Columns: `employee_id`, `version` (per employee), `valid_from`, `pattern` jsonb,
-  `notified_at` (server time the version was published to the employee), `created_by`.
-  Append-only through triggers; audit rows record who set what.
+  `notified_at` (server time the version was published to the employee), `created_by`,
+  `day_change` (one day off or other hours, not a weekly schedule). Append-only through
+  triggers; audit rows record who set what.
 - `pattern`:
   `{ "mon": [{ "start": "08:00", "end": "12:00" }], …, "exceptions": [{ "date", "blocks" }] }`.
   Local wall times in the org timezone; per day at most 6 sorted, non-overlapping
   blocks; only the last may cross midnight; `24:00` is a valid end; at most 100
   exceptions; at most 16 KiB. Checked by `private.is_valid_schedule_pattern`.
-- The version in force on a day has the latest `valid_from` on or before it (highest
-  `version` on ties). An exception replaces that day's blocks (`[]` = day off).
-- `rpc_set_schedule(employee, valid_from, pattern)`: privileged with fresh MFA,
-  manager-scoped. `valid_from` within one year back and two years ahead.
+- The weekly version in force on a day has the latest `valid_from` on or before it
+  (highest `version` on ties). A `day_change` version counts for the day `valid_from`
+  only, over any weekly version (the newest for that day wins). An exception replaces
+  that day's blocks (`[]` = day off). Nothing is planned after `employees.left_at` or on
+  `employees.away_periods` (the days between leaving and coming back).
+- `rpc_set_schedule(employee, valid_from, pattern, day_change = false)`: privileged with
+  fresh MFA, manager-scoped; a manager only for employees and people without a login,
+  never themselves (the rule of `rpc_manager_correct`; `rpc_set_employee_module_data`
+  has it too). `valid_from` within one year back and two years ahead.
 - `rpc_schedule_for(employee, from, to)`: at most 93 days, rows
   `{day, start_at, end_at}` expanded in the org timezone, so DST days get their real
   length. A nonexistent local time moves forward by the gap; an ambiguous one resolves
@@ -205,9 +217,9 @@ everything from the earliest affected event to the latest one, under the same lo
   `offline_reason` (`outside_window`, `offline_skew`, `later_event_exists`,
   `invalid_transition`, `site_not_assigned`), when the time is not in the future and
   within `correction_max_age_days`.
-- `rejected` (not stored): `offline_disabled`, `captured_in_future`, `captured_too_old`,
-  `site_inactive`, `time_conflict` (the instant of an effective event),
-  `too_many_pending`.
+- `rejected` (not stored): `offline_disabled`, `captured_in_future` (more than 5 minutes
+  ahead; less gets the server time), `captured_too_old`, `site_inactive`,
+  `time_conflict` (the instant of an effective event), `too_many_pending`.
 
 **`correction_requests`**
 
@@ -291,25 +303,33 @@ everything from the earliest affected event to the latest one, under the same lo
   site ids, status (`pending` → `linked` → `accepted`, or `revoked`), `expires_at`
   (created + 7 days). One open invitation per email and org; an expired one is closed
   (as `revoked`, cause `expired` in the audit row) when the email is invited again. No
-  token: Supabase owns the invite link.
+  token: Supabase owns the code and link in the mail.
 - `rpc_revoke_invitation(id)`: privileged with fresh MFA; owners and admins revoke any
   open invitation, a manager only their own. Closing removes the never-activated
-  membership and login link, and deactivates the invitation's employee row. Revoked or
-  expired invitations can be neither linked nor accepted.
+  membership and login link, deactivates the invitation's employee row and releases its
+  employee code (unless hours were registered). Offboarding someone who never accepted
+  closes the invitation too (cause `offboarded`). Revoked or expired invitations can be
+  neither linked nor accepted.
 - `rpc_invite_member`: privileged with fresh MFA. Managers invite only employees, only
   onto sites they manage; owners and admins may invite managers and admins. Creates the
   employee row (no login yet) and its site assignments; returns the invitation id.
-- The server action then calls `auth.admin.inviteUserByEmail` and
-  `rpc_link_invited_user(invitation, user)` (service_role). Linking requires the auth
-  user's email to match, creates the membership with status `invited`, attaches the
-  login to the employee row and, for managers, the managed sites.
+- The server action then makes the login with `auth.admin.createUser` (confirmed, no
+  password: Supabase sends no code to an unconfirmed login while sign-ups are off),
+  mails the invitation and calls `rpc_link_invited_user(invitation, user)`
+  (service_role). A code or button from that mailbox is the only way in, on `/login` for
+  as long as the invitation is open. If the mail fails, the new login is deleted again.
+  Linking requires the auth user's email to match, creates the membership with status
+  `invited`, attaches the login to the employee row and, for managers, the managed
+  sites.
 - `rpc_resend_invitation(id)`: same scope as revoking; renews an open invitation for 7
   days (once a minute) and returns the e-mail. The server repeats the mail steps and
   then calls `rpc_confirm_invitation_resent`, which writes the audit row (a failed mail
-  is not audited). When `inviteUserByEmail` answers `email_exists`, the login is found
-  with `rpc_invited_auth_user_id(invitation)` (service_role, no e-mail input), linked,
-  and told by Supabase's login mail to sign in. The UI shows one neutral success text
-  either way. At most 60 invitations per actor per hour (ADR 012).
+  is not audited). When `createUser` answers `email_exists`, the login is found with
+  `rpc_invited_auth_user_id(invitation)` (service_role, no e-mail input), linked, and
+  sent the same mail; it is not changed (only one that was never confirmed gets
+  confirmed). The mail is the magic-link template, which shows the invitation text when
+  the app passes the redirect `cloxa://uitnodiging`. The UI shows one neutral success
+  text either way. At most 60 invitations per actor per hour (ADR 012).
 - A login that already has an active membership is never auto-accepted into another
   organization. `/start` sends it to `/kies-organisatie`, where
   `rpc_my_pending_invitations`, `rpc_accept_invitation` and `rpc_decline_invitation`
@@ -389,6 +409,12 @@ everything from the earliest affected event to the latest one, under the same lo
   `rpc_kiosk_clock(secret, employee, pin, type, key)`. Refusals are rows, not errors, so
   the failure record and its audit row survive. Anon sees uniform codes only
   (`pin_invalid` for a wrong PIN, an unknown employee, another site, no PIN).
+- What a tablet shows is a setting per device (ADR 019): `roster_view` (`names`,
+  `status`, `times`) and `show_own_hours`, changed with
+  `rpc_kiosk_set_display(device, view, own)`. The web uses `rpc_kiosk_board(secret)` for
+  the start screen and `rpc_kiosk_visit(secret, employee, pin)` for the PIN check plus
+  the own record; both leave out what the setting does not allow. `roster` and `status`
+  stay for one release.
 - Limits: 5 wrong PINs per employee per device in 15 minutes lock that pair for 15
   minutes; 30 per device pause the device 15 minutes. Calls during a lockout answer
   `pin_locked` silently (not recorded, not audited). PIN failures are audited
@@ -397,9 +423,10 @@ everything from the earliest affected event to the latest one, under the same lo
   (audited `kiosk.device_unpaused`; clears the device's recent failures; `not_paused`
   otherwise).
 - Pairing: brute force is infeasible (40-bit codes, 10 minutes, serialized by 1008). A
-  global safety valve pauses pairing at 5000 failures in 15 minutes (anon has no org).
-  Operators watch the count with `rpc_kiosk_pairing_failures()` (service_role); the
-  server log gets a line every 100 failures from 500 on.
+  global safety valve refuses further wrong codes after 5000 failures in 15 minutes
+  (anon has no org); a valid code still pairs. Operators watch the count with
+  `rpc_kiosk_pairing_failures()` (service_role); the server log gets a line every 100
+  failures from 500 on.
 - Web: `/kiosk` uses only the anon client plus the `cx_kiosk` cookie (httpOnly, Strict,
   path `/kiosk`, 1 year). Kiosk clocking shares `private.append_live_event` with
   `rpc_clock`.
@@ -438,10 +465,12 @@ everything from the earliest affected event to the latest one, under the same lo
 - `private.run_retention()` (pg_cron, daily 01:15 UTC; granted to no role) anonymises
   leavers whose `left_at` and facts are older than `greatest(retention_years, 5)` years
   and purges exports. Facts and chains stay; names, codes, free text, PINs, invitation
-  emails and logins go.
-- `private.run_integrity_check()` (pg_cron `cloxa-integrity`, daily 02:30 UTC; granted
-  to no role; ADR 017) verifies both chains of every organization, compares row counts
-  with the previous green run and raises on a break; it writes no `audit_log` rows.
+  emails and logins go, also the login of someone who was invited but never joined.
+- `private.integrity_step()` (pg_cron `cloxa-integrity-step`, every 2 minutes from 03:00
+  to 04:58 UTC) verifies both chains of every organization in short transactions and
+  compares row counts with the previous green run; `private.integrity_report()`
+  (`cloxa-integrity`, 05:00 UTC) raises on a break or an unchecked chain. Granted to no
+  role, no `audit_log` rows (ADR 017).
 - `rpc_subject_export(employee)` (owner/admin, fresh MFA) and `rpc_my_data_export()`
   (self): one audited JSON document per person and org.
 - `rpc_update_org_settings(org, retention_years 5–10, offline_clocking, offline_max_skew_minutes 1–4320, correction_max_age_days 1–365)`:
@@ -463,13 +492,14 @@ closed organization, except through the jobs' own bypass rows. Steps and failure
 All run only when `pg_cron` is available (see [deploy.md](deploy.md) §6); none is
 granted to an API role.
 
-| Job                      | When   | Function                          | ADR |
-| ------------------------ | ------ | --------------------------------- | --- |
-| `cloxa-purge-attempts`   | hourly | `private.purge_attempts()`        | 003 |
-| `cloxa-retention`        | 01:15  | `private.run_retention()`         | 007 |
-| `cloxa-anonymise-closed` | 01:45  | `private.run_org_anonymisation()` | 018 |
-| `cloxa-purge-closed`     | 02:00  | `private.run_org_purge()`         | 018 |
-| `cloxa-integrity`        | 02:30  | `private.run_integrity_check()`   | 017 |
+| Job                      | When                     | Function                          | ADR |
+| ------------------------ | ------------------------ | --------------------------------- | --- |
+| `cloxa-purge-attempts`   | hourly                   | `private.purge_attempts()`        | 003 |
+| `cloxa-retention`        | 01:15                    | `private.run_retention()`         | 007 |
+| `cloxa-anonymise-closed` | 01:45                    | `private.run_org_anonymisation()` | 018 |
+| `cloxa-purge-closed`     | 02:00                    | `private.run_org_purge()`         | 018 |
+| `cloxa-integrity-step`   | 03:00–05:00, every 2 min | `private.integrity_step()`        | 017 |
+| `cloxa-integrity`        | 05:00                    | `private.integrity_report()`      | 017 |
 
 ## Auth and sessions
 
@@ -484,8 +514,9 @@ granted to an API role.
   - Recovery codes are hashed and single-use. **TODO:** not built yet; until then a lost
     TOTP factor is reset by an operator with the Auth admin API.
   - The idle clock is the signed httpOnly cookie `cx_act`, refreshed by `proxy.ts` on
-    `/manage` requests; the `/manage` layouts and pages decide with the same pure
-    function (`apps/web/src/lib/auth/mfa.ts`).
+    `/manage` navigations, server actions and the page's report of a click or key press
+    (`POST /manage/actief`), never on automatic refreshes; the `/manage` layouts and
+    pages decide with the same pure function (`apps/web/src/lib/auth/mfa.ts`).
 - Auth calls (OTP request and verification) go through server actions that check the
   attempt limiter below first. Supabase's own rate limits then see the server, so the
   per-IP limits here use the client IP from the trusted proxy header.
@@ -496,10 +527,11 @@ granted to an API role.
   `script-src` and `frame-src`. Employees and managers sign in without it (`/login`,
   `/auth/confirm`): no Cloudflare processing of staff data; the attempt limiter below
   protects those forms. Off locally and in e2e; setting only one key fails at startup.
-- **Supabase Auth limits**: a 429 (or `over_*_rate_limit`) on code or link verification
-  shows "Inloggen lukt nu even niet" instead of "wrong code", and a link press refused
-  that way is not counted as a failed link. A failed login mail changes nothing on
-  screen (no enumeration); its code is logged and reported to HQ (`/ops/otp_request`).
+- **Supabase Auth limits and outages**: a 429, 5xx or timeout never ends a login (ADR
+  002). On code or link verification it shows "Inloggen lukt nu even niet" instead of
+  "wrong code", and a link press refused that way is not counted as a failed link. A
+  failed login mail changes nothing on screen (no enumeration); its code is logged and
+  reported to HQ (`/ops/otp_request`).
 - **Attempt limiting** (`private.auth_attempts`, keyed HMAC-SHA256 hashes only, pepper
   `AUTH_HASH_PEPPER`; ADR 003). The server calls
   `rpc_auth_attempt(kind, email_hash, ip_hash, subject_hash)` (service_role) before
@@ -512,11 +544,12 @@ granted to an API role.
   pairing codes). No organization, so no audit row. When the client IP is unknown,
   `ip_hash` is null and every IP-keyed rule is skipped (there is no shared "unknown"
   bucket).
-  - `otp_request`: 3 per email + IP and 20 per IP per 15 minutes; 10 per email per hour.
-    A blocked request gets the same screen but no flow cookie, and the email is sent in
+  - `otp_request`: 3 per email + IP and 150 per IP per 15 minutes; 10 per email per
+    hour. A blocked request gets the same screen but no flow cookie (only the limit of
+    the IP is said out loud, it depends on nothing else), and the email is sent in
     `after()` so known and unknown addresses answer equally fast.
   - `otp_verify`: 5 failures per login flow (email plus a random nonce in the signed
-    `cx_flow` cookie), then blocked 15 minutes; 30 per IP per 15 minutes. No per-email
+    `cx_flow` cookie), then blocked 15 minutes; 200 per IP per 15 minutes. No per-email
     ceiling: typing wrong codes cannot lock out the real user's own flow.
   - `link_verify`: a check only; failures are recorded afterwards
     (`rpc_auth_link_failure`). 30 failures per IP per 15 minutes; 300 failures overall
@@ -525,6 +558,7 @@ granted to an API role.
     GET; the token is spent on the POST (server action), so mail scanners and cross-site
     pages cannot sign anyone in.
   - `totp_verify`: 5 failures per user id, then blocked 15 minutes; never the email key.
+    A check Supabase did not answer is given back (`rpc_auth_attempt_undo`).
 - **Client IP** (`CLOXA_PROXY_MODE`, required in production, `none` by default
   elsewhere): `vercel` trusts only `x-real-ip` (never `x-forwarded-for`); `append:<n>`
   takes the n-th `x-forwarded-for` hop from the right (for proxies that append); `none`

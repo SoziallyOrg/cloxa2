@@ -98,7 +98,10 @@ export interface TaskCardProps extends Pick<TaskCardContentProps, "icon" | "acti
   description?: string | undefined;
   /** Opens in a new tab, so the app stays where it is (the privacy page). */
   newTab?: boolean;
-  /** A plain file download (`<a download>`), not a navigation. */
+  /**
+   * A file the server sends as a download, not a screen: a plain link. Without the
+   * `download` attribute, so a refusal ("te vaak") is a page people can read.
+   */
   download?: boolean;
 }
 
@@ -156,7 +159,7 @@ export function TaskCard({
     );
   }
   return download ? (
-    <a href={href} download {...link}>
+    <a href={href} {...link}>
       {content}
     </a>
   ) : (

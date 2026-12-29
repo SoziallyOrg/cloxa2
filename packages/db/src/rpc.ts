@@ -292,6 +292,8 @@ export const setScheduleInput = z.strictObject({
   employeeId: uuid,
   validFrom: localDate,
   pattern: schedulePatternSchema,
+  /** Only the day `validFrom` (its exception), not a new weekly schedule. */
+  dayChange: z.boolean().optional(),
 });
 export type SetScheduleInput = z.input<typeof setScheduleInput>;
 
@@ -307,6 +309,7 @@ export async function setSchedule(
       p_employee_id: parsed.employeeId,
       p_valid_from: parsed.validFrom,
       p_pattern: parsed.pattern as Json,
+      ...(parsed.dayChange ? { p_day_change: true } : {}),
     }),
   );
 }
@@ -702,6 +705,8 @@ export interface AuthAttemptResult {
   retryAfterSeconds: number;
   /** Link sign-in is paused for everyone (the global link-failure ceiling). */
   paused: boolean;
+  /** The limit of the IP was reached: depends on the IP only, never on the address. */
+  network: boolean;
 }
 
 /**
@@ -739,6 +744,8 @@ export async function authAttempt(
     allowed: row.allowed,
     retryAfterSeconds: row.retry_after,
     paused: row.paused,
+    // Missing on the schema of the previous release.
+    network: Boolean(row.network),
   };
 }
 
@@ -760,6 +767,22 @@ export async function authLinkFailure(
 /** The email hash after a code or link, the user hash after TOTP. */
 export const authAttemptResetInput = z.strictObject({ emailHash: sha256Hex });
 export type AuthAttemptResetInput = z.input<typeof authAttemptResetInput>;
+
+/** The user hash of a TOTP check. */
+export const authAttemptUndoInput = z.strictObject({ userHash: sha256Hex });
+export type AuthAttemptUndoInput = z.input<typeof authAttemptUndoInput>;
+
+/** service_role only. Takes back the newest TOTP attempt, when it was never checked. */
+export async function authAttemptUndo(
+  client: CloxaClient,
+  input: AuthAttemptUndoInput,
+): Promise<void> {
+  const parsed = authAttemptUndoInput.parse(input);
+  const { error } = await client.rpc("rpc_auth_attempt_undo", {
+    p_subject_hash: bytea(parsed.userHash),
+  });
+  if (error) throw new RpcError("rpc_auth_attempt_undo", error);
+}
 
 /** service_role only. Call after a successful verification. */
 export async function authAttemptReset(
@@ -936,7 +959,7 @@ export const linkInvitedUserInput = z.strictObject({
 export type LinkInvitedUserInput = z.input<typeof linkInvitedUserInput>;
 
 /**
- * service_role only, after auth.admin.inviteUserByEmail. Returns the membership
+ * service_role only, once the login exists (auth.admin.createUser). Returns the membership
  * id. Refused for revoked or expired (7 days) invitations.
  */
 export async function linkInvitedUser(
@@ -1174,7 +1197,7 @@ export type InvitedAuthUserIdInput = z.input<typeof invitedAuthUserIdInput>;
 
 /**
  * service_role only: the existing auth user behind an open, unexpired
- * invitation's e-mail, or null. For `email_exists` from inviteUserByEmail.
+ * invitation's e-mail, or null. For `email_exists` from createUser.
  */
 export async function invitedAuthUserId(
   client: CloxaClient,
@@ -1376,6 +1399,14 @@ export async function myDataExport(client: CloxaClient): Promise<Json> {
  */
 export async function hasLeaverRecords(client: CloxaClient): Promise<boolean> {
   return unwrap("rpc_has_leaver_records", await client.rpc("rpc_has_leaver_records"));
+}
+
+/**
+ * Whether the scheduled jobs ran well lately (publishable key, no login). One yes or
+ * no: which job it is, is in `cron.job_run_details` (docs/deploy.md section 9).
+ */
+export async function health(client: CloxaClient): Promise<boolean> {
+  return unwrap("rpc_health", await client.rpc("rpc_health"));
 }
 
 export const amPrivilegedInput = z.strictObject({ organizationId: uuid });
@@ -1875,7 +1906,7 @@ export type KioskPairInput = z.input<typeof kioskPairInput>;
 export type KioskPairResult =
   { ok: true; deviceSecret: string; deviceName: string } | { ok: false; error: string };
 
-/** Unknown, used and expired codes all answer `code_invalid`; `pairing_paused` after 50 failures. */
+/** Unknown, used and expired codes all answer `code_invalid`; `pairing_paused` after 5000 failures. */
 export async function kioskPair(
   client: CloxaClient,
   input: KioskPairInput,
@@ -1893,6 +1924,100 @@ export async function kioskPair(
   const error = row.error_code as string | null;
   if (!row.ok || secret === null) return { ok: false, error: error ?? "code_invalid" };
   return { ok: true, deviceSecret: secret, deviceName: row.device_name };
+}
+
+/** What a tablet's start screen shows (ADR 019), least to most. */
+export const KIOSK_ROSTER_VIEWS = ["names", "status", "times"] as const;
+export type KioskRosterView = (typeof KIOSK_ROSTER_VIEWS)[number];
+
+export const kioskSetDisplayInput = z.strictObject({
+  deviceId: uuid,
+  rosterView: z.enum(KIOSK_ROSTER_VIEWS),
+  showOwnHours: z.boolean(),
+});
+export type KioskSetDisplayInput = z.input<typeof kioskSetDisplayInput>;
+
+/** Owner or admin, fresh MFA. What this one tablet shows; audited. */
+export async function kioskSetDisplay(
+  client: CloxaClient,
+  input: KioskSetDisplayInput,
+): Promise<void> {
+  const parsed = kioskSetDisplayInput.parse(input);
+  const { error } = await client.rpc("rpc_kiosk_set_display", {
+    p_device_id: parsed.deviceId,
+    p_roster_view: parsed.rosterView,
+    p_show_own_hours: parsed.showOwnHours,
+  });
+  if (error) throw new RpcError("rpc_kiosk_set_display", error);
+}
+
+const kioskEvent = z.object({
+  type: z.enum(["clock_in", "clock_out", "break_start", "break_end"]),
+  at: z.string(),
+  /** Only after the PIN; the start screen does not say it. */
+  corrected: z.boolean().optional(),
+});
+/** An effective clock event as a kiosk gets it: no ids, no place. */
+export type KioskEventRow = z.output<typeof kioskEvent>;
+
+const kioskBoardOutput = z.object({
+  organization_name: z.string(),
+  site_name: z.string(),
+  roster_view: z.enum(KIOSK_ROSTER_VIEWS),
+  people: z.array(
+    z.object({
+      employee_id: z.string(),
+      display_name: z.string(),
+      initials: z.string(),
+      has_pin: z.boolean(),
+      state: z.enum(["off", "working", "on_break"]).nullable(),
+      events: z.array(kioskEvent).nullable(),
+    }),
+  ),
+});
+
+export interface KioskBoardPerson extends KioskRosterEntry {
+  /** Null when this tablet shows names only. */
+  state: KioskShiftState | null;
+  /** Today's events (and those of a shift still open); null unless it shows times. */
+  events: readonly KioskEventRow[] | null;
+}
+
+export interface KioskBoard {
+  organizationName: string;
+  siteName: string;
+  rosterView: KioskRosterView;
+  people: readonly KioskBoardPerson[];
+}
+
+/**
+ * The start screen of a tablet. Throws like {@link kioskRoster}. The database leaves out
+ * what the tablet's setting does not allow.
+ */
+export async function kioskBoard(
+  client: CloxaClient,
+  input: KioskRosterInput,
+): Promise<KioskBoard> {
+  const parsed = kioskRosterInput.parse(input);
+  const board = kioskBoardOutput.parse(
+    unwrap(
+      "rpc_kiosk_board",
+      await client.rpc("rpc_kiosk_board", { p_device_secret: parsed.deviceSecret }),
+    ),
+  );
+  return {
+    organizationName: board.organization_name,
+    siteName: board.site_name,
+    rosterView: board.roster_view,
+    people: board.people.map((person) => ({
+      employeeId: person.employee_id,
+      displayName: person.display_name,
+      initials: person.initials,
+      hasPin: person.has_pin,
+      state: person.state,
+      events: person.events,
+    })),
+  };
 }
 
 export const kioskRosterInput = z.strictObject({ deviceSecret });
@@ -1983,6 +2108,38 @@ export async function kioskStatus(
     }),
   );
   return kioskResult("rpc_kiosk_status", rows);
+}
+
+const kioskRecord = z.object({ week_start: z.string(), events: z.array(kioskEvent) });
+
+/** The person's own events of this week (at least seven days, plus an open shift). */
+export interface KioskOwnRecord {
+  weekStart: string;
+  events: readonly KioskEventRow[];
+}
+
+/** Like {@link kioskStatus}, with the own record when this tablet shows it (else null). */
+export async function kioskVisit(
+  client: CloxaClient,
+  input: KioskStatusInput,
+): Promise<{ result: KioskResult; record: KioskOwnRecord | null }> {
+  const parsed = kioskStatusInput.parse(input);
+  const rows = unwrap(
+    "rpc_kiosk_visit",
+    await client.rpc("rpc_kiosk_visit", {
+      p_device_secret: parsed.deviceSecret,
+      p_employee_id: parsed.employeeId,
+      p_pin: parsed.pin,
+    }),
+  );
+  const result = kioskResult("rpc_kiosk_visit", rows);
+  const raw = result.ok ? (first("rpc_kiosk_visit", rows).record as Json | null) : null;
+  if (raw === null) return { result, record: null };
+  const record = kioskRecord.parse(raw);
+  return {
+    result,
+    record: { weekStart: record.week_start, events: record.events },
+  };
 }
 
 export const kioskClockInput = z

@@ -23,13 +23,17 @@ async function signOutNow(scope: Scope): Promise<CatalogKey | null> {
   // Without a connection nothing changes: this person is still logged in, and
   // the saved /app screen is what lets them clock offline.
   if (!(await serverReachable())) return NO_CONNECTION_KEY;
+  if (scope === "global") {
+    // The server can refuse this one, and then this person still clocks here: the
+    // login page, where a success leads, removes the saved /app screen.
+    const result = await callAction(logoutEverywhere, "session.logoutEverywhereError");
+    // Nothing comes back after a success: it redirects.
+    return result.ok ? (result.value?.errorKey ?? null) : result.errorKey;
+  }
   // Before the server action: it redirects, and the next person on a
   // shared phone must not get this person's cached /app screen.
   await clearShellCache();
-  const result = await callAction(
-    scope === "global" ? logoutEverywhere : logout,
-    "session.logoutError",
-  );
+  const result = await callAction(logout, "session.logoutError");
   return result.ok ? null : result.errorKey;
 }
 

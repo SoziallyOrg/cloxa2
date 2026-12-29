@@ -5,10 +5,14 @@ import { t } from "@cloxa/i18n";
 import { getAuthContext } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { downloadHeaders } from "@/lib/exports/download";
+import { LONG_CALL_TIMEOUT_MS } from "@/lib/supabase/fetch";
 import { createClient } from "@/lib/supabase/server";
 
-function refuse(status: number): Response {
-  return new Response(t("exports.downloadDenied"), {
+function refuse(
+  status: number,
+  message: string = t("exports.downloadDenied"),
+): Response {
+  return new Response(message, {
     status,
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
@@ -31,9 +35,14 @@ export async function GET(): Promise<Response> {
 
   let document;
   try {
-    document = await myDataExport(await createClient());
+    document = await myDataExport(
+      await createClient({ timeoutMs: LONG_CALL_TIMEOUT_MS }),
+    );
   } catch (error) {
     if (error instanceof RpcError && error.code === "42501") return refuse(403);
+    if (error instanceof RpcError && error.message === "export_rate_limited") {
+      return refuse(429, t("exports.selfRateLimited"));
+    }
     throw error;
   }
 

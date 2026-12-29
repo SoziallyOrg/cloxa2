@@ -49,6 +49,8 @@ export default async function EmployeeNoticePage() {
   const document = employeeNoticeDocument({
     employer: context.membership.organizationName,
     telework,
+    student: modules.some(({ module }) => module.id === "student"),
+    interim: modules.some(({ module }) => module.id === "interim"),
   });
 
   return (

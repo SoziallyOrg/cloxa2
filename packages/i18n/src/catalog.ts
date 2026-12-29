@@ -39,7 +39,7 @@ export const catalog = {
       },
       safe: {
         title: "Betrouwbaar en veilig",
-        body: "Een correctie komt er altijd bij en laat een spoor na: de oude registratie blijft zichtbaar. Je gegevens staan in de EU. We gebruiken geen vingerafdruk of gezichtsherkenning.",
+        body: "Een correctie komt er altijd bij en laat een spoor na: de oude registratie blijft zichtbaar. De database staat in Frankfurt (EU). We gebruiken geen vingerafdruk of gezichtsherkenning.",
       },
       admin: {
         title: "Minder administratie",
@@ -74,7 +74,7 @@ export const catalog = {
       data: {
         question: "Waar staan mijn gegevens?",
         answer:
-          "In de EU. De database staat bij Supabase in Frankfurt en de website draait op een server van Hostinger in een Europees datacenter. Lees er meer over in de privacyverklaring.",
+          "De database staat bij Supabase in Frankfurt en de website draait op een server van Hostinger in een Europees datacenter. Lees er meer over in de privacyverklaring.",
       },
       secretariat: {
         question: "Kan ik de uren doorgeven aan mijn sociaal secretariaat?",
@@ -194,7 +194,7 @@ export const catalog = {
   },
   clockErrors: {
     invalidTransition:
-      "Dit lukt niet vanuit je huidige status. Vernieuw de pagina en probeer opnieuw.",
+      "Dit lukt niet vanuit je huidige status. Sluit Cloxa, open het opnieuw en probeer nog eens.",
     notAssigned:
       "Je bent niet toegewezen aan deze locatie. Vraag je werkgever om hulp.",
     closed:
@@ -297,6 +297,16 @@ export const catalog = {
     summaryAddShiftPair: "Ik vergat een hele dienst te registreren",
     kindAdjust: "Een tijd klopt niet",
     kindRemove: "Deze registratie hoort er niet bij",
+    // What can go: one press, a pause (start and end) or everything of one shift.
+    removeLabel: "Wat moet weg?",
+    removeBreak: "Deze pauze",
+    removeShift: "Deze dienst helemaal",
+    removeOption: "{what}: {range}",
+    removedBreak: "Pauze",
+    removedShift: "Hele dienst",
+    // The database takes at most 10 registrations in one request.
+    removeTooLong:
+      "De dienst van {range} heeft meer dan 10 registraties. Die kan niet in één keer weg. Vraag eerst om een paar pauzes te verwijderen. Is dat goedgekeurd? Vraag dan om de hele dienst te verwijderen.",
     step2Title: "Welk moment?",
     step2TitleRemove: "Welke registratie?",
     eventTypeLabel: "Wat gebeurde er?",
@@ -309,12 +319,11 @@ export const catalog = {
     startTimeLabel: "Begintijd",
     endTimeLabel: "Eindtijd",
     dayOffsetLabel: "Op welke dag?",
-    sameDay: "Dezelfde dag",
-    nextDay: "Volgende dag",
-    previousDay: "Dag ervoor",
-    endDayLabel: "Eindigt het op een andere dag?",
+    // The day after the shift's first day: "zaterdag 26 december (na middernacht)".
+    dayAfterMidnight: "{day} (na middernacht)",
+    endDayLabel: "Op welke dag eindigt het?",
     endBeforeStart:
-      "De eindtijd moet na de begintijd liggen. Eindigt het de volgende dag? Kies dan Volgende dag.",
+      "De eindtijd moet na de begintijd liggen. Eindigt het na middernacht? Kies dan de volgende dag.",
     dayTitle: "Welke dag?",
     today: "Vandaag",
     yesterday: "Gisteren",
@@ -327,8 +336,12 @@ export const catalog = {
     targetOptionOtherDay: "{type} om {time} ({day})",
     noTargets: "Er zijn geen registraties op deze dag om te kiezen.",
     noDaysWithHours: "Er zijn geen dagen met uren om te kiezen.",
-    afterHint: "Je eindtijd is na {time}.",
-    mustBeAfter: "Je eindtijd moet na {time} liggen. Dat is je vorige registratie.",
+    afterHint: "Je eindtijd is na {day} {time}.",
+    // The real stop is before a break end that was only given days later.
+    breakEndLabel: "Wanneer was je pauze gedaan?",
+    breakEndHint: "Dat is na {start}, toen de pauze begon, en vóór {stop}.",
+    summaryBreakEnd: "Einde pauze",
+    mustBeAfter: "Je eindtijd moet na {day} {time} liggen.",
     step3Title: "Waarom?",
     reasonLabel: "Reden",
     reasonHint: "Geen medische details. Dit is niet verplicht.",
@@ -352,7 +365,10 @@ export const catalog = {
       "Deze tijd ligt te ver in het verleden om er nog een vraag over te stellen.",
     inFuture: "Deze tijd ligt in de toekomst.",
     invalidSequence: "Deze wijziging past niet bij je andere uren. Kijk de tijden na.",
-    tooManyPending: "Je hebt al te veel vragen in behandeling.",
+    timeConflict:
+      "Op dat moment staat al een andere registratie. Kies een andere tijd.",
+    tooManyPending:
+      "Je hebt al te veel vragen in behandeling. Wacht op een antwoord, of trek een vraag in bij Vragen.",
     rateLimited: "Je stelde veel vragen na elkaar. Probeer het over een uur opnieuw.",
     toQuestions: "Naar mijn vragen",
     doneTitle: "Verstuurd",
@@ -364,7 +380,7 @@ export const catalog = {
       intro: "Tik op de knop om in te loggen.",
       submit: "Inloggen",
       paused:
-        "Inloggen met deze knop lukt nu even niet. Gebruik de code uit de e-mail. Vul die in op het scherm waar je je e-mailadres gaf.",
+        "Inloggen met deze knop lukt nu even niet. Ga naar de inlogpagina en vraag daar een code.",
     },
     turnstile: {
       failed: "We konden niet nagaan of je echt een persoon bent. Probeer het opnieuw.",
@@ -379,11 +395,14 @@ export const catalog = {
     emailHint: "Het adres dat je werkgever van je heeft. We sturen je een code.",
     emailInvalid: "Dit e-mailadres klopt niet. Kijk het even na.",
     submit: "Stuur mij een code",
-    linkInvalid: "Deze link werkt niet meer. Vraag hieronder een nieuwe code aan.",
+    linkInvalid:
+      "Deze link werkt niet meer. Vul hieronder het e-mailadres in waarop je de e-mail kreeg. Dan sturen we je een code. Dat kan ook als je nog nooit inlogde.",
     // After a privileged session was ended elsewhere (sign out everywhere, MFA reset).
     signedOut: "Je bent afgemeld. Log opnieuw in.",
     unavailable:
       "Inloggen lukt nu even niet. Probeer het over een paar minuten opnieuw.",
+    networkLimit:
+      "Er wordt nu veel ingelogd vanaf dit netwerk (wifi). Wacht {minutes, plural, one {# minuut} other {# minuten}} en probeer het dan opnieuw. Of gebruik je mobiele internet.",
     brandHeading: "Werktijd registreren, rustig en duidelijk.",
     brandBody: "Start, pauze, stop: in een paar tikken. Je uren zie je altijd zelf.",
     privacyLink: "Privacy",
@@ -392,9 +411,9 @@ export const catalog = {
     title: "Vul je code in",
     sent: "Als dit adres bij ons bekend is, kreeg je een e-mail met een code.",
     label: "Code uit de e-mail",
-    hint: "De code heeft 6 cijfers. Je kunt ook op de knop in de e-mail tikken.",
+    hint: "Neem alle cijfers over. Je kunt ook op de knop in de e-mail tikken.",
     submit: "Inloggen",
-    format: "De code heeft 6 cijfers. Kijk de code na.",
+    format: "Deze code is niet volledig. Kijk na of je alle cijfers hebt ingevuld.",
     invalid:
       "Deze code klopt niet of is verlopen. Kijk de code na of vraag een nieuwe code aan.",
     blocked:
@@ -409,6 +428,8 @@ export const catalog = {
       "Meld je af op al je toestellen. Doe dit als je je telefoon kwijt bent.",
     logoutFailedTitle: "Afmelden lukte niet",
     logoutError: "Er ging iets mis. Probeer het opnieuw.",
+    logoutEverywhereError:
+      "Overal afmelden is niet gelukt. Je andere toestellen zijn misschien nog ingelogd. Probeer het opnieuw. Lukt het weer niet? Meld je dan hier af, log opnieuw in en probeer het nog eens.",
     logoutEverywhereMessage:
       "Je wordt overal afgemeld: op al je toestellen en bij alle organisaties waar je werkt. Daarna log je opnieuw in met een code.",
   },
@@ -448,10 +469,17 @@ export const catalog = {
     answerError: "Dat lukte niet. Probeer het opnieuw.",
     backTo: "Terug naar {organization}",
   },
+  // Browser tabs that have no fixed heading on the page.
+  pageTitles: {
+    employee: "Medewerker",
+    correction: "Uren verbeteren",
+  },
   mfa: {
     setupTitle: "Extra beveiliging instellen",
     setupIntro:
       "Als beheerder zie je gegevens van je team. Daarom log je ook in met een code uit een app op je telefoon, zoals Google Authenticator of Microsoft Authenticator.",
+    setupInstall:
+      "Heb je nog geen app? Installeer dan eerst Google Authenticator of Microsoft Authenticator. Ze zijn gratis in de Play Store en de App Store.",
     setupStart: "Start met instellen",
     scanStep:
       "Zit je aan een computer? Open de app op je telefoon en scan deze QR-code.",
@@ -460,7 +488,8 @@ export const catalog = {
     openInApp: "Open in je authenticator-app",
     secretLabel: "Lukt het niet? Typ dan deze sleutel over in de app:",
     codeLabel: "Code uit je app",
-    codeHint: "6 cijfers. De code verandert elke 30 seconden.",
+    codeHint:
+      "6 cijfers. De code verandert elke 30 seconden. Staat Cloxa twee keer in je app? Neem dan de nieuwste.",
     setupSubmit: "Bevestig en ga verder",
     setupFailed: "Instellen lukte niet. Probeer het opnieuw.",
     verifyTitle: "Bevestig dat jij het bent",
@@ -468,6 +497,9 @@ export const catalog = {
       "Open je app en vul de code in. Dit vragen we opnieuw na 30 minuten zonder activiteit en na 12 uur.",
     verifySubmit: "Bevestig",
     invalid: "Deze code klopt niet. Vul de nieuwste code uit je app in.",
+    codeFormat: "De code uit je app heeft 6 cijfers. Kijk de code na.",
+    unavailable:
+      "We kunnen je code nu even niet controleren. Probeer het over een paar minuten opnieuw.",
     help: {
       title: "Telefoon kwijt of nieuwe telefoon?",
       newPhone:
@@ -480,13 +512,35 @@ export const catalog = {
     },
   },
   kiosk: {
-    chooseEmployee: "Kies je naam",
+    appName: "Cloxa kiosk",
+    chooseEmployee: "Tik op je naam",
+    countWorking: "{count} aan het werk",
+    countBreak: "{count} met pauze",
+    tileStopped: "Gestopt om {time}",
+    workedToday: "vandaag gewerkt",
+    weekDays: "Dagen",
+    missingHint:
+      "Klopt er iets niet, of ontbreekt er een dag? Zeg het aan je leidinggevende.",
+    forgottenPauseBody:
+      "Je pauze loopt nog sinds {day} om {time}. Tik op Verder werken. Tik daarna opnieuw op je naam en kies Stop werk.",
+    forgottenPauseDone:
+      "Je klok loopt nog van de vorige keer. Tik opnieuw op je naam en kies Stop werk.",
+    forgottenTitle: "Vergeten uit te klokken?",
+    forgottenBody:
+      "Je klok loopt nog sinds {day} om {time}. Stop eerst je werk. Zeg daarna aan je leidinggevende hoe laat je echt gestopt bent.",
+    forgottenDone:
+      "Zeg aan je leidinggevende hoe laat je echt gestopt bent. Begin je nu te werken? Tik dan opnieuw op je naam.",
+    longTitle: "{day}: {value} aan één stuk",
+    longBody:
+      "Klopt dat niet? Zeg aan je leidinggevende hoe laat je echt gestopt bent.",
     searchPlaceholder: "Zoek een naam",
     noEmployees:
       "Er staat nog niemand op deze locatie. Vraag je leidinggevende om dit in orde te brengen.",
-    pinTitle: "Voer je pincode in",
+    pinTitle: "Dag {name}, typ\u00a0je\u00a0pincode",
     pinHint: "4 tot 6 cijfers, dan OK.",
+    pinForgotten: "Code vergeten? Vraag je leidinggevende om een nieuwe.",
     pinBack: "Terug",
+    backToNames: "Terug naar de namen",
     pinClear: "Wis",
     pinBackspace: "Wis laatste cijfer",
     noMatches: "Geen naam gevonden. Probeer een andere zoekterm.",
@@ -494,7 +548,7 @@ export const catalog = {
     pinConfirm: "OK",
     pinEntered: "{count, plural, one {# cijfer} other {# cijfers}} ingevuld",
     noPin: "Je hebt nog geen pincode. Vraag je leidinggevende om er een in te stellen.",
-    actionTitle: "Hallo {name}",
+    actionTitle: "Dag {name}",
     doneClockIn: "Gestart om {time}, {name}",
     doneClockOut: "Gestopt om {time}, {name}",
     doneBreakStart: "Pauze gestart om {time}, {name}",
@@ -550,6 +604,8 @@ export const catalog = {
     pinErrorSimple: "Deze pincode is te makkelijk te raden. Kies een andere.",
     pinErrorMismatch: "De twee pincodes zijn niet gelijk.",
     pinErrorNotAllowed: "Je kunt de pincode van deze persoon niet instellen.",
+    pinErrorRateLimited:
+      "Je veranderde je pincode te vaak na elkaar. Probeer het over een uur opnieuw.",
     pinErrorGeneric: "Opslaan lukte niet. Probeer het opnieuw.",
     managerPinSubmit: "Kiosk-pincode instellen",
     managerPinSaved:
@@ -559,7 +615,6 @@ export const catalog = {
     stateWorking: "Je werkt",
     stateBreak: "Je bent op pauze",
     stateOff: "Je bent niet aan het werk",
-    brandTagline: "Kies je naam om te klokken",
   },
   manageKiosks: {
     nameColumn: "Tablet",
@@ -576,6 +631,8 @@ export const catalog = {
     codeHeading: "Koppelcode voor {name}",
     codeInstruction: "Open op de tablet: {url}",
     codeExpires: "De code werkt één keer, tot {time}.",
+    codeHomeScreen:
+      "Gekoppeld? Zet de pagina dan op het startscherm van de tablet. Zo open je de kiosk later met één tik.",
     lastSeen: "Laatst gezien: {date} om {time}",
     neverSeen: "Nog niet gekoppeld",
     statusActive: "Actief",
@@ -591,6 +648,21 @@ export const catalog = {
     newCodeWarning:
       "Gebruik je deze code op een andere tablet, dan stopt de huidige tablet.",
     unpause: "Pauze opheffen",
+    display: "Wat de tablet toont",
+    displayBody:
+      "Iedereen die langs de tablet loopt, ziet het startscherm. Kies wat daar mag staan.",
+    displayRosterLabel: "Op het startscherm",
+    displayNames: "Alleen de namen",
+    displayStatus: "Namen en wie werkt of pauze heeft",
+    displayTimes: "Namen, wie werkt of pauze heeft, en hoelang",
+    displayStatusHint:
+      "Ook klanten en collega's zien dan wie er werkt of pauze heeft. Vertel dit vooraf aan je team.",
+    displayTimesHint:
+      "Ook klanten en collega's zien dan hoelang iemand werkt. Vertel dit vooraf aan je team.",
+    displayOwnLabel: "Eigen uren na de pincode",
+    displayOwnHint:
+      "De medewerker ziet de eigen uren van vandaag en deze week, en of de klok nog liep van een vorige keer.",
+    displaySave: "Opslaan",
     revoke: "Intrekken",
     revokeTitle: "{name} intrekken?",
     revokeBody: "De tablet werkt dan meteen niet meer.",
@@ -646,6 +718,7 @@ export const catalog = {
     yesterdayAt: "gisteren {time}",
     attentionMore: "+{count}",
     noteForgotLong: "Al {value} aan het werk",
+    stopMissingSince: "Stop ontbreekt sinds {date} {time}",
     noteForgotPlanned: "Niet uitgeklokt (gepland tot {time})",
     noteLongBreak: "Lange pauze",
     noteNotStarted: "Nog niet gestart (gepland {time})",
@@ -711,6 +784,7 @@ export const catalog = {
   },
   manageCorrection: {
     title: "Correctie voor {name}",
+    breakEndLabel: "Wanneer was de pauze gedaan?",
     pendingRequestNotice: "{name} vroeg zelf al een aanpassing voor deze dag.",
     pendingRequestLink: "Bekijk de vraag",
     kindAdd: "Een registratie ontbreekt",
@@ -724,6 +798,8 @@ export const catalog = {
     summaryAddBreakPair: "Een pauze ontbreekt",
     summaryAddShiftPair: "Een hele dienst ontbreekt",
     siteLabel: "Locatie",
+    removeTooLong:
+      "De dienst van {range} heeft meer dan 10 registraties. Die kan niet in één keer weg. Verwijder eerst een paar pauzes en daarna de hele dienst.",
     reasonLabel: "Reden",
     reasonRequired: "verplicht",
     reasonHint:
@@ -809,6 +885,14 @@ export const catalog = {
     kindAdd: "Vergeten te klokken",
     kindAdjust: "Tijd aanpassen",
     kindRemove: "Registratie verwijderen",
+    kindRemoveBreak: "Pauze verwijderen",
+    kindRemoveShift: "Hele dienst verwijderen",
+    // What a removal takes away, in full: the day and the times.
+    removes: "Dit verdwijnt op {day}: {what}.",
+    removesBreak: "de pauze {range}",
+    removesShift: "de hele dienst {range}",
+    removesShiftBreaks: "de hele dienst {range}, met pauze {breaks}",
+    siteLine: "Locatie: {site}",
     eventTypeClockIn: "Gestart met werken",
     eventTypeClockOut: "Gestopt met werken",
     eventTypeBreakStart: "Pauze begonnen",
@@ -840,7 +924,9 @@ export const catalog = {
       "Dit is je eigen vraag. Een andere leidinggevende of beheerder behandelt ze.",
     errorStale:
       "Deze vraag past niet meer bij de registraties van die dag (misschien al aangepast). Weiger ze met een korte reden.",
-    // Prefilled in the reject sheet after one of the two errors above.
+    errorConflict:
+      "Op dat moment staat al een registratie. Waarschijnlijk is dit al aangepast. Weiger de vraag met een korte reden.",
+    // Prefilled in the reject sheet after one of the three errors above.
     rejectNotePrefill: "Al aangepast door je leidinggevende",
     // Shown above the list after a decision; the request itself is gone by then.
     approvedNotice: "Goedgekeurd: {name}, {day}.",
@@ -859,6 +945,8 @@ export const catalog = {
       "Deze medewerker is uit dienst. Alleen uren tot de laatste werkdag kunnen nog aangepast worden. Je kunt de vraag weigeren.",
     errorOpenShift:
       "Na deze aanpassing staat er nog een dienst open. Iemand die uit dienst is, kan geen open dienst hebben. Je kunt de vraag weigeren.",
+    errorSiteInactive:
+      "De locatie van deze vraag is niet meer actief. Goedkeuren kan daarom niet meer. Weiger de vraag met een korte reden.",
     errorAlreadyDecided: "Deze vraag is intussen al behandeld. Vernieuw de pagina.",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",
   },
@@ -1079,6 +1167,8 @@ export const catalog = {
     fieldsSaved: "De gegevens zijn opgeslagen.",
     fieldsInvalid: "Controleer dit veld.",
     fieldsError: "Opslaan lukte niet. Probeer het opnieuw.",
+    fieldsLocked:
+      "Deze gegevens kun je niet aanpassen. Die van jezelf, een andere leidinggevende, een beheerder of de eigenaar past alleen een beheerder of de eigenaar aan.",
     fieldsDisabled: "Deze module staat uit. Zet ze eerst aan in Meer, Modules.",
     fieldNotSet: "Niet ingevuld",
     value: "{value}",
@@ -1120,6 +1210,7 @@ export const catalog = {
       dayLabel: "{day}",
       dayValue: "{range} · {net}",
       dayValueOpen: "{start}, nog bezig",
+      dayValueStopMissing: "{start}, stop ontbreekt",
       hintDiffersManager:
         "{day}: {part, select, start {het begin wijkt} end {het einde wijkt} other {begin en einde wijken}} meer dan 15 min af van gepland ({planned}). Controleer je Dimona.",
       hintDiffersEmployee:
@@ -1267,6 +1358,7 @@ export const catalog = {
       kioskCreated: "Kiosk aangemaakt",
       kioskDevicePaused: "Kiosk tijdelijk gepauzeerd na te veel foute pincodes",
       kioskDeviceUnpaused: "Pauze van kiosk opgeheven",
+      kioskDisplayChanged: "Gewijzigd wat de kiosk toont",
       kioskPaired: "Kiosk gekoppeld",
       kioskPairingCodeCreated: "Nieuwe koppelcode voor kiosk aangemaakt",
       kioskPinFailed: "Verkeerde kiosk-pincode ingevoerd",
@@ -1340,6 +1432,9 @@ export const catalog = {
       "Werkte iemand die dag ook op een locatie die je niet kiest? Dan blijven gepland en verschil voor die dag leeg.",
     submit: "Export maken",
     created: "De export is klaar. Je vindt hem hieronder.",
+    toReview:
+      "{count, plural, one {Let op: 1 dienst in deze export heeft geen stop of duurt langer dan 12 uur.} other {Let op: # diensten in deze export hebben geen stop of duren langer dan 12 uur.}} Kijk na of dat klopt. Pas je iets aan? Maak dan een nieuwe export.",
+    toReviewLink: "Naar de week",
     listHeading: "Eerdere exports",
     empty: "Er zijn nog geen exports.",
     period: "{from} tot en met {to}",
@@ -1368,6 +1463,8 @@ export const catalog = {
     errorRateLimited:
       "Je hebt veel exports gemaakt. Wacht even en probeer het later opnieuw.",
     downloadDenied: "Je hebt geen toegang tot deze export.",
+    selfRateLimited:
+      "Je hebt dit bestand te vaak na elkaar gedownload. Probeer het over een uur opnieuw.",
     downloadFailed:
       "Dit bestand kon niet gemaakt worden. De download is wel genoteerd. Probeer het later opnieuw of neem contact op met Cloxa.",
     downloadIntegrity:
@@ -1466,12 +1563,16 @@ export const catalog = {
       "Deze persoon is al lang uit dienst. Naam en persoonlijke gegevens zijn verwijderd. De uren blijven bewaard, zonder naam.",
     offboardButton: "Uit dienst",
     offboardConfirmTitle: "{name} uit dienst zetten?",
+    offboardLastDayLabel: "Laatste werkdag",
+    offboardLastDayHint:
+      "Vandaag of een eerdere dag. De toegang stopt altijd meteen als je bevestigt.",
     offboardConfirmIntro: "Dit gebeurt er:",
     offboardPendingRequests:
       "Beslis eerst over {count, plural, one {# openstaande vraag} other {# openstaande vragen}}: tot 30 dagen na de laatste werkdag kan dat nog, daarna niet meer.",
     offboardConsequenceLogin: "{name} kan niet meer inloggen bij {organization}.",
     offboardConsequenceExport:
       "{name} kan nog wel een bestand met de eigen gegevens downloaden.",
+    offboardConsequenceInvitation: "De open uitnodiging wordt ingetrokken.",
     offboardConsequenceClock: "{name} kan niet meer klokken, ook niet op de kiosk.",
     offboardConsequenceRecords: "Alle geregistreerde uren blijven bewaard.",
     offboardConsequencePin: "De kiosk-pincode van {name} wordt gewist.",
@@ -1483,6 +1584,10 @@ export const catalog = {
     reinstateButton: "Terug in dienst",
     reinstateNote:
       'Klokt deze persoon op de kiosk? Stel na "Terug in dienst" een nieuwe pincode in: de oude is gewist.',
+    reinstateScheduleNote:
+      "Voor de dagen dat deze persoon weg was, is er niets gepland. Vanaf de dag dat je op de knop klikt, telt het oude rooster weer. Kijk het na en pas het aan als dat nodig is.",
+    planLocked:
+      "Je eigen rooster kun je niet aanpassen. Vraag het aan een beheerder of de eigenaar.",
     errorNotAllowed: "Je mag dit niet doen voor deze persoon.",
     errorOwner: "De eigenaar kan niet uit dienst gezet worden.",
     errorSelf: "Je kunt jezelf niet uit dienst zetten.",
@@ -1492,6 +1597,7 @@ export const catalog = {
       "Dit account is al geschorst. Vraag de eigenaar om dit na te kijken.",
     errorLeftAtBeforeLastEvent:
       "De laatste werkdag kan niet voor de laatste registratie liggen.",
+    errorLeftAtInvalid: "Kies vandaag of een eerdere dag, tot een jaar geleden.",
     errorAnonymised:
       "De naam van deze persoon is verwijderd. Terug in dienst nemen kan niet meer.",
     errorOpenShift:
@@ -1562,7 +1668,10 @@ export const catalog = {
     errorNotManager: "Deze persoon is geen leidinggevende meer. Vernieuw de pagina.",
     reinstateTitle: "{name} terug in dienst zetten?",
     reinstateBody:
-      "{name} kan weer inloggen en klokken. De oude kiosk-pincode is gewist.",
+      "{name} kan weer inloggen en klokken. De oude kiosk-pincode is gewist. Vanaf vandaag telt het oude rooster weer: kijk na of het nog klopt.",
+    // Never had a login, or the invitation closed when they left.
+    reinstateBodyNoLogin:
+      "{name} kan weer klokken op de kiosk. Maak daarvoor een nieuwe pincode. Moet {name} ook met een eigen toestel kunnen klokken? Nodig dan opnieuw uit. Vanaf vandaag telt het oude rooster weer: kijk na of het nog klopt.",
     reinstateConfirm: "Ja, zet terug in dienst",
     signOutDone: "{name} is op alle toestellen afgemeld.",
     signOutError: "Afmelden lukte niet. Probeer het opnieuw.",
@@ -1657,7 +1766,8 @@ export const catalog = {
       "Let op: voor {days} en {count, plural, one {nog # andere dag} other {nog # andere dagen}} geldt een aparte dagregeling.",
     errorInvalidValidFrom: 'Kies een geldige datum voor "Geldig vanaf".',
     errorInvalidPattern: "Het rooster klopt niet. Controleer de tijden per dag.",
-    errorNotAuthorized: "Je kunt het rooster van deze medewerker niet aanpassen.",
+    errorNotAuthorized:
+      "Je kunt dit rooster niet aanpassen. Het rooster van een leidinggevende, een beheerder of de eigenaar past alleen een beheerder of de eigenaar aan.",
     errorGeneric: "Er ging iets mis. Probeer het opnieuw.",
     errorTooManyBlocks: "Maximaal 3 blokken per dag.",
     errorInvalidTime: "Deze tijd klopt niet.",
@@ -1670,7 +1780,7 @@ export const catalog = {
     plannedNoticeDetail:
       "Je past dat rooster aan. Het huidige rooster blijft tot dan gelden.",
     beforePlannedWarning:
-      "Let op: deze datum ligt vóór het rooster dat klaarstaat (vanaf {date}). Dat rooster blijft daarna gewoon gelden.",
+      "Let op: vanaf {date} geldt een ander rooster, en dat blijft zo. Wat je nu opslaat, telt alleen voor de dagen daarvoor.",
     pastDateWarning:
       "Deze datum ligt in het verleden. Het nieuwe rooster verandert ook voor dagen die al voorbij zijn (ook in nieuwe exports).",
     pastConfirmTitle: "Rooster ook voor het verleden aanpassen?",
@@ -1734,6 +1844,8 @@ export const catalog = {
     clockBarPause: "Pauze",
     clockBarResume: "Verder werken",
     clockBarStop: "Stop werk",
+    // The stop was forgotten: Klok asks for the real end.
+    clockBarFillIn: "Invullen",
     clockBarStopTitle: "Stop je werk?",
     clockBarStopMessage: "Je klokt nu uit. Daarna kan je opnieuw starten.",
     clockBarStopConfirm: "Ja, stop werk",
@@ -1764,6 +1876,7 @@ export const catalog = {
     forgottenBody: "Stop je werk nu. Daarna geef je de echte eindtijd door.",
     forgottenAction: "Stop nu en geef eindtijd door",
     heroNotStarted: "Nog niet gestart",
+    stopMissing: "Stop ontbreekt",
     heroSince: "sinds {time}",
     heroStoppedAt: "gestopt om {time}",
     heroLabel: "Jouw klok",
@@ -1804,11 +1917,15 @@ export const catalog = {
   },
   shifts: {
     openEnd: "nog bezig",
+    stopMissing: "stop ontbreekt",
     edited: "aangepast",
   },
   offline: {
     banner:
       "Geen internet. Je kunt gewoon klokken: we bewaren het op je toestel en versturen het zodra je weer verbinding hebt.",
+    // The device has a network, but Cloxa does not answer: no internet behind the Wi-Fi, or an outage.
+    bannerSilent:
+      "Cloxa is nu even niet bereikbaar. Je kunt gewoon klokken: we bewaren het op je toestel en versturen het zodra het weer lukt.",
     bannerUnsupported:
       "Geen internet. Klokken lukt nu niet. Probeer opnieuw zodra je weer verbinding hebt.",
     updatedAt: "Laatst bijgewerkt om {time}.",
@@ -1862,6 +1979,11 @@ export const catalog = {
     genericBodyManage:
       "Probeer het opnieuw. Blijft dit gebeuren? Neem dan contact op met Cloxa-ondersteuning.",
     retry: "Opnieuw proberen",
+    // On an error page of the employee app, when the clock screen is kept on the device.
+    savedClockBody:
+      "Wil je klokken? Dat kan nu ook. We bewaren het op je toestel en versturen het later.",
+    savedClock: "Naar de klok",
+    savedClockNotYours: "Klokte iemand anders op dit toestel? Meld dan eerst af.",
     appUpdated:
       "Cloxa is net bijgewerkt. Je wijziging is nog niet bewaard. Herlaad de pagina en probeer opnieuw.",
     noConnection: "Geen verbinding. Controleer je internet en probeer opnieuw.",
@@ -1964,12 +2086,15 @@ export const catalog = {
     deltaShortLess: "-{value}",
     markerEdited: "Aangepast",
     markerOpen: "Loopt nog",
+    markerStopMissing: "Stop ontbreekt",
     markerLong: "Lang",
     markerMissing: "Niet geklokt",
     legendLabel: "Uitleg bij de tekens",
     legendEdited:
       "Aangepast: een leidinggevende of een goedgekeurde vraag veranderde deze uren.",
     legendOpen: "Loopt nog: er is nog niet uitgeklokt.",
+    legendStopMissing:
+      "Stop ontbreekt: de dienst loopt al meer dan 16 uur. Die uren tellen pas mee als er een stop is.",
     legendLong:
       "Lang: meer dan 12 uur, of ruim na het geplande einde. De uren kunnen kloppen.",
     legendEditable:

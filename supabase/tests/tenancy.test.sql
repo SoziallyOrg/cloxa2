@@ -177,10 +177,12 @@ select is(
     order by 1
   ),
   array[
+    'private.admin_organization_ids()',
     'private.can_see_employee(uuid)',
     'private.current_membership(uuid)',
     'private.export_scope_ok(uuid,uuid[])',
     'private.is_privileged(uuid)',
+    'private.visible_employee_ids()',
     'rpc_accept_invitation(uuid)',
     'rpc_accept_membership()',
     'rpc_am_privileged(uuid)',
@@ -197,14 +199,17 @@ select is(
     'rpc_has_leaver_records()',
     'rpc_invite_existing_employee(uuid,text,text)',
     'rpc_invite_member(uuid,text,text,text,uuid[],text,text,text)',
+    'rpc_kiosk_board(text)',
     'rpc_kiosk_clock(text,uuid,text,text,uuid,text)',
     'rpc_kiosk_create(uuid,text)',
     'rpc_kiosk_new_pairing_code(uuid)',
     'rpc_kiosk_pair(text)',
     'rpc_kiosk_revoke(uuid)',
     'rpc_kiosk_roster(text)',
+    'rpc_kiosk_set_display(uuid,text,boolean)',
     'rpc_kiosk_status(text,uuid,text)',
     'rpc_kiosk_unpause(uuid)',
+    'rpc_kiosk_visit(text,uuid,text)',
     'rpc_last_clock_events(uuid,uuid[],timestamp with time zone)',
     'rpc_manager_correct(uuid,text,uuid[],jsonb,text)',
     'rpc_manager_correction_authors(uuid[])',
@@ -228,7 +233,7 @@ select is(
     'rpc_set_manager_sites(uuid,uuid[])',
     'rpc_set_my_pin(text)',
     'rpc_set_org_module(uuid,text,boolean,jsonb)',
-    'rpc_set_schedule(uuid,date,jsonb)',
+    'rpc_set_schedule(uuid,date,jsonb,boolean)',
     'rpc_sign_out_everywhere(uuid)',
     'rpc_subject_export(uuid)',
     'rpc_update_employee(uuid,text,text,uuid[])',
@@ -248,12 +253,15 @@ select is(
     order by 1
   ),
   array[
+    'rpc_health()',
+    'rpc_kiosk_board(text)',
     'rpc_kiosk_clock(text,uuid,text,text,uuid,text)',
     'rpc_kiosk_pair(text)',
     'rpc_kiosk_roster(text)',
-    'rpc_kiosk_status(text,uuid,text)'
+    'rpc_kiosk_status(text,uuid,text)',
+    'rpc_kiosk_visit(text,uuid,text)'
   ],
-  'anon executes only the kiosk RPCs (each checks the device secret)'
+  'anon executes only the kiosk RPCs (each checks the device secret) and the health yes/no'
 );
 
 select is(
@@ -274,6 +282,8 @@ select is(
       'private.is_privileged(uuid)'::regprocedure,
       'private.require_privileged(uuid)'::regprocedure,
       'private.can_see_employee(uuid)'::regprocedure,
+      'private.visible_employee_ids()'::regprocedure,
+      'private.admin_organization_ids()'::regprocedure,
       'private.has_fresh_mfa()'::regprocedure
     ) and p.provolatile <> 's'
   ),

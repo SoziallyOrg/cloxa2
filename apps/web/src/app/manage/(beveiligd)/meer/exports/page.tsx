@@ -47,6 +47,9 @@ import { DEV_UNSIGNED_KEY_ID } from "@/lib/exports/signing";
 import { createClient } from "@/lib/supabase/server";
 
 import { createExportAction } from "./actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("exports.heading");
 
 const PAGE_SIZE = 50;
 const MAX_PAGES = 10;

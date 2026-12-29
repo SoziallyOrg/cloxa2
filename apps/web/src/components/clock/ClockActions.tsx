@@ -1,48 +1,22 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
-import { Check } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 
-import { formatBrusselsTime, t } from "@cloxa/i18n";
+import { t } from "@cloxa/i18n";
 import type { ShiftState } from "@cloxa/domain";
 
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { error as errorHaptic, tap } from "../ui/haptics";
+import {
+  ClockConfirmation,
+  clockSuccess,
+  type ActionKind,
+  type ClockSuccess,
+} from "./ClockConfirmation";
 
-export type ActionKind = "startWork" | "stopWork" | "startBreak" | "stopBreak";
-
-const SUCCESS_KEY: Record<
-  ActionKind,
-  "startedAt" | "stoppedAt" | "breakStartedAt" | "breakStoppedAt"
-> = {
-  startWork: "startedAt",
-  stopWork: "stoppedAt",
-  startBreak: "breakStartedAt",
-  stopBreak: "breakStoppedAt",
-};
-
-/**
- * The confirmation is a full colour block, like the status itself: forest when
- * working, amber on pause, grey when done. The words always say it too.
- */
-const SUCCESS_BLOCK: Record<ActionKind, { block: string; check: string }> = {
-  startWork: {
-    block: "on-forest bg-forest text-white",
-    check: "bg-lime text-forest-deep",
-  },
-  stopBreak: {
-    block: "on-forest bg-forest text-white",
-    check: "bg-lime text-forest-deep",
-  },
-  startBreak: { block: "bg-break text-break-ink", check: "bg-forest text-white" },
-  stopWork: { block: "bg-idle text-ink", check: "bg-forest text-white" },
-};
-
-const SUCCESS_DISPLAY_MS = 4000;
-/** Long enough for the fade out. */
-const SUCCESS_EXIT_MS = 150;
+export type { ActionKind };
 
 /** Success with the time the server recorded (what the confirmation shows). */
 export interface RecordedClock {
@@ -83,6 +57,8 @@ export interface ClockActionsProps {
   onStopWork: ClockActionCallback;
   onStartBreak: ClockActionCallback;
   onStopBreak: ClockActionCallback;
+  /** The two buttons beside each other instead of under each other (a tablet on its side). */
+  row?: boolean;
   /** Disables every button, e.g. while offline. */
   disabled?: boolean;
   /** "Stop werk" first asks "Stop je werk?" (the employee app; the kiosk does not). */
@@ -93,18 +69,6 @@ export interface ClockActionsProps {
    * reaches success through a click.
    */
   previewSuccess?: { action: ActionKind; time: string };
-}
-
-interface Success {
-  action: ActionKind;
-  time: string;
-  queued?: boolean;
-  /** Fading out; gone right after. */
-  leaving?: boolean;
-}
-
-function leave(success: Success | null): Success | null {
-  return success && !success.leaving ? { ...success, leaving: true } : success;
 }
 
 /**
@@ -123,6 +87,7 @@ export function ClockActions({
   onStopWork,
   onStartBreak,
   onStopBreak,
+  row = false,
   disabled = false,
   confirmStop = false,
   previewSuccess,
@@ -135,28 +100,28 @@ export function ClockActions({
   const [pending, setPending] = useState<ActionKind | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const questionId = useId();
-  const [success, setSuccess] = useState<Success | null>(previewSuccess ?? null);
+  const [success, setSuccess] = useState<ClockSuccess | null>(previewSuccess ?? null);
+  const [leaving, setLeaving] = useState(false);
   // The question belongs to a running shift: when that ends elsewhere (a
   // refresh), it must not come back by itself with the next one.
   if (asking && state !== "working") setAsking(false);
 
+  const root = useRef<HTMLDivElement>(null);
+  const refocus = useRef(false);
   useEffect(() => {
-    if (success === null || previewSuccess) return;
-
-    if (success.leaving) {
-      const timer = window.setTimeout(() => setSuccess(null), SUCCESS_EXIT_MS);
-      return () => window.clearTimeout(timer);
+    // The pressed button was gone under the confirmation, and the focus with it: give
+    // it to the next action, unless the person already went elsewhere.
+    if (success !== null) {
+      refocus.current = true;
+      return;
     }
-    const timer = window.setTimeout(() => setSuccess(leave), SUCCESS_DISPLAY_MS);
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSuccess(leave);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [success, previewSuccess]);
+    if (!refocus.current) return;
+    refocus.current = false;
+    if (document.activeElement !== document.body) return;
+    root.current
+      ?.querySelector<HTMLButtonElement>("button:not(:disabled)")
+      ?.focus({ preventScroll: true });
+  }, [success]);
 
   async function run(action: ActionKind, callback: ClockActionCallback) {
     // One press at a time: every button waits until this one has settled.
@@ -170,18 +135,8 @@ export function ClockActions({
       return;
     }
 
-    // The recorded fact, not this device's clock: a slow answer or a wrong
-    // device clock must not change the time the person is shown. Queued presses
-    // have no server time yet, so they show the press time with the offline note.
-    const recorded =
-      typeof result === "object" ? new Date(result.recordedAt) : new Date();
-    setSuccess({
-      action,
-      time: formatBrusselsTime(
-        Number.isNaN(recorded.getTime()) ? new Date() : recorded,
-      ),
-      queued: result === "queued",
-    });
+    setLeaving(false);
+    setSuccess(clockSuccess(action, result));
     tap();
   }
 
@@ -229,7 +184,7 @@ export function ClockActions({
 
     if (state === "working") {
       return (
-        <div className="flex flex-col gap-3">
+        <div className={cx("flex flex-col gap-3", row && "md:flex-row-reverse")}>
           <Button
             size="xl"
             variant={mainVariant}
@@ -256,7 +211,7 @@ export function ClockActions({
           />
           <Button
             variant={sideVariant}
-            wide
+            {...(row ? { size: "xl" } : { wide: true })}
             loading={pending === "startBreak"}
             disabled={busy}
             onClick={() => void run("startBreak", onStartBreak)}
@@ -283,43 +238,16 @@ export function ClockActions({
   // The buttons are back under the confirmation while it fades, so nothing
   // jumps in afterwards. Until then it stands alone.
   return (
-    <>
-      {success === null || success.leaving ? buttons() : null}
+    <div ref={root}>
+      {success === null || leaving ? buttons() : null}
       {success ? (
-        // It keeps covering the page until it is gone, so the tap that closes
-        // it never reaches what is underneath.
-        <div
-          role="status"
-          data-closing={success.leaving ? "" : undefined}
-          onClick={(event) => {
-            // The second click of a double press on the clock button must not
-            // wave it away unread.
-            if (previewSuccess || event.detail > 1) return;
-            setSuccess(leave);
-          }}
-          className={cx(
-            "inset-0 z-50 flex flex-col items-center justify-center gap-6 px-gutter text-center motion-safe:animate-fade-in motion-safe:data-closing:animate-fade-out",
-            SUCCESS_BLOCK[success.action].block,
-            previewSuccess ? "relative min-h-96 rounded-hero" : "fixed cursor-pointer",
-          )}
-        >
-          <span
-            aria-hidden="true"
-            className={cx(
-              "flex size-32 items-center justify-center rounded-full motion-safe:animate-pop-in",
-              SUCCESS_BLOCK[success.action].check,
-            )}
-          >
-            <Check aria-hidden="true" className="size-16" strokeWidth={2.25} />
-          </span>
-          <p className="text-title-1">
-            {t(`actions.${SUCCESS_KEY[success.action]}`, { time: success.time })}
-          </p>
-          {success.queued ? (
-            <p className="max-w-xs text-body">{t("offline.savedOnDevice")}</p>
-          ) : null}
-        </div>
+        <ClockConfirmation
+          success={success}
+          preview={previewSuccess !== undefined}
+          onLeaving={() => setLeaving(true)}
+          onDone={() => setSuccess(null)}
+        />
       ) : null}
-    </>
+    </div>
   );
 }

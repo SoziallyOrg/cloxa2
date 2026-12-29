@@ -6,10 +6,12 @@ describe("isOutdatedDecision", () => {
   it("is true when the day's registrations changed", () => {
     expect(isOutdatedDecision("manageVragen.errorStale")).toBe(true);
     expect(isOutdatedDecision("manageVragen.errorInvalidSequence")).toBe(true);
+    expect(isOutdatedDecision("manageVragen.errorConflict")).toBe(true);
   });
 
   it("is false for other refusals and for none", () => {
     expect(isOutdatedDecision("manageVragen.errorSelfDecision")).toBe(false);
+    expect(isOutdatedDecision("manageVragen.errorSiteInactive")).toBe(false);
     expect(isOutdatedDecision("errors.noConnection")).toBe(false);
     expect(isOutdatedDecision(undefined)).toBe(false);
   });

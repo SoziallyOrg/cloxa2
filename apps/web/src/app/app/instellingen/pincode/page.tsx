@@ -11,6 +11,9 @@ import { previewHold } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
 
 import { setMyPinAction } from "../actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("kiosk.pinSettingsHeading");
 
 /** `/app/instellingen/pincode`: choose the PIN used on the kiosk tablet. */
 export default async function KioskPinPage() {

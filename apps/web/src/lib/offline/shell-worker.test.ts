@@ -13,6 +13,7 @@ const source = readFileSync(new URL("../../../public/sw.js", import.meta.url), "
 interface FakeResponse {
   readonly body: string;
   readonly ok: boolean;
+  readonly status: number;
   readonly redirected: boolean;
   readonly type: string;
   clone(): FakeResponse;
@@ -23,6 +24,7 @@ function answer(body: string, over: Partial<FakeResponse> = {}): FakeResponse {
   const response: FakeResponse = {
     body,
     ok: true,
+    status: 200,
     redirected: false,
     type: "basic",
     clone: () => answer(body, over),
@@ -186,6 +188,21 @@ describe("the kept clock screen", () => {
     }
   });
 
+  it("opens when the server answers with an error", async () => {
+    await openedBeforeWork();
+    worker.fetch.mockResolvedValue(answer("error page", { ok: false, status: 500 }));
+    expect((await worker.open("/app").shown).body).toContain("Start werk");
+    expect(await worker.kept()).toContain("Start werk");
+    // Another page shows its own error, with a way to the clock on it.
+    expect((await worker.open("/app/uren").shown).body).toBe("error page");
+  });
+
+  it("opens by name from an error page, without asking the server", async () => {
+    await openedBeforeWork();
+    expect((await worker.open("/app?klok=bewaard").shown).body).toContain("Start werk");
+    expect(worker.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("stays as it was when a file of the new version does not arrive", async () => {
     await openedBeforeWork();
     const page = `<script src="/_next/static/chunks/new.js"></script>Stop werk`;
@@ -250,6 +267,13 @@ describe("the kept clock screen", () => {
 });
 
 describe("after signing out", () => {
+  it("has no screen to open by name", async () => {
+    await openedBeforeWork();
+    await worker.caches.delete("cloxa-shell-v1");
+    worker.fetch.mockResolvedValue(toLogin());
+    expect((await worker.open("/app?klok=bewaard").shown).type).toBe("opaqueredirect");
+  });
+
   it("makes no new copy", async () => {
     await openedBeforeWork();
     await worker.caches.delete("cloxa-shell-v1");

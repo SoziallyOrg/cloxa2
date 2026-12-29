@@ -44,11 +44,14 @@ export function CorrectionSummary({
   state,
   targets,
   dayLabel,
+  siteName,
   managerFor,
 }: {
   state: CorrectionFormState;
   targets: readonly CorrectionTargetOption[];
   dayLabel: string | null;
+  /** Where an added registration goes, when there is more than one site. */
+  siteName: string | null | undefined;
   /** The employee a manager corrects; not set when employees ask for themselves. */
   managerFor: string | undefined;
 }) {
@@ -69,7 +72,9 @@ export function CorrectionSummary({
           {title}
         </h2>
         {change ? <ChangeTiles {...change} /> : null}
-        <SummaryFacts facts={correctionFacts({ state, targets, dayLabel, manager })} />
+        <SummaryFacts
+          facts={correctionFacts({ state, targets, dayLabel, siteName, manager })}
+        />
         {managerFor !== undefined && review ? (
           <p className="text-subhead text-ink-2">
             {t("manageCorrection.savedNote", { name: managerFor })}

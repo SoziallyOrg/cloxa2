@@ -1,14 +1,17 @@
 import "server-only";
 
 import { exportCorrections, scheduleFor, type CloxaClient } from "@cloxa/db";
-import type { ClockEvent } from "@cloxa/domain";
+import { effectiveEvents, type ClockEvent } from "@cloxa/domain";
 import { brusselsLocalToInstant } from "@cloxa/i18n";
 import { appliesTo, interimAgency, isModuleId, type ModuleId } from "@cloxa/modules";
 
 import type { ActiveMembership } from "@/lib/auth/routing";
+import { openAtEnd, readToStop } from "@/lib/clock/read-to-stop";
 import { clockEventFromRow, type ClockEventRow } from "@/lib/modules/events";
 import { loadEnabledModules } from "@/lib/modules/load";
 import { loadSchedules } from "@/lib/schedule/batch";
+import { mapWithLimit } from "@/lib/supabase/groups";
+import { allPagesSince, PAGE_SIZE } from "@/lib/supabase/paginate";
 
 import { addDays, brusselsDayStart, type ExportPeriod } from "./brussels";
 import { rawCorrectionsSchema, type RawCorrection } from "./corrections";
@@ -23,12 +26,14 @@ import type {
 const PAGE = 1000;
 /** Refuse instead of building an export nobody can open (the 10 MiB cap comes first anyway). */
 const MAX_PAGES = 200;
-/** A shift that starts on the last day may end the next day. */
+/** A shift that starts on the last day may end the next day; a later stop is read apart. */
 const LOOKAHEAD_MS = 48 * 3600_000;
 const IN_CHUNK = 100;
+/** People whose late stop is looked up at once. */
+const PARALLEL = 10;
 
 const EVENT_COLUMNS =
-  "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, work_location";
+  "id, type, occurred_at, server_at, employee_id, site_id, source, supersedes_event_id, correction_id, work_location";
 
 type EventRow = ClockEventRow;
 
@@ -136,35 +141,55 @@ export async function loadSnapshotInput(
     brusselsDayStart(addDays(period.to, 1)) + LOOKAHEAD_MS,
   ).toISOString();
 
-  const eventRows = await allPages<EventRow>("clock_events", (from, to) => {
-    let query = supabase
-      .from("clock_events")
-      .select(EVENT_COLUMNS)
-      .eq("organization_id", organizationId)
-      .gte("occurred_at", windowStart)
-      .lt("occurred_at", windowEnd)
-      .lte("server_at", cutoff);
-    if (employeeIds) query = query.in("employee_id", [...employeeIds]);
-    return query.order("occurred_at").order("id").range(from, to);
-  });
+  const eventRows = await allPagesSince<"occurred_at", EventRow>(
+    "clock_events",
+    "occurred_at",
+    windowStart,
+    (from, after) => {
+      let query = supabase
+        .from("clock_events")
+        .select(EVENT_COLUMNS)
+        .eq("organization_id", organizationId)
+        .gte("occurred_at", from)
+        .or(after)
+        .lt("occurred_at", windowEnd)
+        .lte("server_at", cutoff);
+      if (employeeIds) query = query.in("employee_id", [...employeeIds]);
+      return query.order("occurred_at").order("id").limit(PAGE_SIZE);
+    },
+  );
 
   // A correction may have moved an event out of the window; its superseding
   // event is still needed so the original stops counting.
-  const correctionRows = await allPages<EventRow>("clock_events", (from, to) => {
-    let query = supabase
-      .from("clock_events")
-      .select(EVENT_COLUMNS)
-      .eq("organization_id", organizationId)
-      .eq("source", "correction")
-      .gte("server_at", windowStart)
-      .lte("server_at", cutoff);
-    if (employeeIds) query = query.in("employee_id", [...employeeIds]);
-    return query.order("server_at").order("id").range(from, to);
-  });
+  const correctionRows = await allPagesSince<"server_at", EventRow>(
+    "clock_events",
+    "server_at",
+    windowStart,
+    (from, after) => {
+      let query = supabase
+        .from("clock_events")
+        .select(EVENT_COLUMNS)
+        .eq("organization_id", organizationId)
+        .eq("source", "correction")
+        .gte("server_at", from)
+        .or(after)
+        .lte("server_at", cutoff);
+      if (employeeIds) query = query.in("employee_id", [...employeeIds]);
+      return query.order("server_at").order("id").limit(PAGE_SIZE);
+    },
+  );
 
   const byId = new Map<string, ClockEvent>();
   for (const row of [...eventRows, ...correctionRows])
     byId.set(row.id, toClockEvent(row));
+  const lateEvents = await loadLateStops(supabase, {
+    organizationId,
+    events: [...byId.values()],
+    windowEnd,
+    cutoff,
+    startedBefore: brusselsDayStart(addDays(period.to, 1)),
+  });
+  for (const event of lateEvents) byId.set(event.id, event);
   const events = [...byId.values()];
 
   let corrections: RawCorrection[] | undefined;
@@ -278,6 +303,7 @@ export async function loadSnapshotInput(
         windowEnd,
         cutoff,
         employeeIds: needYear.map((employee) => employee.id),
+        lateEvents,
       }),
       interimAgency: agency,
     };
@@ -337,6 +363,54 @@ export async function loadSnapshotInput(
   };
 }
 
+/**
+ * Shifts of the period that stopped after the window that was read: the events
+ * up to that stop, or the export would call them still open.
+ */
+async function loadLateStops(
+  supabase: CloxaClient,
+  query: {
+    organizationId: string;
+    events: readonly ClockEvent[];
+    windowEnd: string;
+    cutoff: string;
+    startedBefore: number;
+  },
+): Promise<ClockEvent[]> {
+  if (query.windowEnd >= query.cutoff) return [];
+  const windowEnd = Date.parse(query.windowEnd);
+  const byEmployee = new Map<string, ClockEvent[]>();
+  // The corrections among the events can lie after the window: they replace, but
+  // a clock-in of theirs says nothing about the shift that was open there.
+  for (const event of effectiveEvents(query.events)) {
+    if (event.occurredAt >= windowEnd) continue;
+    const list = byEmployee.get(event.employeeId) ?? [];
+    list.push(event);
+    byEmployee.set(event.employeeId, list);
+  }
+  const open = [...byEmployee].flatMap(([employeeId, events]) => {
+    const since = openAtEnd(events, query.startedBefore);
+    return since === null ? [] : [{ employeeId, events, since }];
+  });
+  const later = await mapWithLimit(open, PARALLEL, ({ employeeId, events, since }) =>
+    readToStop<EventRow>(events, since, toClockEvent, async (offset, size) => {
+      const { data, error } = await supabase
+        .from("clock_events")
+        .select(EVENT_COLUMNS)
+        .eq("organization_id", query.organizationId)
+        .eq("employee_id", employeeId)
+        .gte("occurred_at", query.windowEnd)
+        .lte("server_at", query.cutoff)
+        .order("occurred_at")
+        .order("id")
+        .range(offset, offset + size - 1);
+      if (error) throw new Error(`clock_events_unavailable:${error.code}`);
+      return data;
+    }),
+  );
+  return later.flat().map(toClockEvent);
+}
+
 /** Module data of these employees, per employee and module. */
 async function loadModuleDataFor(
   supabase: CloxaClient,
@@ -374,6 +448,8 @@ async function loadYearEvents(
     windowEnd: string;
     cutoff: string;
     employeeIds: readonly string[];
+    /** Of anyone in the export: only those of `employeeIds` are used. */
+    lateEvents: readonly ClockEvent[];
   },
 ): Promise<Map<string, ClockEvent[]>> {
   const byEmployee = new Map<string, ClockEvent[]>();
@@ -386,33 +462,47 @@ async function loadYearEvents(
 
   const byId = new Map<string, ClockEvent>();
   for (const ids of chunks(query.employeeIds, IN_CHUNK)) {
-    const rows = await allPages<EventRow>("clock_events", (from, to) =>
-      supabase
-        .from("clock_events")
-        .select(EVENT_COLUMNS)
-        .eq("organization_id", query.organizationId)
-        .in("employee_id", ids)
-        .gte("occurred_at", yearStart)
-        .lt("occurred_at", query.windowEnd)
-        .lte("server_at", query.cutoff)
-        .order("occurred_at")
-        .order("id")
-        .range(from, to),
+    const rows = await allPagesSince<"occurred_at", EventRow>(
+      "clock_events",
+      "occurred_at",
+      yearStart,
+      (from, after) =>
+        supabase
+          .from("clock_events")
+          .select(EVENT_COLUMNS)
+          .eq("organization_id", query.organizationId)
+          .in("employee_id", ids)
+          .gte("occurred_at", from)
+          .or(after)
+          .lt("occurred_at", query.windowEnd)
+          .lte("server_at", query.cutoff)
+          .order("occurred_at")
+          .order("id")
+          .limit(PAGE_SIZE),
     );
-    const corrections = await allPages<EventRow>("clock_events", (from, to) =>
-      supabase
-        .from("clock_events")
-        .select(EVENT_COLUMNS)
-        .eq("organization_id", query.organizationId)
-        .in("employee_id", ids)
-        .eq("source", "correction")
-        .gte("server_at", yearStart)
-        .lte("server_at", query.cutoff)
-        .order("server_at")
-        .order("id")
-        .range(from, to),
+    const corrections = await allPagesSince<"server_at", EventRow>(
+      "clock_events",
+      "server_at",
+      yearStart,
+      (from, after) =>
+        supabase
+          .from("clock_events")
+          .select(EVENT_COLUMNS)
+          .eq("organization_id", query.organizationId)
+          .in("employee_id", ids)
+          .eq("source", "correction")
+          .gte("server_at", from)
+          .or(after)
+          .lte("server_at", query.cutoff)
+          .order("server_at")
+          .order("id")
+          .limit(PAGE_SIZE),
     );
     for (const row of [...rows, ...corrections]) byId.set(row.id, toClockEvent(row));
+  }
+  const asked = new Set(query.employeeIds);
+  for (const event of query.lateEvents) {
+    if (asked.has(event.employeeId)) byId.set(event.id, event);
   }
   for (const event of byId.values()) {
     const list = byEmployee.get(event.employeeId) ?? [];

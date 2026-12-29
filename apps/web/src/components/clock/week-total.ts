@@ -4,7 +4,9 @@
  * 00:00). Pure and testable without a DOM.
  */
 import { brusselsLocalToInstant } from "@cloxa/i18n";
-import type { Shift } from "@cloxa/domain";
+import { workedMs, type Shift } from "@cloxa/domain";
+
+export { workedMs };
 
 const WEEKDAY_FORMATTER = new Intl.DateTimeFormat("en-US", {
   timeZone: "Europe/Brussels",
@@ -53,23 +55,7 @@ export function brusselsWeekRange(now: number): BrusselsWeekRange {
   };
 }
 
-/**
- * Net worked milliseconds of one shift. An open shift (and an open break) is
- * measured up to `now`.
- */
-export function workedMs(shift: Shift, now: number): number {
-  if (!shift.open) return shift.netMs;
-  const breakMs = shift.breaks.reduce(
-    (sum, brk) => sum + ((brk.end ?? now) - brk.start),
-    0,
-  );
-  return Math.max(0, now - shift.start - breakMs);
-}
-
-/**
- * Net worked milliseconds for shifts starting in the current week. Open
- * shifts and open breaks are measured up to `now`.
- */
+/** Net worked milliseconds for shifts starting in the current week (see `workedMs`). */
 export function weekTotalMs(shifts: readonly Shift[], now: number): number {
   const { start, end } = brusselsWeekRange(now);
   let total = 0;

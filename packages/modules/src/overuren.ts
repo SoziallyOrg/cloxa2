@@ -137,8 +137,10 @@ export const overuren: ModuleDefinition = {
   /**
    * Null without a comparable plan, which includes a site-filtered export's
    * days with work at another site: only part of the day is in the export.
+   * Null too while a shift of the day is still open: the day is not known yet.
    */
   exportValues(input: ExportDayInput) {
+    if (input.shifts.some((shift) => shift.open)) return { above_planned_ms: null };
     const worked = input.shifts.reduce((sum, shift) => sum + shift.netMs, 0);
     return { above_planned_ms: aboveOnDay(worked, plannedMs(input.planned)) };
   },

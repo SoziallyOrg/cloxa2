@@ -97,7 +97,7 @@ select throws_ok(
 );
 reset role;
 
--- otp_request: 3 per email + IP, 20 per IP, per 15 minutes -------------------------------
+-- otp_request: 3 per email + IP, 150 per IP, per 15 minutes ------------------------------
 
 set local role service_role;
 set local "request.jwt.claims" = '{"role":"service_role"}';
@@ -120,28 +120,29 @@ select results_eq(
   'another email from the same IP is still allowed'
 );
 
--- The IP now has 4 recorded requests; 16 more emails fill it to 20.
+-- The IP now has 5 requests (the refused one counts for the IP too); 145 more emails
+-- fill it to 150.
 insert into outcome
-select 'ip' || lpad(n::text, 2, '0'), attempt.allowed, attempt.retry_after
-from generate_series(1, 17) as n
+select 'ip' || lpad(n::text, 3, '0'), attempt.allowed, attempt.retry_after
+from generate_series(1, 146) as n
 cross join lateral pg_temp.call('otp_request', 'ip' || n || '@example.test', '192.0.2.1') as attempt;
 
 select is(
   (select count(*) from outcome where label like 'ip%' and allowed),
-  16::bigint, 'an IP gets 20 OTP requests per 15 minutes'
+  145::bigint, 'an IP gets 150 OTP requests per 15 minutes'
 );
 select ok(
-  (select not allowed and retry_after > 0 from outcome where label = 'ip17'),
-  'the 21st request from one IP is blocked, whatever the email'
+  (select not allowed and retry_after > 0 from outcome where label = 'ip146'),
+  'the 151st request from one IP is blocked, whatever the email'
 );
 select results_eq(
-  $$select allowed from pg_temp.call('otp_request', 'ip17@example.test', '198.51.100.7')$$,
+  $$select allowed from pg_temp.call('otp_request', 'ip146@example.test', '198.51.100.7')$$,
   $$values (true)$$,
   'the same email from another IP is allowed'
 );
 select is(
   (select count(*) from outcome as o where not o.allowed),
-  2::bigint, 'blocked attempts are not recorded as attempts'
+  2::bigint, 'only the fourth of one address and the 151st of the IP were blocked'
 );
 reset role;
 select is(

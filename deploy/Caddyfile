@@ -10,6 +10,40 @@
 # right" is exactly what apps/web/src/lib/auth/hash.ts expects for
 # `{ kind: "append", hops: 1 }`.
 
+# What never reaches a log, in the access log and in Caddy's own log alike
+# (CLAUDE.md: no PII or tokens in logs).
+(private_fields) {
+	# No client IPs.
+	request>remote_ip delete
+	request>remote_port delete
+	request>client_ip delete
+	request>headers>X-Forwarded-For delete
+	request>headers>X-Real-Ip delete
+	# No query strings (may carry tokens or identifiers), here or in a link.
+	request>uri regexp "\?.*$" ""
+	request>headers>Referer delete
+	resp_headers>Location delete
+	# No session cookies or bearer tokens.
+	request>headers>Cookie delete
+	request>headers>Authorization delete
+	# Set-Cookie is a *response* header; Caddy logs those as resp_headers.
+	resp_headers>Set-Cookie delete
+}
+
+{
+	# Caddy's own log (`docker compose logs caddy`). A failed request, such as a
+	# 502 while the app restarts, is written here with the whole request, and the
+	# `log` of a site has no say in that.
+	log default {
+		format filter {
+			wrap json
+			fields {
+				import private_fields
+			}
+		}
+	}
+}
+
 (no_pii_log) {
 	log {
 		output file /data/access.log {
@@ -20,19 +54,7 @@
 		format filter {
 			wrap json
 			fields {
-				# No client IPs in logs (CLAUDE.md: no PII in logs).
-				request>remote_ip delete
-				request>remote_port delete
-				request>client_ip delete
-				# No query strings (may carry tokens or identifiers).
-				request>uri regexp "\?.*$" ""
-				# No session cookies or bearer tokens.
-				request>headers>Cookie delete
-				request>headers>Authorization delete
-				request>headers>X-Forwarded-For delete
-				request>headers>X-Real-Ip delete
-				# Set-Cookie is a *response* header; Caddy logs those as resp_headers.
-				resp_headers>Set-Cookie delete
+				import private_fields
 			}
 		}
 	}

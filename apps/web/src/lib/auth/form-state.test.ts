@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { groupSecret, otpauthUri, parseSixDigitCode } from "./form-state";
+import {
+  groupSecret,
+  otpauthUri,
+  parseEmailCode,
+  parseSixDigitCode,
+} from "./form-state";
 
 describe("parseSixDigitCode", () => {
   it("accepts six digits, with spaces people paste", () => {
@@ -13,6 +18,21 @@ describe("parseSixDigitCode", () => {
     expect(parseSixDigitCode("1234567")).toBeNull();
     expect(parseSixDigitCode("12a456")).toBeNull();
     expect(parseSixDigitCode(null)).toBeNull();
+  });
+});
+
+describe("parseEmailCode", () => {
+  it("accepts whatever length Supabase is set to: 6 to 8 digits", () => {
+    expect(parseEmailCode("123456")).toBe("123456");
+    expect(parseEmailCode("1234567")).toBe("1234567");
+    expect(parseEmailCode("1234 5678")).toBe("12345678");
+  });
+
+  it("refuses anything else", () => {
+    expect(parseEmailCode("12345")).toBeNull();
+    expect(parseEmailCode("123456789")).toBeNull();
+    expect(parseEmailCode("1234567a")).toBeNull();
+    expect(parseEmailCode(null)).toBeNull();
   });
 });
 

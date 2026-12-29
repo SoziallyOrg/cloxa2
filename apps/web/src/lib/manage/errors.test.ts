@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { RpcError } from "@cloxa/db";
+import { t } from "@cloxa/i18n";
 
 import {
   InviteDeliveryError,
@@ -35,6 +36,19 @@ describe("mapDecideCorrectionError", () => {
       "manageVragen.errorStale",
     );
   });
+
+  it.each([
+    ["proposed_time_conflict", "manageVragen.errorConflict"],
+    ["site_inactive", "manageVragen.errorSiteInactive"],
+    ["employee_anonymised", "manageVragen.errorEmployeeInactive"],
+  ] as const)(
+    "says to refuse a question that can never be approved: %s",
+    (code, key) => {
+      expect(mapDecideCorrectionError(rpcError(code))).toBe(key);
+      expect(t(key)).toMatch(/weiger/i);
+      expect(t(key)).not.toMatch(/opnieuw/i);
+    },
+  );
 
   it("says when a colleague was faster, instead of advising to refuse", () => {
     expect(mapDecideCorrectionError(rpcError("correction_not_pending"))).toBe(
@@ -186,6 +200,9 @@ describe("mapInviteError", () => {
     );
     expect(mapInviteError(rpcError("invitation_not_open"))).toBe(
       "manageTeam.errorInviteClosed",
+    );
+    expect(mapInviteError(rpcError("employee_code_in_use"))).toBe(
+      "manageTeam.errorCodeInUse",
     );
     expect(mapInviteError(rpcError("invite_rate_limited"))).toBe(
       "manageTeam.errorRateLimited",

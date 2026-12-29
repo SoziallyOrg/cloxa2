@@ -7,16 +7,23 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 
-import { formatBrusselsTime, t, type CatalogKey } from "@cloxa/i18n";
+import {
+  formatBrusselsLongDay,
+  formatBrusselsTime,
+  t,
+  type CatalogKey,
+} from "@cloxa/i18n";
 
 import {
   kioskClockAction,
-  kioskStatusAction,
+  kioskVisitAction,
   type KioskActionResult,
+  type KioskVisitResult,
 } from "@/app/kiosk/actions";
 import { classifyActionError, withActionTimeout } from "@/lib/kiosk/action-error";
 import { kioskErrorView, type KioskErrorView } from "@/lib/kiosk/error-view";
@@ -31,13 +38,19 @@ import {
 } from "@/lib/kiosk/machine";
 
 import { ClockActions, type ClockSurface } from "../clock/ClockActions";
-import { Logo } from "../brand/Logo";
+import { formatBarTime } from "../clock/clock-bar";
 import { cx } from "../ui/cx";
 import { Notice } from "../ui/Notice";
 import { Button } from "../ui/Button";
+import { KioskDayPanel, KioskNoticeCard } from "./KioskDayPanel";
 import { KioskHome, type KioskEmployee } from "./KioskHome";
+import type { KioskPlace } from "./KioskTop";
+import { useServerClock } from "./use-server-clock";
 
 export interface KioskScreenProps {
+  place: KioskPlace;
+  /** The server's clock when it made the page. */
+  serverNow: number;
   employees: readonly (KioskEmployee & { hasPin: boolean })[];
 }
 
@@ -75,8 +88,8 @@ const DONE_TONE: Record<
   },
 };
 
-/** New names and a lifted pause show up without anyone touching the tablet. */
-const IDLE_REFRESH_MS = 5 * 60_000;
+/** Who is working, new names and a lifted pause show up without anyone touching the tablet. */
+const IDLE_REFRESH_MS = 60_000;
 
 function errorText(view: KioskErrorView): string {
   return t(view.key, view.values);
@@ -127,13 +140,27 @@ function subscribeOnline(onChange: () => void): () => void {
 const browserOnline = () => navigator.onLine;
 const serverOnline = () => true;
 
+/** The one number to see from a step away, in the middle of the status colour. */
+function BigFigure({ value, children }: { value: string; children: ReactNode }) {
+  return (
+    <p>
+      <span className="block text-[88px] leading-none font-extrabold tracking-[-0.05em] tabular-nums lg:text-[120px]">
+        {value}
+      </span>
+      <span className="text-title-3 font-normal">{children}</span>
+    </p>
+  );
+}
+
 /**
  * The shared tablet: name tiles, PIN pad, the right big action, then a short
  * confirmation. Returns to the tiles 5 seconds after a confirmation and 30
- * seconds after the last touch anywhere else. Never shows hours.
+ * seconds after the last touch anywhere else. Hours only after the PIN, and only
+ * if this tablet may show them (the server decides both).
  */
-export function KioskScreen({ employees }: KioskScreenProps) {
+export function KioskScreen({ place, serverNow, employees }: KioskScreenProps) {
   const router = useRouter();
+  const now = useServerClock(serverNow);
   const [phase, dispatch] = useReducer(kioskReducer, IDLE_PHASE);
   const [touches, setTouches] = useState(0);
   // One idempotency key per (employee, action) within one PIN visit, kept until
@@ -215,9 +242,9 @@ export function KioskScreen({ employees }: KioskScreenProps) {
   async function submitPin(employeeId: string, pin: string) {
     const request = ++latestRequest.current;
     dispatch({ type: "submitPin" });
-    let result: KioskActionResult | null;
+    let result: KioskVisitResult | null;
     try {
-      result = await withActionTimeout(kioskStatusAction({ employeeId, pin }));
+      result = await withActionTimeout(kioskVisitAction({ employeeId, pin }));
     } catch (error) {
       result = thrownAsRefusal(error);
     }
@@ -231,7 +258,13 @@ export function KioskScreen({ employees }: KioskScreenProps) {
     // recording a new one. Retries on this action screen keep their key.
     pendingKey.current = null;
     setNetworkFailed(false);
-    dispatch({ type: "statusOk", employeeId, pin, state: result.state });
+    dispatch({
+      type: "statusOk",
+      employeeId,
+      pin,
+      state: result.state,
+      day: result.day ?? null,
+    });
   }
 
   async function clock(type: KioskClockType): Promise<boolean> {
@@ -275,6 +308,8 @@ export function KioskScreen({ employees }: KioskScreenProps) {
       clockType: type,
       time: formatBrusselsTime(at),
     });
+    // The names are back in a moment: with the new status on them.
+    void refreshWhenReachable(router);
     return true;
   }
 
@@ -303,6 +338,15 @@ export function KioskScreen({ employees }: KioskScreenProps) {
             name: firstName(phase.person.name),
           })}
         </p>
+        {phase.forgotten ? (
+          <p className="max-w-2xl text-title-3 font-normal">
+            {t(
+              phase.clockType === "clock_out"
+                ? "kiosk.forgottenDone"
+                : "kiosk.forgottenPauseDone",
+            )}
+          </p>
+        ) : null}
         <div className="w-full max-w-sm">
           <Button
             variant={tone.button}
@@ -324,51 +368,98 @@ export function KioskScreen({ employees }: KioskScreenProps) {
         : phase.state === "on_break"
           ? "amber"
           : "light";
+    const { day } = phase;
+    const status = (
+      <p className="text-title-2 font-normal">
+        {phase.state === "working"
+          ? t("kiosk.stateWorking")
+          : phase.state === "on_break"
+            ? t("kiosk.stateBreak")
+            : t("kiosk.stateOff")}
+        {day?.since != null && day.notice?.kind !== "forgotten"
+          ? ` ${t("clock.heroSince", { time: formatBrusselsTime(new Date(day.since)) })}`
+          : null}
+      </p>
+    );
     return (
       <div
-        className={cx(
-          "flex min-h-dvh flex-col",
-          surface === "forest"
-            ? "on-forest bg-forest text-white"
-            : surface === "amber"
-              ? "bg-break text-break-ink"
-              : "bg-paper text-ink",
-        )}
+        className={cx("grid min-h-dvh", day !== null && "lg:grid-cols-[1.12fr_1fr]")}
       >
-        <div className="px-8 pt-6">
-          <Logo size="lg" tone={surface === "forest" ? "on-forest" : "on-light"} />
-        </div>
-        <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-6 p-6">
-          <div className="flex flex-col items-center gap-2 text-center">
-            <h1 className="text-large-title">
-              {t("kiosk.actionTitle", { name: firstName(phase.person.name) })}
-            </h1>
-            <p className="text-title-2">
-              {phase.state === "working"
-                ? t("kiosk.stateWorking")
-                : phase.state === "on_break"
-                  ? t("kiosk.stateBreak")
-                  : t("kiosk.stateOff")}
-            </p>
-          </div>
-          {phase.error ? <Notice tone="error">{errorText(phase.error)}</Notice> : null}
-          <ClockActions
-            state={phase.state}
-            surface={surface}
-            disabled={phase.busy}
-            onStartWork={() => clock("clock_in")}
-            onStopWork={() => clock("clock_out")}
-            onStartBreak={() => clock("break_start")}
-            onStopBreak={() => clock("break_end")}
-          />
-          <Button
-            variant={surface === "forest" ? "ghost-on-forest" : "secondary"}
-            size="md"
-            onClick={() => dispatch({ type: "back" })}
+        <div
+          className={cx(
+            "flex flex-col",
+            surface === "forest"
+              ? "on-forest bg-forest text-white"
+              : surface === "amber"
+                ? "bg-break text-break-ink"
+                : "bg-paper text-ink",
+          )}
+        >
+          <div
+            className={cx(
+              "mx-auto flex w-full flex-1 flex-col gap-8 p-6 md:p-10",
+              day === null ? "max-w-lg justify-center text-center" : "justify-between",
+            )}
           >
-            {t("kiosk.pinBack")}
-          </Button>
+            <div className="flex flex-col gap-1">
+              <h1 className="text-large-title break-words">
+                {t("kiosk.actionTitle", { name: firstName(phase.person.name) })}
+              </h1>
+              {status}
+            </div>
+            {day === null ? null : day.notice?.kind === "forgotten" ? (
+              <KioskNoticeCard notice={day.notice} onBreak={day.onBreak} />
+            ) : day.workedMs > 0 ? (
+              <BigFigure value={formatBarTime(day.workedMs)}>
+                {t("kiosk.workedToday")}
+              </BigFigure>
+            ) : (
+              // The time that "Start werk" will record.
+              <BigFigure value={formatBrusselsTime(now)}>
+                {formatBrusselsLongDay(now)}
+              </BigFigure>
+            )}
+            <div className="flex flex-col gap-4">
+              {phase.error ? (
+                <Notice tone="error">{errorText(phase.error)}</Notice>
+              ) : null}
+              <ClockActions
+                state={phase.state}
+                surface={surface}
+                row={day !== null}
+                disabled={phase.busy}
+                onStartWork={() => clock("clock_in")}
+                onStopWork={() => clock("clock_out")}
+                onStartBreak={() => clock("break_start")}
+                onStopBreak={() => clock("break_end")}
+              />
+              <div className={cx(day !== null && "lg:hidden")}>
+                <Button
+                  variant={surface === "forest" ? "ghost-on-forest" : "secondary"}
+                  size="md"
+                  wide
+                  onClick={() => dispatch({ type: "back" })}
+                >
+                  {t("kiosk.backToNames")}
+                </Button>
+              </div>
+            </div>
+          </div>
         </div>
+        {day !== null ? (
+          <div className="flex flex-col justify-between gap-6 bg-paper p-6 md:p-10">
+            <KioskDayPanel day={day} />
+            <div className="hidden lg:block">
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={() => dispatch({ type: "back" })}
+              >
+                {t("kiosk.backToNames")}
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -403,6 +494,8 @@ export function KioskScreen({ employees }: KioskScreenProps) {
 
   return (
     <KioskHome
+      place={place}
+      now={now}
       employees={employees}
       selected={selected}
       onSelect={select}

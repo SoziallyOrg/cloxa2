@@ -51,6 +51,7 @@ the migrations and the ADRs linked below; this page says where.
 - [016 Offboarding, sessions, what a leaver keeps](decisions/016-offboarding-and-leavers.md)
 - [017 Nightly hash-chain check](decisions/017-integrity-checks.md)
 - [018 Close an organization](decisions/018-close-organization.md)
+- [019 What a kiosk shows](decisions/019-kiosk-display.md)
 
 ## Runbooks (operator, Dutch)
 

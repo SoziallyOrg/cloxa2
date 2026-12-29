@@ -14,14 +14,18 @@ import {
   type ExportFormInput,
 } from "@/lib/exports/form";
 import { loadExportableSites, loadSnapshotInput } from "@/lib/exports/load";
+import { shiftsToReview } from "@/lib/exports/review";
 import { signExportContent } from "@/lib/exports/sign";
 import { buildExportContent } from "@/lib/exports/snapshot";
 import { nowMs } from "@/lib/clock/now";
+import { LONG_CALL_TIMEOUT_MS } from "@/lib/supabase/fetch";
 import { createClient } from "@/lib/supabase/server";
 
 export interface CreateExportResult {
   readonly ok: boolean;
   readonly errorKey?: ExportErrorKey;
+  /** Shifts without a stop or longer than 12 hours, for a warning. */
+  readonly toReview?: number;
 }
 
 /**
@@ -42,7 +46,8 @@ export async function createExportAction(
     };
   }
 
-  const supabase = await createClient();
+  let toReview: number;
+  const supabase = await createClient({ timeoutMs: LONG_CALL_TIMEOUT_MS });
   try {
     const sites = await loadExportableSites(supabase, context.membership);
     const scope = resolveExportScope(
@@ -67,6 +72,7 @@ export async function createExportAction(
     if (parsed.data.interimAgency !== undefined && content.rows.length === 0) {
       return { ok: false, errorKey: "exports.errorAgency" };
     }
+    toReview = shiftsToReview(content);
     const text = canonicalJson(content);
     const bytes = Buffer.from(text, "utf8");
     if (bytes.length > MAX_EXPORT_CONTENT_BYTES) {
@@ -94,5 +100,5 @@ export async function createExportAction(
   }
 
   revalidatePath("/manage/meer/exports");
-  return { ok: true };
+  return { ok: true, toReview };
 }

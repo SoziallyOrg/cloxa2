@@ -199,11 +199,9 @@ export async function enterPinFor(
   name: string,
   pin: string,
 ): Promise<void> {
-  await expect(tablet.getByRole("heading", { name: "Kies je naam" })).toBeVisible();
+  await expect(tablet.getByRole("heading", { name: "Tik op je naam" })).toBeVisible();
   await button(tablet, name).click();
-  await expect(
-    tablet.getByRole("heading", { name: "Voer je pincode in" }),
-  ).toBeVisible();
+  await expect(tablet.getByRole("heading", { name: /typ je pincode$/ })).toBeVisible();
   for (const digit of pin) await button(tablet, digit).click();
   await button(tablet, "OK").click();
 }

@@ -4,7 +4,12 @@
  * comes from the server (plus queued offline actions, see `displayedState`).
  */
 import { formatBrusselsTime, t } from "@cloxa/i18n";
-import type { Shift, ShiftState } from "@cloxa/domain";
+import {
+  clockSpanMs,
+  isForgottenStart,
+  type Shift,
+  type ShiftState,
+} from "@cloxa/domain";
 
 import { formatDurationMs } from "./format";
 
@@ -38,6 +43,8 @@ export interface ClockFace {
   timerMs: number | null;
   /** Worked time of the open shift (without breaks), also while on break; null when off. */
   workedMs: number | null;
+  /** Open for longer than a shift can be: both times are 0, the screen says so in words. */
+  stopMissing: boolean;
   timerSpoken: string | null;
   /** "Gestart om 08:02 · geen pauze". */
   subline: string | null;
@@ -60,7 +67,7 @@ export function openShiftBreaks(
   const open = todayShifts.find((shift) => shift.open && shift.start === since);
   for (const brk of open?.breaks ?? []) {
     if (brk.end === null) breakSince = brk.start;
-    else breakMs += brk.end - brk.start;
+    else breakMs += clockSpanMs(brk.start, brk.end);
   }
 
   for (const entry of pending) {
@@ -71,7 +78,7 @@ export function openShiftBreaks(
     } else if (entry.type === "break_start") {
       breakSince = at;
     } else if (breakSince !== null) {
-      breakMs += Math.max(0, at - breakSince);
+      breakMs += clockSpanMs(breakSince, at);
       breakSince = null;
     }
   }
@@ -91,6 +98,7 @@ export function clockFace({
     return {
       timerMs: null,
       workedMs: null,
+      stopMissing: false,
       timerSpoken: null,
       subline: null,
       progress: null,
@@ -103,8 +111,12 @@ export function clockFace({
   const { breakMs, breakSince } = openShiftBreaks(since, todayShifts, pending);
   const onBreak = state === "on_break";
   const breakStart = onBreak ? (breakSince ?? now) : null;
-  const workedMs = Math.max(0, (breakStart ?? now) - since - breakMs);
-  const timerMs = breakStart !== null ? Math.max(0, now - breakStart) : workedMs;
+  const stopMissing = isForgottenStart(since, now);
+  const workedMs = stopMissing
+    ? 0
+    : Math.max(0, clockSpanMs(since, breakStart ?? now) - breakMs);
+  const timerMs =
+    breakStart !== null && !stopMissing ? clockSpanMs(breakStart, now) : workedMs;
 
   const second =
     breakStart !== null
@@ -116,8 +128,10 @@ export function clockFace({
   return {
     timerMs,
     workedMs,
-    timerSpoken:
-      breakStart !== null
+    stopMissing,
+    timerSpoken: stopMissing
+      ? t("clock.stopMissing")
+      : breakStart !== null
         ? t("clock.breakSpoken", { value: formatDurationMs(timerMs) })
         : t("clock.workedSpoken", { value: formatDurationMs(timerMs) }),
     subline: `${t("clock.startedAt", { time: time(since) })} · ${second}`,

@@ -568,7 +568,8 @@ async function main(): Promise<void> {
         const { data, error } = await owner.client.rpc("rpc_invite_member", {
           p_org: orgId,
           p_email: member.email,
-          p_role: member.role,
+          // Nobody can be invited as an admin (only the owner makes one, later on).
+          p_role: member.role === "admin" ? "manager" : member.role,
           p_display_name: member.name,
           p_site_ids: member.sites.map((site) => siteIds[site]),
         });
@@ -582,6 +583,16 @@ async function main(): Promise<void> {
         p_user_id: userId,
       });
       if (linkError) fail("rpc_link_invited_user", linkError);
+      if (member.role === "admin") {
+        const sql = postgres(dbUrl, { max: 1, onnotice: () => undefined });
+        try {
+          await sql`
+            update public.memberships set role = 'admin'
+            where organization_id = ${orgId} and user_id = ${userId}`;
+        } finally {
+          await sql.end();
+        }
+      }
       created += 1;
     }
   } finally {
@@ -805,7 +816,7 @@ async function setDailySchedule(
   if (latest) {
     await sql.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
-      await tx`update public.schedules set pattern = ${tx.json(pattern)} where id = ${latest.id}`;
+      await tx`update public.schedules set pattern = ${tx.json(pattern)}, day_change = false where id = ${latest.id}`;
     });
     return;
   }

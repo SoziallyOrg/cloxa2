@@ -19,6 +19,8 @@ export type OpsCommand =
   | { kind: "forget-request"; id: string; confirm: boolean; envFile: string | null }
   | { kind: "reset-mfa"; email: string; confirm: boolean; envFile: string | null }
   | { kind: "org-status"; id: string; envFile: string | null }
+  /** `id` is the organization: what `activate` printed. */
+  | { kind: "resend-owner"; id: string; confirm: boolean; envFile: string | null }
   | {
       kind: "close-org";
       /** The organization id (not the name: names are not unique). */
@@ -41,6 +43,7 @@ export const USAGE = [
   '  activate <id> [--name "Naam"] [--site "Naam"] --confirm',
   "                                           organisatie aanmaken en de contactpersoon uitnodigen",
   "                                           (--name verbetert de organisatienaam, --site de eerste locatie)",
+  "  resend-owner <organisatie-id> --confirm  uitnodiging opnieuw mailen naar een eigenaar die nog nooit inlogde",
   "  reject <id> --confirm                    aanvraag afwijzen",
   "  forget-request <id> --confirm            aanvraag definitief wissen (verzoek tot gegevenswissing)",
   "  reset-mfa <e-mail> --confirm             beveiligingsapp(s) van een gebruiker wissen en overal afmelden",
@@ -154,6 +157,25 @@ export function parseOpsArgs(argv: readonly string[]): ParseResult {
       return { ok: false, message: "org-status kent alleen --env-file." };
     }
     return { ok: true, command: { kind: "org-status", id: id.toLowerCase(), envFile } };
+  }
+
+  if (name === "resend-owner") {
+    if (id === undefined || !UUID.test(id)) {
+      return {
+        ok: false,
+        message: "resend-owner heeft een geldig organisatie-id nodig.",
+      };
+    }
+    if (site !== null || orgName !== null) {
+      return {
+        ok: false,
+        message: "resend-owner kent alleen --confirm en --env-file.",
+      };
+    }
+    return {
+      ok: true,
+      command: { kind: "resend-owner", id: id.toLowerCase(), confirm, envFile },
+    };
   }
 
   if (name === "requests") {
@@ -271,6 +293,36 @@ export function closeOrgNameRefusal(
     return "De naam komt niet overeen met de organisatie. Let op hoofdletters en leestekens.";
   }
   return null;
+}
+
+/** What `rpc_admin_owner_login_info` says about the owner of an organization. */
+export interface OwnerLogin {
+  closed_at: string | null;
+  last_sign_in_at: string | null;
+}
+
+/**
+ * A fresh invitation goes only to an owner who never logged in, of an organization
+ * that is still open. Returns the refusal, or null when the mail may go out.
+ */
+export function resendOwnerRefusal(owner: OwnerLogin | undefined): string | null {
+  if (!owner) return "Geen organisatie met dit id, of ze heeft geen eigenaar.";
+  if (owner.closed_at !== null) return "Deze organisatie is gesloten. Niets te doen.";
+  if (owner.last_sign_in_at !== null) {
+    return "Deze eigenaar heeft al eens ingelogd. Een nieuwe uitnodiging is niet nodig: op de inlogpagina vraagt de eigenaar zelf een code. Beveiligingsapp kwijt? Gebruik reset-mfa.";
+  }
+  return null;
+}
+
+/** What the operator reads after the invitation mail: `mailError` is its error code, or null. */
+export function ownerMailReport(
+  mailError: string | null,
+  organizationId: string,
+): string {
+  if (mailError !== null) {
+    return `LET OP: de uitnodigingsmail is NIET verstuurd (${mailError}). Probeer het over een paar minuten opnieuw met: pnpm ops resend-owner ${organizationId} --confirm`;
+  }
+  return "Uitnodiging per e-mail verstuurd. De knop werkt 10 minuten; daarna vraagt de eigenaar op de inlogpagina een code met dit e-mailadres. Bij de eerste keer stelt de eigenaar een beveiligingsapp in.";
 }
 
 /** Changing commands refuse without `--confirm`; returns the refusal, or null when fine. */

@@ -5,6 +5,7 @@ import { t } from "@cloxa/i18n";
 import { shortDisplayName } from "@/components/employee/account-name";
 import { ClosedOrganizationBanner } from "@/components/manage/ClosedOrganizationBanner";
 import { ManageFrame } from "@/components/manage/ManageFrame";
+import { ReportActivity } from "@/components/manage/ReportActivity";
 import { PendingInvitationNotice } from "@/components/shell/PendingInvitationNotice";
 import {
   enforceLivePrivilegedSession,
@@ -47,7 +48,9 @@ export default async function SecuredManageLayout({
     // Shared with Vandaag through cache(): one count per request.
     loadPendingCount(organizationId),
     // A manager who also clocks sees the clock bar while clocked in.
-    context.employeeId ? loadClockBar(context.employeeId) : Promise.resolve(null),
+    context.employeeId
+      ? loadClockBar(context.membership.organizationId, context.employeeId)
+      : Promise.resolve(null),
     // A new employer's invitation never blocks this organization: it is a notice.
     loadPendingInvitations(supabase),
     // Set once the operator closed the organization (ADR 018).
@@ -82,6 +85,7 @@ export default async function SecuredManageLayout({
       organizationName={organizationToShow(context.memberships, context.membership)}
       clockBar={clockBar}
     >
+      <ReportActivity />
       {closedNotice ? <ClosedOrganizationBanner notice={closedNotice} /> : null}
       <PendingInvitationNotice invitations={invitations} />
       {children}

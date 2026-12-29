@@ -8,6 +8,7 @@ import { ScheduleEditor } from "@/components/manage/ScheduleEditor";
 import { cx } from "@/components/ui/cx";
 import { Row, Section } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
+import { Notice } from "@/components/ui/Notice";
 import { CARD } from "@/components/ui/page-columns";
 import { PageContent } from "@/components/ui/PageContent";
 import { requireManager } from "@/lib/auth/context";
@@ -15,16 +16,22 @@ import { previewHold } from "@/lib/preview";
 import { nowMs } from "@/lib/clock/now";
 import { patternToFormState } from "@/lib/schedule/form-state";
 import { employeeHref, parseEmployeeReturn } from "@/lib/manage/correction-link";
+import { mayPlan } from "@/lib/manage/plan-access";
 import { formatWeeklyHours, weeklyMinutes } from "@/lib/schedule/hours";
 import { nextMonday } from "@/lib/schedule/lead-time";
 import {
   classifyScheduleVersions,
+  daysWithChange,
   pickEditorBase,
+  weeklyVersions,
   type ScheduleVersionStatus,
 } from "@/lib/schedule/versions";
 import { createClient } from "@/lib/supabase/server";
 
 import { setScheduleAction } from "./actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("schedule.heading");
 
 const HISTORY_GROUPS: readonly {
   statuses: readonly ScheduleVersionStatus[];
@@ -49,7 +56,7 @@ export default async function ManageEmployeeSchedulePage({
 
   const { data: employee, error: employeeError } = await supabase
     .from("employees")
-    .select("id, display_name")
+    .select("id, display_name, user_id")
     .eq("organization_id", context.membership.organizationId)
     .eq("id", id)
     .maybeSingle();
@@ -58,7 +65,7 @@ export default async function ManageEmployeeSchedulePage({
 
   const { data: versionRows, error: versionsError } = await supabase
     .from("schedules")
-    .select("id, version, valid_from, pattern, created_by, created_at")
+    .select("id, version, valid_from, pattern, day_change, created_by, created_at")
     .eq("organization_id", context.membership.organizationId)
     .eq("employee_id", employee.id)
     .order("valid_from", { ascending: false })
@@ -69,18 +76,19 @@ export default async function ManageEmployeeSchedulePage({
   const todayKey = brusselsDayKey(now);
   // A planned future version is edited in place of the one in force, so
   // saving can't silently overwrite it.
+  const weeklyRows = weeklyVersions(versionRows);
   const { base, plannedFrom, defaultValidFrom } = pickEditorBase(
-    versionRows,
+    weeklyRows,
     todayKey,
     nextMonday(todayKey),
   );
   const basePattern = (base?.pattern as SchedulePattern | undefined) ?? null;
   const initialForm = patternToFormState(basePattern);
-  const classifiedRows = classifyScheduleVersions(versionRows, todayKey);
+  const classifiedRows = classifyScheduleVersions(weeklyRows, todayKey);
 
   // Best-effort: the creator's display name only resolves when they're also
   // an employee in this organization (managers who are also staff).
-  const creatorIds = [...new Set(versionRows.map((row) => row.created_by))];
+  const creatorIds = [...new Set(weeklyRows.map((row) => row.created_by))];
   const { data: creatorRows } =
     creatorIds.length === 0
       ? { data: [] }
@@ -132,6 +140,15 @@ export default async function ManageEmployeeSchedulePage({
     ];
   });
 
+  const historyCard =
+    history.length > 0 ? (
+      <div className={cx(CARD, "flex min-w-0 flex-col gap-6")}>{history}</div>
+    ) : null;
+  const canPlan = mayPlan(
+    { role: context.membership.role, employeeId: context.employeeId },
+    { employeeId: employee.id, userId: employee.user_id, role: undefined },
+  );
+
   return (
     <PageContent>
       <NavBar
@@ -144,20 +161,27 @@ export default async function ManageEmployeeSchedulePage({
         }}
       />
       <div className="px-gutter pb-10 md:px-gutter-desktop">
-        <ScheduleEditor
-          initialForm={initialForm}
-          todayKey={todayKey}
-          defaultValidFrom={defaultValidFrom}
-          plannedFrom={plannedFrom}
-          hasVersions={versionRows.length > 0}
-          baseExceptions={basePattern?.exceptions}
-          history={
-            history.length > 0 ? (
-              <div className={cx(CARD, "flex min-w-0 flex-col gap-6")}>{history}</div>
-            ) : null
-          }
-          action={boundAction}
-        />
+        {canPlan ? (
+          <ScheduleEditor
+            initialForm={initialForm}
+            todayKey={todayKey}
+            defaultValidFrom={defaultValidFrom}
+            plannedFrom={plannedFrom}
+            hasVersions={weeklyRows.length > 0}
+            weeklyStarts={weeklyRows.map((row) => row.valid_from)}
+            changedDays={daysWithChange(versionRows, basePattern?.exceptions)}
+            baseExceptions={basePattern?.exceptions}
+            history={historyCard}
+            action={boundAction}
+          />
+        ) : (
+          <div className="flex flex-col gap-6">
+            <Notice tone="info" autoFocus={false}>
+              {t("manageEmployee.planLocked")}
+            </Notice>
+            {historyCard}
+          </div>
+        )}
       </div>
     </PageContent>
   );

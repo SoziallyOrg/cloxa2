@@ -13,6 +13,9 @@ import { previewHold } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
 
 import { createSiteAction, updateSiteAction } from "./actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("manageSites.heading");
 
 /** Owners and admins: the organization's locations. A location is deactivated, never deleted. */
 export default async function ManageSitesPage() {

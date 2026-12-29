@@ -159,7 +159,9 @@ site_url = "http://localhost:3000"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["http://localhost:3000/auth/confirm", "http://127.0.0.1:3000/auth/confirm", "http://127.0.0.1:3100/auth/confirm"]
+# "cloxa://uitnodiging" is never opened: it tells magic_link.html that a mail is an invitation
+# (apps/web/src/lib/auth/invitation-mail.ts).
+additional_redirect_urls = ["http://localhost:3000/auth/confirm", "http://127.0.0.1:3000/auth/confirm", "http://127.0.0.1:3100/auth/confirm", "cloxa://uitnodiging"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.
@@ -234,8 +236,8 @@ secure_password_change = true
 max_frequency = "1s"
 # Number of characters used in the email OTP.
 otp_length = 6
-# Number of seconds before the email OTP expires: 10 minutes. The 6-digit length stays (seniors
-# type it); brute force is to be capped by a server-side attempt counter (follow-up task).
+# Number of seconds before the email OTP expires: 10 minutes. The app accepts 6 to 8 digits;
+# hosted is set to 8 by hand (docs/deploy.md section 3): a direct call to Auth skips our attempt limiter.
 otp_expiry = 600
 
 # Use a production-ready SMTP server
@@ -248,14 +250,16 @@ otp_expiry = 600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# Uncomment to customize email template
+# Supabase's own invite mail. Not sent any more (its link dies with otp_expiry); kept so the
+# previous release still works after a rollback.
 [auth.email.template.invite]
 subject = "Je bent uitgenodigd voor Cloxa"
 content_path = "./supabase/templates/invite.html"
 
-# Passwordless: magic link / OTP emails carry both a 6-digit code and a button.
+# Passwordless: magic link / OTP emails carry both a 6-digit code and a button. The same
+# template is the invitation mail (with only the button) when the app marks it as one.
 [auth.email.template.magic_link]
-subject = "Je inlogcode voor Cloxa"
+subject = '{{ if eq .RedirectTo "cloxa://uitnodiging" }}Je bent uitgenodigd voor Cloxa{{ else }}Je inlogcode voor Cloxa{{ end }}'
 content_path = "./supabase/templates/magic_link.html"
 
 # Security notice when a second factor is added (a hijacked session adding its own TOTP app).

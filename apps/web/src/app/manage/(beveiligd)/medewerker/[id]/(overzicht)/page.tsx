@@ -18,10 +18,8 @@ import {
 
 import { fieldsToForm, fieldValue, modulesFor, type ModuleId } from "@cloxa/modules";
 
-import { formatDurationMs } from "@/components/clock/format";
 import { formatShiftRow } from "@/components/clock/shift-row";
 import { ShiftTags } from "@/components/clock/ShiftTags";
-import { workedMs } from "@/components/clock/week-total";
 import { ModuleFieldsSheet } from "@/components/modules/ModuleFieldsSheet";
 import { ModuleSection } from "@/components/modules/ModuleSection";
 import { DayOverrideSheet } from "@/components/manage/DayOverrideSheet";
@@ -49,8 +47,10 @@ import { WeekPager } from "@/components/ui/WeekPager";
 import { requireManager } from "@/lib/auth/context";
 import { isRole } from "@/lib/auth/routing";
 import { nowMs } from "@/lib/clock/now";
+import { openAtEnd, readToStop } from "@/lib/clock/read-to-stop";
 import { addDays, correctionWindowDays } from "@/lib/corrections/days";
 import { leaverGraceEnd, mayCorrect } from "@/lib/manage/correct-access";
+import { mayPlan } from "@/lib/manage/plan-access";
 import {
   correctedEmployeeId,
   correctionHref,
@@ -94,6 +94,9 @@ import {
   setStatuteAction,
   updateEmployeeAction,
 } from "../actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("pageTitles.employee");
 
 const DAY_MS = 24 * 3600 * 1000;
 // The person page lists 14 Brussels days; `?tot=` pages back and forth.
@@ -176,6 +179,7 @@ async function EmployeeSchedule({
   employeeName,
   origin,
   now,
+  canPlan,
 }: {
   schedule: ReturnType<typeof scheduleFor>;
   employeeId: string;
@@ -183,6 +187,8 @@ async function EmployeeSchedule({
   origin: OverviewState | null;
   employeeName: string;
   now: number;
+  /** Else the plan is only shown, with the reason. */
+  canPlan: boolean;
 }) {
   const scheduleRows = await schedule;
   // The next 7 days, each with its blocks or "Vrij".
@@ -213,30 +219,39 @@ async function EmployeeSchedule({
   return (
     <Section
       header={t("manageEmployee.upcomingHeading")}
-      footer={
+      footer={[
         scheduleRows.length > 0
           ? t("manageEmployee.scheduleSummaryHours", {
               hours: formatWeeklyHours(plannedMinutes),
             })
-          : t("manageEmployee.noSchedule")
-      }
+          : t("manageEmployee.noSchedule"),
+        canPlan ? null : t("manageEmployee.planLocked"),
+      ]
+        .filter(Boolean)
+        .join(" ")}
     >
-      {upcoming.map((day) => (
-        <DayOverrideSheet
-          key={day.key}
-          employeeId={employeeId}
-          employeeName={employeeName}
-          date={day.key}
-          label={day.label}
-          value={day.value}
-          blocks={day.blocks}
+      {upcoming.map((day) =>
+        canPlan ? (
+          <DayOverrideSheet
+            key={day.key}
+            employeeId={employeeId}
+            employeeName={employeeName}
+            date={day.key}
+            label={day.label}
+            value={day.value}
+            blocks={day.blocks}
+          />
+        ) : (
+          <Row key={day.key} title={day.label} value={day.value} />
+        ),
+      )}
+      {canPlan ? (
+        <Row
+          href={scheduleHref(employeeId, origin)}
+          icon={CalendarDays}
+          title={t("manageEmployee.scheduleEditLink")}
         />
-      ))}
-      <Row
-        href={scheduleHref(employeeId, origin)}
-        icon={CalendarDays}
-        title={t("manageEmployee.scheduleEditLink")}
-      />
+      ) : null}
     </Section>
   );
 }
@@ -413,6 +428,14 @@ export default async function ManageEmployeeDetailPage({
         (employee.left_at !== null && graceEnd === null),
     },
   );
+  const canPlan = mayPlan(
+    { role: context.membership.role, employeeId: context.employeeId },
+    {
+      employeeId: employee.id,
+      userId: employee.user_id,
+      role: isRole(targetMembership?.role) ? targetMembership.role : undefined,
+    },
+  );
   const justCorrected = correctedEmployeeId(query.gecorrigeerd) === employee.id;
   const justInvited = Number(query.uitgenodigd) > 0;
   // The overview this page was opened from, with its filters, so "back" and
@@ -470,7 +493,7 @@ export default async function ManageEmployeeDetailPage({
   // manager to close it, whichever page is shown. On the latest page the
   // window itself covers it.
   const [
-    { data: eventRows, error: eventsError },
+    { data: windowRows, error: eventsError },
     recent,
     { data: actorRows, error: actorsError },
     managedTargetResult,
@@ -512,7 +535,37 @@ export default async function ManageEmployeeDetailPage({
   if (recent?.error) throw new Error(`clock_events_unavailable:${recent.error.code}`);
   if (actorsError) throw new Error(`employees_unavailable:${actorsError.code}`);
 
-  const shifts = deriveShifts(effectiveEvents(eventRows.map(clockEventFromRow)))
+  // An older page ends in the past: a shift of it can have stopped after that.
+  const windowEvents = windowRows.map(clockEventFromRow);
+  const readUntil = windowEnd + FETCH_BUFFER_MS;
+  const openSince =
+    !onLatestPage && readUntil < now ? openAtEnd(windowEvents, windowEnd) : null;
+  const laterRows =
+    openSince === null
+      ? []
+      : await readToStop(
+          windowEvents,
+          openSince,
+          clockEventFromRow,
+          async (offset, size) => {
+            const later = await supabase
+              .from("clock_events")
+              .select(CLOCK_EVENT_COLUMNS)
+              .eq("organization_id", context.membership.organizationId)
+              .eq("employee_id", employee.id)
+              .gte("occurred_at", new Date(readUntil).toISOString())
+              .order("occurred_at")
+              .order("id")
+              .range(offset, offset + size - 1);
+            if (later.error) {
+              throw new Error(`clock_events_unavailable:${later.error.code}`);
+            }
+            return later.data;
+          },
+        );
+  const shifts = deriveShifts(
+    effectiveEvents([...windowEvents, ...laterRows.map(clockEventFromRow)]),
+  )
     .filter((shift) => shift.start >= windowStart && shift.start < windowEnd)
     .sort((a, b) => b.start - a.start);
   let openShift = shifts.find((shift) => shift.open);
@@ -578,7 +631,7 @@ export default async function ManageEmployeeDetailPage({
     applicable.length === 0
       ? [null, new Map<ModuleId, unknown>()]
       : await Promise.all([
-          loadYearFacts(supabase, employee.id, now),
+          loadYearFacts(supabase, context.membership.organizationId, employee.id, now),
           loadModuleData(supabase, employee.id),
         ]);
   const moduleSections = facts
@@ -676,7 +729,7 @@ export default async function ManageEmployeeDetailPage({
                 </ListItem>
               ) : (
                 shifts.map((shift) => {
-                  const row = formatShiftRow(shift);
+                  const row = formatShiftRow(shift, now);
                   const dayKey = brusselsDayKey(shift.start);
                   // Days the correction window no longer reaches stay visible, marked.
                   const adjustable =
@@ -706,14 +759,7 @@ export default async function ManageEmployeeDetailPage({
                           extra={notes.length > 0 ? notes.join(" · ") : null}
                         />
                       }
-                      value={
-                        !shift.open
-                          ? row.net
-                          : brusselsDayKey(shift.start) === todayKey
-                            ? formatDurationMs(workedMs(shift, now))
-                            : // Left open since an earlier day: no running total.
-                              t("common.none")
-                      }
+                      value={row.net}
                       accessory={
                         adjustable ? (
                           <Link
@@ -825,6 +871,7 @@ export default async function ManageEmployeeDetailPage({
                 employeeName={employee.display_name}
                 origin={origin}
                 now={now}
+                canPlan={canPlan}
               />
             </Suspense>
           </PartBoundary>
@@ -848,7 +895,11 @@ export default async function ManageEmployeeDetailPage({
                       />
                     );
                   })}
-                  {employee.anonymised_at ? null : (
+                  {employee.anonymised_at ? null : !canPlan ? (
+                    <ListItem className="text-body text-ink-2">
+                      {t("modules.fieldsLocked")}
+                    </ListItem>
+                  ) : (
                     <ModuleFieldsSheet
                       moduleId={module.id}
                       moduleLabel={view.label}
@@ -1016,10 +1067,12 @@ export default async function ManageEmployeeDetailPage({
           ) : leftDate ? (
             <ReinstateSection
               employeeName={employee.display_name}
+              hasLogin={employee.user_id !== null}
               footer={
                 <span className="flex flex-col gap-1">
                   <span>{t("manageEmployee.leftSince", { date: leftDate })}</span>
                   <span>{t("manageEmployee.reinstateNote")}</span>
+                  <span>{t("manageEmployee.reinstateScheduleNote")}</span>
                 </span>
               }
               action={reinstateEmployeeAction.bind(null, employee.id)}
@@ -1047,7 +1100,11 @@ export default async function ManageEmployeeDetailPage({
                 name: employee.display_name,
                 organizationName: context.membership.organizationName,
                 pendingRequests: pendingCount ?? 0,
-                hasLogin: employee.user_id !== null,
+                // Only invited so far: no login of theirs ends, the invitation does.
+                hasLogin:
+                  employee.user_id !== null && targetMembership?.status !== "invited",
+                hasOpenInvitation:
+                  openInvitation !== null || targetMembership?.status === "invited",
                 hasPin: pinRow !== null,
                 retentionYears: effectiveRetentionYears(organization?.settings),
               })}

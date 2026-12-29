@@ -66,11 +66,21 @@ test("owner offboards and reinstates an employee, and downloads the AVG export",
   await expect(page).toHaveURL(/\/manage\/medewerker\/[0-9a-f-]{36}(\?van=[a-z]+)?$/);
   const detailUrl = page.url();
 
+  // On a new database the invitation is still open: the first login accepts it.
+  const arrived = await employeeLogin(browser);
+  await expect(arrived).toHaveURL(/\/app$/, { timeout: 15_000 });
+  await arrived.context().close();
+  await page.goto(detailUrl);
+
   // 1. "Uit dienst": the row only opens a sheet that explains; its button acts.
   await button(page, "Uit dienst").click();
   const confirm = page.getByRole("dialog", {
     name: `${EMPLOYEE_NAME} uit dienst zetten?`,
   });
+  await expect(confirm.getByLabel("Laatste werkdag")).toHaveValue(
+    new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Brussels" }),
+  );
+  await expect(confirm).toContainText("De toegang stopt altijd meteen");
   await expect(confirm).toContainText("kan niet meer inloggen");
   await expect(confirm).toContainText("Alle geregistreerde uren blijven bewaard.");
   await button(page, "Ja, zet uit dienst").click();

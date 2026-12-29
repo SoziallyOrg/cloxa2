@@ -46,6 +46,9 @@ import {
   resendInvitationAction,
   revokeInvitationAction,
 } from "./actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("manageTeam.heading");
 
 const ROLE_LABEL_KEY: Record<string, CatalogKey> = {
   owner: "manageTeam.roleOwner",

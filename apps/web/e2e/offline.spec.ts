@@ -135,7 +135,7 @@ test("another page opened without internet leads to the clock screen as it is no
   });
   await other.goto("/app");
   await expect(
-    other.getByText(/^Geen internet\. Je kunt gewoon klokken/),
+    other.getByText(/^Cloxa is nu even niet bereikbaar\. Je kunt gewoon klokken/),
   ).toBeVisible();
   await other.close();
 

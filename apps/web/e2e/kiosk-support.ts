@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 
 import { loginWithEmailCode, resetFactors, totp } from "./support";
 
@@ -95,11 +95,9 @@ export async function pairTablet(
 
 /** Taps the employee's tile and types a PIN on the pad. */
 export async function enterPin(tablet: Page, pin: string): Promise<void> {
-  await expect(tablet.getByRole("heading", { name: "Kies je naam" })).toBeVisible();
+  await expect(tablet.getByRole("heading", { name: "Tik op je naam" })).toBeVisible();
   await button(tablet, KIOSK_EMPLOYEE_NAME).click();
-  await expect(
-    tablet.getByRole("heading", { name: "Voer je pincode in" }),
-  ).toBeVisible();
+  await expect(tablet.getByRole("heading", { name: /typ je pincode$/ })).toBeVisible();
   for (const digit of pin) await button(tablet, digit).click();
   await button(tablet, "OK").click();
 }
@@ -109,7 +107,7 @@ export async function ensureOff(tablet: Page): Promise<void> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     await enterPin(tablet, KIOSK_PIN);
     await expect(
-      tablet.getByRole("heading", { name: `Hallo ${KIOSK_FIRST_NAME}` }),
+      tablet.getByRole("heading", { name: `Dag ${KIOSK_FIRST_NAME}`, exact: true }),
     ).toBeVisible();
     const open: string[] = [];
     for (const name of ["Verder werken", "Stop werk"]) {
@@ -117,7 +115,7 @@ export async function ensureOff(tablet: Page): Promise<void> {
     }
     if (open.length === 0) {
       await expect(button(tablet, "Start werk")).toBeVisible();
-      await button(tablet, "Terug").click();
+      await button(tablet, "Terug naar de namen").click();
       return;
     }
     await button(tablet, open[0]!).click();
@@ -126,8 +124,8 @@ export async function ensureOff(tablet: Page): Promise<void> {
   throw new Error("could not bring the kiosk employee back to off");
 }
 
-/** Revokes the kiosk again (the kiosks page must be showing); the popover, then the confirmation. */
-export async function revokeKiosk(admin: Page, kioskName: string): Promise<void> {
+/** Opens "Beheren" of one tablet on the kiosks page, which must be showing. */
+async function openKioskMenu(admin: Page, kioskName: string): Promise<Locator> {
   await admin.reload();
   const item = admin.getByRole("row").filter({ hasText: kioskName });
   // Test tablets pile up in the shared local database, so the newest row can sit
@@ -136,6 +134,27 @@ export async function revokeKiosk(admin: Page, kioskName: string): Promise<void>
   await expect(item.locator("[popover]")).toHaveAttribute("data-anchored", "");
   await item.scrollIntoViewIfNeeded();
   await item.getByRole("button", { name: "Beheren" }).click();
+  return item;
+}
+
+/** Sets the start screen of a tablet and turns the own hours after the PIN off. */
+export async function setKioskDisplay(
+  admin: Page,
+  kioskName: string,
+  view: string,
+): Promise<void> {
+  await openKioskMenu(admin, kioskName);
+  await admin.getByRole("button", { name: "Wat de tablet toont" }).click();
+  const panel = admin.getByRole("dialog", { name: "Wat de tablet toont" });
+  await panel.getByLabel("Op het startscherm").selectOption({ label: view });
+  await panel.getByRole("switch", { name: "Eigen uren na de pincode" }).click();
+  await panel.getByRole("button", { name: "Opslaan" }).click();
+  await expect(panel).toHaveCount(0, { timeout: 15_000 });
+}
+
+/** Revokes the kiosk again; the popover, then the confirmation. */
+export async function revokeKiosk(admin: Page, kioskName: string): Promise<void> {
+  const item = await openKioskMenu(admin, kioskName);
   // "Beheren" opens a popover (no dialog); the confirmation is an alert dialog.
   await admin.getByRole("button", { name: "Intrekken", exact: true }).click();
   await admin

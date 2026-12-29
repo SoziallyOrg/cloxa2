@@ -317,6 +317,7 @@ export type Database = {
         Row: {
           active: boolean;
           anonymised_at: string | null;
+          away_periods: unknown;
           created_at: string;
           display_name: string;
           employee_code: string | null;
@@ -331,6 +332,7 @@ export type Database = {
         Insert: {
           active?: boolean;
           anonymised_at?: string | null;
+          away_periods?: unknown;
           created_at?: string;
           display_name: string;
           employee_code?: string | null;
@@ -345,6 +347,7 @@ export type Database = {
         Update: {
           active?: boolean;
           anonymised_at?: string | null;
+          away_periods?: unknown;
           created_at?: string;
           display_name?: string;
           employee_code?: string | null;
@@ -517,7 +520,9 @@ export type Database = {
           name: string;
           organization_id: string;
           paused_until: string | null;
+          roster_view: string;
           secret_hash: string | null;
+          show_own_hours: boolean;
           site_id: string;
           status: string;
         };
@@ -529,7 +534,9 @@ export type Database = {
           name: string;
           organization_id: string;
           paused_until?: string | null;
+          roster_view?: string;
           secret_hash?: string | null;
+          show_own_hours?: boolean;
           site_id: string;
           status?: string;
         };
@@ -541,7 +548,9 @@ export type Database = {
           name?: string;
           organization_id?: string;
           paused_until?: string | null;
+          roster_view?: string;
           secret_hash?: string | null;
+          show_own_hours?: boolean;
           site_id?: string;
           status?: string;
         };
@@ -678,6 +687,7 @@ export type Database = {
         Row: {
           created_at: string;
           created_by: string;
+          day_change: boolean;
           employee_id: string;
           id: string;
           notified_at: string | null;
@@ -689,6 +699,7 @@ export type Database = {
         Insert: {
           created_at?: string;
           created_by: string;
+          day_change?: boolean;
           employee_id: string;
           id?: string;
           notified_at?: string | null;
@@ -700,6 +711,7 @@ export type Database = {
         Update: {
           created_at?: string;
           created_by?: string;
+          day_change?: boolean;
           employee_id?: string;
           id?: string;
           notified_at?: string | null;
@@ -908,6 +920,18 @@ export type Database = {
           state: string;
         }[];
       };
+      rpc_admin_owner_login_info: {
+        Args: { p_org: string };
+        Returns: {
+          closed_at: string | null;
+          email: string;
+          email_confirmed: boolean;
+          last_sign_in_at: string | null;
+          name: string;
+          organization_id: string;
+          user_id: string;
+        }[];
+      };
       rpc_admin_mfa_reset_info: {
         Args: { p_email: string };
         Returns: {
@@ -958,11 +982,13 @@ export type Database = {
         };
         Returns: {
           allowed: boolean;
+          network: boolean;
           paused: boolean;
           retry_after: number;
         }[];
       };
       rpc_auth_attempt_reset: { Args: { p_email_hash: string }; Returns: undefined };
+      rpc_auth_attempt_undo: { Args: { p_subject_hash: string }; Returns: undefined };
       rpc_auth_link_failure: { Args: { p_ip_hash: string }; Returns: undefined };
       rpc_change_member_role: {
         Args: { p_employee_id: string; p_role: string };
@@ -1095,6 +1121,7 @@ export type Database = {
         Returns: Json;
       };
       rpc_has_leaver_records: { Args: Record<PropertyKey, never>; Returns: boolean };
+      rpc_health: { Args: Record<PropertyKey, never>; Returns: boolean };
       rpc_invite_existing_employee: {
         Args: { p_email: string; p_employee_id: string; p_role?: string };
         Returns: string;
@@ -1186,7 +1213,24 @@ export type Database = {
           tries_left: number;
         }[];
       };
+      rpc_kiosk_board: { Args: { p_device_secret: string }; Returns: Json };
+      rpc_kiosk_set_display: {
+        Args: { p_device_id: string; p_roster_view: string; p_show_own_hours: boolean };
+        Returns: undefined;
+      };
       rpc_kiosk_unpause: { Args: { p_device_id: string }; Returns: undefined };
+      rpc_kiosk_visit: {
+        Args: { p_device_secret: string; p_employee_id: string; p_pin: string };
+        Returns: {
+          error_code: string;
+          occurred_at: string;
+          ok: boolean;
+          record: Json;
+          retry_after: number;
+          state: string;
+          tries_left: number;
+        }[];
+      };
       rpc_link_invited_user: {
         Args: { p_invitation_id: string; p_user_id: string };
         Returns: string;
@@ -1406,10 +1450,16 @@ export type Database = {
         };
       };
       rpc_set_schedule: {
-        Args: { p_employee_id: string; p_pattern: Json; p_valid_from: string };
+        Args: {
+          p_day_change?: boolean;
+          p_employee_id: string;
+          p_pattern: Json;
+          p_valid_from: string;
+        };
         Returns: {
           created_at: string;
           created_by: string;
+          day_change: boolean;
           employee_id: string;
           id: string;
           notified_at: string | null;

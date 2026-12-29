@@ -7,6 +7,9 @@ import { MfaEnrolment } from "@/components/auth/MfaEnrolment";
 import { MfaHelp } from "@/components/auth/MfaHelp";
 import { SessionActions } from "@/components/auth/SessionActions";
 import { hasVerifiedTotp, requirePrivilegedRole } from "@/lib/auth/context";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("mfa.setupTitle");
 
 export default async function MfaSetupPage() {
   const context = await requirePrivilegedRole();
@@ -16,7 +19,12 @@ export default async function MfaSetupPage() {
   return (
     <AuthShell
       title={t("mfa.setupTitle")}
-      intro={<p className="text-body text-ink-2">{t("mfa.setupIntro")}</p>}
+      intro={
+        <>
+          <p className="text-body text-ink-2">{t("mfa.setupIntro")}</p>
+          <p className="text-body font-semibold">{t("mfa.setupInstall")}</p>
+        </>
+      }
     >
       <MfaEnrolment />
       <MfaHelp role={context.membership.role} />

@@ -25,7 +25,11 @@ two tables below drift from it. Change legal.ts first, then this file.
   e-mail (only who logs in), invitations.
 - Time: planned hours, start/stop/break events with server time and, separately, the
   device time; kiosk tablet used; corrections with reason; audit log.
-- Kiosk code: stored only as a hash.
+- Kiosk code: stored only as a hash. A wrong code leaves a row in the audit log (person,
+  tablet, time; never the code), kept as long as the time records.
+- Kiosk screen: everyone in front of the tablet sees the names of that location. The
+  employer chooses per tablet whether it also shows who is working or on a break (the
+  default) and for how long (ADR 019). Customers can stand there: a point to weigh.
 - Exports made by the employer; data of optional modules.
 - Optional, only if the employer switches it on: the choice on site or at home at
   clock-in (telework module).

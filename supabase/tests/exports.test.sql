@@ -346,6 +346,7 @@ select is(
   (select content_sha256_hex from downloaded),
   'the returned content matches its stored sha256'
 );
+reset role;
 select results_eq(
   $$select action, entity, actor_user_id, metadata from public.audit_log
     where entity_id = (select id from ids where label = 'manager_a1') order by created_at$$,
@@ -355,6 +356,7 @@ select results_eq(
     ('export.downloaded'::text, 'export'::text, '00000000-0000-4000-8000-000000000502'::uuid, '{"format": "json"}'::jsonb)$$,
   'creation and every download each write one audit row'
 );
+set local role authenticated;
 select throws_ok(
   $$select * from public.rpc_record_export_download('10000000-0000-4000-8000-00000000050a', (select id from ids where label = 'manager_a1'), 'pdf')$$,
   '22023', 'invalid_format', 'an unknown download format is refused (csv, json and, for v2 exports, corrections_csv and manifest exist)'

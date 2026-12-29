@@ -102,8 +102,8 @@ grant select, insert on r to authenticated;
 
 select columns_are(
   'public', 'schedules',
-  array['id', 'organization_id', 'employee_id', 'version', 'valid_from', 'pattern', 'notified_at', 'created_by', 'created_at'],
-  'schedules has the contract columns plus a version number'
+  array['id', 'organization_id', 'employee_id', 'version', 'valid_from', 'pattern', 'notified_at', 'created_by', 'created_at', 'day_change'],
+  'schedules has the contract columns plus a version number and the day-change mark'
 );
 
 -- Pattern shape --------------------------------------------------------------------------
@@ -161,12 +161,15 @@ select is(
   (select count(*) from public.schedules where employee_id = '40000000-0000-4000-8000-000000000403'),
   2::bigint, 'the first version is kept next to the second'
 );
+reset role;
 select results_eq(
-  $$select action, entity_id, metadata from public.audit_log where entity = 'schedule' order by created_at$$,
+  $$select action, entity_id, metadata from public.audit_log
+    where entity = 'schedule' and organization_id = '10000000-0000-4000-8000-00000000040a' order by created_at$$,
   $$select 'schedule.set'::text, id, jsonb_build_object('employee_id', employee_id, 'version', version, 'valid_from', valid_from)
     from r order by version$$,
   'every version writes one audit row with IDs only'
 );
+set local role authenticated;
 
 select throws_ok(
   $$select public.rpc_set_schedule('40000000-0000-4000-8000-000000000404', current_date, '{}')$$,

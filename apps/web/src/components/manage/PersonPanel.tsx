@@ -12,7 +12,7 @@ import type { TodayPerson } from "./today-types";
 const BLOCK_TONE = {
   working: { box: "bg-forest text-white", sub: "text-on-forest-2" },
   break: { box: "bg-break text-break-ink", sub: "text-break-ink" },
-  idle: { box: "bg-idle text-ink", sub: "text-ink-2" },
+  idle: { box: "bg-idle text-ink", sub: "text-ink" },
 } as const;
 
 const RING_TONE = {

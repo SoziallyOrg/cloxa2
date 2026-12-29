@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { Shift } from "@cloxa/domain";
+import { LONG_OPEN_SHIFT_MS, type Shift } from "@cloxa/domain";
 
-import { isLongOpenShift, klokHero, LONG_OPEN_SHIFT_MS } from "./klok-hero";
+import { isLongOpenShift, klokHero } from "./klok-hero";
 
 // 2026-09-28 is a Monday; Brussels is UTC+2 (CEST).
 const at = (hour: number, minute: number) => Date.UTC(2026, 8, 28, hour - 2, minute);
@@ -154,6 +154,16 @@ describe("klokHero", () => {
         body: "Stop je werk nu. Daarna geef je de echte eindtijd door.",
         action: "Stop nu en geef eindtijd door",
       });
+    });
+
+    it("shows no running time any more, but that the stop is missing and since when", () => {
+      for (const state of ["working", "on_break"] as const) {
+        const hero = base(at(8, 0) + 49.5 * 3_600_000, state);
+        expect(hero.main).toBe("Stop ontbreekt");
+        expect(hero.mainKind).toBe("text");
+        expect(hero.sub).toBe("sinds ma 28 sep 08:00");
+        expect([hero.liveWorkedMs, hero.progress, hero.running]).toEqual([0, 0, false]);
+      }
     });
 
     it("is not offered for a normal or night shift, or on a break", () => {

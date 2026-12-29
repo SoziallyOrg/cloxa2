@@ -21,6 +21,18 @@ maanden overleeft.
 - De naam later aanpassen kan nog niet in de app (uitgesteld): doe het dus nu goed. Kijk
   eerst zonder `--confirm` na wat er gaat gebeuren.
 
+## Uitnodiging opnieuw sturen naar een eigenaar
+
+`pnpm ops resend-owner <organisatie-id> --confirm --env-file ../../.env.ops`
+
+- `activate` werkt maar één keer per aanvraag en toont daarna het organisatie-id. Zegt
+  het commando dat de mail **niet** verstuurd is, of vindt de eigenaar ze niet, gebruik
+  dan `resend-owner`.
+- Het werkt alleen zolang de eigenaar nog nooit inlogde en de organisatie open is. De
+  mail gaat altijd naar het adres van de login, nooit naar een ander.
+- De eigenaar heeft de mail niet echt nodig: op de inlogpagina een code vragen met
+  hetzelfde e-mailadres werkt ook, zonder einddatum.
+
 ## Wissen op verzoek (recht op gegevenswissing)
 
 Vraagt een aanvrager om zijn gegevens te wissen (of trekt hij zijn toestemming in), dan

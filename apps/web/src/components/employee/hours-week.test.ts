@@ -121,6 +121,24 @@ describe("buildHoursWeek", () => {
     expect(week.workedMs).toBe(2.5 * 3_600_000);
   });
 
+  it("has no number and no bar for a forgotten stop, and says that it is missing", () => {
+    const week = buildHoursWeek({
+      shifts: [shift({ start: at(28, 8), open: true })],
+      now: at(30, 9, 30),
+      mondayKey: "2026-09-28",
+      todayKey: "2026-09-30",
+      planned: [],
+    });
+    const monday = week.days[2]!;
+    expect([monday.end, monday.range, monday.net]).toEqual([
+      "stop ontbreekt",
+      "08:00–stop ontbreekt",
+      "—",
+    ]);
+    expect(monday.work).toEqual([]);
+    expect(week.workedMs).toBe(0);
+  });
+
   it("clips an overnight shift to the end of its start day", () => {
     const night = shift({
       start: at(28, 22),

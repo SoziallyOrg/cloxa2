@@ -15,6 +15,9 @@ import { previewHold } from "@/lib/preview";
 import { createClient } from "@/lib/supabase/server";
 
 import { setModuleEnabledAction } from "./actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("modules.heading");
 
 /** Owners and admins: one card per module (switch, one sentence, its page), then CIAO. */
 export default async function ManageModulesPage() {

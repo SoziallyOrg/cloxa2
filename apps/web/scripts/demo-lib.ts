@@ -274,11 +274,17 @@ export function parseDemoArgs(
   };
 }
 
+/** Set by hand on the database of a preview, see docs/preview.md. */
+export const PREVIEW_MARK = "cloxa-preview";
+
 /**
  * Why the demo may not be written here, or null. Demo hours are made up behind the
- * back of the append-only rules, so never next to a real company.
+ * back of the append-only rules, so never next to a real company, and never in the
+ * still empty database of production: only where somebody said it is a preview.
  */
 export function demoRefusal(input: {
+  /** The comment on the database itself. */
+  mark: string | null;
   apiHost: string;
   databaseUser: string;
   databaseHost: string;
@@ -301,7 +307,10 @@ export function demoRefusal(input: {
     return "De API en de database horen niet bij hetzelfde project.";
   }
   const other = input.organizations.filter((name) => name !== DEMO_ORG).length;
-  return other > 0
-    ? `Hier staat al ${other} andere organisatie: de demo komt alleen in een lege database.`
-    : null;
+  if (other > 0) {
+    return `Hier staat al ${other} andere organisatie: de demo komt alleen in een lege database.`;
+  }
+  return input.mark === PREVIEW_MARK
+    ? null
+    : `Deze database is niet gemarkeerd als preview. Is het er echt een? Voer dan één keer uit in de SQL-editor van dat project: comment on database postgres is '${PREVIEW_MARK}';`;
 }

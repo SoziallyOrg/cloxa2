@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { ExportContentV2, ExportCorrection } from "./content";
+import {
+  exportContentV2Schema,
+  type ExportContentV2,
+  type ExportCorrection,
+} from "./content";
 import { serializeCorrectionsCsv, serializeExportCsv } from "./csv";
 
 const SITE = "20000000-0000-4000-8000-0000000000a1";
@@ -261,5 +265,58 @@ describe("serializeExportCsv, v2", () => {
 
     const compared = lines(serializeExportCsv(base))[1]?.split(";") ?? [];
     expect(compared.slice(10, 16)).toEqual(["540", "9,00", "0", "0,00", "540", "9,00"]);
+  });
+});
+
+describe("an open shift in an export (ADR 020)", () => {
+  type Shift = ExportContentV2["rows"][number]["shifts"][number];
+  const open = (shift: Partial<Shift>, deviation: number | null): ExportContentV2 => {
+    const base = content([]);
+    const [row] = base.rows;
+    return {
+      ...base,
+      rows: [
+        {
+          ...row!,
+          worked_net_ms: 0,
+          deviation_ms: deviation,
+          shifts: [
+            {
+              ...row!.shifts[0]!,
+              end_utc: null,
+              end_local: null,
+              open: true,
+              correction_ids: [],
+              ...shift,
+            },
+          ],
+        },
+      ],
+    };
+  };
+  const cells = (value: ExportContentV2) =>
+    lines(serializeExportCsv(value))[1]!.split(";").slice(8, 18);
+
+  it("leaves its minutes, hours and the deviation of the day empty, and says it is open", () => {
+    const value = open({ break_ms: null, gross_ms: null, net_ms: null }, null);
+    expect(exportContentV2Schema.safeParse(value).success).toBe(true);
+    // break, gross, net, net hours, planned (2), deviation (2), edited, open
+    expect(cells(value)).toEqual(["", "", "", "", "0", "0,00", "", "", "ja", "ja"]);
+  });
+
+  it("still reads and renders an export stored before, to the millisecond", () => {
+    const value = open({ break_ms: 0, gross_ms: 14_430_500, net_ms: 14_430_500 }, 1);
+    expect(exportContentV2Schema.safeParse(value).success).toBe(true);
+    expect(cells(value).slice(0, 4)).toEqual(["0", "241", "241", "4,02"]);
+  });
+
+  it("refuses empty durations on a finished shift, or only some of them", () => {
+    const none = { break_ms: null, gross_ms: null, net_ms: null };
+    expect(
+      exportContentV2Schema.safeParse(open({ ...none, open: false }, 1)).success,
+    ).toBe(false);
+    expect(exportContentV2Schema.safeParse(open({ net_ms: null }, 1)).success).toBe(
+      false,
+    );
   });
 });

@@ -37,7 +37,10 @@ export interface ClockBarData {
  * the person is not clocked in, or no site is known yet (Klok asks for it).
  * A failed read hides the bar rather than breaking the page around it.
  */
-export async function loadClockBar(employeeId: string): Promise<ClockBarData | null> {
+export async function loadClockBar(
+  organizationId: string,
+  employeeId: string,
+): Promise<ClockBarData | null> {
   try {
     const supabase = await createClient();
     const statusRows = await loadMyStatusOnce();
@@ -69,6 +72,7 @@ export async function loadClockBar(employeeId: string): Promise<ClockBarData | n
       .select(
         "id, type, occurred_at, employee_id, site_id, source, supersedes_event_id, correction_id, offline",
       )
+      .eq("organization_id", organizationId)
       .eq("employee_id", employeeId)
       .gte("occurred_at", new Date(now - RECENT_EVENTS_WINDOW_MS).toISOString())
       .order("occurred_at");

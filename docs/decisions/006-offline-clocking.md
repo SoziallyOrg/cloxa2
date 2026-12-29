@@ -14,7 +14,8 @@ would be recorded two hours late. The law asks for an objective, reliable system
   verbinding hebt". The queue syncs on reconnect, when the app opens, and on a timer.
 - On sync, `rpc_clock_offline` accepts `occurred_at = client_captured_at` only if all of
   these hold:
-  - the time lies in `[server_at − 72 h, server_at]`
+  - the time lies in `[server_at − 72 h, server_at]` (up to 5 minutes ahead counts as
+    `server_at`)
   - it is later than the employee's latest effective event
   - the transition is valid
 - Such events keep `source='app'` with `offline=true`. Both times are stored and
@@ -65,6 +66,17 @@ that copy needs are fetched without the login and only from `/_next/static/`, be
 the page's data also holds text people typed. Nothing more is kept on the device. Left
 over: a connection lost in the same second as the press still shows the screen from
 before it. A refresh inside the app first checks that the server answers.
+
+**Amendment (2026-12-28): the server is up, its database is not.** The kept clock screen
+now also opens when the server answers `/app` with an error, and the error pages of
+`/app` link to it (`/app?klok=bewaard`). An open `/app` tab refreshes itself only after
+the worker fetched a clock screen with a clock on it, because `/healthz` does not see
+the database. A phone clock up to 5 minutes ahead is accepted at the server time (the
+audit log keeps `device_ahead_seconds`). Our server gives a call up after 8 seconds, but
+Supabase may still finish it. The rule is one key, one answer: whichever of the live
+press and its queued copy comes first counts. A live call that lands after the copy
+became a request to the manager is refused. One that lands before the copy stands at its
+own server time, at most the database's own time limits after the press.
 
 **Consequences.** A determined employee could set their phone clock back while offline.
 Every such event is marked and shows its sync delay, and the manager can correct it. For

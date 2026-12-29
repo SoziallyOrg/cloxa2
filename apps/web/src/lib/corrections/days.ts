@@ -8,6 +8,7 @@ import { DEFAULT_CORRECTION_MAX_AGE_DAYS } from "@cloxa/db/limits";
 import {
   brusselsDayKey,
   deriveShifts,
+  isForgottenShift,
   type ClockEvent,
   type Shift,
 } from "@cloxa/domain";
@@ -50,6 +51,8 @@ export interface CorrectionDay {
   readonly hasOpenShift: boolean;
   /** Events to pick from: the day's, or only one shift's when asked for. */
   readonly targets: readonly CorrectionTargetOption[];
+  /** Where the day's events were made; `null` when there are none, or at more than one site. */
+  readonly siteId: string | null;
 }
 
 const SHORT = new Intl.DateTimeFormat("nl-BE", {
@@ -113,12 +116,14 @@ export function correctionDays({
   if (preselected !== null && !keys.includes(preselected)) keys.push(preselected);
 
   const shifts = deriveShifts(events);
+  const newest = events.at(-1);
 
   return keys.map((key) => {
     const noon = brusselsLocalToInstant(key, "12:00");
     const dayShifts = shifts.filter((shift) => brusselsDayKey(shift.start) === key);
     const ranges = dayShifts.map((shift) => {
       const start = formatBrusselsTime(new Date(shift.start));
+      if (isForgottenShift(shift, now)) return `${start}–${t("shifts.stopMissing")}`;
       const end =
         shift.end !== null
           ? formatBrusselsTime(new Date(shift.end))
@@ -136,19 +141,20 @@ export function correctionDays({
     const inShift = (event: ClockEvent, shift: Shift) =>
       event.occurredAt >= shift.start &&
       (shift.end === null || event.occurredAt <= shift.end);
-    const targets = (
-      asked
-        ? events.filter((event) => inShift(event, asked))
-        : events.filter(
-            (event) =>
-              dayShifts.some((shift) => inShift(event, shift)) ||
-              // Strays outside any shift (a lone clock-out) stay on their own day,
-              // but the tail of a night shift belongs to the day it started on.
-              (brusselsDayKey(event.occurredAt) === key &&
-                !shifts.some((shift) => inShift(event, shift))),
-          )
-    ).map((event) => {
-      const option = toTarget(event);
+    const listed = asked
+      ? events.filter((event) => inShift(event, asked))
+      : events.filter(
+          (event) =>
+            dayShifts.some((shift) => inShift(event, shift)) ||
+            // Strays outside any shift (a lone clock-out) stay on their own day,
+            // but the tail of a night shift belongs to the day it started on.
+            (brusselsDayKey(event.occurredAt) === key &&
+              !shifts.some((shift) => inShift(event, shift))),
+        );
+    const siteIds = new Set(listed.map((event) => event.siteId));
+    const targets = listed.map((event) => {
+      const option: CorrectionTargetOption =
+        event === newest ? { ...toTarget(event), last: true } : toTarget(event);
       const eventDay = brusselsDayKey(event.occurredAt);
       return eventDay === key
         ? option
@@ -173,6 +179,7 @@ export function correctionDays({
           : `${ranges.join(", ")} · ${formatDurationMs(worked)}`,
       hasOpenShift: dayShifts.some((shift) => shift.open),
       targets,
+      siteId: siteIds.size === 1 ? [...siteIds][0]! : null,
     };
   });
 }

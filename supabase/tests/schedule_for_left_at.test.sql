@@ -168,7 +168,8 @@ select throws_ok(
 );
 reset role;
 
--- Reinstated (what private.reinstate_employee writes): blocks come back.
+-- In service again without an absence (reinstate_employee also keeps the days away, see
+-- schedule_day_changes.test.sql): blocks come back.
 update public.employees set left_at = null, active = true
 where id = '40000000-0000-4000-8000-000000002802';
 

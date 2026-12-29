@@ -40,6 +40,7 @@ export function PairingCodeCard({
       <p className="text-subhead text-ink-2">
         {t("manageKiosks.codeExpires", { time: expiresAt })}
       </p>
+      <p className="text-subhead text-ink-2">{t("manageKiosks.codeHomeScreen")}</p>
       {replacesTablet ? (
         <p className="text-body font-bold">{t("manageKiosks.newCodeWarning")}</p>
       ) : null}

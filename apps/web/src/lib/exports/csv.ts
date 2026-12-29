@@ -7,7 +7,8 @@
  * without shift columns. Day totals (planned, deviation) sit on the first
  * line of each day only, so summing a column never counts a day twice. A
  * v2 day whose plan is not comparable (null, see `content.ts`) leaves the
- * planned and deviation cells empty.
+ * planned and deviation cells empty. A shift that is still open leaves its
+ * minutes, and the day's deviation, empty.
  *
  * Module columns (ADR 008) follow, only for the modules the export lists.
  * Durations and counts are day totals too (first line only); text and ja/nee
@@ -74,7 +75,11 @@ function text(value: string | null): string {
   return value === null ? "" : quote(neutralizeSpreadsheetCell(value));
 }
 
-/** Whole minutes, rounded half away from zero, so -90.5 and 90.5 mirror each other. */
+/**
+ * Whole minutes. New exports hold nothing else (ADR 020); the rounding, half away
+ * from zero, is for exports stored before that: their file has to stay the same,
+ * byte for byte.
+ */
 export function minutesOf(ms: number): number {
   const minutes = Math.sign(ms) * Math.round(Math.abs(ms) / 60_000);
   return minutes === 0 ? 0 : minutes;
@@ -89,6 +94,8 @@ export function hoursOf(minutes: number): string {
 function localCell(iso: string | null): string {
   return iso === null ? "" : `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
 }
+
+const minutesCell = (ms: number | null) => (ms === null ? "" : String(minutesOf(ms)));
 
 function yesNo(value: boolean): string {
   return t(value ? "exports.csv.yes" : "exports.csv.no");
@@ -137,7 +144,7 @@ function line(
 ): string {
   const planned = row.planned_ms === null ? null : minutesOf(row.planned_ms);
   const deviation = row.deviation_ms === null ? null : minutesOf(row.deviation_ms);
-  const net = shift === null ? null : minutesOf(shift.net_ms);
+  const netMs = shift?.net_ms ?? null;
   const cells = [
     row.day,
     text(row.employee_code),
@@ -147,10 +154,10 @@ function line(
     shift === null ? "" : localCell(shift.end_local),
     shift?.start_utc ?? "",
     shift?.end_utc ?? "",
-    shift === null ? "" : String(minutesOf(shift.break_ms)),
-    shift === null ? "" : String(minutesOf(shift.gross_ms)),
-    net === null ? "" : String(net),
-    net === null ? "" : hoursOf(net),
+    minutesCell(shift?.break_ms ?? null),
+    minutesCell(shift?.gross_ms ?? null),
+    minutesCell(netMs),
+    netMs === null ? "" : hoursOf(minutesOf(netMs)),
     withDayTotals && planned !== null ? String(planned) : "",
     withDayTotals && planned !== null ? hoursOf(planned) : "",
     withDayTotals && deviation !== null ? String(deviation) : "",

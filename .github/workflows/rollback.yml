@@ -1,0 +1,95 @@
+name: Rollback
+
+# Runs an older release again: swaps the image on the server and nothing else.
+# No build and no migration, and the database secrets are not used here. The
+# older release runs on the newer schema (expand/contract, docs/deploy.md
+# section 7).
+#
+# Started by hand: Actions > Rollback > Run workflow > "Use workflow from" >
+# Tags > the NEWEST tag. The release to go back to is the input.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description:
+          "Release to go back to, for example v1.2.3. Empty: the one before the current
+          release"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+# The same queue as deploy.yml: never two of them on the server at once.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: check input
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require a release tag
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+            echo "::error::Start this from the newest v* tag (\"Use workflow from\" > Tags), not from a branch." >&2
+            exit 1
+          fi
+          if [[ -n "$TAG" && ! "$TAG" =~ ^v[0-9A-Za-z._-]+$ ]]; then
+            echo "::error::That is not a release tag like v1.2.3." >&2
+            exit 1
+          fi
+
+  rollback:
+    name: swap image
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The same approval as a deploy.
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configure SSH
+        id: ssh
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: bash .github/scripts/vps-ssh.sh
+
+      # Not needed when the image is still on the server, so a registry that is
+      # down does not stop a rollback.
+      - name: Log in to GHCR on the VPS
+        continue-on-error: true
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_FALLBACK_USER: ${{ github.repository_owner }}
+        run: bash .github/scripts/vps-registry-login.sh
+
+      - name: Swap the image, verify health
+        env:
+          NEW_TAG: ${{ inputs.tag }}
+          ROLLBACK: "1"
+          SITE_URL: ${{ vars.CLOXA_SITE_URL }}
+        run: bash .github/scripts/vps-swap-image.sh
+
+      - name: Log out of GHCR on the VPS
+        if: always() && steps.ssh.outcome == 'success'
+        shell: bash
+        run: ssh vps 'docker logout ghcr.io' || true

@@ -6,11 +6,16 @@
 import { brusselsDayKey } from "@cloxa/domain";
 import {
   brusselsLocalToInstant,
+  formatBrusselsLongDay,
   formatBrusselsShortDate,
   formatBrusselsTime,
   t,
 } from "@cloxa/i18n";
 import type { RequestCorrectionInput } from "@cloxa/db";
+
+import { LONG_OPEN_SHIFT_MS } from "@cloxa/domain";
+
+import { removalsOf, type Removal } from "./removal";
 
 type Key = Parameters<typeof t>[0];
 
@@ -42,7 +47,12 @@ export interface CorrectionTargetOption {
   readonly occurredAtIso: string;
   /** "za 3 okt": set when the moment falls on another day than the shift's day (night shift). */
   readonly dayLabel?: string;
+  /** The newest registration of all: nothing after it depends on it. */
+  readonly last?: true;
 }
+
+/** Days from the shift's day to a moment: 0 is the day itself, 1 is past midnight. */
+export type DayOffset = -1 | 0 | 1;
 
 export interface CorrectionFormState {
   readonly step: 1 | 2 | 3;
@@ -54,15 +64,17 @@ export interface CorrectionFormState {
   /** `add`/`adjust`: local Brussels time, `HH:mm` (the start of a pair). */
   readonly time: string;
   /**
-   * Days from the base date (`add`: the chosen day; `adjust`: the registration's
-   * own day) to the moment: 23:55 to 00:05 is "volgende dag". `-1` is `adjust` only.
+   * Days from `date` (the chosen day; the day the shift started) to the moment.
+   * `null` until chosen: see `dayOffsetOf`. `-1` is only for adjusting a start.
    */
-  readonly dayOffset: -1 | 0 | 1;
+  readonly dayOffset: DayOffset | null;
   /** Pairs: local Brussels end time, `HH:mm`. */
   readonly endTime: string;
   /** Pairs: the end falls on the day after the start (a night shift). */
   readonly endNextDay: boolean;
-  /** `adjust`/`remove`: the effective event being changed. */
+  /** Changing a stop to before the end of the last break: when that break ended, `HH:mm`. */
+  readonly breakEndTime: string;
+  /** The effective event being changed; `remove`: the first one of what goes. */
   readonly targetEventId: string | null;
   readonly reason: string;
 }
@@ -73,9 +85,10 @@ export const INITIAL_CORRECTION_FORM_STATE: CorrectionFormState = {
   eventType: null,
   date: "",
   time: "",
-  dayOffset: 0,
+  dayOffset: null,
   endTime: "",
   endNextDay: false,
+  breakEndTime: "",
   targetEventId: null,
   reason: "",
 };
@@ -98,7 +111,7 @@ export function addInstants(state: CorrectionFormState): Date[] | null {
   ) {
     return null;
   }
-  const startDate = shiftDate(state.date, Math.max(0, state.dayOffset));
+  const startDate = shiftDate(state.date, Math.max(0, state.dayOffset ?? 0));
   const start = brusselsLocalToInstant(startDate, state.time);
   if (!isPairChoice(state.eventType)) return [start];
   if (!TIME_PATTERN.test(state.endTime)) return null;
@@ -110,18 +123,132 @@ export function addInstants(state: CorrectionFormState): Date[] | null {
   return end.getTime() > start.getTime() ? [start, end] : null;
 }
 
+const targetOf = (
+  state: CorrectionFormState,
+  targets: readonly CorrectionTargetOption[],
+) => targets.find((candidate) => candidate.id === state.targetEventId);
+
+/** The days a moment of a shift can be on; only a start can move to the day before. */
+export function dayOffsetsFor(type: CorrectionEventType): readonly DayOffset[] {
+  return type === "clock_in" ? [-1, 0, 1] : [0, 1];
+}
+
 /**
- * The new time of an `adjust`. It starts from the moment's own day (the clock-out of a
- * night shift sits on the day after `state.date`, the shift's day), moved by the chosen
- * day offset: 23:55 to 00:05 is "volgende dag". `null` while incomplete.
+ * The day the moment is on, counted from the day the shift started. Until somebody
+ * chooses it is that day itself, also for a stop that was only given days later. The
+ * end of a night shift keeps its own day, the one after.
  */
+export function dayOffsetOf(
+  state: CorrectionFormState,
+  targets: readonly CorrectionTargetOption[],
+): DayOffset {
+  if (state.dayOffset !== null) return state.dayOffset;
+  const target = state.kind === "adjust" ? targetOf(state, targets) : undefined;
+  if (!target) return 0;
+  const at = Date.parse(target.occurredAtIso);
+  if (brusselsDayKey(at) !== shiftDate(state.date, 1)) return 0;
+  const start = targets
+    .slice(0, targets.indexOf(target))
+    .findLast((event) => event.type === "clock_in");
+  const givenLate =
+    start !== undefined && at - Date.parse(start.occurredAtIso) > LONG_OPEN_SHIFT_MS;
+  return givenLate ? 0 : 1;
+}
+
+/** "vrijdag 25 december", or "zaterdag 26 december (na middernacht)" for the day after. */
+export function dayChoiceLabel(date: string, offset: number): string {
+  const noon = brusselsLocalToInstant(shiftDate(date, offset), "12:00");
+  const day = formatBrusselsLongDay(noon).toLowerCase();
+  return offset > 0 ? t("correctionForm.dayAfterMidnight", { day }) : day;
+}
+
+/** The new time of an `adjust`, on the chosen day. `null` while incomplete. */
 export function adjustedInstant(
   state: CorrectionFormState,
-  target: CorrectionTargetOption | undefined,
+  targets: readonly CorrectionTargetOption[],
 ): Date | null {
   if (!DATE_PATTERN.test(state.date) || !TIME_PATTERN.test(state.time)) return null;
-  const ownDay = target ? brusselsDayKey(Date.parse(target.occurredAtIso)) : state.date;
-  return brusselsLocalToInstant(shiftDate(ownDay, state.dayOffset), state.time);
+  const date = shiftDate(state.date, dayOffsetOf(state, targets));
+  return brusselsLocalToInstant(date, state.time);
+}
+
+/**
+ * The break a new stop falls in. Somebody who forgot both the end of a break and the
+ * stop gives them days later, one after the other: the real stop is then before that
+ * late "break ended", so both have to move, in one question.
+ */
+export function lateBreakOf(
+  state: CorrectionFormState,
+  targets: readonly CorrectionTargetOption[],
+): { start: Date; end: CorrectionTargetOption } | null {
+  const target = state.kind === "adjust" ? targetOf(state, targets) : undefined;
+  if (target?.type !== "clock_out") return null;
+  const index = targets.indexOf(target);
+  const end = targets[index - 1];
+  const start = targets[index - 2];
+  if (end?.type !== "break_end" || start?.type !== "break_start") return null;
+  const stop = adjustedInstant(state, targets)?.getTime();
+  if (stop === undefined || stop > Date.parse(end.occurredAtIso)) return null;
+  const startAt = new Date(start.occurredAtIso);
+  return stop > startAt.getTime() ? { start: startAt, end } : null;
+}
+
+/** The real end of that break: after its start and before the stop, else `null`. */
+export function lateBreakEnd(
+  state: CorrectionFormState,
+  targets: readonly CorrectionTargetOption[],
+): Date | null {
+  const late = lateBreakOf(state, targets);
+  const stop = adjustedInstant(state, targets);
+  if (!late || !stop || !TIME_PATTERN.test(state.breakEndTime)) return null;
+  const day = brusselsDayKey(late.start.getTime());
+  const end = [0, 1]
+    .map((offset) => brusselsLocalToInstant(shiftDate(day, offset), state.breakEndTime))
+    .find((at) => at.getTime() > late.start.getTime());
+  return end && end.getTime() < stop.getTime() ? end : null;
+}
+
+export interface EndLimit {
+  /** "vrijdag" and "08:00": the registration the end must come after. */
+  readonly day: string;
+  readonly time: string;
+  /** The end filled in now is not after it. */
+  readonly tooEarly: boolean;
+}
+
+/** What the new time of a clock-out must come after; `null` when nothing is known. */
+export function endLimit(
+  state: CorrectionFormState,
+  targets: readonly CorrectionTargetOption[],
+): EndLimit | null {
+  const target = state.kind === "adjust" ? targetOf(state, targets) : undefined;
+  if (target?.type !== "clock_out") return null;
+  const index = targets.indexOf(target);
+  let previous = targets[index - 1];
+  if (!previous || previous.type === "clock_out") return null;
+  // A stop before the end of the last break moves that end too (lateBreakOf).
+  const breakStart = targets[index - 2];
+  if (previous.type === "break_end" && breakStart?.type === "break_start") {
+    previous = breakStart;
+  }
+  const at = new Date(previous.occurredAtIso);
+  const end = adjustedInstant(state, targets);
+  return {
+    day: formatBrusselsLongDay(at).toLowerCase().split(" ")[0]!,
+    time: formatBrusselsTime(at),
+    tooEarly: end !== null && end.getTime() <= at.getTime(),
+  };
+}
+
+/** What a `remove` takes away: the choice that starts with the chosen registration. */
+export function chosenRemoval(
+  state: CorrectionFormState,
+  targets: readonly CorrectionTargetOption[],
+): Removal<CorrectionTargetOption> | undefined {
+  if (state.kind !== "remove" || state.targetEventId === null) return undefined;
+  return removalsOf(targets).choices.find(
+    ({ events }) => events[0]!.id === state.targetEventId,
+  );
 }
 
 /** Whether the current step is filled in well enough to move on. */
@@ -140,11 +267,12 @@ export function canAdvance(
       return (
         state.targetEventId !== null &&
         DATE_PATTERN.test(state.date) &&
-        TIME_PATTERN.test(state.time)
+        TIME_PATTERN.test(state.time) &&
+        (lateBreakOf(state, targets) === null || lateBreakEnd(state, targets) !== null)
       );
     }
     if (state.kind === "remove") {
-      return state.targetEventId !== null && targets.length > 0;
+      return chosenRemoval(state, targets) !== undefined;
     }
     return false;
   }
@@ -164,6 +292,29 @@ export function describeInstant(instant: Date, dayKey: string): string {
   return brusselsDayKey(instant.getTime()) === dayKey
     ? time
     : `${time} (${formatBrusselsShortDate(instant)})`;
+}
+
+/** "12:00–12:30", with the day of a time that is not on the given one. */
+export function describeRange(start: Date, end: Date | null, dayKey: string): string {
+  if (end === null) return `${describeInstant(start, dayKey)}–${t("shifts.openEnd")}`;
+  const sameDay = brusselsDayKey(start.getTime()) === brusselsDayKey(end.getTime());
+  const from = sameDay ? formatBrusselsTime(start) : describeInstant(start, dayKey);
+  return `${from}–${describeInstant(end, dayKey)}`;
+}
+
+/** A pause or shift as its first and last time; one that still runs has no end yet. */
+export function describeSpan(
+  events: readonly { readonly type: string; readonly occurredAtIso: string }[],
+  dayKey: string,
+): string {
+  const last = events.at(-1)!;
+  const ended =
+    last.type === "clock_out" || (last.type === "break_end" && events.length === 2);
+  return describeRange(
+    new Date(events[0]!.occurredAtIso),
+    ended ? new Date(last.occurredAtIso) : null,
+    dayKey,
+  );
 }
 
 /** The summary's "what was forgotten": first person for an employee, neutral for a manager. */
@@ -191,15 +342,35 @@ export function describeMoment(
     : t("correctionForm.targetOption", { type: typeLabel, time });
 }
 
-/** A day with one registration to change or remove: that one is chosen already. */
+/** A day with one thing to change or remove: that one is chosen already. */
 export function withOnlyTarget(
   state: CorrectionFormState,
   targets: readonly CorrectionTargetOption[],
 ): CorrectionFormState {
-  const only = targets.length === 1 ? targets[0] : undefined;
-  if (!only || state.targetEventId !== null) return state;
+  if (state.targetEventId !== null) return state;
   if (state.kind !== "adjust" && state.kind !== "remove") return state;
-  return { ...state, targetEventId: only.id };
+  const options =
+    state.kind === "adjust"
+      ? targets
+      : removalsOf(targets).choices.map(({ events }) => events[0]!);
+  return options.length === 1 ? { ...state, targetEventId: options[0]!.id } : state;
+}
+
+/**
+ * The site an added registration goes to: the one chosen, else where that day was
+ * clocked, else the only one there is. `null`: it is not known, so it is asked.
+ */
+export function siteOf(
+  chosen: string | null,
+  daySiteId: string | null,
+  sites: readonly { readonly id: string }[],
+): string | null {
+  const assigned = (id: string | null) => sites.find((site) => site.id === id)?.id;
+  return (
+    assigned(chosen) ??
+    assigned(daySiteId) ??
+    (sites.length === 1 ? sites[0]!.id : null)
+  );
 }
 
 /**
@@ -209,7 +380,7 @@ export function withOnlyTarget(
  */
 export function buildCorrectionPayload(
   state: CorrectionFormState,
-  siteId: string,
+  siteId: string | null,
   options: CorrectionFormOptions = {},
   targets: readonly CorrectionTargetOption[] = [],
 ): RequestCorrectionInput | null {
@@ -221,7 +392,7 @@ export function buildCorrectionPayload(
 
   if (state.kind === "add") {
     const instants = addInstants(state);
-    if (instants === null || state.eventType === null) return null;
+    if (instants === null || state.eventType === null || siteId === null) return null;
     const types: readonly CorrectionEventType[] = isPairChoice(state.eventType)
       ? PAIR_EVENT_TYPES[state.eventType]
       : [state.eventType];
@@ -237,14 +408,22 @@ export function buildCorrectionPayload(
   }
 
   if (state.kind === "adjust") {
-    const instant = adjustedInstant(
-      state,
-      targets.find((candidate) => candidate.id === state.targetEventId),
-    );
+    const instant = adjustedInstant(state, targets);
     if (state.targetEventId === null || instant === null) return null;
+    const lateBreak = lateBreakOf(state, targets);
+    const breakEnd = lateBreakEnd(state, targets);
+    if (lateBreak && !breakEnd) return null;
     return {
       kind: "adjust",
       events: [
+        ...(lateBreak && breakEnd
+          ? [
+              {
+                targetEventId: lateBreak.end.id,
+                occurredAt: breakEnd.toISOString(),
+              },
+            ]
+          : []),
         { targetEventId: state.targetEventId, occurredAt: instant.toISOString() },
       ],
       reason,
@@ -252,8 +431,13 @@ export function buildCorrectionPayload(
   }
 
   if (state.kind === "remove") {
-    if (state.targetEventId === null) return null;
-    return { kind: "remove", targetEventIds: [state.targetEventId], reason };
+    const removal = chosenRemoval(state, targets);
+    if (!removal) return null;
+    return {
+      kind: "remove",
+      targetEventIds: removal.events.map(({ id }) => id),
+      reason,
+    };
   }
 
   return null;

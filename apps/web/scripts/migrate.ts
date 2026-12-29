@@ -7,6 +7,8 @@
  *   DATABASE_URL=… node scripts/migrate.ts            applies what is missing
  *   DATABASE_URL=… node scripts/migrate.ts --check    only says what is missing
  *
+ * Both also say when a nightly job is not scheduled; with --check that is a failure.
+ *
  * The address is read from the environment only and never printed.
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -14,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 import postgres from "postgres";
 
-import { migrationPlan, type MigrationFile } from "./migrate-lib.ts";
+import { migrationPlan, missingJobs, type MigrationFile } from "./migrate-lib.ts";
 
 const FOLDER = fileURLToPath(new URL("../../../supabase/migrations/", import.meta.url));
 /** Any fixed number: two runs at the same time wait for each other. */
@@ -36,7 +38,8 @@ try {
 const local = ["127.0.0.1", "localhost", "[::1]"].includes(host);
 const sql = postgres(address, {
   max: 1,
-  onnotice: () => undefined,
+  // Not dropped: a migration that cannot schedule its nightly job only says so here.
+  onnotice: ({ severity, message }) => console.log(`  ${severity}: ${message}`),
   ...(local ? {} : { ssl: "require" as const }),
 });
 
@@ -56,7 +59,10 @@ async function main(): Promise<void> {
   );
   if (!plan.ok) throw new Stop(plan.message);
   console.log(`${applied.length} applied, ${plan.missing.length} to do`);
-  if (process.argv.includes("--check") || plan.missing.length === 0) return;
+  const check = process.argv.includes("--check");
+  if (plan.missing.length === 0) return verifyJobs(check);
+  // Not verified yet: a migration on the list may still schedule a job.
+  if (check) return;
 
   if (!ledger?.there) {
     await sql`create schema if not exists supabase_migrations`;
@@ -65,6 +71,21 @@ async function main(): Promise<void> {
         version text not null primary key, statements text[], name text)`;
   }
   for (const file of plan.missing) await apply(file);
+  await verifyJobs(false);
+}
+
+/** Says which nightly jobs are not scheduled. Only `strict` makes that a failure. */
+async function verifyJobs(strict: boolean): Promise<void> {
+  try {
+    const [row] = await sql<{ result: string }[]>`
+      select private.check_jobs_scheduled() as result`;
+    console.log(row?.result ?? "The database gave no answer about its jobs.");
+  } catch (error) {
+    const missing = missingJobs(error);
+    if (missing === null) throw error;
+    if (strict) throw new Stop(missing);
+    console.error(missing);
+  }
 }
 
 async function apply(file: MigrationFile): Promise<void> {

@@ -46,6 +46,9 @@ import {
 import { createClient } from "@/lib/supabase/server";
 
 import { verifyChainsAction } from "./actions";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata = pageTitle("audit.heading");
 
 const PAGE_SIZE = 50;
 

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { CloudAlert } from "lucide-react";
 
@@ -13,6 +14,8 @@ export interface ErrorViewProps {
   icon?: LucideIcon;
   /** `h1` when it replaces a whole page (the default), `h2` inside one. */
   headingLevel?: 1 | 2;
+  /** Another way on, under the button. */
+  children?: ReactNode;
 }
 
 /**
@@ -25,6 +28,7 @@ export function ErrorView({
   body = t("errors.genericBody"),
   icon: Icon = CloudAlert,
   headingLevel = 1,
+  children,
 }: ErrorViewProps) {
   const Heading = `h${headingLevel}` as const;
 
@@ -44,6 +48,7 @@ export function ErrorView({
       <div className="mt-4">
         <Button onClick={onRetry}>{t("errors.retry")}</Button>
       </div>
+      {children}
     </div>
   );
 }

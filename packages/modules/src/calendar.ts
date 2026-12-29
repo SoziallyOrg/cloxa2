@@ -3,7 +3,7 @@
  * keys in Europe/Brussels (`brusselsDayKey`); a shift belongs to the day it
  * started, like everywhere else in Cloxa.
  */
-import { brusselsDayKey, type PlannedBlock, type Shift } from "@cloxa/domain";
+import { brusselsDayKey, workedMs, type PlannedBlock, type Shift } from "@cloxa/domain";
 
 import type { PlannedDayBlock } from "./types";
 
@@ -40,19 +40,6 @@ export function shiftDay(shift: Shift): string {
   return brusselsDayKey(shift.start);
 }
 
-/**
- * Net worked milliseconds of one shift. A shift (or break) still running is
- * measured up to `now`, like the week total on Uren.
- */
-export function workedNetMs(shift: Shift, now: number): number {
-  if (!shift.open) return shift.netMs;
-  const breakMs = shift.breaks.reduce(
-    (sum, brk) => sum + ((brk.end ?? now) - brk.start),
-    0,
-  );
-  return Math.max(0, now - shift.start - breakMs);
-}
-
 /** Worked net time per start day, for shifts starting on or before `lastDay`. */
 export function workedByDay(
   shifts: readonly Shift[],
@@ -63,7 +50,7 @@ export function workedByDay(
   for (const shift of shifts) {
     const day = shiftDay(shift);
     if (day > lastDay) continue;
-    byDay.set(day, (byDay.get(day) ?? 0) + workedNetMs(shift, now));
+    byDay.set(day, (byDay.get(day) ?? 0) + workedMs(shift, now));
   }
   return byDay;
 }
