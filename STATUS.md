@@ -44,6 +44,8 @@ Updated 2026-12-29. Older decisions and rounds: `docs/history.md`.
 
 ## Done (recent)
 
+- 2026-12-29: a new kiosk shows only the names; the owner can turn on who is working
+  (owner's decision, ADR 019).
 - 2026-12-29, law check (`docs/legal-notes.md`): the government fell, so the general
   obligation has no date at all. Texts corrected (support from outside the EU, Dutch
   only, no balance for sliding schedules); employees see four weeks of plan; "Rooster

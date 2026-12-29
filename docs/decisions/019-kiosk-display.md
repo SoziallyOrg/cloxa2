@@ -9,8 +9,9 @@ people who never open the app, but the tablet may also hang where customers stan
 **Decision.** Two settings per tablet (`kiosk_devices`), by an owner or admin with fresh
 MFA, audited (`kiosk.display_changed`):
 
-- `roster_view`: `names`, `status` (who is working or on a break, the default) or
-  `times` (also how long today).
+- `roster_view`: `names` (the default since 2026-12-29: customers can stand in front of
+  it, GDPR art. 25), `status` (who is working or on a break) or `times` (also how long
+  today).
 - `show_own_hours` (default on): after a correct PIN the person sees today, this week
   and what needs a look (a clock that still runs after 16 hours, or a stop that came
   that late and was not corrected). It never says that all is well: it cannot know that

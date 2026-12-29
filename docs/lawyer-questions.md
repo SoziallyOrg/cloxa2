@@ -15,8 +15,9 @@ voor medewerkers (Beheer → Meer → Tekst voor medewerkers). Achtergrond en br
 3. **Doorgifte.** Supabase (Singapore, met hulp uit de Verenigde Staten) kan bij
    gegevens die in Frankfurt staan. Volstaan de tekst en de modelcontractbepalingen, en
    moet de klant apart akkoord gaan?
-4. **Kiosk.** Het startscherm toont namen, en als de werkgever dat kiest ook wie werkt
-   of pauze heeft. Klanten kunnen dat zien. Mag dat standaard aan staan?
+4. **Kiosk.** Het startscherm toont standaard alleen namen. De werkgever kan aanzetten
+   dat er ook staat wie werkt of pauze heeft. Klanten kunnen dat zien. Volstaat het dat
+   hij dat vooraf aan zijn team vertelt?
 5. **Verkeerde kioskcodes** staan met naam in het logboek, dat niet gewist kan worden.
    Hoelang mag dat?
 6. **Oude fouten.** Correcties kunnen standaard tot 60 dagen terug, en hoogstens een

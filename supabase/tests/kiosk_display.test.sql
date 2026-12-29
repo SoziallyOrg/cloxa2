@@ -53,7 +53,7 @@ begin
 end;
 $$;
 
-select plan(43);
+select plan(45);
 
 -- Fixtures (rolled back). Org A: owner u1, admin u2, manager u3, employee u4, site A1
 -- with two kiosk-only employees (Eva, Tom) and site A2 with one (Ada). Org B: owner u5,
@@ -175,8 +175,16 @@ order by n;
 select pg_temp.as_anon();
 select is(
   public.rpc_kiosk_board(pg_temp.v('secretA')) - 'people',
-  '{"organization_name": "Kiosk Show Org A", "site_name": "Site A1", "roster_view": "status"}'::jsonb,
-  'a new tablet says where it is and shows the status by default'
+  '{"organization_name": "Kiosk Show Org A", "site_name": "Site A1", "roster_view": "names"}'::jsonb,
+  'a new tablet says where it is and shows only the names'
+);
+select is(pg_temp.person('Eva Een') ->> 'state', null, 'not who is working or on a break');
+reset role;
+update public.kiosk_devices set roster_view = 'status' where id = pg_temp.v('deviceA')::uuid;
+select pg_temp.as_anon();
+select is(
+  public.rpc_kiosk_board(pg_temp.v('secretA')) ->> 'roster_view',
+  'status', 'until it is chosen'
 );
 select is(
   (select array_agg(person ->> 'display_name') from jsonb_array_elements(public.rpc_kiosk_board(pg_temp.v('secretA')) -> 'people') as person),
