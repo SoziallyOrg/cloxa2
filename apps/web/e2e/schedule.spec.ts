@@ -176,6 +176,10 @@ test("manager makes today a day off, the employee sees no plan and Vandaag has n
     .first()
     .click();
   await button(managerPage, "Maak deze dag vrij").click();
+  // Closed means saved: leaving earlier breaks off the saving.
+  await expect(
+    managerPage.getByRole("dialog", { name: "Deze dag aanpassen" }),
+  ).toBeHidden({ timeout: 15_000 });
 
   // Vandaag: no 'Nog niet gestart' for this person any more.
   await managerPage.goto("/manage");

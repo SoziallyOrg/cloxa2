@@ -44,19 +44,19 @@ Updated 2026-12-29. Older decisions and rounds: `docs/history.md`.
 
 ## Done (recent)
 
-- 2026-12-28/29, launch review (branch `pkg/P62-kiosk`, PR 23, not on the preview yet):
-  nine reviewers over the whole app, six rounds of fixes, two reviewers over the result.
-  No leak between companies, no blocker left open. The main fixes: nobody is logged out
-  when Supabase is busy, the clock works through an outage, 100 people on one network
-  can log in, an invited person can always ask for a code, an unused login disappears
-  with its invitation, the same totals on every screen and in every export, a day off no
-  longer replaces the schedule, site managers no longer read the whole activity log, a
-  whole break or shift can be removed, a forgotten break and stop go in one question.
+- 2026-12-28/29, launch review (PR 23, merged, not on the preview yet): nine reviewers
+  over the whole app, six rounds of fixes, two reviewers over the result. No leak
+  between companies, no blocker left open. The main fixes: nobody is logged out when
+  Supabase is busy, the clock works through an outage, 100 people on one network can log
+  in, an invited person can always ask for a code, an unused login disappears with its
+  invitation, the same totals on every screen and in every export, a day off no longer
+  replaces the schedule, site managers no longer read the whole activity log, a whole
+  break or shift can be removed, a forgotten break and stop go in one question.
   Operations: a deploy waits for every check, a rollback button, the legal texts must be
   complete before a production deploy, `/healthz/diep` watches the nightly jobs.
-- 2026-12-27 (branch `pkg/P62-kiosk`, not on the preview yet): the kiosk shows who is
-  working and, after the PIN, the own day and week and a forgotten stop; what a tablet
-  shows is a setting per tablet (ADR 019).
+- 2026-12-27 (not on the preview yet): the kiosk shows who is working and, after the
+  PIN, the own day and week and a forgotten stop; what a tablet shows is a setting per
+  tablet (ADR 019).
 - 2026-12-27, first remarks from the preview: an open employee page looks for news every
   minute, the pincode screen says 4 to 6 digits, the refresh button's box and the number
   badges fit, public pages show "Naar Cloxa" to someone with a login (no name, no
@@ -87,10 +87,10 @@ Updated 2026-12-29. Older decisions and rounds: `docs/history.md`.
 
 ## Next steps (before go-live)
 
-0. Preview: merge PR 23 when green, then with the owner: update the Supabase settings
-   (`docs/preview.md`: magic-link mail, redirect `cloxa://uitnodiging`, token
-   refreshes), mark the database as a preview, put live from HQ, test one login and one
-   invitation. `sudo hq-install cloxa-setup --check`; add the site to HQ's monitoring.
+0. Preview, with the owner: update the Supabase settings (`docs/preview.md`: magic-link
+   mail, redirect `cloxa://uitnodiging`, token refreshes), mark the database as a
+   preview, put live from HQ, test one login and one invitation.
+   `sudo hq-install cloxa-setup --check`; add the site to HQ's monitoring.
 1. Owner tests round 3 (private page https://claude.ai/artifact/QRvoREb2om1iDkmo4meT2G,
    43 tests, a short round of 23); Claude reads the answers there and fixes what comes
    out.
@@ -116,7 +116,8 @@ Updated 2026-12-29. Older decisions and rounds: `docs/history.md`.
 - The shared local DB keeps every e2e kiosk (about 90); clean up now and then.
 - Offset paging can skip a row while events arrive; the activity log's person filter
   stops at 500 people.
-- Firefox and Safari are only checked by reading the code, not by a test.
+- Safari's engine (at iPhone size) and Firefox test logging in, clocking, hours and
+  corrections; the manager area and working offline are only tested in Chrome.
 - An expired invitation keeps its unused login until it is withdrawn or sent again.
 - No mail notices, no change of owner or login address in the app (operator only), no
   holidays or import per person. "Controleer integriteit" can time out from about 80,000
