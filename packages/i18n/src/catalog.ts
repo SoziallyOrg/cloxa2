@@ -56,7 +56,7 @@ export const catalog = {
     },
     law: {
       heading: "Wat zegt de wet?",
-      body: "Voor sommige situaties is registratie nu al verplicht, bijvoorbeeld bij glijdende uurroosters en bij sommige deeltijdse werknemers. Een algemene verplichting voor alle werkgevers is gepland, maar het is nog geen wet: het is een ontwerp dat nog niet is goedgekeurd. Cloxa geeft geen juridisch advies. Twijfel je? Vraag het aan je sociaal secretariaat.",
+      body: "Voor sommige situaties is registratie nu al verplicht, bijvoorbeeld bij glijdende uurroosters en bij sommige deeltijdse werknemers. Voor een algemene verplichting is er alleen een ontwerp. Dat is nog geen wet en er is geen startdatum. Cloxa geeft geen juridisch advies. Twijfel je? Vraag het aan je sociaal secretariaat.",
       link: "Lees de veelgestelde vragen",
     },
     faq: {
@@ -74,7 +74,17 @@ export const catalog = {
       data: {
         question: "Waar staan mijn gegevens?",
         answer:
-          "De database staat bij Supabase in Frankfurt en de website draait op een server van Hostinger in een Europees datacenter. Lees er meer over in de privacyverklaring.",
+          "De database staat bij Supabase in Frankfurt en de website draait op een server van Hostinger in een Europees datacenter. Voor technische hulp kan Supabase van buiten de EU bij gegevens. Lees er meer over in de privacyverklaring.",
+      },
+      language: {
+        question: "In welke talen werkt Cloxa?",
+        answer:
+          "Alleen in het Nederlands. Werk je in Wallonië, Brussel of de Duitstalige streek? Daar gelden andere taalregels voor documenten aan je personeel. Kijk dat eerst na bij je sociaal secretariaat.",
+      },
+      flexible: {
+        question: "Werkt Cloxa met glijdende uurroosters?",
+        answer:
+          "Je medewerkers kunnen hun echte uren registreren. Het saldo dat bij een glijdend uurrooster hoort (hoeveel uren meer of minder dan het gemiddelde) houdt Cloxa nog niet bij. Dat doe je zelf.",
       },
       secretariat: {
         question: "Kan ik de uren doorgeven aan mijn sociaal secretariaat?",
@@ -1713,6 +1723,8 @@ export const catalog = {
     privacyHint: "Wie is verantwoordelijk en wat Cloxa doet met gegevens",
   },
   dayOverride: {
+    shortNotice:
+      "Let op: dit is minder dan 7 werkdagen vooraf. Werkt iemand deeltijds met een wisselend rooster en schrap je uren te laat, dan moet je ze soms toch betalen. Vraag het na bij je sociaal secretariaat.",
     sheetTitle: "Deze dag aanpassen",
     sheetDescription:
       "{name}, {date}. Alleen deze dag verandert, het vaste weekrooster blijft. Er wordt geen reden bewaard.",
@@ -1729,6 +1741,28 @@ export const catalog = {
     offToday: "Vrij vandaag",
     offTodayFor: "Maak vandaag vrij voor {name}",
     errorGeneric: "Opslaan lukte niet. Probeer het opnieuw.",
+  },
+  // The schedule on paper, for who has no login or for an inspection.
+  scheduleNotice: {
+    link: "Rooster afdrukken",
+    heading: "Rooster",
+    intro:
+      "Druk dit af voor wie niet inlogt, of voor een controle. Geef het rooster zelf en op tijd aan je medewerker.",
+    print: "Afdrukken of opslaan als pdf",
+    madeOn: "Opgemaakt op {date}",
+    weeksHeading: "De komende 4 weken",
+    off: "Vrij",
+    historyHeading: "Alle versies van dit rooster",
+    historyIntro:
+      "Cloxa bewaart elke versie, ook als ze later vervangen is. De nieuwste staat bovenaan.",
+    savedColumn: "Opgeslagen",
+    appliesColumn: "Geldt",
+    hoursColumn: "Geplande uren",
+    from: "Vanaf {date}",
+    onlyOn: "Alleen op {date}",
+    savedOn: "Opgeslagen op {date}",
+    noHours: "Geen werk gepland",
+    empty: "Er is nog geen rooster.",
   },
   schedule: {
     heading: "Rooster aanpassen",
@@ -1753,7 +1787,7 @@ export const catalog = {
     copyMondayToWorkdays: "Kopieer maandag naar alle werkdagen",
     validFromLabel: "Geldig vanaf",
     leadTimeWarning:
-      "Voor deeltijdse medewerkers moet een rooster minstens 7 werkdagen vooraf gekend zijn.",
+      "Werkt iemand deeltijds met een wisselend rooster? Dan moet je het minstens 7 werkdagen vooraf laten weten. Je sector kan een andere termijn hebben. Hou zelf rekening met feestdagen.",
     leadTimeShort: "Let op: deze datum ligt minder dan 7 werkdagen vooraf.",
     weekLabel: "Per week gepland",
     dayOff: "Vrij",
@@ -1798,6 +1832,7 @@ export const catalog = {
     myScheduleThisWeek: "Deze week",
     myScheduleNextWeek: "Volgende week",
     myScheduleNoBlocks: "Geen werk gepland.",
+    myScheduleChanged: "Je rooster is het laatst aangepast op {date}.",
     todayPlanned: "Gepland {range}",
   },
   ui: {

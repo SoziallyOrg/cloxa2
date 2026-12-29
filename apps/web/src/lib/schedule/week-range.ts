@@ -104,16 +104,30 @@ export function nextWeekRange(todayKey: string): WeekRange {
 }
 
 /**
- * The day ranges Uren reads the plan for: this week and next week ("Mijn
- * rooster"), and the viewed week when that is an older one. Two reads that
- * never overlap: one range from an old week to next week would pass the 92
- * days the database allows.
+ * Weeks of the plan an employee sees, this one included. A variable part-time
+ * schedule must be known 7 working days ahead: with two weeks a Monday would only
+ * appear the Monday before.
+ */
+export const WEEKS_AHEAD = 4;
+
+/** This week and the ones after it, Monday to Sunday. */
+export function upcomingWeeks(todayKey: string): WeekRange[] {
+  const monday = mondayOfWeek(todayKey);
+  return Array.from({ length: WEEKS_AHEAD }, (_, week) => ({
+    from: addDays(monday, 7 * week),
+    to: addDays(monday, 7 * week + 6),
+  }));
+}
+
+/**
+ * The day ranges Uren reads the plan for: the coming weeks ("Mijn rooster"), and
+ * the viewed week when that is an older one. Two reads that never overlap: one
+ * range from an old week to the last one would pass the 92 days the database
+ * allows.
  */
 export function planRanges(mondayKey: string, todayKey: string): WeekRange[] {
-  const upcoming = {
-    from: thisWeekRange(todayKey).from,
-    to: nextWeekRange(todayKey).to,
-  };
+  const weeks = upcomingWeeks(todayKey);
+  const upcoming = { from: weeks[0]!.from, to: weeks.at(-1)!.to };
   const viewed = { from: mondayKey, to: addDays(mondayKey, 6) };
   return viewed.from >= upcoming.from && viewed.to <= upcoming.to
     ? [upcoming]

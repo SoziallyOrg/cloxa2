@@ -3,7 +3,14 @@ import Link from "next/link";
 import type { Route } from "next";
 import { Suspense } from "react";
 
-import { CalendarDays, Download, Mail, PencilLine, UserRoundCog } from "lucide-react";
+import {
+  CalendarDays,
+  Download,
+  Mail,
+  PencilLine,
+  Printer,
+  UserRoundCog,
+} from "lucide-react";
 
 import { scheduleFor } from "@cloxa/db";
 import { brusselsDayKey, deriveShifts, effectiveEvents } from "@cloxa/domain";
@@ -79,6 +86,7 @@ import {
 } from "@/lib/manage/week";
 import { previewHold } from "@/lib/preview";
 import { formatWeeklyHours } from "@/lib/schedule/hours";
+import { isLeadTimeShort } from "@/lib/schedule/lead-time";
 import { dayRangeLabel } from "@/lib/schedule/week-range";
 import { createClient } from "@/lib/supabase/server";
 
@@ -240,6 +248,7 @@ async function EmployeeSchedule({
             label={day.label}
             value={day.value}
             blocks={day.blocks}
+            shortNotice={isLeadTimeShort(brusselsDayKey(now), day.key)}
           />
         ) : (
           <Row key={day.key} title={day.label} value={day.value} />
@@ -252,6 +261,11 @@ async function EmployeeSchedule({
           title={t("manageEmployee.scheduleEditLink")}
         />
       ) : null}
+      <Row
+        href={`/manage/medewerker/${employeeId}/rooster/bericht`}
+        icon={Printer}
+        title={t("scheduleNotice.link")}
+      />
     </Section>
   );
 }

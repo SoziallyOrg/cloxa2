@@ -25,12 +25,14 @@ export const LEGAL_STATUS: LegalStatus = "concept";
  * whenever the text of the agreement changes, so a signed copy always points to
  * one exact text.
  */
-export const DPA_VERSION = "2026-12-v1";
+export const DPA_VERSION = "2026-12-v2";
 
 export interface CompanyDetails {
   readonly name: string;
   /** Ondernemingsnummer, e.g. "BE 0123.456.789". */
   readonly kbo: string;
+  /** Legal form and court of the register, e.g. "BV, RPR Antwerpen"; else "eenmanszaak". */
+  readonly legalForm: string;
   readonly address: string;
   /** Where privacy questions go. */
   readonly email: string;
@@ -40,6 +42,7 @@ export interface CompanyDetails {
 export const COMPANY: CompanyDetails = {
   name: TO_FILL,
   kbo: TO_FILL,
+  legalForm: TO_FILL,
   address: TO_FILL,
   email: TO_FILL,
 };
@@ -84,13 +87,14 @@ export interface LegalDocument {
 }
 
 const UPDATED = {
-  updatedIso: "2026-12-28",
-  updatedLabel: "28 december 2026",
+  updatedIso: "2026-12-29",
+  updatedLabel: "29 december 2026",
 } as const;
 
 const company = {
   name: `Bedrijfsnaam: ${COMPANY.name}`,
   kbo: `Ondernemingsnummer (KBO): ${COMPANY.kbo}`,
+  legalForm: `Rechtsvorm: ${COMPANY.legalForm}`,
   address: `Adres: ${COMPANY.address}`,
   email: `E-mailadres voor privacyvragen: ${COMPANY.email}`,
 } as const;
@@ -98,6 +102,10 @@ const company = {
 /** One sentence per place, so privacy and bijlage 1 cannot drift apart. */
 const RETENTION_RECORDS =
   "Zolang iemand in dienst is. Na het vertrek minstens 5 jaar na de laatste registratie (of de langere termijn van de werkgever). Daarna halen we de naam en de andere persoonsgegevens weg: de uren blijven zonder naam bewaard.";
+
+/** Supabase's own statement (data residency and transfers FAQ, 6 October 2026). */
+const TRANSFERS =
+  "De database en de logins staan in Frankfurt. Supabase is een bedrijf uit Singapore, met een Amerikaans zusterbedrijf dat technische hulp geeft. Hun medewerkers kunnen van buiten de EU bij gegevens als dat nodig is om een probleem op te lossen. Supabase houdt die toegang bij. Voor die doorgifte gelden de modelcontractbepalingen van de Europese Commissie.";
 
 /** End of the service (owner decisions 2026-12-10/11): 30 days to look and export, then the names go, a year after the end everything goes. */
 const GRACE_DAYS = 30;
@@ -118,7 +126,13 @@ export const privacyDocument: LegalDocument = {
       blocks: [
         {
           kind: "list",
-          items: [company.name, company.kbo, company.address, company.email],
+          items: [
+            company.name,
+            company.kbo,
+            company.legalForm,
+            company.address,
+            company.email,
+          ],
         },
         {
           kind: "p",
@@ -368,7 +382,11 @@ export const privacyDocument: LegalDocument = {
           kind: "table",
           head: ["Partij", "Waarvoor", "Waar"],
           rows: [
-            ["Supabase", "De database en het inloggen", "EU (Frankfurt)"],
+            [
+              "Supabase",
+              "De database en het inloggen",
+              "Frankfurt (EU). Hulp kan van buiten de EU komen.",
+            ],
             [
               "Hostinger (server)",
               "De server waarop de website en de app draaien",
@@ -388,7 +406,7 @@ export const privacyDocument: LegalDocument = {
         },
         {
           kind: "p",
-          text: "De database staat in de EU (Frankfurt). Als een partij gegevens buiten de EU zou verwerken, zorgen we voor een geldig doorgiftemechanisme en vermelden we dat hier.",
+          text: `${TRANSFERS} Komt er een andere partij bij die gegevens buiten de EU verwerkt, dan vermelden we dat hier.`,
         },
       ],
     },
@@ -446,7 +464,13 @@ export const privacyDocument: LegalDocument = {
       blocks: [
         {
           kind: "list",
-          items: [company.name, company.kbo, company.address, company.email],
+          items: [
+            company.name,
+            company.kbo,
+            company.legalForm,
+            company.address,
+            company.email,
+          ],
         },
       ],
     },
@@ -475,7 +499,13 @@ export const termsDocument: LegalDocument = {
       blocks: [
         {
           kind: "list",
-          items: [company.name, company.kbo, company.address, company.email],
+          items: [
+            company.name,
+            company.kbo,
+            company.legalForm,
+            company.address,
+            company.email,
+          ],
         },
         {
           kind: "p",
@@ -536,7 +566,7 @@ export const termsDocument: LegalDocument = {
             "Cloxa registreert feitelijk werktijd. Het geeft geen juridisch advies en berekent geen loon of andere gevolgen van uren.",
             "De klant blijft zelf verantwoordelijk voor zijn wettelijke verplichtingen als werkgever, zoals het bijhouden van de juiste registraties, het arbeidsreglement, de loonadministratie en de bescherming van persoonsgegevens.",
             "Cloxa vervangt Dimona niet, en ook Checkin@Work, CIAO en de GKS niet. De klant blijft die meldingen zelf doen.",
-            "Een algemene verplichting om arbeidstijd te registreren is gepland, maar nog geen wet: het is een ontwerp. Cloxa garandeert dan ook niet dat het gebruik ervan aan alle wettelijke eisen voldoet, nu of later.",
+            "Voor een algemene verplichting om arbeidstijd te registreren is er alleen een ontwerp. Dat is nog geen wet. Cloxa garandeert dan ook niet dat het gebruik ervan aan alle wettelijke eisen voldoet, nu of later.",
             "Tellers en totalen in Cloxa zijn indicatief.",
           ],
         },
@@ -595,7 +625,13 @@ export const termsDocument: LegalDocument = {
       blocks: [
         {
           kind: "list",
-          items: [company.name, company.kbo, company.address, company.email],
+          items: [
+            company.name,
+            company.kbo,
+            company.legalForm,
+            company.address,
+            company.email,
+          ],
         },
       ],
     },
@@ -647,7 +683,7 @@ export const dpaDocument: LegalDocument = {
           kind: "list",
           items: [
             "Cloxa verwerkt persoonsgegevens alleen op gedocumenteerde instructies van de klant. De instellingen die de klant in Cloxa kiest en deze overeenkomst zijn die instructies.",
-            "Vindt Cloxa dat een instructie strijdig is met de AVG, dan meldt Cloxa dat aan de klant.",
+            "Vindt Cloxa dat een instructie strijdig is met de AVG of met andere Europese of Belgische regels over gegevensbescherming, dan meldt Cloxa dat onmiddellijk aan de klant.",
             "De klant beslist zelf over de rechtsgrond en het doel van de verwerking, en informeert zijn medewerkers.",
           ],
         },
@@ -723,7 +759,7 @@ export const dpaDocument: LegalDocument = {
       blocks: [
         {
           kind: "p",
-          text: "Cloxa bewaart de gegevens in de EU. Cloxa geeft geen persoonsgegevens door buiten de EU zonder de klant te verwittigen en een geldig doorgiftemechanisme te gebruiken.",
+          text: `${TRANSFERS} De klant gaat akkoord met deze doorgifte. Andere doorgiften buiten de EU doet Cloxa alleen met een geldig doorgiftemechanisme en nadat de klant verwittigd is.`,
         },
       ],
     },
@@ -817,7 +853,11 @@ export const dpaDocument: LegalDocument = {
           kind: "table",
           head: ["Onderverwerker", "Waarvoor", "Waar"],
           rows: [
-            ["Supabase", "Database en inloggen", "EU (Frankfurt)"],
+            [
+              "Supabase",
+              "Database en inloggen",
+              "Frankfurt (EU). Hulp kan van buiten de EU komen.",
+            ],
             [
               "Hostinger (server)",
               "Server voor de website en de app",
@@ -914,7 +954,15 @@ export function employeeNoticeDocument(options: EmployeeNoticeOptions): LegalDoc
           },
           {
             kind: "p",
-            text: `Waarom registreren we je werktijd? ${TO_FILL} (de werkgever vult dit in).`,
+            text: `Waarom registreren we je werktijd? ${TO_FILL} (de werkgever vult dit in, bijvoorbeeld om je gewerkte uren correct bij te houden).`,
+          },
+          {
+            kind: "p",
+            text: `Op welke rechtsgrond? ${TO_FILL} (de werkgever vult dit in, bijvoorbeeld een wettelijke verplichting of je arbeidsovereenkomst).`,
+          },
+          {
+            kind: "p",
+            text: `Contact voor vragen over je gegevens: ${TO_FILL} (naam of dienst, e-mailadres en, als die er is, de functionaris voor gegevensbescherming).`,
           },
         ],
       },
@@ -936,6 +984,7 @@ export function employeeNoticeDocument(options: EmployeeNoticeOptions): LegalDoc
               "Je eigen uren komen op die tablet pas na je pincode in beeld, als je werkgever dat aanzet.",
               "Je werkgever kan de uren in een bestand opslaan en doorgeven, bijvoorbeeld aan het sociaal secretariaat.",
               "Cloxa en de bedrijven die voor Cloxa werken, verwerken de gegevens voor je werkgever. Welke dat zijn, staat in de privacyverklaring van Cloxa.",
+              TRANSFERS,
             ],
           },
         ],
@@ -977,7 +1026,7 @@ export function employeeNoticeDocument(options: EmployeeNoticeOptions): LegalDoc
               "Onder Ik, bij “Download al mijn gegevens”, haal je alles op wat je werkgever via Cloxa over jou bewaart.",
               "Klopt een registratie niet? Vraag een correctie in de app. Je leidinggevende beoordeelt ze.",
               "Verandert een leidinggevende iets aan je registraties, dan zie je dat in de app.",
-              "Voor andere vragen over je gegevens, of om je rechten te gebruiken, vraag je het aan je werkgever.",
+              "Je hebt ook het recht om gegevens te laten verwijderen, de verwerking te laten beperken, bezwaar te maken of je gegevens mee te nemen, als de wet dat toelaat. Vraag dat aan je werkgever.",
             ],
           },
           {

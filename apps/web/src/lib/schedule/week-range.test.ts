@@ -6,8 +6,11 @@ import {
   nextWeekRange,
   planRanges,
   thisWeekRange,
+  upcomingWeeks,
   weekRangeLabel,
 } from "./week-range";
+
+import { countWorkingDaysUntil } from "./lead-time";
 
 describe("mondayOfWeek", () => {
   it("is itself on a Monday", () => {
@@ -41,8 +44,17 @@ describe("nextWeekRange", () => {
   });
 });
 
+describe("upcomingWeeks", () => {
+  it("shows every day at least 7 working days ahead", () => {
+    const weeks = upcomingWeeks("2026-12-27"); // A Sunday: the shortest look ahead.
+    expect(weeks).toHaveLength(4);
+    expect(weeks[0]).toEqual({ from: "2026-12-21", to: "2026-12-27" });
+    expect(countWorkingDaysUntil("2026-12-27", weeks.at(-1)!.to)).toBeGreaterThan(7);
+  });
+});
+
 describe("planRanges", () => {
-  const upcoming = { from: "2026-12-21", to: "2027-01-03" };
+  const upcoming = { from: "2026-12-21", to: "2027-01-17" };
 
   it("is one read on the current week", () => {
     expect(planRanges("2026-12-21", "2026-12-22")).toEqual([upcoming]);

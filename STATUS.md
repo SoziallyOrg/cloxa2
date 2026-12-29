@@ -44,6 +44,13 @@ Updated 2026-12-29. Older decisions and rounds: `docs/history.md`.
 
 ## Done (recent)
 
+- 2026-12-29, law check (`docs/legal-notes.md`): the government fell, so the general
+  obligation has no date at all. Texts corrected (support from outside the EU, Dutch
+  only, no balance for sliding schedules); employees see four weeks of plan; "Rooster
+  afdrukken" with every saved version; a warning on late one-day changes. Questions for
+  the lawyer: `docs/lawyer-questions.md`.
+- 2026-12-29: the employee's journeys also run on an iPhone (Safari's engine) and in
+  Firefox (PR 24).
 - 2026-12-28/29, launch review (PR 23, merged, not on the preview yet): nine reviewers
   over the whole app, six rounds of fixes, two reviewers over the result. No leak
   between companies, no blocker left open. The main fixes: nobody is logged out when
@@ -98,7 +105,10 @@ Updated 2026-12-29. Older decisions and rounds: `docs/history.md`.
    one external pinger.
 3. Owner: `main` requires a check named `verification` that no workflow provides; change
    that setting before PR 15 can be merged.
-4. Lawyer review of privacy, voorwaarden, verwerkersovereenkomst; company details.
+4. Lawyer review of privacy, voorwaarden, verwerkersovereenkomst with
+   `docs/lawyer-questions.md`; company details (now also the legal form). To build after
+   the answers: keeping records per record instead of per person, one export with
+   everything when a customer stops, corrections older than a year.
 5. Infra per `docs/deploy.md` (owner): VPS, DNS, Supabase Pro, SMTP, secrets, deploy.
 6. External pentest before real customer data.
 7. Pilot with 1–2 real companies, incl. a senior user test. Phone work after that.

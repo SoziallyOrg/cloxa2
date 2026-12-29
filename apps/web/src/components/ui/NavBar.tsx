@@ -49,7 +49,8 @@ export function NavBar({ title, back, trailing, subtitle, refresh }: NavBarProps
   return (
     <header className="flex w-full flex-col gap-2 px-gutter pt-3 pb-5 md:px-gutter-desktop md:pt-8">
       {back ? (
-        <>
+        // Not on paper: there is no way back there.
+        <div className="contents print:hidden">
           {/* A step within one page (the wizard) keeps a plain "Terug" at every width. */}
           <div
             className={cx(
@@ -62,7 +63,7 @@ export function NavBar({ title, back, trailing, subtitle, refresh }: NavBarProps
           {back.href !== undefined && !back.phoneOnly ? (
             <Breadcrumbs href={back.href} label={back.label} title={title} />
           ) : null}
-        </>
+        </div>
       ) : null}
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="flex max-w-full min-w-0 flex-col gap-1">

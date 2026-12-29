@@ -6,6 +6,7 @@ import { closedPreviewAllowed, legalGaps } from "./legal-lib.ts";
 const company = {
   name: "Voorbeeld bv",
   kbo: "BE 0123.456.789",
+  legalForm: "BV, RPR Brussel",
   address: "Straat 1, 1000 Brussel",
   email: "privacy@voorbeeld.test",
 };

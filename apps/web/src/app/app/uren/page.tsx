@@ -2,7 +2,7 @@ import { CalendarDays } from "lucide-react";
 
 import { scheduleFor } from "@cloxa/db";
 import { brusselsDayKey, deriveShifts, effectiveEvents } from "@cloxa/domain";
-import { brusselsLocalToInstant, t } from "@cloxa/i18n";
+import { brusselsLocalToInstant, formatBrusselsDate, t } from "@cloxa/i18n";
 import { modulesFor } from "@cloxa/modules";
 
 import { formatBarTime } from "@/components/clock/clock-bar";
@@ -31,9 +31,8 @@ import { nowMs } from "@/lib/clock/now";
 import { addDays } from "@/lib/corrections/days";
 import {
   mondayOfWeek,
-  nextWeekRange,
   planRanges,
-  thisWeekRange,
+  upcomingWeeks,
   weekRangeLabel,
 } from "@/lib/schedule/week-range";
 import { createClient } from "@/lib/supabase/server";
@@ -94,12 +93,10 @@ export default async function HoursPage({
 
   const supabase = await createClient();
   const windowEnd = brusselsLocalToInstant(addDays(mondayKey, 8), "00:00").getTime();
-  const thisWeek = thisWeekRange(todayKey);
-  const nextWeek = nextWeekRange(todayKey);
   // Events, the plan and the module counters (ADR 008, current week only) are
   // independent: one round of reads. The counters are awaited too: they stand
   // above the days and would push them down if they arrived later.
-  const [{ data: windowRows, error }, planRows, views] = await Promise.all([
+  const [{ data: windowRows, error }, planRows, views, lastSaved] = await Promise.all([
     // A day's buffer on both sides: a night shift from the Sunday before still
     // derives right, and a Sunday-night shift keeps its Monday clock-out. A stop
     // that came even later is read after this (`readToStop`).
@@ -120,6 +117,14 @@ export default async function HoursPage({
       ),
     ),
     moduleViews(context, supabase, now, isCurrent),
+    supabase
+      .from("schedules")
+      .select("created_at")
+      .eq("organization_id", context.membership.organizationId)
+      .eq("employee_id", context.employeeId)
+      .order("version", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
   if (error) throw new Error(`clock_events_unavailable:${error.code}`);
   const scheduleRows = planRows.flat();
@@ -158,12 +163,14 @@ export default async function HoursPage({
         ];
 
   const shifts = deriveShifts(effectiveEvents(eventRows.map(clockEventFromRow)));
-  const thisWeekRows = scheduleRows.filter(
-    (row) => row.day >= thisWeek.from && row.day <= thisWeek.to,
-  );
-  const nextWeekRows = scheduleRows.filter(
-    (row) => row.day >= nextWeek.from && row.day <= nextWeek.to,
-  );
+  // This week and the next always; the two after that only with work in them.
+  const scheduleWeeks = upcomingWeeks(todayKey)
+    .map((range, index) => ({
+      ...range,
+      index,
+      rows: scheduleRows.filter((row) => row.day >= range.from && row.day <= range.to),
+    }))
+    .filter(({ index, rows }) => index < 2 || rows.length > 0);
 
   // Manager-made corrections on these days, so the employee sees who changed
   // their hours and why (their own rows, under RLS).
@@ -272,17 +279,35 @@ export default async function HoursPage({
               <section className="flex min-w-0 flex-col gap-3">
                 <h2 className="px-1 text-title-3">{t("schedule.myScheduleHeading")}</h2>
                 <div className={HOURS_SCHEDULE}>
-                  <ScheduleBlocksList
-                    heading={t("schedule.myScheduleThisWeek")}
-                    rows={thisWeekRows}
-                    testId="schedule-this-week"
-                  />
-                  <ScheduleBlocksList
-                    heading={t("schedule.myScheduleNextWeek")}
-                    rows={nextWeekRows}
-                    testId="schedule-next-week"
-                  />
+                  {scheduleWeeks.map(({ index, from, rows }) => (
+                    <ScheduleBlocksList
+                      key={from}
+                      heading={
+                        index === 0
+                          ? t("schedule.myScheduleThisWeek")
+                          : index === 1
+                            ? t("schedule.myScheduleNextWeek")
+                            : weekRangeLabel(from, todayKey)
+                      }
+                      rows={rows}
+                      testId={
+                        index === 0
+                          ? "schedule-this-week"
+                          : index === 1
+                            ? "schedule-next-week"
+                            : `schedule-week-${from}`
+                      }
+                    />
+                  ))}
                 </div>
+                {/* A nicety: without the date the plan itself is still there. */}
+                {lastSaved.data ? (
+                  <p className="px-1 text-subhead text-ink-2">
+                    {t("schedule.myScheduleChanged", {
+                      date: formatBrusselsDate(new Date(lastSaved.data.created_at)),
+                    })}
+                  </p>
+                ) : null}
               </section>
 
               <SelfExportLink heading={t("hours.downloadHeading")} />

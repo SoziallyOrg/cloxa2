@@ -61,6 +61,8 @@ export interface DayOverrideSheetProps {
   value: string;
   /** The day's current blocks, to start from. */
   blocks: readonly ScheduleFormBlock[];
+  /** Fewer than 7 working days from today. */
+  shortNotice: boolean;
 }
 
 /**
@@ -75,6 +77,7 @@ export function DayOverrideSheet({
   label,
   value,
   blocks: initialBlocks,
+  shortNotice,
 }: DayOverrideSheetProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -134,6 +137,11 @@ export function DayOverrideSheet({
           <div className="flex flex-col gap-6">
             {errorKey ? (
               <ErrorNotice errorKey={errorKey} onDismiss={() => setErrorKey(null)} />
+            ) : null}
+            {shortNotice ? (
+              <p className="px-1 text-subhead font-medium text-attention">
+                {t("dayOverride.shortNotice")}
+              </p>
             ) : null}
             <div className="flex flex-col gap-2">
               <Button
