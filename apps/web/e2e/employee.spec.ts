@@ -285,9 +285,7 @@ test("employee downloads their own month as CSV: named for the shift's month, on
 
   await page.goto("/app/uren");
   const downloading = page.waitForEvent("download");
-  await page
-    .getByRole("button", { name: "Download mijn uren (voor Excel)", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Download voor Excel", exact: true }).click();
   const download = await downloading;
 
   expect(download.suggestedFilename()).toMatch(

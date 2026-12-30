@@ -10,6 +10,8 @@ export interface EmptyStateProps {
   body?: string;
   /** At most one action, e.g. a "Nieuwe vraag" button. */
   action?: ReactNode;
+  /** One line beside its icon, for a list that is one part of a page. */
+  compact?: boolean;
 }
 
 /** A calm placeholder for lists with nothing in them yet — never an error. */
@@ -18,7 +20,25 @@ export function EmptyState({
   title,
   body,
   action,
+  compact = false,
 }: EmptyStateProps) {
+  if (compact) {
+    return (
+      <div className="flex flex-wrap items-center gap-4 p-5">
+        <span
+          aria-hidden="true"
+          className="flex size-11 shrink-0 items-center justify-center rounded-control bg-fill text-ink-2"
+        >
+          <Icon className="size-6" strokeWidth={1.75} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-body font-bold">{title}</p>
+          {body ? <p className="text-subhead text-ink-2">{body}</p> : null}
+        </div>
+        {action}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
       <span

@@ -11,6 +11,7 @@ import { Suspense } from "react";
 import { ChevronDown, Download, FileDown } from "lucide-react";
 
 import { ExportForm } from "@/components/exports/ExportForm";
+import { ExportTabs } from "@/components/exports/ExportTabs";
 import {
   ExportFormSkeleton,
   ExportHistorySkeleton,
@@ -130,6 +131,7 @@ export default async function ManageExportsPage({
         }}
       />
       <div className="flex flex-col gap-7 px-gutter pb-10 md:px-gutter-desktop">
+        <ExportTabs current="uren" />
         <PartBoundary>
           <Suspense fallback={<ExportFormSkeleton />}>
             <ExportCreation
@@ -388,6 +390,7 @@ async function ExportHistory({
             ) : (
               <div className="rounded-card bg-card shadow-card">
                 <EmptyState
+                  compact
                   icon={FileDown}
                   title={t("exports.empty")}
                   body={t("exports.emptyBody")}

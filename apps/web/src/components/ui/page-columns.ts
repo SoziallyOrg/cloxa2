@@ -13,10 +13,6 @@ export const CARD = "rounded-card bg-card p-5 shadow-card";
 /** Cards of one kind: one on a phone, two across from 1024px, three from 1536px. */
 export const CARD_GRID = "grid gap-3 lg:grid-cols-2 2xl:grid-cols-3";
 
-/** The sections of Meer: under each other, three beside each other from 1440px. */
-export const SECTION_COLUMNS =
-  "flex flex-col gap-8 min-[90rem]:grid min-[90rem]:grid-cols-3 min-[90rem]:items-start min-[90rem]:gap-x-7";
-
 /** The sections of Ik: under each other, two beside each other from 1280px. */
 export const SECTION_PAIRS =
   "flex flex-col gap-8 xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-7";

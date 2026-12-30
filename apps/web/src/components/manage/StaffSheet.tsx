@@ -15,6 +15,7 @@ import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { EditPanel } from "../ui/EditPanel";
+import { NavBarButton } from "../ui/NavBar";
 import { TextInput } from "../ui/TextInput";
 import { SitePicker, type SitePickerSite } from "./SitePicker";
 import { StatuteSelect } from "./StatuteSelect";
@@ -110,8 +111,7 @@ export function StaffSheet({ sites, addAction, pinAction }: StaffSheetProps) {
 
   return (
     <>
-      <Button
-        variant="secondary"
+      <NavBarButton
         aria-haspopup="dialog"
         onClick={() => {
           reset();
@@ -119,7 +119,7 @@ export function StaffSheet({ sites, addAction, pinAction }: StaffSheetProps) {
         }}
       >
         {t("manageTeam.addStaffAction")}
-      </Button>
+      </NavBarButton>
       <EditPanel
         open={open}
         onClose={close}

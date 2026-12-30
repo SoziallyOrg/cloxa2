@@ -1,10 +1,11 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 
 import { t } from "@cloxa/i18n";
 
+import { Button } from "./Button";
 import { cx } from "./cx";
 import { useModalDialog } from "./useModalDialog";
 
@@ -18,6 +19,8 @@ export interface EditPanelProps {
   children: ReactNode;
   /** The close button's label ("Sluiten" by default, "Annuleer" for a form). */
   closeLabel?: string;
+  /** Room for an example beside the form (what a kiosk shows), from 1280px. */
+  wide?: boolean;
 }
 
 /**
@@ -30,10 +33,10 @@ export interface EditPanelProps {
  * - 768 to 1279px: a drawer from the right edge, 400px, the list still visible.
  * - Phones: a full screen that looks like a page, with "Terug" and the title.
  *
- * A native modal `<dialog>` (`useModalDialog`): focus stays inside, Esc closes,
- * focus returns to the trigger. A tap outside never closes it: a form may hold
- * typed text. Opened from within another panel it covers it, and its "Terug"
- * returns to that panel.
+ * A native modal `<dialog>` (`useModalDialog`): focus stays inside, Esc and a tap
+ * outside close it, focus returns to the trigger. With something filled in that is
+ * not saved yet, a tap outside asks first. Opened from within another panel it covers
+ * it, and its "Terug" returns to that panel.
  */
 export function EditPanel({
   open,
@@ -42,6 +45,7 @@ export function EditPanel({
   description,
   children,
   closeLabel,
+  wide = false,
 }: EditPanelProps) {
   const { ref, requestClose, shown } = useModalDialog(open, onClose, {
     title,
@@ -50,10 +54,35 @@ export function EditPanel({
   });
   const titleId = useId();
   const descriptionId = useId();
+  // Something was filled in since the panel opened (or since the last saved step).
+  const [changed, setChanged] = useState(false);
+  const [asking, setAsking] = useState(false);
+  // A press that starts inside (selecting text) and ends outside is no tap outside.
+  const pressedOutside = useRef(false);
+  // Another title is another step (the PIN after the person was added): saved so far.
+  const [seen, setSeen] = useState({ open, title });
+  if (open !== seen.open || (open && title !== seen.title)) {
+    setSeen({ open, title });
+    setChanged(false);
+    setAsking(false);
+  }
+
+  // The dialog itself is only hit on its backdrop: its content fills it completely.
+  const outside = (event: { target: EventTarget; currentTarget: EventTarget }) =>
+    event.target === event.currentTarget;
 
   return (
     <dialog
       ref={ref}
+      onInput={() => setChanged(true)}
+      onPointerDown={(event) => {
+        pressedOutside.current = outside(event);
+      }}
+      onClick={(event) => {
+        if (!outside(event) || !pressedOutside.current) return;
+        if (changed) setAsking(true);
+        else requestClose();
+      }}
       aria-labelledby={titleId}
       aria-describedby={shown.description ? descriptionId : undefined}
       className={cx(
@@ -61,7 +90,7 @@ export function EditPanel({
         "fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col overflow-hidden rounded-none border-0 bg-paper p-0 text-left text-ink open:flex",
         // Tablet: the drawer.
         "md:inset-y-0 md:right-0 md:left-auto md:w-edit-panel md:border-l md:border-line",
-        "xl:w-edit-panel-wide",
+        wide ? "xl:w-[68rem]" : "xl:w-edit-panel-wide",
         // The exit variants carry `motion-safe` too: that sorts them after the
         // entry variants, which would otherwise win while the dialog is still open.
         "motion-safe:open:animate-fade-in motion-safe:data-closing:animate-fade-out",
@@ -96,6 +125,27 @@ export function EditPanel({
           </button>
         </div>
       </div>
+      {asking ? (
+        <div
+          role="alert"
+          className="flex shrink-0 flex-col gap-3 border-b border-line bg-fill px-gutter py-4 md:px-6"
+        >
+          <p className="text-body font-semibold">{t("ui.unsavedQuestion")}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setAsking(false)}
+            >
+              {t("ui.unsavedStay")}
+            </Button>
+            <Button type="button" variant="plain" size="sm" onClick={requestClose}>
+              {t("ui.unsavedLeave")}
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-gutter py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-6">
         {shown.description ? (
           <div id={descriptionId} className="text-body text-ink-2">

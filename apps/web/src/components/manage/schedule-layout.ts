@@ -20,6 +20,4 @@ export const SCHEDULE_DAY_BLOCKS = "flex flex-wrap items-start gap-x-6 gap-y-2";
 
 /** One block: from, to and "verwijder" on one line, as wide as the phone. */
 export const SCHEDULE_BLOCK = "flex w-full min-w-0 flex-col gap-1 sm:w-auto";
-/** Without the browser's own clock icon, which took the room of the minutes. */
-export const SCHEDULE_TIME_WIDTH =
-  "min-w-0 flex-1 sm:w-32! sm:flex-none [&::-webkit-calendar-picker-indicator]:hidden";
+export const SCHEDULE_TIME_WIDTH = "min-w-0 flex-1 sm:w-34! sm:flex-none";

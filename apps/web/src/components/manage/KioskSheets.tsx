@@ -29,6 +29,7 @@ import {
   type KioskDisplay,
   type KioskDisplayAction,
 } from "./KioskDisplayPanel";
+import type { KioskPlace } from "../kiosk/KioskTop";
 import { PairingCodeCard } from "./PairingCodeCard";
 
 const KIOSKS_PATH = "/manage/meer/kiosks";
@@ -153,6 +154,8 @@ type DeviceActionResult = { ok: boolean; errorKey?: CatalogKey };
 export interface KioskRowProps {
   deviceId: string;
   deviceName: string;
+  /** For the example of what it shows. */
+  place: KioskPlace;
   /** "Laatst gezien: …"; absent for a tablet that never connected. */
   subtitle?: string | undefined;
   statusLabel: string;
@@ -178,6 +181,7 @@ export interface KioskRowProps {
 function useKioskDevice({
   deviceId,
   deviceName,
+  place,
   siteActive,
   paused,
   display,
@@ -271,6 +275,7 @@ function useKioskDevice({
           onClose={() => setChangingDisplay(false)}
           deviceId={deviceId}
           deviceName={deviceName}
+          place={place}
           display={display}
           action={displayAction}
         />

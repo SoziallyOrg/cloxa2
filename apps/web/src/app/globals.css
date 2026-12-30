@@ -106,3 +106,12 @@ html {
 html:has(dialog:modal) {
   overflow: hidden;
 }
+
+/* The team's schedule is wider than it is high: that page alone prints on its side. */
+@page landscape {
+  size: A4 landscape;
+  margin: 12mm;
+}
+.print-landscape {
+  page: landscape;
+}

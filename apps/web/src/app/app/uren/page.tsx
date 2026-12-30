@@ -6,7 +6,12 @@ import { brusselsLocalToInstant, formatBrusselsDate, t } from "@cloxa/i18n";
 import { modulesFor } from "@cloxa/modules";
 
 import { formatBarTime } from "@/components/clock/clock-bar";
-import { HOURS_BELOW, HOURS_SCHEDULE } from "@/components/employee/hours-layout";
+import {
+  HOURS_ASIDE,
+  HOURS_GRID,
+  HOURS_SCHEDULE,
+  HOURS_TOTAL,
+} from "@/components/employee/hours-layout";
 import { HoursList } from "@/components/employee/HoursList";
 import {
   buildHoursWeek,
@@ -16,9 +21,11 @@ import {
 import { ScheduleBlocksList } from "@/components/employee/ScheduleBlocksList";
 import { SelfExportLink } from "@/components/exports/SelfExportLink";
 import { ModuleSection } from "@/components/modules/ModuleSection";
+import { cx } from "@/components/ui/cx";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { List } from "@/components/ui/List";
 import { NavBar } from "@/components/ui/NavBar";
+import { CARD } from "@/components/ui/page-columns";
 import { PageContent } from "@/components/ui/PageContent";
 import { WeekPager } from "@/components/ui/WeekPager";
 import { requireEmployeeArea } from "@/lib/auth/context";
@@ -239,78 +246,79 @@ export default async function HoursPage({
             currentHref={isCurrent ? null : "/app/uren"}
           />
 
-          <section className="flex flex-wrap items-end justify-between gap-4 rounded-card bg-card p-5 shadow-card">
-            <div className="flex flex-col gap-1">
-              <p className="text-subhead text-ink-2">{t("hours.weekTotalLabel")}</p>
-              <p className="text-number">{formatBarTime(week.workedMs)}</p>
-            </div>
-            <div className="flex flex-col items-end gap-2">
-              <span className="rounded-control bg-fill px-3 py-1 text-caption font-bold text-ink-2">
-                {t("hours.indicative")}
-              </span>
-              {week.plannedMs !== null ? (
-                <p className="text-subhead text-ink-2">
-                  {t("hours.weekPlannedLabel", {
-                    value: formatBarTime(week.plannedMs),
-                  })}
-                </p>
-              ) : null}
-            </div>
-          </section>
-
-          {views.map((view) => (
-            <ModuleSection key={view.id} view={view} />
-          ))}
-
-          {hasHours ? (
-            <HoursList days={week.days} />
-          ) : (
-            <div className="rounded-card bg-card shadow-card">
-              <EmptyState
-                icon={CalendarDays}
-                title={t("hours.emptyWeekTitle")}
-                body={t("hours.emptyWeekBody")}
-              />
-            </div>
-          )}
-
           <div className="@container">
-            <div className={HOURS_BELOW}>
-              <section className="flex min-w-0 flex-col gap-3">
-                <h2 className="px-1 text-title-3">{t("schedule.myScheduleHeading")}</h2>
-                <div className={HOURS_SCHEDULE}>
-                  {scheduleWeeks.map(({ index, from, rows }) => (
-                    <ScheduleBlocksList
-                      key={from}
-                      heading={
-                        index === 0
-                          ? t("schedule.myScheduleThisWeek")
-                          : index === 1
-                            ? t("schedule.myScheduleNextWeek")
-                            : weekRangeLabel(from, todayKey)
-                      }
-                      rows={rows}
-                      testId={
-                        index === 0
-                          ? "schedule-this-week"
-                          : index === 1
-                            ? "schedule-next-week"
-                            : `schedule-week-${from}`
-                      }
-                    />
-                  ))}
-                </div>
-                {/* A nicety: without the date the plan itself is still there. */}
-                {lastSaved.data ? (
-                  <p className="px-1 text-subhead text-ink-2">
-                    {t("schedule.myScheduleChanged", {
-                      date: formatBrusselsDate(new Date(lastSaved.data.created_at)),
-                    })}
-                  </p>
-                ) : null}
-              </section>
+            <div className={HOURS_GRID}>
+              <div className="flex min-w-0 flex-col gap-5">
+                <section className={HOURS_TOTAL}>
+                  <p className="text-subhead text-ink-2">{t("hours.weekTotalLabel")}</p>
+                  <p className="text-number">{formatBarTime(week.workedMs)}</p>
+                  {week.plannedMs !== null ? (
+                    <p className="text-subhead text-ink-2">
+                      {t("hours.weekPlannedLabel", {
+                        value: formatBarTime(week.plannedMs),
+                      })}
+                    </p>
+                  ) : null}
+                  <span className="text-subhead text-ink-2">
+                    {t("hours.indicative")}
+                  </span>
+                </section>
 
-              <SelfExportLink heading={t("hours.downloadHeading")} />
+                {hasHours ? (
+                  <HoursList days={week.days} />
+                ) : (
+                  <div className="rounded-card bg-card shadow-card">
+                    <EmptyState
+                      compact
+                      icon={CalendarDays}
+                      title={t("hours.emptyWeekTitle")}
+                      body={t("hours.emptyWeekBody")}
+                    />
+                  </div>
+                )}
+
+                {views.map((view) => (
+                  <ModuleSection key={view.id} view={view} />
+                ))}
+              </div>
+
+              <div className={HOURS_ASIDE}>
+                <section className={cx(CARD, "flex min-w-0 flex-col gap-4")}>
+                  <h2 className="text-title-3">{t("schedule.myScheduleHeading")}</h2>
+                  <div className={HOURS_SCHEDULE}>
+                    {scheduleWeeks.map(({ index, from, rows }) => (
+                      <ScheduleBlocksList
+                        key={from}
+                        heading={
+                          index === 0
+                            ? t("schedule.myScheduleThisWeek")
+                            : index === 1
+                              ? t("schedule.myScheduleNextWeek")
+                              : weekRangeLabel(from, todayKey)
+                        }
+                        rows={rows}
+                        testId={
+                          index === 0
+                            ? "schedule-this-week"
+                            : index === 1
+                              ? "schedule-next-week"
+                              : `schedule-week-${from}`
+                        }
+                      />
+                    ))}
+                  </div>
+                  {/* A nicety: without the date the plan itself is still there. */}
+                  {lastSaved.data ? (
+                    <p className="text-subhead text-ink-2">
+                      {t("schedule.myScheduleChanged", {
+                        date: formatBrusselsDate(new Date(lastSaved.data.created_at)),
+                      })}
+                    </p>
+                  ) : null}
+                </section>
+
+                <SelfExportLink heading={t("hours.downloadHeading")} />
+              </div>
             </div>
           </div>
         </List>

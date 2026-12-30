@@ -24,5 +24,6 @@ export const TEAM_INVITED_COLUMN_CLASS = {
   statute: "hidden @2xl:table-cell w-36",
   site: "hidden @min-[65rem]:table-cell w-39 @min-[92rem]:w-[17%]",
   status: "w-36",
-  actions: "w-52",
+  // Side by side where the table has the room, else under each other.
+  actions: "w-56 @min-[80rem]:w-[24rem]",
 } as const;

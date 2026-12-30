@@ -71,17 +71,18 @@ export function NavBar({ title, back, trailing, subtitle, refresh }: NavBarProps
             {title}
           </h1>
           {subtitle || refresh ? (
-            // From 768px one line: the date, then when it was last updated.
+            // "Vernieuwen" always comes first, so on every page it is in the same place;
+            // the date or week number follows it on one line from 768px.
             <div className="flex flex-col gap-x-5 md:flex-row md:flex-wrap md:items-center">
-              {subtitle ? (
-                <p className="max-w-readable text-subhead text-ink-2">{subtitle}</p>
-              ) : null}
               {refresh ? (
                 <RefreshButton
                   {...(typeof refresh === "object"
                     ? { updatedAt: refresh.at, autoIntervalMs: refresh.autoIntervalMs }
                     : {})}
                 />
+              ) : null}
+              {subtitle ? (
+                <p className="max-w-readable text-subhead text-ink-2">{subtitle}</p>
               ) : null}
             </div>
           ) : null}

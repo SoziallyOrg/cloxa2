@@ -127,6 +127,10 @@ test("invitations: site picker, resend, same answer for every address, accept an
   const existingRow = teamRow(bakery, EXISTING_LOGIN);
   await expect(existingRow).toBeVisible();
   await existingRow.getByRole("button", { name: "Intrekken" }).click();
+  await bakery
+    .getByRole("alertdialog", { name: "Uitnodiging intrekken?" })
+    .getByRole("button", { name: "Intrekken" })
+    .click();
   await expect(teamRow(bakery, EXISTING_LOGIN)).toHaveCount(0, { timeout: 15_000 });
 
   // The resend becomes possible one minute after the invitation.

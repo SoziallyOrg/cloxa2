@@ -15,6 +15,11 @@ export interface TaskSectionProps {
   children: ReactNode;
   /** A quiet explanation under the cards. */
   footer?: ReactNode;
+  /**
+   * The section takes the whole page: up to four beside each other, and the cards keep
+   * the same width in every section, so they stand in the same columns.
+   */
+  wide?: boolean;
 }
 
 /**
@@ -22,11 +27,21 @@ export interface TaskSectionProps {
  * the section itself is wide enough (it can be one column of a page), a single card
  * takes the whole width. For screens that point to other screens (Meer, Ik).
  */
-export function TaskSection({ heading, children, footer }: TaskSectionProps) {
+export function TaskSection({
+  heading,
+  children,
+  footer,
+  wide = false,
+}: TaskSectionProps) {
   return (
     <section className="@container flex min-w-0 flex-col gap-3">
       <h2 className="text-headline">{heading}</h2>
-      <div className="grid gap-3 @2xl:grid-cols-2 [&>:only-child]:col-span-full">
+      <div
+        className={cx(
+          "grid gap-3 @2xl:grid-cols-2",
+          wide ? "@min-[84rem]:grid-cols-4" : "[&>:only-child]:col-span-full",
+        )}
+      >
         {children}
       </div>
       {footer ? <p className="px-1 text-subhead text-ink-2">{footer}</p> : null}
@@ -96,6 +111,8 @@ export interface TaskCardProps extends Pick<TaskCardContentProps, "icon" | "acti
   title: string;
   /** One short line on what is behind it. */
   description?: string | undefined;
+  /** Only on phones: wider screens have it in the sidebar. */
+  phoneOnly?: boolean;
   /** Opens in a new tab, so the app stays where it is (the privacy page). */
   newTab?: boolean;
   /**
@@ -115,6 +132,7 @@ export function TaskCard({
   title,
   description,
   action,
+  phoneOnly = false,
   newTab = false,
   download = false,
 }: TaskCardProps) {
@@ -125,7 +143,7 @@ export function TaskCard({
   const link = {
     "aria-labelledby": newTab ? `${base}-titel ${base}-tab` : `${base}-titel`,
     "aria-describedby": description ? `${base}-uitleg` : undefined,
-    className: TASK_CARD,
+    className: cx(TASK_CARD, phoneOnly && "md:hidden"),
   };
   const content = (
     <>

@@ -7,17 +7,11 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 
-import {
-  formatBrusselsLongDay,
-  formatBrusselsTime,
-  t,
-  type CatalogKey,
-} from "@cloxa/i18n";
+import { formatBrusselsTime, t, type CatalogKey } from "@cloxa/i18n";
 
 import {
   kioskClockAction,
@@ -37,13 +31,10 @@ import {
   type KioskPerson,
 } from "@/lib/kiosk/machine";
 
-import { ClockActions, type ClockSurface } from "../clock/ClockActions";
-import { formatBarTime } from "../clock/clock-bar";
 import { cx } from "../ui/cx";
-import { Notice } from "../ui/Notice";
 import { Button } from "../ui/Button";
-import { KioskDayPanel, KioskNoticeCard } from "./KioskDayPanel";
 import { KioskHome, type KioskEmployee } from "./KioskHome";
+import { KioskPersonScreen } from "./KioskPersonScreen";
 import type { KioskPlace } from "./KioskTop";
 import { useServerClock } from "./use-server-clock";
 
@@ -139,18 +130,6 @@ function subscribeOnline(onChange: () => void): () => void {
 }
 const browserOnline = () => navigator.onLine;
 const serverOnline = () => true;
-
-/** The one number to see from a step away, in the middle of the status colour. */
-function BigFigure({ value, children }: { value: string; children: ReactNode }) {
-  return (
-    <p>
-      <span className="block text-[88px] leading-none font-extrabold tracking-[-0.05em] tabular-nums lg:text-[120px]">
-        {value}
-      </span>
-      <span className="text-title-3 font-normal">{children}</span>
-    </p>
-  );
-}
 
 /**
  * The shared tablet: name tiles, PIN pad, the right big action, then a short
@@ -361,106 +340,17 @@ export function KioskScreen({ place, serverNow, employees }: KioskScreenProps) {
   }
 
   if (phase.kind === "action") {
-    // The block takes the person's current status colour; the words say it too.
-    const surface: ClockSurface =
-      phase.state === "working"
-        ? "forest"
-        : phase.state === "on_break"
-          ? "amber"
-          : "light";
-    const { day } = phase;
-    const status = (
-      <p className="text-title-2 font-normal">
-        {phase.state === "working"
-          ? t("kiosk.stateWorking")
-          : phase.state === "on_break"
-            ? t("kiosk.stateBreak")
-            : t("kiosk.stateOff")}
-        {day?.since != null && day.notice?.kind !== "forgotten"
-          ? ` ${t("clock.heroSince", { time: formatBrusselsTime(new Date(day.since)) })}`
-          : null}
-      </p>
-    );
     return (
-      <div
-        className={cx("grid min-h-dvh", day !== null && "lg:grid-cols-[1.12fr_1fr]")}
-      >
-        <div
-          className={cx(
-            "flex flex-col",
-            surface === "forest"
-              ? "on-forest bg-forest text-white"
-              : surface === "amber"
-                ? "bg-break text-break-ink"
-                : "bg-paper text-ink",
-          )}
-        >
-          <div
-            className={cx(
-              "mx-auto flex w-full flex-1 flex-col gap-8 p-6 md:p-10",
-              day === null ? "max-w-lg justify-center text-center" : "justify-between",
-            )}
-          >
-            <div className="flex flex-col gap-1">
-              <h1 className="text-large-title break-words">
-                {t("kiosk.actionTitle", { name: firstName(phase.person.name) })}
-              </h1>
-              {status}
-            </div>
-            {day === null ? null : day.notice?.kind === "forgotten" ? (
-              <KioskNoticeCard notice={day.notice} onBreak={day.onBreak} />
-            ) : day.workedMs > 0 ? (
-              <BigFigure value={formatBarTime(day.workedMs)}>
-                {t("kiosk.workedToday")}
-              </BigFigure>
-            ) : (
-              // The time that "Start werk" will record.
-              <BigFigure value={formatBrusselsTime(now)}>
-                {formatBrusselsLongDay(now)}
-              </BigFigure>
-            )}
-            <div className="flex flex-col gap-4">
-              {phase.error ? (
-                <Notice tone="error">{errorText(phase.error)}</Notice>
-              ) : null}
-              <ClockActions
-                state={phase.state}
-                surface={surface}
-                row={day !== null}
-                disabled={phase.busy}
-                onStartWork={() => clock("clock_in")}
-                onStopWork={() => clock("clock_out")}
-                onStartBreak={() => clock("break_start")}
-                onStopBreak={() => clock("break_end")}
-              />
-              <div className={cx(day !== null && "lg:hidden")}>
-                <Button
-                  variant={surface === "forest" ? "ghost-on-forest" : "secondary"}
-                  size="md"
-                  wide
-                  onClick={() => dispatch({ type: "back" })}
-                >
-                  {t("kiosk.backToNames")}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-        {day !== null ? (
-          <div className="flex flex-col justify-between gap-6 bg-paper p-6 md:p-10">
-            <KioskDayPanel day={day} />
-            <div className="hidden lg:block">
-              <Button
-                variant="secondary"
-                size="lg"
-                onClick={() => dispatch({ type: "back" })}
-              >
-                {t("kiosk.backToNames")}
-              </Button>
-            </div>
-          </div>
-        ) : null}
-      </div>
+      <KioskPersonScreen
+        name={phase.person.name}
+        state={phase.state}
+        day={phase.day}
+        now={now}
+        error={phase.error ? errorText(phase.error) : null}
+        busy={phase.busy}
+        onClock={clock}
+        onBack={() => dispatch({ type: "back" })}
+      />
     );
   }
 

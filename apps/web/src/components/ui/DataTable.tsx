@@ -77,7 +77,7 @@ export interface TrProps {
 }
 
 const INTERACTIVE =
-  "a[href], button, input, select, textarea, label, summary, [role='button'], [role='link'], [role='checkbox'], [role='switch']";
+  "a[href], button, input, select, textarea, label, summary, [role='button'], [role='link'], [role='checkbox'], [role='switch'], dialog";
 
 /**
  * Whether a click came from a control inside the row (a link, a button, a

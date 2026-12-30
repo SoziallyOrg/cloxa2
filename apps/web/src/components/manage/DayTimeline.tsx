@@ -131,7 +131,10 @@ export function DayTimeline({
               const selected = selectedId === person.id;
               const flagged = person.attentionSummary !== null;
               return (
-                <li key={person.id} className="group/row">
+                <li
+                  key={person.id}
+                  className="border-t border-line py-0.5 first:border-t-0"
+                >
                   <button
                     type="button"
                     aria-pressed={selected}
@@ -141,7 +144,7 @@ export function DayTimeline({
                       COLUMNS,
                       selected
                         ? "border-forest bg-working-tint"
-                        : "border-transparent group-not-first/row:border-t-line hover:bg-fill",
+                        : "border-transparent hover:bg-fill",
                     )}
                   >
                     <span

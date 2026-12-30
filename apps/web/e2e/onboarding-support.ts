@@ -110,10 +110,10 @@ export interface NewStaff {
   pin?: string;
 }
 
-/** "Medewerker zonder e-mail toevoegen" on the team page, with or without the PIN step. */
+/** "Zonder e-mail toevoegen" on the team page, with or without the PIN step. */
 export async function addStaff(page: Page, staff: NewStaff): Promise<void> {
   await page.goto("/manage/team");
-  await button(page, "Medewerker zonder e-mail toevoegen").click();
+  await button(page, "Zonder e-mail toevoegen").click();
   const form = page.getByRole("dialog", { name: "Medewerker zonder e-mail" });
   await form.getByLabel("Naam", { exact: true }).fill(staff.name);
   if (staff.code) await form.getByLabel(/^Code/).fill(staff.code);
@@ -167,18 +167,15 @@ export async function offboard(page: Page, name: string): Promise<void> {
 
 // Kiosk -------------------------------------------------------------------------------------
 
-/** Creates a kiosk for the site (from Meer, Kiosks) and returns its pairing code. */
+/** Creates a kiosk for the site (from the sidebar) and returns its pairing code. */
 export async function createKioskAt(
   page: Page,
   siteName: string,
   kioskName: string,
 ): Promise<string> {
-  await page.goto("/manage/meer");
-  // The desktop sidebar has a Kiosks item too: take the one in the page.
-  await page
-    .getByRole("main")
-    .getByRole("link", { name: "Kiosks", exact: true })
-    .click();
+  // On a desktop Kiosks is in the sidebar, not in Meer.
+  await page.goto("/manage");
+  await page.getByRole("link", { name: "Kiosks", exact: true }).click();
   await expect(page).toHaveURL(/\/manage\/meer\/kiosks$/);
   await button(page, "Nieuwe kiosk").click();
   // The list behind the panel has a "Locatie" filter too.

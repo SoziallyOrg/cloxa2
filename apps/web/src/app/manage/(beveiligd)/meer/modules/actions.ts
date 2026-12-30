@@ -30,9 +30,8 @@ function failure(error: unknown): ModuleActionResult {
   };
 }
 
-function revalidateModules(moduleId: string): void {
+function revalidateModules(): void {
   revalidatePath("/manage/meer/modules");
-  revalidatePath(`/manage/meer/modules/${moduleId}`);
 }
 
 /**
@@ -66,7 +65,7 @@ export async function setModuleEnabledAction(
   } catch (error) {
     return failure(error);
   }
-  revalidateModules(moduleId);
+  revalidateModules();
   return { ok: true };
 }
 
@@ -97,6 +96,6 @@ export async function setModuleConfigAction(
   } catch (error) {
     return failure(error);
   }
-  revalidateModules(moduleId);
+  revalidateModules();
   return { ok: true };
 }

@@ -21,13 +21,11 @@ export interface ModuleSwitchCardProps {
   moduleId: string;
   /** The module's name. */
   label: string;
-  /** The card's heading where the page is already named after the module. */
-  title?: string;
-  /** One sentence under the heading. */
-  summary?: string;
+  /** What it does, in one or two sentences under the heading. */
+  description: string;
   enabled: boolean;
   action: (enabled: boolean) => Promise<ModuleActionResult>;
-  /** The last line of the card: the link to the module's page, or a remark. */
+  /** The module's settings, if it has any. */
   children?: ReactNode;
 }
 
@@ -36,13 +34,13 @@ export interface ModuleSwitchCardProps {
  * once; it moves back, with the reason in the card, when saving fails. One change at a
  * time: a second tap while saving does nothing (not disabled, which would make the
  * switch fade and come back at every tap). "Opgeslagen." comes on the last line, which is
- * always there, so nothing moves.
+ * always there, so nothing moves. Everything there is to know or choose is in the card:
+ * no page behind it.
  */
 export function ModuleSwitchCard({
   moduleId,
   label,
-  title = label,
-  summary,
+  description,
   enabled,
   action,
   children,
@@ -85,10 +83,8 @@ export function ModuleSwitchCard({
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="text-body font-bold break-words">{title}</h2>
-          {summary ? (
-            <p className="text-subhead break-words text-ink-2">{summary}</p>
-          ) : null}
+          <h2 className="text-body font-bold break-words">{label}</h2>
+          <p className="text-subhead break-words text-ink-2">{description}</p>
         </div>
         <Switch
           label={t("modules.switchLabel", { module: label })}
@@ -104,16 +100,14 @@ export function ModuleSwitchCard({
           <ReloadIfUpdated errorKey={errorKey} />
         </div>
       ) : null}
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4">
-        {children}
-        {/* Its own line, always there, where it does not fit beside the link. */}
-        <span
-          role="status"
-          className="-mb-2 min-h-[21px] w-full text-subhead text-ink-2 @sm:mb-0 @sm:w-auto"
-        >
-          {pending ? t("modules.saving") : saved ? t("modules.saved") : null}
-        </span>
-      </div>
+      {children}
+      {/* Always there, so nothing moves when it speaks. */}
+      <span
+        role="status"
+        className="mt-auto -mb-2 min-h-[21px] text-subhead text-ink-2"
+      >
+        {pending ? t("modules.saving") : saved ? t("modules.saved") : null}
+      </span>
     </section>
   );
 }

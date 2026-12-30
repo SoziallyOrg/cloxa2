@@ -7,12 +7,13 @@ import { t, type CatalogKey } from "@cloxa/i18n";
 
 import { callAction } from "@/lib/actions/call";
 
+import type { KioskPlace } from "../kiosk/KioskTop";
 import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
 import { EditPanel } from "../ui/EditPanel";
-import { Field } from "../ui/Field";
-import { Select } from "../ui/Select";
+import { Row, Section } from "../ui/List";
 import { Switch } from "../ui/Switch";
+import { KioskPreview } from "./KioskPreview";
 
 export interface KioskDisplay {
   readonly rosterView: KioskRosterView;
@@ -35,6 +36,7 @@ export function KioskDisplayPanel({
   onClose,
   deviceId,
   deviceName,
+  place,
   display,
   action,
 }: {
@@ -42,6 +44,8 @@ export function KioskDisplayPanel({
   onClose: () => void;
   deviceId: string;
   deviceName: string;
+  /** Whose tablet it is and where: on its top bar, also in the example. */
+  place: KioskPlace;
   display: KioskDisplay;
   action: KioskDisplayAction;
 }) {
@@ -71,53 +75,58 @@ export function KioskDisplayPanel({
       title={t("manageKiosks.display")}
       description={deviceName}
       closeLabel={t("ui.cancel")}
+      wide
     >
-      <form onSubmit={submit} className="flex flex-col gap-6">
-        <p className="text-body text-ink-2">{t("manageKiosks.displayBody")}</p>
-        {errorKey ? <ErrorNotice errorKey={errorKey} /> : null}
-        <Field
-          id="kiosk-roster-view"
-          label={t("manageKiosks.displayRosterLabel")}
-          {...(rosterView === "names"
-            ? {}
-            : {
-                hint: t(
-                  rosterView === "times"
-                    ? "manageKiosks.displayTimesHint"
-                    : "manageKiosks.displayStatusHint",
-                ),
-              })}
-        >
-          <Select
-            value={rosterView}
-            onChange={(event) => setRosterView(event.target.value as KioskRosterView)}
-          >
+      <div className="grid gap-7 xl:grid-cols-[21rem_minmax(0,1fr)] xl:items-start">
+        <form onSubmit={submit} className="flex min-w-0 flex-col gap-6">
+          <p className="text-body text-ink-2">{t("manageKiosks.displayBody")}</p>
+          {errorKey ? <ErrorNotice errorKey={errorKey} /> : null}
+          <Section header={t("manageKiosks.displayRosterLabel")}>
             {VIEWS.map((view) => (
-              <option key={view.value} value={view.value}>
-                {t(view.label)}
-              </option>
+              <Row
+                key={view.value}
+                title={t(view.label)}
+                wrap
+                checked={rosterView === view.value}
+                aria-pressed={rosterView === view.value}
+                onClick={() => setRosterView(view.value)}
+              />
             ))}
-          </Select>
-        </Field>
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-body font-semibold">
-              {t("manageKiosks.displayOwnLabel")}
+          </Section>
+          {rosterView === "names" ? null : (
+            <p className="-mt-3 text-subhead text-ink-2">
+              {t(
+                rosterView === "times"
+                  ? "manageKiosks.displayTimesHint"
+                  : "manageKiosks.displayStatusHint",
+              )}
             </p>
-            <p className="text-subhead text-ink-2">
-              {t("manageKiosks.displayOwnHint")}
-            </p>
+          )}
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="text-body font-semibold">
+                {t("manageKiosks.displayOwnLabel")}
+              </p>
+              <p className="text-subhead text-ink-2">
+                {t("manageKiosks.displayOwnHint")}
+              </p>
+            </div>
+            <Switch
+              label={t("manageKiosks.displayOwnLabel")}
+              checked={showOwnHours}
+              onCheckedChange={setShowOwnHours}
+            />
           </div>
-          <Switch
-            label={t("manageKiosks.displayOwnLabel")}
-            checked={showOwnHours}
-            onCheckedChange={setShowOwnHours}
-          />
-        </div>
-        <Button type="submit" wide loading={pending}>
-          {t("manageKiosks.displaySave")}
-        </Button>
-      </form>
+          <Button type="submit" wide loading={pending}>
+            {t("manageKiosks.displaySave")}
+          </Button>
+        </form>
+        <KioskPreview
+          place={place}
+          rosterView={rosterView}
+          showOwnHours={showOwnHours}
+        />
+      </div>
     </EditPanel>
   );
 }

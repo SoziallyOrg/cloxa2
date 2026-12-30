@@ -58,6 +58,7 @@ import { List, Row, Section } from "../ui/List";
 import { NavBar } from "../ui/NavBar";
 import { PageContent } from "../ui/PageContent";
 import { inputClassName } from "../ui/TextInput";
+import { TimeInput } from "../ui/TimeInput";
 import { WIZARD_ACTION, WIZARD_GRID } from "./correction-layout";
 import { CorrectionSummary } from "./CorrectionSummary";
 import { useWizardHistory } from "./useWizardHistory";
@@ -755,7 +756,7 @@ function RemovalChoice({
   );
 }
 
-/** A large, calm, filled field: "08:00" in big tabular text, with the native picker behind it. */
+/** One time with its label. */
 function TimeField({
   id,
   label,
@@ -772,13 +773,7 @@ function TimeField({
       <label htmlFor={id} className="px-1 text-subhead text-ink-2">
         {label}
       </label>
-      <input
-        id={id}
-        type="time"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="min-h-16 w-full rounded-control border border-field bg-card px-4 text-large-title text-ink tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest md:max-w-xs"
-      />
+      <TimeInput id={id} value={value} onChange={onChange} className="self-start" />
     </div>
   );
 }

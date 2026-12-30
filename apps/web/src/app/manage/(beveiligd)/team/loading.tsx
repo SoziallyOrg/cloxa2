@@ -4,7 +4,6 @@ import { TEAM_COLUMN_CLASS } from "@/components/manage/team-columns";
 import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
 import {
-  Skeleton,
   SkeletonAction,
   SkeletonList,
   SkeletonRegion,
@@ -20,13 +19,19 @@ import {
 export default function TeamLoading() {
   return (
     <PageContent>
-      <NavBar title={t("manageTeam.heading")} refresh trailing={<SkeletonAction />} />
+      <NavBar
+        title={t("manageTeam.heading")}
+        refresh
+        trailing={
+          <>
+            <SkeletonAction />
+            <SkeletonAction />
+          </>
+        }
+      />
       <SkeletonRegion className="flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
         <div className="max-w-readable">
           <SkeletonSegments />
-        </div>
-        <div className="max-w-readable">
-          <Skeleton className="h-control w-48 rounded-control" />
         </div>
         <div className="flex flex-col gap-5">
           <SkeletonToolbar sort />

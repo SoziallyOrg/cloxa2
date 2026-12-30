@@ -54,7 +54,7 @@ async function setTodayHours(page: Page, start: string, end: string): Promise<vo
     .click();
   const sheet = page.getByRole("dialog", { name: "Deze dag aanpassen" });
   // A day that is off has no block yet; otherwise the existing block is edited.
-  if ((await sheet.locator('input[type="time"]').count()) === 0) {
+  if ((await sheet.locator("input[data-time]").count()) === 0) {
     await sheet.getByRole("button", { name: "Uren toevoegen" }).click();
   }
   await sheet.getByLabel("Begintijd 1").fill(start);
@@ -98,7 +98,7 @@ test("manager sets today's schedule block, employee sees it", async ({ browser }
   const dayRow = managerPage.getByTestId(`schedule-day-${day}`);
   // The page slides in: count the day's fields only once the editor is there.
   await expect(dayRow).toBeVisible();
-  if ((await dayRow.locator('input[type="time"]').count()) === 0) {
+  if ((await dayRow.locator("input[data-time]").count()) === 0) {
     await dayRow.getByRole("button", { name: "Blok toevoegen" }).click();
   }
   await dayRow.locator(`#schedule-${day}-0-start`).fill("08:00");
@@ -126,6 +126,27 @@ test("manager sets today's schedule block, employee sees it", async ({ browser }
   await expect(
     managerPage.getByRole("table", { name: "Alle versies van dit rooster" }),
   ).toContainText("08:00–16:00");
+
+  // The team's schedule, to print or for Excel, and the change in the panel of Week.
+  await managerPage.goto("/manage/meer/exports/rooster");
+  await expect(
+    managerPage.getByRole("row", { name: new RegExp(EMPLOYEE_NAME) }),
+  ).toContainText("08:00–16:00");
+  const excel = await managerPage.request.get(
+    (await managerPage
+      .getByRole("link", { name: "Download voor Excel" })
+      .getAttribute("href"))!,
+  );
+  expect(excel.status()).toBe(200);
+  expect(await excel.text()).toContain(EMPLOYEE_NAME);
+  await managerPage.goto("/manage/week");
+  await managerPage.getByRole("button", { name: /^Wijzigingen/ }).click();
+  await expect(
+    managerPage
+      .getByRole("dialog", { name: "Wijzigingen deze week" })
+      .getByText(EMPLOYEE_NAME)
+      .first(),
+  ).toBeVisible();
 
   // The employee sees today's block on the clock screen and in "Mijn uren".
   const employeePage = await newActorPage(browser);
@@ -169,7 +190,7 @@ test("manager makes today a day off, the employee sees no plan and Vandaag has n
   await managerPage.getByRole("link", { name: "Rooster aanpassen" }).click();
   const dayRow = managerPage.getByTestId(`schedule-day-${day}`);
   await expect(dayRow).toBeVisible();
-  if ((await dayRow.locator('input[type="time"]').count()) === 0) {
+  if ((await dayRow.locator("input[data-time]").count()) === 0) {
     await dayRow.getByRole("button", { name: "Blok toevoegen" }).click();
   }
   await dayRow.locator(`#schedule-${day}-0-start`).fill("00:01");

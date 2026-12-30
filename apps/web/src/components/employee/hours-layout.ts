@@ -27,11 +27,16 @@ export const HOURS_TABLE_ROW = cx(
 /** A cell of the Status column. */
 export const HOURS_STATUS_CELL = "hidden @[50.5rem]:block";
 /**
- * Under the days, by its own width too: the schedule of this and next week beside each
- * other, and the download beside those once there is room for three.
+ * The page by its own width: the week and its days, and beside them from 68rem what goes
+ * with it (the schedule, the download). Below that these stand under the days.
  */
-export const HOURS_BELOW =
-  "grid gap-7 @[60rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @[60rem]:items-start";
+export const HOURS_GRID =
+  "grid gap-7 @[68rem]:grid-cols-[minmax(0,1fr)_22rem] @[68rem]:items-start";
+export const HOURS_ASIDE = "@container flex min-w-0 flex-col gap-7";
+/** The coming weeks: under each other in the column, two across when there is room. */
 export const HOURS_SCHEDULE = "grid gap-6 @[42rem]:grid-cols-2 @[42rem]:items-start";
+/** The week's total: one line, as high as it needs to be. */
+export const HOURS_TOTAL =
+  "flex flex-wrap items-baseline gap-x-5 gap-y-1 rounded-card bg-card px-5 py-4 shadow-card";
 /** The tags under the date, while there is no Status column. */
 export const HOURS_UNDER_DATE = "@[50.5rem]:hidden";

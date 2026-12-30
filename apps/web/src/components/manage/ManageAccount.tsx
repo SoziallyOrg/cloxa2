@@ -1,9 +1,6 @@
 "use client";
 
 import { createContext, use, useMemo, type ReactNode } from "react";
-import { Clock } from "lucide-react";
-
-import { t } from "@cloxa/i18n";
 
 import { queuedCountFor } from "@/lib/offline/browser";
 
@@ -15,7 +12,7 @@ export interface ManageAccount {
   shortName: string;
   /** "Mia Testmanager" (or the email when there is no employee row): the menu heading. */
   fullName: string;
-  /** A manager who also clocks gets "Naar mijn klok". */
+  /** A manager who also clocks gets the switch "Mijn klok | Beheer". */
   canClock: boolean;
   /** Their own employee row: the clock bar can queue clock actions for it. */
   employeeId: string | null;
@@ -73,11 +70,8 @@ export function ManageAccountButton({ account }: { account: ManageAccount }) {
       placement="sidebar"
       shortName={account.shortName}
       fullName={account.fullName}
-      links={
-        account.canClock
-          ? [{ href: "/app", icon: Clock, label: t("manageNav.switchToEmployee") }]
-          : []
-      }
+      // "Mijn klok" is the switch at the top of the same sidebar.
+      links={[]}
       queuedCount={queuedCount}
     />
   );
