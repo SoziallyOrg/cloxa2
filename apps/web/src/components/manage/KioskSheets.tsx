@@ -104,6 +104,8 @@ export function NewKiosk({ sites, pairUrl, action }: NewKioskProps) {
         }}
         title={t("manageKiosks.newSheetTitle")}
         closeLabel={created ? t("ui.done") : t("ui.cancel")}
+        // The code is shown once: a stray click must not take it away.
+        closeOutside={created === null}
       >
         {created ? (
           <PairingCodeCard

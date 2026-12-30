@@ -21,6 +21,13 @@ export interface EditPanelProps {
   closeLabel?: string;
   /** Room for an example beside the form (what a kiosk shows), from 1280px. */
   wide?: boolean;
+  /**
+   * Whether something would be lost by closing. A form with choices that are no typing
+   * (a switch, a time from the list) says so itself; without it, typing counts.
+   */
+  dirty?: boolean | undefined;
+  /** False while it shows something that cannot be shown again (a pairing code). */
+  closeOutside?: boolean;
 }
 
 /**
@@ -46,6 +53,8 @@ export function EditPanel({
   children,
   closeLabel,
   wide = false,
+  dirty,
+  closeOutside = true,
 }: EditPanelProps) {
   const { ref, requestClose, shown } = useModalDialog(open, onClose, {
     title,
@@ -55,7 +64,8 @@ export function EditPanel({
   const titleId = useId();
   const descriptionId = useId();
   // Something was filled in since the panel opened (or since the last saved step).
-  const [changed, setChanged] = useState(false);
+  const [typed, setTyped] = useState(false);
+  const changed = dirty ?? typed;
   const [asking, setAsking] = useState(false);
   // A press that starts inside (selecting text) and ends outside is no tap outside.
   const pressedOutside = useRef(false);
@@ -63,7 +73,7 @@ export function EditPanel({
   const [seen, setSeen] = useState({ open, title });
   if (open !== seen.open || (open && title !== seen.title)) {
     setSeen({ open, title });
-    setChanged(false);
+    setTyped(false);
     setAsking(false);
   }
 
@@ -74,9 +84,13 @@ export function EditPanel({
   return (
     <dialog
       ref={ref}
-      onInput={() => setChanged(true)}
+      onInput={() => setTyped(true)}
       onPointerDown={(event) => {
-        pressedOutside.current = outside(event);
+        // With a small panel open (the list of a time) this press only closes that one.
+        pressedOutside.current =
+          closeOutside &&
+          outside(event) &&
+          document.querySelector("[popover]:popover-open") === null;
       }}
       onClick={(event) => {
         if (!outside(event) || !pressedOutside.current) return;

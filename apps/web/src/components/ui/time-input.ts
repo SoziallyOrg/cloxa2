@@ -27,13 +27,15 @@ export function formatTyping(raw: string): string {
   }
   const digits = text.replaceAll(":", "").slice(0, 4);
   if (digits.length <= 2) return digits;
-  // Three digits: "083" is on its way to 08:3x, "830" cannot be 83 hours.
-  const split = Number(digits.slice(0, 2)) <= 23 ? 2 : 1;
+  // Three digits: "083" is on its way to 08:3x, "830" cannot be 83 hours. "2400" and
+  // "2530" stay 24:00 and 25:30: never another time than the one that was typed.
+  const split = Number(digits[0]) >= 3 ? 1 : 2;
   return `${digits.slice(0, split)}:${digits.slice(split, split + 2)}`;
 }
 
-/** On leaving the field: only hours ("8", "08:") are the whole hour. */
+/** On leaving the field: only hours ("8", "08:") are the whole hour, 24:00 is midnight. */
 export function finishTyping(text: string): string {
+  if (/^24(:|:00)?$/.test(text)) return "00:00";
   const hours = /^(\d{1,2}):?$/.exec(text);
   return (hours ? parseTime(`${hours[1]}:00`) : parseTime(text)) ?? text;
 }

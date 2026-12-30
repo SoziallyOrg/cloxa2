@@ -20,8 +20,6 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
 /** Ids per request (they travel in the address), and requests at once. */
 const PER_CALL = 100;
 const PARALLEL = 4;
-/** More schedules than this start in one week only in a very large organization. */
-const SCHEDULES_MAX = 300;
 
 const noon = (day: string) => brusselsLocalToInstant(day, "12:00");
 
@@ -60,26 +58,27 @@ export async function loadWeekChanges(
         return data;
       },
     ).then((groups) => groups.flat()),
-    supabase
-      .from("schedules")
-      .select(
-        "id, employee_id, valid_from, pattern, day_change, created_by, created_at",
-      )
-      .eq("organization_id", organizationId)
-      .gte("valid_from", input.from)
-      .lte("valid_from", input.to)
-      .order("created_at", { ascending: false })
-      .limit(SCHEDULES_MAX),
+    // By the people shown: nothing of others is read, and nobody's change is cut off.
+    mapWithLimit(idGroups([...names.keys()], PER_CALL), PARALLEL, async (ids) => {
+      const { data, error } = await supabase
+        .from("schedules")
+        .select(
+          "id, employee_id, valid_from, pattern, day_change, created_by, created_at",
+        )
+        .eq("organization_id", organizationId)
+        .in("employee_id", ids)
+        .gte("valid_from", input.from)
+        .lte("valid_from", input.to);
+      if (error) throw new Error(`schedules_unavailable:${error.code}`);
+      return data;
+    }).then((groups) => groups.flat()),
   ]);
-  if (schedules.error) {
-    throw new Error(`schedules_unavailable:${schedules.error.code}`);
-  }
 
   const targetIds = [...new Set(corrections.flatMap((row) => row.target_event_ids))];
   const userIds = [
     ...new Set([
       ...corrections.flatMap((row) => (row.decided_by ? [row.decided_by] : [])),
-      ...schedules.data.map((row) => row.created_by),
+      ...schedules.map((row) => row.created_by),
     ]),
   ];
   const [targets, authors] = await Promise.all([
@@ -142,7 +141,7 @@ export async function loadWeekChanges(
       },
     });
   }
-  for (const row of schedules.data) {
+  for (const row of schedules) {
     const name = names.get(row.employee_id);
     if (name === undefined) continue;
     const start = formatBrusselsShortDate(noon(row.valid_from));

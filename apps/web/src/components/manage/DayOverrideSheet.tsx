@@ -126,6 +126,7 @@ export function DayOverrideSheet({
           date: formatBrusselsDate(new Date(`${date}T12:00:00Z`)),
         })}
         closeLabel={t("ui.cancel")}
+        dirty={JSON.stringify(blocks) !== JSON.stringify(initialBlocks)}
       >
         {open ? (
           <div className="flex flex-col gap-6">

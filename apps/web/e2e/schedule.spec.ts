@@ -214,7 +214,12 @@ test("manager makes today a day off, the employee sees no plan and Vandaag has n
 
   // Vandaag: no 'Nog niet gestart' for this person any more.
   await managerPage.goto("/manage");
-  await expect(managerPage.getByText(/Nog niet gestart/)).toHaveCount(0);
+  // Only this one: near midnight the made-up plans of others can be of today as well.
+  const onBoard = managerPage
+    .getByRole("button")
+    .filter({ hasText: EMPLOYEE_NAME, visible: true });
+  await expect(onBoard.first()).toBeVisible();
+  await expect(onBoard.filter({ hasText: /Nog niet gestart/ })).toHaveCount(0);
 
   // The employee sees no plan today.
   const employeePage = await newActorPage(browser);

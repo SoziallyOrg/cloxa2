@@ -23,6 +23,15 @@ describe("typing a time", () => {
     expect(typed("8.30")).toBe("8:30");
   });
 
+  it("never makes another time of what is none", () => {
+    expect(typed("2400")).toBe("24:00");
+    expect(typed("2530")).toBe("25:30");
+    expect(parseTime(typed("2530"))).toBeNull();
+    expect(finishTyping("25:30")).toBe("25:30");
+    expect(finishTyping("24:00")).toBe("00:00");
+    expect(finishTyping("24")).toBe("00:00");
+  });
+
   it("takes a pasted time, and stops at five signs", () => {
     expect(formatTyping("17:05")).toBe("17:05");
     expect(typed("08301")).toBe("08:30");

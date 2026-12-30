@@ -77,7 +77,7 @@ export interface TrProps {
 }
 
 const INTERACTIVE =
-  "a[href], button, input, select, textarea, label, summary, [role='button'], [role='link'], [role='checkbox'], [role='switch'], dialog";
+  "a[href], button, input, select, textarea, label, summary, [role='button'], [role='link'], [role='checkbox'], [role='switch']";
 
 /**
  * Whether a click came from a control inside the row (a link, a button, a
@@ -101,6 +101,8 @@ export function Tr({ children, selected = false, onSelect }: TrProps) {
       onClick={
         onSelect
           ? (event) => {
+              // An alert that a button in the row opened stands elsewhere in the page.
+              if (!event.currentTarget.contains(event.target as Node)) return;
               if (isRowControl(event.target, event.currentTarget)) return;
               // The second click of a double click would close what the first opened.
               if (event.detail > 1) return;

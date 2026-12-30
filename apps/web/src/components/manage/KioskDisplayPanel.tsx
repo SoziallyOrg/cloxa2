@@ -76,6 +76,7 @@ export function KioskDisplayPanel({
       description={deviceName}
       closeLabel={t("ui.cancel")}
       wide
+      dirty={rosterView !== display.rosterView || showOwnHours !== display.showOwnHours}
     >
       <div className="grid gap-7 xl:grid-cols-[21rem_minmax(0,1fr)] xl:items-start">
         <form onSubmit={submit} className="flex min-w-0 flex-col gap-6">

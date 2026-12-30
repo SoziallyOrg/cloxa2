@@ -1,7 +1,7 @@
 import { brusselsDayKey } from "@cloxa/domain";
 import { t } from "@cloxa/i18n";
 
-import { getAuthContext, manageGate } from "@/lib/auth/context";
+import { getAuthContext, loadPrivilegedCheck, manageGate } from "@/lib/auth/context";
 import { nowMs } from "@/lib/clock/now";
 import { downloadHeaders } from "@/lib/exports/download";
 import { parseListParams } from "@/lib/list/filter-state";
@@ -36,6 +36,10 @@ export async function GET(request: Request): Promise<Response> {
     return refuse();
   }
   if ((await manageGate(context)).kind !== "ok") return refuse();
+  // A session that was ended elsewhere: refuse, not a file that looks like an empty plan.
+  if ((await loadPrivilegedCheck(context.membership.organizationId)) !== true) {
+    return refuse();
+  }
 
   const params = Object.fromEntries(new URL(request.url).searchParams);
   const values = parseListParams(TEAM_PLAN_SPEC, params);

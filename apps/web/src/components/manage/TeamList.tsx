@@ -3,6 +3,7 @@
 import { useDeferredValue, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import type { Route } from "next";
+import { createPortal } from "react-dom";
 import { Send, Users, X } from "lucide-react";
 
 import { t, type CatalogKey } from "@cloxa/i18n";
@@ -190,15 +191,22 @@ function InvitationActions({
         </p>
       ) : null}
       <ReloadIfUpdated errorKey={result?.tone === "error" ? result.key : null} />
-      <Alert
-        open={asking}
-        onClose={() => setAsking(false)}
-        title={t("manageTeam.revokeTitle")}
-        message={t("manageTeam.revokeBody", { name })}
-        confirmLabel={t("manageTeam.revoke")}
-        destructive
-        onConfirm={() => run("revoke", revokeAction)}
-      />
+      {/* At the end of the page: the list for phones and the table both hold this row, and
+          an open dialog in the hidden one would leave a page that reacts to nothing. */}
+      {asking
+        ? createPortal(
+            <Alert
+              open
+              onClose={() => setAsking(false)}
+              title={t("manageTeam.revokeTitle")}
+              message={t("manageTeam.revokeBody", { name })}
+              confirmLabel={t("manageTeam.revoke")}
+              destructive
+              onConfirm={() => run("revoke", revokeAction)}
+            />,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
