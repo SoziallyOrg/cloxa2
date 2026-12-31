@@ -8,9 +8,7 @@ import { t, type CatalogKey } from "@cloxa/i18n";
 import { callAction } from "@/lib/actions/call";
 
 import { ReloadIfUpdated } from "../ui/ActionError";
-import { cx } from "../ui/cx";
 import { Row } from "../ui/List";
-import { CARD } from "../ui/page-columns";
 import type { ModuleActionResult } from "./ModuleSwitchCard";
 
 export interface ConfigChoiceView {
@@ -31,7 +29,7 @@ export interface ModuleConfigChoicesProps {
 }
 
 /**
- * A module's settings, one card each, as choice rows with the current one marked: a tap
+ * A module's settings, inside its card, as choice rows with the current one marked: a tap
  * saves right away, and the mark moves back if that fails.
  */
 export function ModuleConfigChoices({
@@ -73,17 +71,17 @@ export function ModuleConfigChoices({
       <section
         key={choice.key}
         aria-labelledby={headingId}
-        className={cx(CARD, "flex min-w-0 flex-col gap-3")}
+        className="flex min-w-0 flex-col gap-2 border-t border-line pt-4"
       >
         <div className="flex flex-col gap-1">
-          <h2 id={headingId} className="text-body font-bold">
+          <h3 id={headingId} className="text-callout font-bold">
             {t(choice.label)}
-          </h2>
+          </h3>
           {choice.footer ? (
             <p className="text-subhead text-ink-2">{t(choice.footer)}</p>
           ) : null}
         </div>
-        <ul className="-mx-5 border-y border-line sm:mx-0 [&>li~li]:border-t [&>li~li]:border-line">
+        <ul className="[&>li~li]:border-t [&>li~li]:border-line">
           {choice.options.map((option) => (
             <Row
               key={option.value}

@@ -127,8 +127,10 @@ How a page fills the width (`components/ui/page-columns.ts`):
 - **A few of one kind** (settings, modules, locations): white cards, two across from
   1024px and three from 1536px, or as many as fit. A card that leads somewhere is the
   link itself; one that acts names the action ("Wijzigen").
-- **A directory** (Meer, Ik): sections with a heading and their cards, beside each other
-  from 1440px (Meer, three) or 1280px (Ik, two).
+- **A directory** (Meer, Ik): sections with a heading and their cards. Meer: up to four
+  across, in the same columns in every section, and nothing that is in the sidebar
+  already (Exports, Kiosks and signing out show there on phones only). Ik: two sections
+  beside each other from 1280px.
 - **A task** (weekrooster, correction steps, kiosk-pincode, the staff text): the task on
   the left and from 1280px what helps to do it on the right: the explanation, the
   answers so far, earlier versions. With nothing to show there, the task takes it all.
@@ -168,8 +170,9 @@ Glossary (one word per concept; `packages/i18n/src/terminology.test.ts` guards i
   links get a shade under the mouse, never see-through, and dim to 85% while held
   (`pressable`). Selection (segments, tabs, switch, menu) changes at once, before the
   server answers; the old content dims until the new content is there.
-- No pull-to-refresh: a "Vernieuwen" button with "Bijgewerkt om {time}" in the header.
-  It asks the server first (`lib/net/refresh.ts`), so without internet the page stays.
+- No pull-to-refresh: a "Vernieuwen" button with "Bijgewerkt om {time}" in the header,
+  always first under the title, before a date or week number. It asks the server first
+  (`lib/net/refresh.ts`), so without internet the page stays.
 - Back: phone is a text link "Terug naar {plek}", desktop (xl) is a breadcrumb. It
   returns to the list as it was: filters, week and scroll position (`ui/BackNavLink`).
   The link itself carries an allowlisted word (`?van=vandaag|week|team|vragen`) plus
@@ -205,14 +208,19 @@ panel closes that surface first, then opens; focus returns to the trigger.
 - **EditPanel** (`ui/EditPanel`): multi-field editing and contextual detail. ≥1280px
   over the side-panel column (up to 440px), 768-1279px a 400px right drawer with the
   list still visible, phones a full screen with "Terug" and the title. A tap outside
-  never closes it. One choice plus a warning is edited inline instead (EmployeeStatute,
-  RejectRequest).
+  closes it; with something filled in that is not saved it asks first (owner,
+  2026-12-30). `wide` gives room for an example beside the form (what a kiosk shows).
+  One choice plus a warning is edited inline instead (EmployeeStatute, RejectRequest).
 - **Modal** (`ui/Modal`): a short focused task: PIN, pairing code, offboarding decision.
   **Alert**: a yes/no with consequences. No bottom sheets, grabbers or drag. All three
   close through `ui/useModalDialog`: they fade out, and what comes next (a message on
   the page) shows only once they are gone.
 - Choices inside a form or a wizard are rows with a round mark in front, empty or
   filled, so every option looks like one. No tick at the end of a row.
+
+- **Time** (`ui/TimeInput`): always 24 hours. Typing "830" is enough; the clock button
+  opens a panel with the hours and every five minutes. Never the browser's own time
+  field: it follows the language of the computer (AM/PM).
 
 ## Lists (search, filter, sort)
 

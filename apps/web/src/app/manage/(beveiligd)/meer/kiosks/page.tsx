@@ -174,6 +174,7 @@ export default async function ManageKiosksPage({
           label: t("manageMore.heading"),
           phoneOnly: true,
         }}
+        refresh={{ at: now }}
         trailing={
           activeSites.length > 0 ? (
             <NewKiosk
@@ -241,6 +242,10 @@ export default async function ManageKiosksPage({
                               siteName={site.name}
                               deviceId={device.id}
                               deviceName={device.name}
+                              place={{
+                                organizationName: context.membership.organizationName,
+                                siteName: site.name,
+                              }}
                               subtitle={lastSeen(device)}
                               statusLabel={deviceStatus(device, site.active, now)}
                               active={device.status === "active"}
@@ -266,6 +271,10 @@ export default async function ManageKiosksPage({
                             key={device.id}
                             deviceId={device.id}
                             deviceName={device.name}
+                            place={{
+                              organizationName: context.membership.organizationName,
+                              siteName: site.name,
+                            }}
                             subtitle={lastSeen(device)}
                             statusLabel={deviceStatus(device, site.active, now)}
                             active={device.status === "active"}

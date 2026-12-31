@@ -15,10 +15,9 @@ import { MAX_BLOCKS_PER_DAY, type ScheduleFormBlock } from "@/lib/schedule/types
 
 import { ErrorNotice } from "../ui/ActionError";
 import { Button } from "../ui/Button";
-import { cx } from "../ui/cx";
 import { Row } from "../ui/List";
 import { EditPanel } from "../ui/EditPanel";
-import { inputClassName } from "../ui/TextInput";
+import { TimeInput } from "../ui/TimeInput";
 
 const BLOCK_ERROR_KEY: Record<ScheduleBlockErrorCode, CatalogKey> = {
   tooManyBlocks: "schedule.errorTooManyBlocks",
@@ -28,11 +27,6 @@ const BLOCK_ERROR_KEY: Record<ScheduleBlockErrorCode, CatalogKey> = {
   afterOvernight: "schedule.errorAfterOvernight",
   overlapNextDay: "schedule.errorOverlapNextDay",
 };
-
-const TIME_INPUT = cx(
-  inputClassName,
-  "min-h-control min-w-0 px-3! text-title-3 tabular-nums",
-);
 
 /** Saves one day through the server action; shared by the sheet and the quick button. */
 async function saveDay(
@@ -132,6 +126,7 @@ export function DayOverrideSheet({
           date: formatBrusselsDate(new Date(`${date}T12:00:00Z`)),
         })}
         closeLabel={t("ui.cancel")}
+        dirty={JSON.stringify(blocks) !== JSON.stringify(initialBlocks)}
       >
         {open ? (
           <div className="flex flex-col gap-6">
@@ -173,34 +168,28 @@ export function DayOverrideSheet({
                 const number = index + 1;
                 return (
                   <div key={index} className="grid grid-cols-2 items-end gap-3">
-                    <label className="flex flex-col gap-1">
-                      <span className="text-subhead text-ink-2">
+                    <div className="flex flex-col gap-1">
+                      <span aria-hidden="true" className="text-subhead text-ink-2">
                         {t("dayOverride.from")}
                       </span>
-                      <input
-                        type="time"
+                      <TimeInput
                         aria-label={t("dayOverride.timeFromLabel", { number })}
                         value={block.start}
-                        onChange={(event) =>
-                          updateBlock(index, "start", event.target.value)
-                        }
-                        className={TIME_INPUT}
+                        onChange={(next) => updateBlock(index, "start", next)}
+                        className="w-full!"
                       />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                      <span className="text-subhead text-ink-2">
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <span aria-hidden="true" className="text-subhead text-ink-2">
                         {t("dayOverride.to")}
                       </span>
-                      <input
-                        type="time"
+                      <TimeInput
                         aria-label={t("dayOverride.timeToLabel", { number })}
                         value={block.end}
-                        onChange={(event) =>
-                          updateBlock(index, "end", event.target.value)
-                        }
-                        className={TIME_INPUT}
+                        onChange={(next) => updateBlock(index, "end", next)}
+                        className="w-full!"
                       />
-                    </label>
+                    </div>
                     <button
                       type="button"
                       onClick={() =>

@@ -51,14 +51,11 @@ export async function setKioskPin(admin: Page): Promise<void> {
   });
 }
 
-/** Creates a kiosk for site 1 (from Meer) and returns its pairing code. */
+/** Creates a kiosk for site 1 (from the sidebar) and returns its pairing code. */
 export async function createKiosk(admin: Page, kioskName: string): Promise<string> {
-  await admin.goto("/manage/meer");
-  // The desktop sidebar has a Kiosks item too: take the one in the page.
-  await admin
-    .getByRole("main")
-    .getByRole("link", { name: "Kiosks", exact: true })
-    .click();
+  // On a desktop Kiosks is in the sidebar, not in Meer.
+  await admin.goto("/manage");
+  await admin.getByRole("link", { name: "Kiosks", exact: true }).click();
   await expect(admin).toHaveURL(/\/manage\/meer\/kiosks$/);
   await button(admin, "Nieuwe kiosk").click();
   // The list behind the panel has a "Locatie" filter too.
@@ -146,7 +143,7 @@ export async function setKioskDisplay(
   await openKioskMenu(admin, kioskName);
   await admin.getByRole("button", { name: "Wat de tablet toont" }).click();
   const panel = admin.getByRole("dialog", { name: "Wat de tablet toont" });
-  await panel.getByLabel("Op het startscherm").selectOption({ label: view });
+  await panel.getByRole("button", { name: view, exact: true }).click();
   await panel.getByRole("switch", { name: "Eigen uren na de pincode" }).click();
   await panel.getByRole("button", { name: "Opslaan" }).click();
   await expect(panel).toHaveCount(0, { timeout: 15_000 });

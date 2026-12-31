@@ -199,7 +199,11 @@ test("manager approves a correction and invites a new team member", async ({
   const invitationRow = invitation();
   await expect(invitationRow).toBeVisible();
   await invitationRow.getByRole("button", { name: "Intrekken" }).click();
-  await expect(invitation()).toHaveCount(0);
+  await managerPage
+    .getByRole("alertdialog", { name: "Uitnodiging intrekken?" })
+    .getByRole("button", { name: "Intrekken" })
+    .click();
+  await expect(invitation()).toHaveCount(0, { timeout: 15_000 });
 
   // 5. The approved "add" correction appends only a clock_in, leaving an
   // open shift. The employee clocks out on their own device, so the next

@@ -1,11 +1,17 @@
 "use client";
 
-import { Button } from "./Button";
+import { Button, type ButtonSize } from "./Button";
 
 /** Opens the browser's print window, where the page can be saved as pdf too. */
-export function PrintButton({ label }: { label: string }) {
+export function PrintButton({
+  label,
+  size = "md",
+}: {
+  label: string;
+  size?: ButtonSize;
+}) {
   return (
-    <Button type="button" onClick={() => window.print()}>
+    <Button type="button" size={size} onClick={() => window.print()}>
       {label}
     </Button>
   );

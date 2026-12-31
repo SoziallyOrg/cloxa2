@@ -17,21 +17,21 @@ export default function ModulesLoading() {
         back={{ href: "/manage/meer", label: t("manageMore.heading") }}
       />
       <SkeletonRegion className="flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
-        <div className={CARD_GRID}>
+        <div className={cx(CARD_GRID, "lg:items-start")}>
           {MODULES.map((module) => (
             <div key={module.id} className={cx(CARD, "flex min-w-0 flex-col gap-3")}>
               <div className="flex items-start justify-between gap-4">
                 <div className="flex min-w-0 flex-col gap-1">
                   <p className="text-body font-bold break-words">{t(module.label)}</p>
                   <p className="text-subhead break-words text-ink-2">
-                    {t(module.summary)}
+                    {t(module.description)}
                   </p>
                 </div>
                 <Skeleton className="h-8 w-[72px] shrink-0 rounded-[12px]" />
               </div>
-              <span className="mt-auto flex min-h-touch-target items-center">
-                <Skeleton className="h-4 w-28" />
-              </span>
+              {module.configChoices.length > 0 ? (
+                <Skeleton className="h-28 w-full rounded-control" />
+              ) : null}
             </div>
           ))}
           <section className="flex flex-col gap-1 rounded-card border border-line p-5">

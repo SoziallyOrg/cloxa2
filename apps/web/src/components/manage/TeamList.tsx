@@ -3,7 +3,8 @@
 import { useDeferredValue, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import type { Route } from "next";
-import { Users } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Send, Users, X } from "lucide-react";
 
 import { t, type CatalogKey } from "@cloxa/i18n";
 
@@ -12,7 +13,8 @@ import type { ManageActionResult } from "@/lib/manage/errors";
 
 import { ReloadIfUpdated } from "../ui/ActionError";
 import { ActivityIndicator } from "../ui/ActivityIndicator";
-import { buttonClassName } from "../ui/Button";
+import { Alert } from "../ui/Alert";
+import { Button, buttonClassName } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { Badge, DataHead, DataTable, Td, Th, Tr } from "../ui/DataTable";
 import { EmptyState } from "../ui/EmptyState";
@@ -81,145 +83,130 @@ function matches(row: TeamListRow, query: string): boolean {
   );
 }
 
-/** `end` in the table and the panel; `start` under the text of a phone row. */
+/** `end` in the table; `start` under the text of a phone row and in the panel. */
 type ActionAlign = "start" | "end";
 
-const BUTTON_EDGE = { start: "-ml-2", end: "-mr-2" } as const;
-const COLUMN_ALIGN = {
-  start: "items-start text-left",
-  end: "items-end text-right",
-} as const;
+type Result = { tone: "done" | "wait" | "error"; key: CatalogKey };
 
-/** Revokes one invitation; a failure is said out loud instead of the row silently staying. */
-function RevokeForm({
-  invitationId,
-  action,
-  align,
-}: {
-  invitationId: string;
-  action: (formData: FormData) => Promise<ManageActionResult>;
-  align: ActionAlign;
-}) {
-  const [pending, startTransition] = useTransition();
-  const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
-
-  function revoke() {
-    setErrorKey(null);
-    startTransition(async () => {
-      const formData = new FormData();
-      formData.set("id", invitationId);
-      const call = await callAction(() => action(formData), "manageTeam.revokeError");
-      const result = call.ok ? call.value : call;
-      if (!result.ok) setErrorKey(result.errorKey);
-    });
-  }
-
-  return (
-    <div className={cx("flex max-w-full flex-col gap-1", COLUMN_ALIGN[align])}>
-      <button
-        type="button"
-        disabled={pending}
-        aria-busy={pending || undefined}
-        onClick={revoke}
-        className={cx(
-          "focus-ring inline-flex min-h-touch-target shrink-0 items-center gap-2 rounded-control px-2 text-body text-danger pressable disabled:opacity-60",
-          BUTTON_EDGE[align],
-        )}
-      >
-        {pending ? <ActivityIndicator size="sm" /> : null}
-        {t("manageTeam.revoke")}
-      </button>
-      {errorKey ? (
-        <p role="alert" className="text-subhead text-danger">
-          {t(errorKey)}
-        </p>
-      ) : null}
-      <ReloadIfUpdated errorKey={errorKey} />
-    </div>
-  );
-}
-
-/** Sends the invitation mail again; the answer (sent, or why not) stays visible under the button. */
-function ResendForm({
-  invitationId,
-  action,
-  align,
-}: {
-  invitationId: string;
-  action: (formData: FormData) => Promise<ManageActionResult>;
-  align: ActionAlign;
-}) {
-  const [pending, startTransition] = useTransition();
-  const [errorKey, setErrorKey] = useState<CatalogKey | null>(null);
-  const [sent, setSent] = useState(false);
-
-  function resend() {
-    setErrorKey(null);
-    setSent(false);
-    startTransition(async () => {
-      const formData = new FormData();
-      formData.set("id", invitationId);
-      const call = await callAction(() => action(formData), "manageTeam.errorGeneric");
-      const result = call.ok ? call.value : call;
-      if (result.ok) setSent(true);
-      else setErrorKey(result.errorKey);
-    });
-  }
-
-  return (
-    <div className={cx("flex max-w-full flex-col gap-1", COLUMN_ALIGN[align])}>
-      <button
-        type="button"
-        disabled={pending}
-        aria-busy={pending || undefined}
-        onClick={resend}
-        className={cx(
-          "focus-ring inline-flex min-h-touch-target shrink-0 items-center gap-2 rounded-control px-2 text-body font-semibold text-forest pressable disabled:opacity-60",
-          BUTTON_EDGE[align],
-        )}
-      >
-        {pending ? <ActivityIndicator size="sm" /> : null}
-        {t("manageTeam.resend")}
-      </button>
-      {sent ? (
-        <p role="status" className="text-subhead text-ink-2">
-          {t("manageTeam.resent")}
-        </p>
-      ) : null}
-      {errorKey ? (
-        <p role="alert" className="text-subhead text-danger">
-          {t(errorKey)}
-        </p>
-      ) : null}
-      <ReloadIfUpdated errorKey={errorKey} />
-    </div>
-  );
-}
-
-/** What can be done with one open invitation: send it again, or take it back. */
+/**
+ * What can be done with one open invitation: send it again, or take it back. Two
+ * buttons that look like it, side by side, and one line under them that says what came
+ * of it. "Wacht even" is no failure, so it is not red. Taking back asks first: the
+ * person can no longer get in with that mail.
+ */
 function InvitationActions({
   invitationId,
+  name,
   revokeAction,
   resendAction,
   align = "end",
 }: {
   invitationId: string;
+  name: string;
   revokeAction: (formData: FormData) => Promise<ManageActionResult>;
   resendAction: ((formData: FormData) => Promise<ManageActionResult>) | undefined;
   align?: ActionAlign;
 }) {
+  const [busy, setBusy] = useState<"resend" | "revoke" | null>(null);
+  const [, startTransition] = useTransition();
+  const [result, setResult] = useState<Result | null>(null);
+  const [asking, setAsking] = useState(false);
+
+  function run(
+    kind: "resend" | "revoke",
+    action: (formData: FormData) => Promise<ManageActionResult>,
+  ) {
+    setResult(null);
+    setBusy(kind);
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.set("id", invitationId);
+      const call = await callAction(
+        () => action(formData),
+        kind === "resend" ? "manageTeam.errorGeneric" : "manageTeam.revokeError",
+      );
+      const outcome = call.ok ? call.value : call;
+      setBusy(null);
+      if (!outcome.ok) {
+        setResult({
+          tone: outcome.errorKey === "manageTeam.errorResendTooSoon" ? "wait" : "error",
+          key: outcome.errorKey,
+        });
+      } else if (kind === "resend") {
+        setResult({ tone: "done", key: "manageTeam.resent" });
+      }
+    });
+  }
+
   return (
     <div
-      className={
-        align === "start"
-          ? "flex flex-wrap items-start gap-x-6 gap-y-1"
-          : "flex flex-col items-end gap-1"
-      }
+      className={cx(
+        "flex max-w-full flex-col gap-2",
+        align === "start" ? "items-start text-left" : "items-end text-right",
+      )}
     >
-      {resendAction ? (
-        <ResendForm invitationId={invitationId} action={resendAction} align={align} />
+      <div className={cx("flex flex-wrap gap-2", align === "end" && "justify-end")}>
+        {resendAction ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            loading={busy === "resend"}
+            disabled={busy !== null}
+            onClick={() => run("resend", resendAction)}
+          >
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              {busy === "resend" ? null : (
+                <Send aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />
+              )}
+              {t("manageTeam.resend")}
+            </span>
+          </Button>
+        ) : null}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          disabled={busy !== null}
+          aria-busy={busy === "revoke" || undefined}
+          onClick={() => setAsking(true)}
+          className="focus-ring inline-flex min-h-touch-target items-center gap-2 rounded-control bg-danger-tint px-3 text-callout font-bold whitespace-nowrap text-danger-tint-ink pressable not-disabled:hover:bg-danger-tint/70 disabled:opacity-60"
+        >
+          {busy === "revoke" ? (
+            <ActivityIndicator size="sm" />
+          ) : (
+            <X aria-hidden="true" className="size-4 shrink-0" strokeWidth={2.5} />
+          )}
+          {t("manageTeam.revoke")}
+        </button>
+      </div>
+      {result ? (
+        <p
+          role={result.tone === "error" ? "alert" : "status"}
+          className={cx(
+            "max-w-64 text-subhead",
+            result.tone === "error" ? "text-danger" : "text-ink-2",
+          )}
+        >
+          {t(result.key)}
+        </p>
       ) : null}
-      <RevokeForm invitationId={invitationId} action={revokeAction} align={align} />
+      <ReloadIfUpdated errorKey={result?.tone === "error" ? result.key : null} />
+      {/* At the end of the page: the list for phones and the table both hold this row, and
+          an open dialog in the hidden one would leave a page that reacts to nothing. */}
+      {asking
+        ? createPortal(
+            <Alert
+              open
+              onClose={() => setAsking(false)}
+              title={t("manageTeam.revokeTitle")}
+              message={t("manageTeam.revokeBody", { name })}
+              confirmLabel={t("manageTeam.revoke")}
+              destructive
+              onConfirm={() => run("revoke", revokeAction)}
+            />,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
@@ -313,7 +300,7 @@ function TeamListInner({
                       value={row.status ?? undefined}
                     />
                   ) : (
-                    // Not a `Row`: two text buttons beside the name leave it no room.
+                    // Not a `Row`: two buttons beside the name leave it no room.
                     <ListItem key={row.id}>
                       <span className="text-body break-words">{row.name}</span>
                       <span className="text-subhead break-words text-ink-2">
@@ -322,6 +309,7 @@ function TeamListInner({
                       {row.invitationId && revokeAction ? (
                         <InvitationActions
                           invitationId={row.invitationId}
+                          name={row.name}
                           revokeAction={revokeAction}
                           resendAction={resendAction}
                           align="start"
@@ -452,6 +440,7 @@ function TeamListInner({
                           {row.invitationId && revokeAction ? (
                             <InvitationActions
                               invitationId={row.invitationId}
+                              name={row.name}
                               revokeAction={revokeAction}
                               resendAction={resendAction}
                             />
@@ -522,6 +511,8 @@ function TeamListInner({
                 // Each invitation its own: "opnieuw verstuurd" never shows at the next one.
                 key={selected.invitationId}
                 invitationId={selected.invitationId}
+                name={selected.name}
+                align="start"
                 revokeAction={revokeAction}
                 resendAction={resendAction}
               />

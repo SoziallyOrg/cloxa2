@@ -4,6 +4,7 @@ import { NavBar } from "@/components/ui/NavBar";
 import { PageContent } from "@/components/ui/PageContent";
 import {
   Skeleton,
+  SkeletonAction,
   SkeletonRegion,
   SkeletonText,
   SkeletonToolbar,
@@ -21,7 +22,9 @@ export default function WeekLoading() {
     <PageContent>
       <NavBar
         title={t("manageWeek.heading")}
-        subtitle={<Skeleton className="h-4 w-40" />}
+        subtitle={<Skeleton className="h-4 w-16" />}
+        refresh
+        trailing={<SkeletonAction />}
       />
       <SkeletonRegion className="flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
         <SkeletonWeekPager />

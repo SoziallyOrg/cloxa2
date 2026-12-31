@@ -79,15 +79,6 @@ test("modules for the owner: the list, a module, two people and the exports", as
   ).toHaveAttribute("aria-checked", "true");
   await capture(page, "beheer-modules");
 
-  // One module with a setting: the overuren sector.
-  await page.getByRole("link", { name: /^Sector/ }).click();
-  await expect(heading(page)).toHaveText("Vrijwillige overuren", SETTLED);
-  const moduleUrl = page.url();
-  await capture(page, "beheer-module-overuren");
-  // And one without.
-  await open(page, "/manage/meer/modules/telework", "Thuiswerk");
-  await capture(page, "beheer-module-thuiswerk");
-
   // The student: counters, quarters, fields; and the fields sheet.
   await open(page, "/manage/team", "Team");
   await page.getByRole("link", { name: new RegExp(`^${STUDENT_NAME}`) }).click();
@@ -123,7 +114,6 @@ test("modules for the owner: the list, a module, two people and the exports", as
 
   // Loading skeletons.
   await captureLoading(page, "/manage/meer/modules", "laden-beheer-modules");
-  await captureLoading(page, moduleUrl, "laden-beheer-module");
   await captureLoading(page, studentUrl, "laden-beheer-medewerker-student");
 });
 

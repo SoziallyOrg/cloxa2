@@ -519,12 +519,19 @@ export default async function ManageTeamPage({
           title={t("manageTeam.heading")}
           refresh={{ at: now }}
           trailing={
-            <InviteSheet
-              sites={siteRows}
-              canInvitePrivilegedRoles={canInvitePrivilegedRoles}
-              canInviteAdmins={context.membership.role === "owner"}
-              action={inviteMemberAction}
-            />
+            <>
+              <StaffSheet
+                sites={staffSites}
+                addAction={addStaffAction}
+                pinAction={setEmployeePinAction}
+              />
+              <InviteSheet
+                sites={siteRows}
+                canInvitePrivilegedRoles={canInvitePrivilegedRoles}
+                canInviteAdmins={context.membership.role === "owner"}
+                action={inviteMemberAction}
+              />
+            </>
           }
         />
         <div className="flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
@@ -536,13 +543,6 @@ export default async function ManageTeamPage({
             {justInvited && segment === "uitgenodigd" ? (
               <ArrivalNotice param="verstuurd">{t("manageTeam.invited")}</ArrivalNotice>
             ) : null}
-            <div className="max-w-readable">
-              <StaffSheet
-                sites={staffSites}
-                addAction={addStaffAction}
-                pinAction={setEmployeePinAction}
-              />
-            </div>
             <TeamList
               key={segment}
               segment={segment}

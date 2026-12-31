@@ -41,6 +41,7 @@ import { cx } from "../ui/cx";
 import { Notice } from "../ui/Notice";
 import { CARD, TASK_GRID } from "../ui/page-columns";
 import { inputClassName } from "../ui/TextInput";
+import { TimeInput } from "../ui/TimeInput";
 import {
   SCHEDULE_BLOCK,
   SCHEDULE_DAY,
@@ -83,7 +84,7 @@ const DAY_ERROR_KEY: Record<ScheduleBlockErrorCode, CatalogKey> = {
 };
 
 // Large, calm, filled: "08:00" in big tabular figures, the native picker behind it.
-const TIME_INPUT = cx(inputClassName, "px-3! text-title-3 tabular-nums");
+const DATE_INPUT = cx(inputClassName, "px-3! tabular-nums");
 
 function emptyBlock(): ScheduleFormBlock {
   return { start: "09:00", end: "17:00" };
@@ -293,27 +294,23 @@ export function ScheduleEditor({
                     return (
                       <div key={index} className={SCHEDULE_BLOCK}>
                         <div className="flex items-center gap-2">
-                          <input
+                          <TimeInput
                             id={startId}
-                            type="time"
                             aria-label={t("schedule.timeFromLabel", {
                               day: dayName,
                               number,
                             })}
                             aria-describedby={dayError ? errorId : undefined}
                             value={block.start}
-                            onChange={(event) =>
-                              updateBlock(day, index, "start", event.target.value)
-                            }
-                            className={cx(TIME_INPUT, SCHEDULE_TIME_WIDTH)}
+                            onChange={(next) => updateBlock(day, index, "start", next)}
+                            className={SCHEDULE_TIME_WIDTH}
                           />
                           <span
                             aria-hidden="true"
                             className="h-0.5 w-2.5 shrink-0 rounded-full bg-ink-3"
                           />
-                          <input
+                          <TimeInput
                             id={endId}
-                            type="time"
                             aria-label={t("schedule.timeToLabel", {
                               day: dayName,
                               number,
@@ -326,10 +323,8 @@ export function ScheduleEditor({
                                   : undefined
                             }
                             value={block.end}
-                            onChange={(event) =>
-                              updateBlock(day, index, "end", event.target.value)
-                            }
-                            className={cx(TIME_INPUT, SCHEDULE_TIME_WIDTH)}
+                            onChange={(next) => updateBlock(day, index, "end", next)}
+                            className={SCHEDULE_TIME_WIDTH}
                           />
                           <button
                             type="button"
@@ -433,7 +428,7 @@ export function ScheduleEditor({
                   setValidFrom(event.target.value);
                   setConfirmingPast(false);
                 }}
-                className={TIME_INPUT}
+                className={DATE_INPUT}
               />
             </div>
             <div

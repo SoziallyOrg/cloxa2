@@ -44,6 +44,12 @@ Updated 2026-12-29. Older decisions and rounds: `docs/history.md`.
 
 ## Done (recent)
 
+- 2026-12-30, second round of remarks from the preview: real buttons on an invitation
+  (withdrawing asks first), Meer without what is in the sidebar, a click outside closes
+  a panel, an own 24-hour time field, "Wijzigingen" beside Week with was/wordt, marks
+  with a sign and colour, "Vernieuwen" in one place, the schedule of the team to print
+  or for Excel (Exports, Rooster), a live iPad example at the kiosk settings, modules
+  without an empty page behind them, Uren in two columns, one way to the clock.
 - 2026-12-29: a new kiosk shows only the names; the owner can turn on who is working
   (owner's decision, ADR 019).
 - 2026-12-29, law check (`docs/legal-notes.md`): the government fell, so the general

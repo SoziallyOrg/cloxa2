@@ -22,6 +22,7 @@ export default function KiosksLoading() {
           label: t("manageMore.heading"),
           phoneOnly: true,
         }}
+        refresh
         trailing={<SkeletonAction />}
       />
       <SkeletonRegion className="flex flex-col gap-7 px-gutter pb-10 md:px-gutter-desktop">

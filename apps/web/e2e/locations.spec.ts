@@ -78,7 +78,7 @@ test("owner creates, renames and deactivates a location", async ({ page }) => {
   ).toBeVisible();
   expect(await invitePickerOffers(page, renamed)).toBe(false);
 
-  await button(page, "Medewerker zonder e-mail toevoegen").click();
+  await button(page, "Zonder e-mail toevoegen").click();
   const staff = page.getByRole("dialog", { name: "Medewerker zonder e-mail" });
   await expect(staff.getByRole("checkbox").first()).toBeVisible();
   await expect(staff.getByRole("checkbox", { name: renamed })).toHaveCount(0);

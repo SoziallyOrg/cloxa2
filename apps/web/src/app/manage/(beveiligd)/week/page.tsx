@@ -1,10 +1,24 @@
 import Link from "next/link";
 import type { Route } from "next";
+import {
+  CircleAlert,
+  CircleSlash,
+  Clock,
+  PencilLine,
+  Play,
+  type LucideIcon,
+} from "lucide-react";
 
 import { brusselsDayKey, effectiveEvents, type ClockEvent } from "@cloxa/domain";
-import { brusselsLocalToInstant, formatBrusselsShortDate, t } from "@cloxa/i18n";
+import {
+  brusselsLocalToInstant,
+  formatBrusselsShortDate,
+  t,
+  type CatalogKey,
+} from "@cloxa/i18n";
 
 import { formatDurationMs } from "@/components/clock/format";
+import { WeekChanges } from "@/components/manage/WeekChanges";
 import { ArrivalNotice } from "@/components/ui/ArrivalNotice";
 import { cx } from "@/components/ui/cx";
 import {
@@ -49,6 +63,7 @@ import {
   type WeekCell,
   type WeekShow,
 } from "@/lib/manage/week";
+import { loadWeekChanges } from "@/lib/manage/week-changes";
 import { previewHold } from "@/lib/preview";
 import { loadSchedules } from "@/lib/schedule/batch";
 import { weekRangeLabel } from "@/lib/schedule/week-range";
@@ -62,31 +77,77 @@ const DAY_MS = 24 * 3600 * 1000;
 
 const noon = (key: string) => brusselsLocalToInstant(key, "12:00");
 
-const TAG =
-  "rounded-control border border-line px-1.5 text-caption-2 leading-5 text-ink-2";
+/** Every mark has its own sign and colour, and always the word. */
+const MARKS = {
+  edited: {
+    icon: PencilLine,
+    tone: "bg-break-tint text-break-ink",
+    label: "manageWeek.markerEdited",
+  },
+  open: {
+    icon: Play,
+    tone: "bg-working-tint text-forest",
+    label: "manageWeek.markerOpen",
+  },
+  stopMissing: {
+    icon: CircleAlert,
+    tone: "bg-danger-tint text-danger-tint-ink",
+    label: "manageWeek.markerStopMissing",
+  },
+  long: {
+    icon: Clock,
+    tone: "bg-break-tint text-break-ink",
+    label: "manageWeek.markerLong",
+  },
+  missing: {
+    icon: CircleSlash,
+    tone: "bg-danger-tint text-danger-tint-ink",
+    label: "manageWeek.markerMissing",
+  },
+} as const satisfies Record<
+  string,
+  { icon: LucideIcon; tone: string; label: CatalogKey }
+>;
+
+function Mark({ mark }: { mark: keyof typeof MARKS }) {
+  const { icon: Icon, tone, label } = MARKS[mark];
+  return (
+    <span
+      className={cx(
+        "inline-flex items-center gap-1 rounded-[8px] px-1.5 py-0.5 text-caption-2 leading-4 font-semibold whitespace-nowrap",
+        tone,
+      )}
+    >
+      <Icon aria-hidden="true" className="size-3 shrink-0" strokeWidth={2.5} />
+      {t(label)}
+    </span>
+  );
+}
 
 function Tags({ cell }: { cell: WeekCell }) {
-  const tags = [
-    cell.edited ? t("manageWeek.markerEdited") : null,
-    cell.stopMissing
-      ? t("manageWeek.markerStopMissing")
-      : cell.open
-        ? t("manageWeek.markerOpen")
-        : null,
-    cell.long ? t("manageWeek.markerLong") : null,
-    cell.missing ? t("manageWeek.markerMissing") : null,
-  ].filter((tag): tag is string => tag !== null);
-  if (tags.length === 0) return null;
+  const marks = [
+    cell.edited ? "edited" : null,
+    cell.stopMissing ? "stopMissing" : cell.open ? "open" : null,
+    cell.long ? "long" : null,
+    cell.missing ? "missing" : null,
+  ].filter((mark): mark is keyof typeof MARKS => mark !== null);
+  if (marks.length === 0) return null;
   return (
-    <span className="flex flex-wrap gap-1">
-      {tags.map((tag) => (
-        <span key={tag} className={TAG}>
-          {tag}
-        </span>
+    <span className="mt-0.5 flex flex-wrap gap-1">
+      {marks.map((mark) => (
+        <Mark key={mark} mark={mark} />
       ))}
     </span>
   );
 }
+
+const LEGEND = [
+  ["edited", "manageWeek.legendEdited"],
+  ["missing", "manageWeek.legendMissing"],
+  ["open", "manageWeek.legendOpen"],
+  ["stopMissing", "manageWeek.legendStopMissing"],
+  ["long", "manageWeek.legendLong"],
+] as const satisfies readonly (readonly [keyof typeof MARKS, CatalogKey])[];
 
 /** The small "+30 min" under the hours, with the full sentence for screen readers. */
 function Delta({ cell }: { cell: WeekCell }) {
@@ -305,6 +366,25 @@ export default async function ManageWeekPage({
     );
     return { employee, cells, totals: weekTotals(cells), allowed };
   });
+  const weekIds = new Set(days);
+  const changes = await loadWeekChanges(supabase, {
+    organizationId,
+    names: new Map(people.map((employee) => [employee.id, employee.display_name])),
+    // A void keeps the time of what it removed, so a removal is found as well.
+    correctionIds: [
+      ...new Set(
+        eventRows.flatMap((row) =>
+          row.correction_id && weekIds.has(brusselsDayKey(Date.parse(row.occurred_at)))
+            ? [row.correction_id]
+            : [],
+        ),
+      ),
+    ],
+    from: days[0]!,
+    to: days[6]!,
+  });
+  const canReadLog =
+    context.membership.role === "owner" || context.membership.role === "admin";
   // The mark filter works on the flags the cells already carry.
   const shownRows = rows.filter((row) => hasWeekMark(row.cells, show));
 
@@ -359,6 +439,13 @@ export default async function ManageWeekPage({
         subtitle={[t("manageWeek.weekLabel", { week: weekNumber(monday) }), siteName]
           .filter(Boolean)
           .join(" · ")}
+        refresh={{ at: now }}
+        trailing={
+          <WeekChanges
+            changes={changes}
+            logHref={canReadLog ? `/manage/meer/audit?from=${days[0]}` : null}
+          />
+        }
       />
       <div className="flex flex-col gap-5 px-gutter pb-10 md:px-gutter-desktop">
         <WeekPager
@@ -397,7 +484,7 @@ export default async function ManageWeekPage({
             ) : shownRows.length === 0 ? (
               <NoResults />
             ) : (
-              <div className="overflow-x-auto rounded-card bg-card shadow-card">
+              <div className="relative overflow-x-auto rounded-card bg-card shadow-card">
                 <table
                   aria-label={t("manageWeek.tableLabel", { week: label })}
                   className="w-full min-w-[46rem] border-collapse text-left xl:min-w-[56rem]"
@@ -527,18 +614,24 @@ export default async function ManageWeekPage({
           </ListResults>
         </ListNav>
 
-        <ul
+        <section
           aria-label={t("manageWeek.legendLabel")}
-          className="flex flex-col gap-1 text-subhead text-ink-2"
+          className="flex flex-col gap-3 text-subhead text-ink-2"
         >
-          <li>{t("manageWeek.legendEditable")}</li>
-          <li>{t("manageWeek.legendEdited")}</li>
-          <li>{t("manageWeek.legendOpen")}</li>
-          <li>{t("manageWeek.legendStopMissing")}</li>
-          <li>{t("manageWeek.legendLong")}</li>
-          <li>{t("manageWeek.legendMissing")}</li>
-          <li>{t("manageWeek.legendLocked")}</li>
-        </ul>
+          <ul className="grid gap-x-7 gap-y-2 lg:grid-cols-2">
+            {LEGEND.map(([mark, text]) => (
+              <li key={mark} className="flex items-start gap-3">
+                <span className="w-32 shrink-0">
+                  <Mark mark={mark} />
+                </span>
+                <span className="min-w-0">{t(text)}</span>
+              </li>
+            ))}
+          </ul>
+          <p>
+            {t("manageWeek.legendEditable")} {t("manageWeek.legendLocked")}
+          </p>
+        </section>
       </div>
     </PageContent>
   );
