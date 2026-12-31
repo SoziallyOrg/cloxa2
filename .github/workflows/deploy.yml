@@ -1,0 +1,418 @@
+name: Deploy
+
+# Deliberately not on every push: the owner decides when to go live by pushing
+# a `v*` tag. A manual run is only accepted when started from such a tag
+# (Actions > Deploy > Run workflow > "Use workflow from" > Tags), e.g. to
+# redeploy the newest release. Every job below is gated on the ref. Going back
+# to an older release is rollback.yml: this workflow would stop at the
+# migrations, because the database already has newer ones.
+on:
+  workflow_dispatch:
+    inputs:
+      closed_preview:
+        description:
+          "Closed preview only: allow legal texts that are still a concept (never works
+          for cloxa.app)"
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+# One production deploy at a time, and never cancel one halfway through a
+# migration or a container swap. A newer run waits for the running one.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/soziallyorg/cloxa-web
+
+jobs:
+  gate:
+    name: check tag and CI
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      tag: ${{ steps.tag.outputs.value }}
+    steps:
+      - name: Require a release tag on main
+        id: tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # The tag ends up in remote shell commands and image names: keep it
+          # to a plain release name.
+          if [[ ! "$REF_NAME" =~ ^v[0-9A-Za-z._-]+$ ]]; then
+            echo "::error::'$REF_NAME' is not a release tag like v1.2.3." >&2
+            exit 1
+          fi
+          # Only reviewed code: the tagged commit must be on main ("behind"
+          # or "identical" means main already contains it).
+          status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${GITHUB_SHA}" --jq .status)"
+          if [[ "$status" != "behind" && "$status" != "identical" ]]; then
+            echo "::error::$REF_NAME ($GITHUB_SHA) is not on main (compare: $status)." >&2
+            exit 1
+          fi
+          echo "value=${REF_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node 24
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+
+      # Concept texts or "[in te vullen]" must never reach customers. Plain
+      # Node, no install: the script only reads packages/i18n/src/legal.ts.
+      - name: Require final legal texts and company details
+        env:
+          CLOSED_PREVIEW: ${{ inputs.closed_preview }}
+          CLOXA_SITE_URL: ${{ vars.CLOXA_SITE_URL }}
+        run: node apps/web/scripts/legal-check.ts
+
+      # CI runs on the push to main; a tag is usually pushed right after, so
+      # wait for CI to finish instead of failing straight away.
+      - name: Require passing CI on the tagged commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Job names in ci.yml: format, lint, types, tests and app build
+          # (checks), the production Docker build (image), the migrations and
+          # pgTAP tests (database) and the leak scan (secrets). A skipped job
+          # says nothing (a pull request with only documents), so it never
+          # counts. One clock for all four, inside the job's own timeout.
+          deadline=$((SECONDS + 45 * 60))
+          must_exist_by=$((SECONDS + 10 * 60))
+          for check in checks image database secrets; do
+            while true; do
+              result="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?check_name=${check}&filter=latest" \
+                --jq '[.check_runs[] | select(.app.slug == "github-actions" and .conclusion != "skipped")]
+                  | if length == 0 then "missing"
+                    elif any(.[]; .conclusion == "success") then "success"
+                    elif any(.[]; .status != "completed") then "pending"
+                    else "failed" end')"
+              case "$result" in
+                success) echo "CI '$check' passed on $GITHUB_SHA."; break ;;
+                failed)
+                  echo "::error::CI '$check' did not pass on $GITHUB_SHA. Fix main and tag again." >&2
+                  exit 1
+                  ;;
+              esac
+              if [[ "$result" == missing ]] && (( SECONDS >= must_exist_by )); then
+                echo "::error::CI never ran '$check' on $GITHUB_SHA. Only the last commit of a push to main gets CI: tag that one." >&2
+                exit 1
+              fi
+              if (( SECONDS >= deadline )); then
+                echo "::error::CI '$check' is still not finished on $GITHUB_SHA. Run this again when it is." >&2
+                exit 1
+              fi
+              echo "CI '$check' is $result on $GITHUB_SHA; waiting."
+              sleep 30
+            done
+          done
+
+  build-and-push:
+    name: build and push image
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Only for its secret (the Server Actions key) and its own v* tag rule. No
+    # reviewer here: the approval comes later, before anything is changed.
+    environment: production-build
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Without a fixed key every deploy changes every Server Action ID and
+      # pages opened before the deploy can no longer clock in (see
+      # Dockerfile). Fail loudly instead of shipping a random key.
+      - name: Require the Server Actions key
+        shell: bash
+        env:
+          NEXT_ACTIONS_KEY: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
+        run: |
+          bytes="$(printf '%s' "$NEXT_ACTIONS_KEY" | base64 -d 2>/dev/null | wc -c || true)"
+          case "$bytes" in
+            16 | 24 | 32) echo "Server Actions key present." ;;
+            *)
+              echo "::error::Secret NEXT_SERVER_ACTIONS_ENCRYPTION_KEY is missing or not base64 of 16/24/32 bytes (openssl rand -base64 32)." >&2
+              exit 1
+              ;;
+          esac
+
+      # The image contains the Server Actions key (see Dockerfile), so nobody
+      # may be able to pull it without a login. GHCR gives an anonymous token
+      # for a public package only.
+      - name: Require a private image package
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="${IMAGE#ghcr.io/}"
+          token="$(curl -s "https://ghcr.io/token?scope=repository:${name}:pull" | jq -r '.token // empty' || true)"
+          status="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer ${token}" "https://ghcr.io/v2/${name}/tags/list" || true)"
+          case "$status" in
+            401 | 403 | 404) echo "The image package is not public." ;;
+            200)
+              echo "::error::The package $IMAGE is public. Make it private (docs/deploy.md section 5), then replace NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: it is inside every image." >&2
+              exit 1
+              ;;
+            *)
+              echo "::error::Could not check whether $IMAGE is private (answer: ${status:-none}). Try again." >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@06fb636fac595d6fb4b28a5dfcb21a6f5091859c # v4.5.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          # NEXT_PUBLIC_* and CLOXA_SITE_URL are the app's public URL and
+          # public Supabase project config — not secrets (see
+          # apps/web/src/lib/env.ts) — so they come from repo *variables*.
+          # Runtime secrets never touch this build (see Dockerfile comments
+          # and docs/deploy.md).
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+            CLOXA_SITE_URL=${{ vars.CLOXA_SITE_URL }}
+            CLOXA_RELEASE=${{ github.sha }}
+          # A BuildKit secret, not a build-arg: it stays out of the image
+          # history and layer metadata. Must match across builds (see Dockerfile).
+          secrets: |
+            next_actions_key=${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
+          tags: |
+            ${{ env.IMAGE }}:${{ needs.gate.outputs.tag }}
+            ${{ env.IMAGE }}:${{ github.sha }}
+
+  # Migrations and the container swap in one job, so a single approval of
+  # the `production` environment covers both and its secrets (SUPABASE_*,
+  # VPS_*) are environment secrets, readable only by this job.
+  deploy:
+    name: migrate and deploy
+    needs: [gate, build-and-push]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # A human must approve before this touches the hosted database. Configure
+    # this environment's required reviewers and its v* tag rule under
+    # Settings > Environments.
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    env:
+      NEW_TAG: ${{ needs.gate.outputs.tag }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
+        with:
+          version: 3.5.0
+
+      # Before the migrations: a server that cannot be reached must not leave a
+      # new schema behind without its release.
+      - name: Configure SSH
+        id: ssh
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          bash .github/scripts/vps-ssh.sh
+          ssh vps true
+
+      # Off until the owner decides on a second copy of the data
+      # (docs/runbooks/backup-copy.md). The dump is made, encrypted and kept on
+      # the VPS: no data passes through this runner. Over stdin, so that the
+      # password is never in argv or a log.
+      - name: Encrypted dump before the migrations
+        shell: bash
+        env:
+          AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          POOLER_HOST: ${{ vars.SUPABASE_POOLER_HOST }}
+          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$AGE_RECIPIENT" ]]; then
+            echo "::warning::No dump before the migrations: BACKUP_AGE_RECIPIENT is not set. The only copy is the daily backup of Supabase."
+            exit 0
+          fi
+          {
+            printf 'export PGHOST=%q PGUSER=%q PGPASSWORD=%q AGE_RECIPIENT=%q DUMP_NAME=%q\n' \
+              "$POOLER_HOST" "postgres.$PROJECT_REF" "$DB_PASSWORD" "$AGE_RECIPIENT" "before-$NEW_TAG"
+            cat deploy/scripts/dump-database.sh
+          } | ssh vps bash -s
+
+      - name: Push migrations
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          supabase link --project-ref "$SUPABASE_PROJECT_REF"
+          supabase db push
+
+      # Right after the migrations and before any container is touched: both
+      # hash chains of every organization must still verify, and none may be
+      # shorter or rewritten since the last green nightly run. The same steps
+      # as the nightly pg_cron jobs (ADR 017): short statements, each walking
+      # on where the last one stopped, so no size of history runs into the
+      # 2-minute limit. "Since" is the database's own clock after the
+      # migrations, so nothing verified before them counts. The report raises
+      # on a problem and the step fails, so the new image never goes live on
+      # top of a broken chain. The repo
+      # (and so this log) is public: the raw output names organization and row
+      # ids, so it is never printed. Only the ok marker is, and without it the
+      # step fails too. Uses the link made above; db query --remote
+      # authenticates with the access token only.
+      - name: Verify hash chains
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          fail() {
+            echo "::error::Integriteitscontrole mislukt: bekijk private.integrity_walks en docs/runbooks/integrity.md. Deploy gestopt." >&2
+            exit 1
+          }
+          # First match of a pattern in the output of one query; empty when it failed.
+          # The SQL comes first so --remote cannot take it as its value.
+          ask() {
+            local out
+            out="$(supabase db query "$1" --remote --yes 2>&1)" || out=""
+            grep -Eo "$2" <<<"$out" | head -n 1 || true
+          }
+
+          since="$(ask "select 'since=' || to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') as result" \
+            'since=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z')"
+          since="${since#since=}"
+          [[ -n "$since" ]] || fail
+
+          # About 25 seconds of work per step. When a nightly step is running,
+          # ours returns at once: wait and ask again.
+          deadline=$((SECONDS + 1200))
+          while true; do
+            left="$(ask "select 'chains_left=' || private.integrity_step('$since', interval '25 seconds') as result" 'chains_left=[0-9]+')"
+            [[ -n "$left" ]] || fail
+            [[ "$left" != "chains_left=0" ]] || break
+            (( SECONDS < deadline )) || fail
+            sleep 2
+          done
+
+          marker="$(ask "select private.integrity_report('$since') as result" 'integrity_ok: [0-9]+ chains verified')"
+          [[ -n "$marker" ]] || fail
+          echo "$marker"
+
+      # A migration that cannot schedule its nightly job only gives a notice. Job
+      # names are public (this repository), so they may be printed.
+      - name: Verify scheduled jobs
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          out="$(supabase db query "select private.check_jobs_scheduled() as result" --remote --yes 2>&1)" || true
+          marker="$(grep -Eo 'jobs_ok: [0-9]+ jobs scheduled' <<<"$out" | head -n 1 || true)"
+          if [[ -z "$marker" ]]; then
+            missing="$(grep -Eo 'jobs_missing: [a-z]+[a-z, -]*' <<<"$out" | head -n 1 || true)"
+            echo "::error::Nachtelijke taken staan niet ingepland (${missing:-geen antwoord}): zie docs/deploy.md sectie 6. Deploy gestopt." >&2
+            exit 1
+          fi
+          echo "$marker"
+
+      # Before any pull, bring the server's compose file and Caddyfile in line
+      # with this tag, so changes to them actually reach production.
+      - name: Sync compose file and Caddyfile
+        id: sync
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh vps 'mkdir -p ~/cloxa/deploy/.incoming && chmod 700 ~/cloxa/deploy/.incoming'
+          scp -q deploy/docker-compose.yml deploy/Caddyfile vps:cloxa/deploy/.incoming/
+          caddy_changed="$(ssh vps bash -s <<'EOF'
+          set -euo pipefail
+          cd ~/cloxa/deploy
+          caddy_changed=0
+          for f in docker-compose.yml Caddyfile; do
+            new_sum="$(sha256sum < ".incoming/$f" | cut -d' ' -f1)"
+            old_sum=""
+            if [[ -f "$f" ]]; then
+              old_sum="$(sha256sum < "$f" | cut -d' ' -f1)"
+            fi
+            if [[ "$new_sum" == "$old_sum" ]]; then
+              continue
+            fi
+            if [[ "$f" == Caddyfile ]]; then
+              caddy_changed=1
+            fi
+            # Overwrite in place (same inode): Caddy bind-mounts this single
+            # file, and a bind mount keeps showing the old inode when a file
+            # is replaced instead.
+            cat ".incoming/$f" > "$f"
+            echo "updated $f" >&2
+          done
+          rm -rf .incoming
+          echo "$caddy_changed"
+          EOF
+          )"
+          echo "caddy_changed=${caddy_changed}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR on the VPS
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_FALLBACK_USER: ${{ github.repository_owner }}
+        run: bash .github/scripts/vps-registry-login.sh
+
+      - name: Deploy new tag, verify health, roll back on failure
+        env:
+          CADDY_CHANGED: ${{ steps.sync.outputs.caddy_changed }}
+          SITE_URL: ${{ vars.CLOXA_SITE_URL }}
+        run: bash .github/scripts/vps-swap-image.sh
+
+      - name: Log out of GHCR on the VPS
+        if: always() && steps.ssh.outcome == 'success'
+        shell: bash
+        run: ssh vps 'docker logout ghcr.io' || true
+
+      - name: Remove old images from the VPS
+        run: bash .github/scripts/vps-prune-images.sh
