@@ -1755,6 +1755,36 @@ export async function recordExportIntegrityFailure(
   if (error) throw new RpcError("rpc_record_export_integrity_failure", error);
 }
 
+export const recordScheduleExportInput = z.strictObject({
+  organizationId: uuid,
+  periodFrom: localDate,
+  periodTo: localDate,
+  siteId: uuid.nullable(),
+  employeeId: uuid.nullable(),
+  statute: statute.nullable(),
+});
+export type RecordScheduleExportInput = z.input<typeof recordScheduleExportInput>;
+
+/**
+ * Privileged with fresh MFA. Audits a download of the team's schedule: call it before
+ * the file is handed over. At most 20 an hour per person (`export_rate_limited`).
+ */
+export async function recordScheduleExport(
+  client: CloxaClient,
+  input: RecordScheduleExportInput,
+): Promise<void> {
+  const parsed = recordScheduleExportInput.parse(input);
+  const { error } = await client.rpc("rpc_record_schedule_export", {
+    p_org: parsed.organizationId,
+    p_period_from: parsed.periodFrom,
+    p_period_to: parsed.periodTo,
+    ...(parsed.siteId === null ? {} : { p_site_id: parsed.siteId }),
+    ...(parsed.employeeId === null ? {} : { p_employee_id: parsed.employeeId }),
+    ...(parsed.statute === null ? {} : { p_statute: parsed.statute }),
+  });
+  if (error) throw new RpcError("rpc_record_schedule_export", error);
+}
+
 export const recordSelfExportInput = z
   .strictObject({ employeeId: uuid, periodFrom: localDate, periodTo: localDate })
   .refine(exportPeriod, exportPeriodMessage);

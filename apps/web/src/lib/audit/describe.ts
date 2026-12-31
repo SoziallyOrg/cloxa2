@@ -27,6 +27,7 @@ export const ACTION_DESCRIPTIONS: Readonly<Record<string, CatalogKey>> = {
   "export.downloaded": "audit.action.exportDownloaded",
   "export.integrity_failed": "audit.action.exportIntegrityFailed",
   "export.purged": "audit.action.exportPurged",
+  "export.schedule_downloaded": "audit.action.exportScheduleDownloaded",
   "export.self_downloaded": "audit.action.exportSelfDownloaded",
   "integrity.chains_verified": "audit.action.integrityChainsVerified",
   "kiosk.created": "audit.action.kioskCreated",

@@ -1368,6 +1368,7 @@ export const catalog = {
       exportDownloaded: "Export gedownload",
       exportIntegrityFailed: "Integriteitscontrole van een export mislukt",
       exportPurged: "Verlopen export verwijderd",
+      exportScheduleDownloaded: "Rooster van het team gedownload",
       exportSelfDownloaded: "Eigen export gedownload",
       integrityChainsVerified: "Integriteit van registraties en logboek gecontroleerd",
       kioskCreated: "Kiosk aangemaakt",
@@ -1753,7 +1754,8 @@ export const catalog = {
   // Exports, "Rooster": the plan of the whole team, to print or for Excel.
   teamPlan: {
     heading: "Rooster van het team",
-    intro: "Kies wat je nodig hebt. Je drukt af wat je hieronder ziet.",
+    intro:
+      "Kies wat je nodig hebt. Je drukt af wat je hieronder ziet. Elke download voor Excel komt in het activiteitenlog.",
     weeksLabel: "Periode",
     weeks: "{count, plural, one {# week} other {# weken}}",
     personLabel: "Medewerker",
