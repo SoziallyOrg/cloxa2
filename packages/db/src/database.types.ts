@@ -1347,6 +1347,7 @@ export type Database = {
           p_period_from: string;
           p_period_to: string;
           p_site_id?: string;
+          p_statute?: string;
         };
         Returns: undefined;
       };

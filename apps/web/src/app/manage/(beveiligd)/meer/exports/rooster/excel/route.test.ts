@@ -44,7 +44,9 @@ beforeEach(() => {
 
 describe("the team's schedule for Excel", () => {
   it("is logged with its weeks and choices, then handed over", async () => {
-    const response = await get(`?vanaf=2026-12-28&weken=2&persoon=${PERSON}`);
+    const response = await get(
+      `?vanaf=2026-12-28&weken=2&persoon=${PERSON}&statuut=flexi`,
+    );
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Disposition")).toContain(
       "cloxa-rooster_2026-12-28_2027-01-10.csv",
@@ -55,6 +57,7 @@ describe("the team's schedule for Excel", () => {
       periodTo: "2027-01-10",
       siteId: null,
       employeeId: PERSON,
+      statute: "flexi",
     });
   });
 

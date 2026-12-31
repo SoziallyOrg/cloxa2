@@ -220,7 +220,7 @@ select is(
     'rpc_offboard_employee(uuid,date)',
     'rpc_record_export_download(uuid,uuid,text)',
     'rpc_record_export_integrity_failure(uuid,uuid,text)',
-    'rpc_record_schedule_export(uuid,date,date,uuid,uuid)',
+    'rpc_record_schedule_export(uuid,date,date,uuid,uuid,text)',
     'rpc_record_self_export(uuid,date,date)',
     'rpc_reinstate_employee(uuid)',
     'rpc_request_correction(text,uuid[],jsonb,text)',

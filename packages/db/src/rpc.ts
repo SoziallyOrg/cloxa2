@@ -1761,6 +1761,7 @@ export const recordScheduleExportInput = z.strictObject({
   periodTo: localDate,
   siteId: uuid.nullable(),
   employeeId: uuid.nullable(),
+  statute: statute.nullable(),
 });
 export type RecordScheduleExportInput = z.input<typeof recordScheduleExportInput>;
 
@@ -1779,6 +1780,7 @@ export async function recordScheduleExport(
     p_period_to: parsed.periodTo,
     ...(parsed.siteId === null ? {} : { p_site_id: parsed.siteId }),
     ...(parsed.employeeId === null ? {} : { p_employee_id: parsed.employeeId }),
+    ...(parsed.statute === null ? {} : { p_statute: parsed.statute }),
   });
   if (error) throw new RpcError("rpc_record_schedule_export", error);
 }

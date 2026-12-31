@@ -62,6 +62,7 @@ export async function GET(request: Request): Promise<Response> {
       periodTo,
       siteId: values.site ?? null,
       employeeId: values.persoon ?? null,
+      statute: values.statuut ?? null,
     });
   } catch (error) {
     if (error instanceof RpcError && error.message === "export_rate_limited") {

@@ -57,7 +57,7 @@ begin
 end;
 $$;
 
-select plan(18);
+select plan(23);
 
 -- Fixtures (rolled back). Org A: owner u1, manager u2 (manages A1), employee u3 (A1),
 -- employee u4 (A2). Org B: owner u5 (B1).
@@ -99,7 +99,7 @@ select ok(
   not exists (
     select 1
     from unnest(array['public', 'anon', 'authenticated', 'service_role']) as api (role)
-    where has_function_privilege(api.role, 'private.record_schedule_export(uuid, date, date, uuid, uuid)', 'EXECUTE')
+    where has_function_privilege(api.role, 'private.record_schedule_export(uuid, date, date, uuid, uuid, text)', 'EXECUTE')
   ),
   'no API role can call the private function itself'
 );
@@ -150,6 +150,14 @@ select throws_ok(
   $$select public.rpc_record_schedule_export('10000000-0000-4000-8000-00000000520a', '2026-12-28', '2026-12-27', null, null)$$,
   '22023', 'invalid_period', 'a period that ends before it starts is refused'
 );
+select throws_ok(
+  $$select public.rpc_record_schedule_export('10000000-0000-4000-8000-00000000520a', null, '2027-01-03')$$,
+  '22023', 'invalid_period', 'a period without a start is refused'
+);
+select throws_ok(
+  $$select public.rpc_record_schedule_export('10000000-0000-4000-8000-00000000520a', '2026-12-28', '2027-01-03', null, null, 'Jan Janssens')$$,
+  '22023', 'invalid_statute', 'free text as a statute is refused'
+);
 
 reset role;
 select is(
@@ -171,6 +179,10 @@ select lives_ok(
   $$select public.rpc_record_schedule_export('10000000-0000-4000-8000-00000000520a', '2026-12-28', '2027-01-24', null, null)$$,
   'an owner records four weeks of everybody'
 );
+select lives_ok(
+  $$select public.rpc_record_schedule_export('10000000-0000-4000-8000-00000000520a', '2026-12-28', '2027-01-10', null, null, 'flexi')$$,
+  'an owner records two weeks of one statute'
+);
 
 reset role;
 select results_eq(
@@ -180,6 +192,8 @@ select results_eq(
   $$values
     ('00000000-0000-4000-8000-000000005202'::uuid, 'organization', '10000000-0000-4000-8000-00000000520a'::uuid,
       '{"format": "csv", "period_from": "2026-12-28", "period_to": "2027-01-03", "site_id": "20000000-0000-4000-8000-0000000052a1", "employee_id": "40000000-0000-4000-8000-000000005203"}'::jsonb),
+    ('00000000-0000-4000-8000-000000005201'::uuid, 'organization', '10000000-0000-4000-8000-00000000520a'::uuid,
+      '{"format": "csv", "period_from": "2026-12-28", "period_to": "2027-01-10", "statute": "flexi"}'::jsonb),
     ('00000000-0000-4000-8000-000000005201'::uuid, 'organization', '10000000-0000-4000-8000-00000000520a'::uuid,
       '{"format": "csv", "period_from": "2026-12-28", "period_to": "2027-01-24"}'::jsonb)$$,
   'the rows say who, which weeks and which choices, and hold no names'
@@ -191,7 +205,7 @@ select is(private.verify_audit_chain('10000000-0000-4000-8000-00000000520a'), nu
 set local role authenticated;
 select lives_ok(
   $$select public.rpc_record_schedule_export('10000000-0000-4000-8000-00000000520a', '2026-12-28', '2027-01-03')
-    from generate_series(1, 19)$$,
+    from generate_series(1, 18)$$,
   'twenty in one hour are fine'
 );
 select throws_ok(
@@ -202,6 +216,18 @@ select pg_temp.login('00000000-0000-4000-8000-000000005202', '1 minute');
 select lives_ok(
   $$select public.rpc_record_schedule_export('10000000-0000-4000-8000-00000000520a', '2026-12-28', '2027-01-03', null, null)$$,
   'the limit is per person'
+);
+select lives_ok(
+  $$select public.rpc_record_schedule_export('10000000-0000-4000-8000-00000000520a', '2026-12-28', '2027-01-03', '20000000-0000-4000-8000-0000000052a2')$$,
+  'a manager may name another location of the organization, as on the page'
+);
+
+reset role;
+update public.memberships set status = 'suspended' where id = '30000000-0000-4000-8000-000000005202';
+set local role authenticated;
+select throws_ok(
+  $$select public.rpc_record_schedule_export('10000000-0000-4000-8000-00000000520a', '2026-12-28', '2027-01-03')$$,
+  '42501', 'not_authorized', 'a suspended manager is refused'
 );
 
 select * from finish();
