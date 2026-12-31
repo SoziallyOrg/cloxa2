@@ -44,6 +44,8 @@ Updated 2026-12-29. Older decisions and rounds: `docs/history.md`.
 
 ## Done (recent)
 
+- 2026-12-31: a download of the team's schedule is in the activity log (owner's
+  decision), at most 20 an hour per person.
 - 2026-12-30, second round of remarks from the preview: real buttons on an invitation
   (withdrawing asks first), Meer without what is in the sidebar, a click outside closes
   a panel, an own 24-hour time field, "Wijzigingen" beside Week with was/wordt, marks

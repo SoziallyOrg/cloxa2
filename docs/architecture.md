@@ -437,6 +437,9 @@ everything from the earliest affected event to the latest one, under the same lo
   readable through `rpc_record_export_download`, which writes `export.downloaded` first.
 - Employee self-exports are built on the fly from their own rows and audited as
   `export.self_downloaded`; they are not stored or signed.
+- The team's schedule for Excel is built from what the viewer may read and audited as
+  `export.schedule_downloaded` (weeks and chosen ids, no names); no row, no file.
+  Printing the page leaves no row.
 - With modules on, the header lists them (`modules`) and each row carries a `modules`
   object with the columns of the modules that apply to that employee. `interim_agency`
   (header and `exports.interim_agency`) marks an export of one agency's workers; the RPC

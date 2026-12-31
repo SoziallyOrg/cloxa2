@@ -90,6 +90,7 @@ order by created_at;
 select organization_id, action, count(*) as aantal
 from public.audit_log
 where action in ('export.created', 'export.downloaded', 'export.self_downloaded',
+                 'export.schedule_downloaded',
                  'employee.subject_exported', 'employee.self_data_exported')
   and created_at between '<van>' and '<tot>'
 group by organization_id, action

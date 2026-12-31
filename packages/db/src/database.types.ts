@@ -1340,6 +1340,16 @@ export type Database = {
         Args: { p_export_id: string; p_org: string; p_reason: string };
         Returns: undefined;
       };
+      rpc_record_schedule_export: {
+        Args: {
+          p_employee_id?: string;
+          p_org: string;
+          p_period_from: string;
+          p_period_to: string;
+          p_site_id?: string;
+        };
+        Returns: undefined;
+      };
       rpc_record_self_export: {
         Args: { p_employee_id: string; p_period_from: string; p_period_to: string };
         Returns: undefined;
